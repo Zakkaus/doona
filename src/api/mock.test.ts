@@ -346,7 +346,7 @@ it('keeps list decisions consistent with recorded traces rather than current sel
   expect((await api.groups()).find(g => g.id === 'proxy')?.config_revision).toBe((await api.group('proxy')).config_revision);
 });
 
-it('ranks the latency column by warmth, measurement and IPv4 before IPv6', async () => {
+it('ranks the latency column by measurement, warmth and IPv4 before IPv6', async () => {
   const node = (await createMockApi().nodes()).nodes[0];
   const exact = preferredHealth(node)!;
   expect([exact.measurement, exact.warmth]).toEqual(['tcp_connect', 'warm']);
@@ -361,9 +361,10 @@ it('ranks the latency column by warmth, measurement and IPv4 before IPv6', async
   expect(preferredHealth({...node, health: others})).toBeUndefined();
   // honk's periodic probe: HTTP headers over a session of unknown warmth is still a TCP data measurement.
   expect(preferredHealth({...node, health: [...others, headers]})).toBe(headers);
-  expect(preferredHealth({...node, health: [cold, headers, exact]})).toBe(exact);
-  expect(preferredHealth({...node, health: [cold, headers, roundTrip]})).toBe(roundTrip);
-  // A warm measurement through the node outranks a bare connect to the server endpoint, which a UDP-only node refuses.
+  // A measurement through the node outranks a bare connect to the server endpoint, which a UDP-only node refuses.
+  expect(preferredHealth({...node, health: [cold, headers, exact]})).toBe(headers);
+  expect(preferredHealth({...node, health: [cold, headers, roundTrip]})).toBe(headers);
+  expect(preferredHealth({...node, health: [cold, exact]})).toBe(exact);
   const warmHeaders = {...headers, warmth: 'warm' as const};
   expect(preferredHealth({...node, health: [exact, roundTrip, warmHeaders]})).toBe(warmHeaders);
   expect(preferredHealth({...node, health: [...others, v6]})).toBe(v6);

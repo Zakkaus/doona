@@ -45,7 +45,7 @@ import {foldCpu, type CpuSample} from '../shared/widgetSeries';
 import {watchResource, type RefreshOutcome} from '../../store/resourceCore';
 
 let storage: Record<string, string>;
-const node = {id: 'n', health: [{transport: 'tcp', purpose: 'data', state: 'healthy', latency_ms: 40}]} as Node;
+const node = {id: 'n', health: [{transport: 'tcp', purpose: 'data', state: 'healthy', latency_ms: 40, observed_at: '2026-12-04T10:00:00Z'}]} as Node;
 const at = (latency: number) => ({...node, health: node.health.map(row => ({...row, latency_ms: latency}))});
 const key = JSON.stringify(['g', 'n']);
 const ringOf = (selected: string) => `latency-${encodeURIComponent(selected)}`;

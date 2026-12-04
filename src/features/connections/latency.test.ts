@@ -13,6 +13,7 @@ const tcp = (latency_ms: number | null, patch: Partial<HealthObservation> = {}) 
     measurement: 'tcp_connect',
     state: latency_ms === null ? 'unavailable' : 'healthy',
     latency_ms,
+    observed_at: '2026-12-04T10:00:00Z',
     ...patch
   }) as HealthObservation;
 const node = (id: string, health: HealthObservation[] | undefined) => ({id, name: id.toUpperCase(), health}) as Node;
