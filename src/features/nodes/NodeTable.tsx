@@ -91,7 +91,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
         id: 'name',
         label: t('nodes.node'),
         minWidth: phone && canManage ? 100 : 150,
-        grow: 2,
+        grow: 1,
         isRowHeader: true,
         sortable: true,
         render: row => (
