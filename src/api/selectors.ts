@@ -31,9 +31,10 @@ export function safeHttpUrl(value: string): boolean {
   }
 }
 
-// Backends offer different TCP data probes: rank by warmth, then by measurement, preferring one that went through the
+// Backends offer different TCP data probes and keep each one's last result. Prefer the measurement that went through the
 // node over a bare connect to its server endpoint, which says nothing about a UDP-only protocol; unknown values sort
-// last. The IPv4 and IPv6 rows of the best kind fold into one state.
+// last. Within it each family's latest result counts whatever its warmth, so a background check's old failure does not
+// hide a later probe; warmth orders only results observed together.
 const warmthRank: Record<string, number> = {warm: 0, unknown: 1, mixed: 2, cold: 3};
 const measurementRank: Record<string, number> = {
   http_headers: 0,
@@ -48,10 +49,20 @@ const observationRank = (h: HealthObservation) => (warmthRank[h.warmth] ?? 1) * 
 // A group's tcp_connect probe reports a proxy chain member as unavailable with `no_node_address`: the chain has no
 // server endpoint of its own, so the row measured nothing and is not a failure.
 export const measured = (h: Pick<HealthObservation, 'error'>) => h.error !== 'no_node_address';
+const measurementOrder = (h: HealthObservation) => measurementRank[h.measurement] ?? 5;
 export function preferredObservation<T extends HealthObservation>(health: T[]): T | undefined {
   const data = health.filter(h => h.transport === 'tcp' && h.purpose === 'data' && measured(h));
-  const best = Math.min(...data.map(observationRank));
-  return foldFamilies(data.filter(h => observationRank(h) === best));
+  const best = Math.min(...data.map(measurementOrder));
+  return latestObservation(data.filter(h => measurementOrder(h) === best));
+}
+// Each family's latest row, the best ranked among rows observed together, with IPv4 and IPv6 folded into one state.
+function latestObservation<T extends HealthObservation>(rows: T[]): T | undefined {
+  const latest = new Map<T['ip_version'], T>();
+  for (const h of rows) {
+    const kept = latest.get(h.ip_version);
+    if (!kept || (Date.parse(h.observed_at) - Date.parse(kept.observed_at) || observationRank(kept) - observationRank(h)) > 0) latest.set(h.ip_version, h);
+  }
+  return foldFamilies([...latest.values()]);
 }
 // One state for the IPv4 and IPv6 rows of one measurement: available when any family answered, unavailable when every
 // family that finished failed, unknown only when none finished. The row returned carries that state, IPv4 first.
@@ -82,13 +93,7 @@ export function probeKinds<T extends HealthObservation>(health: T[]) {
     else kinds.set(key, {kind, transport: h.transport, rows: [h]});
   }
   return [...kinds.values()]
-    .map(({kind, transport, rows}) => {
-      const latest = new Map<T['ip_version'], number>();
-      for (const h of rows) latest.set(h.ip_version, Math.max(latest.get(h.ip_version) ?? -Infinity, Date.parse(h.observed_at)));
-      const current = rows.filter(h => Date.parse(h.observed_at) === latest.get(h.ip_version));
-      const best = Math.min(...current.map(observationRank));
-      return {kind, transport, observation: foldFamilies(current.filter(h => observationRank(h) === best))!};
-    })
+    .map(({kind, transport, rows}) => ({kind, transport, observation: latestObservation(rows)!}))
     .sort((a, b) => probeKindOrder.indexOf(a.kind) - probeKindOrder.indexOf(b.kind) || a.transport.localeCompare(b.transport));
 }
 export const healthMillis = (health: Pick<HealthObservation, 'state' | 'latency_ms'> | undefined) =>
