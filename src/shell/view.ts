@@ -5,11 +5,11 @@ import {ApiError} from '../api/error';
 import {expectsAccess} from '../api';
 import {isDemoApi} from '../api/profiles';
 import type {Scheme, Settings} from './preferences';
-import {palettes, type PaletteId} from './palettes';
+import {palettes, paletteWords, type PaletteId} from './palettes';
 import {defaultRoute, hubs, type PageProps} from './routes';
-import {LANGS, type Translator} from '../i18n';
+import {LANGS, type Rewording, type Translator} from '../i18n';
 import {features, navAvailable} from './registry';
-import {configOf} from '../api/engines';
+import {configOf, engineWords} from '../api/engines';
 import {href} from './route';
 
 export type ShortcutView = {id: string; path: string; key: string; keys: string[]; label: string};
@@ -218,8 +218,7 @@ function backendState(
   if (versionError) return ['warn', 'shell.backend.degraded'];
   return ['ok', 'shell.backend.connected'];
 }
-// The top bar's two commit commands. Apply writes the held rules and does nothing else; reload reloads honk and leaves
-// the held rules held. Each is null when it has nothing to do, and each waits while the other is running.
+// Apply writes held rules; reload leaves them held. Each waits while the other is running.
 export type TopBarCommands = {
   apply: {label: string; count: number; busy: boolean; blocked: boolean} | null;
   reload: {label: string; busy: boolean; blocked: boolean} | null;
@@ -238,6 +237,12 @@ export function duckView(taps: number) {
   const painted = honked && (taps - 5) % 2 === 1;
   return {honked, painted, hop: taps > 0 && !painted, wordmark: wordmark(honked)};
 }
+export function shellWords(palette: PaletteId, backendName: string | undefined): Rewording | undefined {
+  const words = paletteWords(palette);
+  const backend = engineWords(backendName);
+  return words && backend ? {...words, ...backend} : (words ?? backend);
+}
+
 // The appearance menu: one section per run of palettes that share a group. Other only gathers its palettes, so their
 // names do not start with it.
 export function paletteMenu(t: Translator): PaletteSection[] {

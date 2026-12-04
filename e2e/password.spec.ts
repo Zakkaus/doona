@@ -56,7 +56,7 @@ test('a released honk without the native API shows the requirement instead of a 
   backend.handlers['GET version'] = missing;
   await page.goto('/#/activity');
   const form = page.locator('.rp-login-page');
-  await expect(form.getByRole('heading')).toHaveText('This honk build has no native API');
+  await expect(form.getByRole('heading')).toHaveText('This backend does not provide the native API');
   await expect(form.getByLabel('Token', {exact: true})).toHaveCount(0);
   await expect(form.getByRole('link', {name: 'Native API requirements'})).toHaveAttribute(
     'href',

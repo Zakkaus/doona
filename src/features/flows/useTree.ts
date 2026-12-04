@@ -1,5 +1,7 @@
 import {useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {useLang, useT} from '../../i18n';
+import {engineOf} from '../../api/engines';
+import {useVersion} from '../../store';
 import {useContentWidth} from '../../ui/ui';
 import {treeIndex, treeReach, type RoutingTree} from './map';
 import {TREE_STEP, treeGeometry, treeWindow} from './view';
@@ -7,12 +9,13 @@ import {TREE_STEP, treeGeometry, treeWindow} from './view';
 export function useTree(tree: RoutingTree, pinned: string | null, onPin: (id: string | null) => void) {
   const t = useT();
   const lang = useLang();
+  const engine = engineOf(useVersion().data).id;
   const [limit, setLimit] = useState(TREE_STEP);
   const [hovered, setHovered] = useState<string | null>(null);
   const [ref, measured] = useContentWidth<HTMLDivElement>();
   const index = useMemo(() => treeIndex(tree), [tree]);
   const shown = useMemo(() => treeWindow(tree, limit), [tree, limit]);
-  const geometry = useMemo(() => treeGeometry(shown, measured, t, lang), [shown, measured, t, lang]);
+  const geometry = useMemo(() => treeGeometry(shown, measured, t, lang, engine), [shown, measured, t, lang, engine]);
   // A tile that leaves under the pointer never reports the hover's end, so only a tile still drawn counts as hovered.
   const drawn = useMemo(() => new Set(geometry.placed.map(tile => tile.view.id)), [geometry.placed]);
   const known = useMemo(() => new Set([...tree.leaves, ...tree.outbounds, ...tree.nodes].map(item => item.id)), [tree]);

@@ -123,6 +123,18 @@ it('names the policy as the picker does and keeps the engine spelling for the to
   expect(card('')).toEqual({label: t('policy.kind.urltest'), id: 'urltest'});
 });
 
+it('labels a dae random group as automatic and keeps its supported override distinct from manual selection', () => {
+  const group = nodeFixtures(0).groups[0];
+  const g: Group = {...group, policy: {kind: 'random', native: 'random'}, capabilities: {...group.capabilities, can_select: false, can_override: true}};
+  const zh: Translator = (key, params) => translate('zh-TW', key, params);
+  expect(policyCardView(g, [], 'both', zh, undefined, 'dae')).toMatchObject({
+    policy: {label: zh('policy.kind.random'), id: 'random'},
+    selectable: false,
+    overridable: true,
+    automatic: true
+  });
+});
+
 it('filters large grids by region and observed health without mutating member order', () => {
   const nodes = Array.from({length: 13}, (_, index) => ({
     id: String(index),

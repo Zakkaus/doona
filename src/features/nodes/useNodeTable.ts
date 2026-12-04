@@ -103,8 +103,7 @@ export function useNodeTable(input: NodeTableInput) {
     [nodes, search, activeGroup, activeProtocol, sort, contains, locale]
   );
   const entries = useMemo(() => input.joinable.map(entry => ({...entry, names: new Set(namedIn(entry))})), [input.joinable]);
-  // A new group is written to the main source.
-  const canCreate = source.writable && !source.busy && !!source.main;
+  const canCreate = source.writable && !source.busy && !!source.groupTarget;
   const inlineProviders = useMemo(() => new Set(providers.filter(provider => provider.kind === 'inline').map(provider => provider.id)), [providers]);
   const {probe: runProbe, choices, busy: probeBusy} = probe;
   // A row per node object, rebuilt only when the node or what every row reads changes. The running probe is not part

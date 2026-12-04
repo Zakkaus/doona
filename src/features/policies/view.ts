@@ -2,6 +2,7 @@ import {groupConfigLabels, healthStatus, type OutboundCatalogue} from '../shared
 import {compareNames} from '../../i18n/format';
 import {enumLabel} from '../../i18n/enum';
 import type {Group, HealthObservation, JsonPatch, Node, ProbeResult, Provider} from '../../api/model';
+import type {Engine} from '../../api/engines';
 import type {Key} from '../../i18n';
 import {compareLatency, foldFamilies, healthMillis, measured, safeHttpUrl, type MessageRef} from '../../api/selectors';
 import {groupPolicyText} from '../shared/policyText';
@@ -231,7 +232,14 @@ export function selectionSummary(g: Pick<Group, 'runtime'>, members: MemberView[
   const id = tcp ?? udp;
   return {text: t('policy.summary', {member: id ? name(id) : t('policy.noneSelected')})};
 }
-export function policyCardView(g: Group, members: MemberView[], network: 'both' | 'tcp' | 'udp', t: Translator, outbounds?: OutboundCatalogue) {
+export function policyCardView(
+  g: Group,
+  members: MemberView[],
+  network: 'both' | 'tcp' | 'udp',
+  t: Translator,
+  outbounds?: OutboundCatalogue,
+  engine: Engine['id'] = 'honk'
+) {
   const tcp = g.runtime.selection.tcp?.member_id;
   const udp = g.runtime.selection.udp?.member_id;
   const selectable = g.policy.kind === 'selector' && g.capabilities.can_select;
@@ -244,7 +252,7 @@ export function policyCardView(g: Group, members: MemberView[], network: 'both' 
   return {
     id: g.id,
     name: g.name,
-    policy: groupPolicyText(g.policy, t),
+    policy: groupPolicyText(g.policy, t, engine),
     selected: network === 'tcp' ? tcp : network === 'udp' ? udp : tcp === udp ? tcp : undefined,
     // Both networks on different members: neither is the selection, so each is marked with the network it carries.
     marks: network === 'both' && tcp && udp && tcp !== udp ? {[tcp]: t('ui.tcp'), [udp]: t('ui.udp')} : undefined,

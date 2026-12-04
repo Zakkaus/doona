@@ -160,7 +160,7 @@ const pluralNumber = (value: string | number | bigint): number => {
   const integer = BigInt(value);
   return integer <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(integer) : Number(integer % 1_000_000n) + 1_000_000;
 };
-export function translate(lang: Lang, key: Key, params?: Params, pluralParam = 'n', precision?: Precision): string {
+export function translate(lang: Lang, key: Key, params?: Params, pluralParam = 'n', precision?: Precision, backendName?: string): string {
   const own = catalogues.get(lang)?.[key];
   const message = own ?? catalogues.get(REFERENCE_LANG)?.[key];
   const origin = own === undefined ? REFERENCE_LANG : lang;
@@ -174,18 +174,35 @@ export function translate(lang: Lang, key: Key, params?: Params, pluralParam = '
     const category = rules.select(operand === undefined ? NaN : pluralNumber(operand));
     text = message[category] ?? message.other;
   }
-  return params ? text.replace(/\{(\w+)\}/g, (_, name: string) => param(lang, params[name], name === pluralParam, precision?.[name])) : text;
+  if (!params && !text.includes('{backendName')) return text;
+  // Chinese spaces a Latin engine name from the words around it, but not the Chinese fallback.
+  if (backendName === undefined && origin.startsWith('zh')) text = text.replace(/ ?(\{backendName\w*\}) ?/g, '$1');
+  return text.replace(/\{(\w+)\}/g, (placeholder, name: string) => {
+    switch (name) {
+      case 'backendName':
+        return backendName ?? translate(origin, 'ui.backendName');
+      case 'backendNameModifier':
+        return backendName ?? translate(origin, 'ui.backendNameModifier');
+      case 'backendNameSubject':
+        return backendName ?? translate(origin, 'ui.backendNameSubject');
+      default:
+        return params ? param(lang, params[name], name === pluralParam, precision?.[name]) : placeholder;
+    }
+  });
 }
 // Keys to read in place of others, such as the palette's own words for a few statuses (src/shell/palettes.ts).
 export type Rewording = Readonly<Partial<Record<Key, Key>>>;
 export const RewordingContext = createContext<Rewording | undefined>(undefined);
-// One translator per language and rewording, so effects and memos that list `t` do not re-run every render.
+// These placeholders use the reported spelling, or a localized fallback for their position in the sentence.
+export const BackendNameContext = createContext<string | undefined>(undefined);
 export function useT(): Translator {
   const lang = useLang();
   const rewording = useContext(RewordingContext);
+  const backendName = useContext(BackendNameContext);
   return useMemo(
-    () => (key: Key, params?: Params, pluralParam?: string, precision?: Precision) => translate(lang, rewording?.[key] ?? key, params, pluralParam, precision),
-    [lang, rewording]
+    () => (key: Key, params?: Params, pluralParam?: string, precision?: Precision) =>
+      translate(lang, rewording?.[key] ?? key, params, pluralParam, precision, backendName),
+    [lang, rewording, backendName]
   );
 }
 

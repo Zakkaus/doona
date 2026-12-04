@@ -1,4 +1,7 @@
 import {blockFields, isBareName, isFragment, isQuotable, quote, scanConfig, unquote, type TextBlock, type TextField, type TextToken} from './text';
+import {LocalError} from '../api/error';
+import {daeConditionKind, daePolicyValid} from './vocab';
+import {parseGroupConditions} from './groupConditions';
 
 export type GroupEntry = {
   name: string;
@@ -15,13 +18,28 @@ export type GroupEntry = {
   to: number;
 };
 
+// In dae a filter owns its bracketed latency annotation (example.dae:348-351). Its colon is not another group field.
+function groupFields(text: string, block: TextBlock, tokens: TextToken[]) {
+  const fields = blockFields(text, block, tokens);
+  for (let i = fields.length - 1; i > 0; i--) {
+    const filter = fields[i - 1];
+    const annotation = fields[i];
+    if (filter.name !== 'filter' || !(annotation.name.startsWith('[') || filter.value.endsWith('['))) continue;
+    filter.valueTo = filter.to = annotation.to;
+    filter.value = text.slice(filter.valueFrom, filter.valueTo).trim();
+    fields.splice(i, 1);
+  }
+  for (const field of fields) if (field.name === 'filter') field.value = field.value.replace(/[ \t]*\r?\n\s*(?=&&)/g, ' ');
+  return fields;
+}
+
 export function readGroupEntries(text: string): GroupEntry[] {
   const {blocks, tokens} = scanConfig(text);
   return blocks
     .filter(block => block.name === 'group')
     .flatMap(block =>
       block.children.map(entry => {
-        const fields = blockFields(text, entry, tokens);
+        const fields = groupFields(text, entry, tokens);
         const head = tokens.find(token => token.from === entry.from);
         const last = (name: string) => fields.filter(field => field.name === name).at(-1)?.value ?? null;
         return {
@@ -57,6 +75,31 @@ export type GroupEntryUpdate = {
   exit?: string | null;
   interrupt?: string | null;
 };
+// component/outbound/dialer/annotation.go:23-37 accepts only add_latency with a Go time.Duration.
+const duration = /^[+-]?(?:0|(?:(?:\d+(?:\.\d*)?|\.\d+)(?:ns|us|µs|μs|ms|s|m|h))+)$/;
+const validLatency = (param: string) => {
+  const match = /^\s*add_latency\s*:\s*(?:'([^']*)'|"([^"]*)"|([\w.+-]+))\s*$/.exec(param);
+  return !!match && duration.test(match[1] ?? match[2] ?? match[3]);
+};
+
+// dae config/config.go:108-120: leave check settings and annotations in place. Only policy and filters are editable.
+export function writeDaeGroupEntry(text: string, name: string, {filters, policy}: GroupEntryUpdate): string {
+  const current = readGroupEntries(text).find(entry => entry.name === name);
+  if ((!current || policy !== current.policy) && !daePolicyValid(policy)) throw new LocalError('policy.editUnsafe');
+  for (const filter of filters) {
+    if (current?.filters.includes(filter)) continue;
+    const end = filter.lastIndexOf(')') + 1;
+    const annotation = filter.slice(end).trim();
+    if (annotation && !(annotation.startsWith('[') && annotation.endsWith(']') && annotation.slice(1, -1).split(',').every(validLatency)))
+      throw new LocalError('policy.editUnsafe');
+    const rows = parseGroupConditions(filter.slice(0, end));
+    if (!rows?.every(row => [row, ...(row.alternatives ?? [])].every(term => daeConditionKind(term.kind)))) {
+      throw new LocalError('policy.editUnsafe');
+    }
+  }
+  return writeGroupEntry(text, name, {filters, policy});
+}
+
 export function writeGroupEntry(text: string, name: string, next: GroupEntryUpdate): string {
   const {blocks, tokens} = scanConfig(text);
   const sections = blocks.filter(block => block.name === 'group');
@@ -78,7 +121,7 @@ export function writeGroupEntry(text: string, name: string, next: GroupEntryUpda
     const lineStart = text.lastIndexOf('\n', entry.from - 1) + 1;
     const prefix = text.slice(lineStart, entry.from);
     const indent = /^\s*$/.test(prefix) ? prefix : '  ';
-    const fields = blockFields(text, entry, tokens);
+    const fields = groupFields(text, entry, tokens);
     const bodyStart = entry.open + 1;
     const old = text.slice(bodyStart, entry.close);
     const inner = old.match(/\n([ \t]+)\S/)?.[1] ?? indent + (indent || '    ');

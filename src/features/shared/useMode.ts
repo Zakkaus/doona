@@ -1,13 +1,13 @@
 import {useMemo} from 'react';
 import {useCapabilities, useGroups, useVersion} from '../../store';
-import {useConfig} from '../../store/config';
+import {useConfig, useSourceComplete} from '../../store/config';
 import {useMainSourceEdit} from '../../store/mainSource';
 import {editProblem, editToast} from './pending';
 import {useT} from '../../i18n';
 import {toast} from '../../ui/ui';
 import {useAction} from '../../store/action';
 import {useModeDraft} from './useModeDraft';
-import {readMode, writeMode, sameMode, type OutboundMode} from '../../dae/outboundMode';
+import {readMode, sameMode, type OutboundMode} from '../../dae/outboundMode';
 import {modeLabels, modeReasons, modeView} from './modeView';
 import {offered} from '../../api/capabilities';
 import {LocalError} from '../../api/error';
@@ -20,24 +20,28 @@ export function useMode() {
   const groups = useGroups(offered(resources, 'groups', {whileLoading: false}));
   const config = useConfig(offered(resources, 'config', {whileLoading: false}));
   const {main, checking, writable, busy, error, retry, apply: write} = useMainSourceEdit();
-  // The mode is a rule doona writes into dae text, so another engine's configuration neither shows nor takes one.
-  // Until the version names the engine the card waits as it does for the configuration.
   const version = useVersion().data;
-  const daeText = engineOf(version).daeText;
-  const content = daeText ? (main ?? config.data?.sources.find(source => source.kind === 'main'))?.content : undefined;
+  const engine = engineOf(version);
+  const routing = engine.routing;
+  const source = useMemo(() => engineOf(version).routing?.modeSource(config.data?.sources ?? []), [version, config.data]);
+  const module = source?.kind === 'include';
+  const complete = useSourceComplete(module && source.writable ? source : null);
+  const content = source?.content;
   const current = useMemo<OutboundMode>(() => (content == null ? {mode: 'rule'} : readMode(content)), [content]);
   const [staged, setStaged] = useModeDraft();
   const action = useAction<'apply'>({shared: 'mode-action'});
-  const configAvailable = (daeText || !version) && !!resources?.config.available;
+  const configAvailable = (!!routing || !version) && !!resources?.config.available;
   // Each write changes the source, which is then checked again. The card keeps its controls meanwhile instead of
   // flashing the read-only status, so the Apply button a screen reader was just told about stays in place.
-  const reason = capabilities && engineOf(version).reason('mode', capabilities);
-  const view = modeView(current, staged, groups.data ?? [], daeText && writable && (!!main || checking), configAvailable, t, content != null, reason);
+  const reason = capabilities && engine.reason('mode', capabilities);
+  const editable = !!source && writable && (module ? source.writable && complete !== false : !!main || checking);
+  const view = modeView(current, staged, groups.data ?? [], editable, configAvailable, t, content != null, reason, routing?.acceptsTarget);
+  const note = view.readOnly && (reason && 'message' in reason ? reason.message : ((source && engine.sourceReadOnlyNote?.(source)) ?? routing?.readOnlyNote));
   const apply = () =>
     action.run('apply', async () => {
       const submitted = staged;
-      if (!submitted || (submitted.mode === 'global' && !submitted.target)) return;
-      const result = await write(text => writeMode(text, submitted));
+      if (!routing || !source || !editable || !submitted || (submitted.mode === 'global' && !submitted.target)) return;
+      const result = await write(text => routing.writeMode(text, submitted), module ? source : undefined);
       if (result.kind === 'ok') {
         setStaged(current => (current === submitted ? null : current));
         toast('positive', t('act.modeApplied', {mode: t(modeLabels[submitted.mode])}));
@@ -52,7 +56,8 @@ export function useMode() {
     });
   return {
     ...view,
-    reasons: modeReasons(view, busy || !!action.busy, t),
+    ...(note && {readOnly: false}),
+    reasons: note ? {mode: t(note), global: t(note)} : modeReasons(view, busy || !!action.busy, t),
     error,
     retry,
     busy: busy || !!action.busy,

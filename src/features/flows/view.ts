@@ -1,5 +1,6 @@
 import {isBuiltinOutbound} from '../../dae/vocab';
 import type {Capabilities, FlowDetail, FlowList, FlowStep, FlowSummary} from '../../api/model';
+import type {Engine} from '../../api/engines';
 import {enumLabel} from '../../i18n/enum';
 import type {Key} from '../../i18n';
 import {formatList, formatNumber, LOCALE, type Lang, type Translator} from '../../i18n';
@@ -125,7 +126,7 @@ export type TileView = {
   countText: string;
   label: string;
 };
-export function tileViews(tree: RoutingTree, t: Translator, lang: Lang): TileView[] {
+export function tileViews(tree: RoutingTree, t: Translator, lang: Lang, engine: Engine['id'] = 'honk'): TileView[] {
   const unknown = (item: TreeItem, name: string) => (item.unknown ? t('ui.unknown') : name);
   type Bare = Omit<TileView, 'label' | 'countText'>;
   const tiles: Bare[] = [
@@ -143,7 +144,7 @@ export function tileViews(tree: RoutingTree, t: Translator, lang: Lang): TileVie
       name: unknown(outbound, outboundLabel(outbound.label, t)),
       notes: [
         ...outbound.groups.slice(1).map(group => ({text: '› ' + group.name})),
-        ...outbound.groups.slice(-1).map(group => ({text: groupPolicyText({kind: group.kind, native: group.policy}, t).label})),
+        ...outbound.groups.slice(-1).map(group => ({text: groupPolicyText({kind: group.kind, native: group.policy}, t, engine).label})),
         ...(outbound.kind === 'group' && !outbound.node ? [{text: t('flow.treeNoNode')}] : [])
       ],
       count: outbound.count
@@ -320,7 +321,7 @@ export function treeWindow(tree: RoutingTree, limit: number): RoutingTree {
   return tree.leaves.length <= limit ? tree : {...tree, leaves: tree.leaves.slice(0, limit)};
 }
 
-export function treeGeometry(tree: RoutingTree, measured: number | null, t: Translator, lang: Lang) {
+export function treeGeometry(tree: RoutingTree, measured: number | null, t: Translator, lang: Lang, engine: Engine['id'] = 'honk') {
   const width = measured === null ? undefined : Math.max(measured, MIN_WIDTH);
   const unit = ((width ?? 0) - 2 * GAP) / shares.reduce((sum, share) => sum + share);
   const column = (stage: TreeStage) => {
@@ -328,7 +329,7 @@ export function treeGeometry(tree: RoutingTree, measured: number | null, t: Tran
     return {left: shares.slice(0, index).reduce((sum, share) => sum + share * unit + GAP, 0), width: shares[index] * unit};
   };
   const layout = treeRows(tree);
-  const placed = tileViews(tree, t, lang).map(view => ({view, style: {top: layout.at.get(view.id)! * PITCH, ...column(view.stage)}}));
+  const placed = tileViews(tree, t, lang, engine).map(view => ({view, style: {top: layout.at.get(view.id)! * PITCH, ...column(view.stage)}}));
   const outbounds = new Map(tree.outbounds.map(outbound => [outbound.id, outbound]));
   const geometry = tree.links.flatMap(link => {
     if (!layout.at.has(link.source) || !layout.at.has(link.target)) return [];

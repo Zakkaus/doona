@@ -150,6 +150,14 @@ it('stages global targets without changing the current mode and detects an uncha
   expect(staged.incomplete).toBe(false);
 });
 
+it('excludes must_ groups from dae targets and its default choice only', () => {
+  const groups = [{name: 'must_work'}, {name: 'work'}];
+  const view = (name: string) =>
+    modeView({mode: 'rule'}, null, groups, true, true, t, true, undefined, engineOf({engine: {...version.engine, name}}).routing?.acceptsTarget);
+  expect(view('dae')).toMatchObject({target: 'work', targets: [{id: 'work', label: 'work'}]});
+  expect(view('honk')).toMatchObject({target: 'must_work', targets: groups.map(({name}) => ({id: name, label: name}))});
+});
+
 it('explains a read-only mode with the overview text when configuration writes are off', () => {
   const off = {...capabilities, resources: {...capabilities.resources, config: {...capabilities.resources.config, writable: false}}};
   const hint = limitHint('mode', off, version, t, 'en');

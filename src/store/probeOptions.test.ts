@@ -1,5 +1,6 @@
 import {expect, it, vi} from 'vitest';
 import type {Capabilities, Group, ProbeRequest} from '../api/model';
+import {engineOf} from '../api/engines';
 import {latencyProbeChoice, optionsProbe, probeChoices, probeDefaults, readProbeOptions, saveProbeOptions, type ProbeOptions} from './probeOptions';
 import {storageKeys} from '../api/storage';
 
@@ -166,4 +167,19 @@ it('offers unknown UDP paths for groups but excludes a proven unsupported member
     transport: ['udp']
   });
   expect(probeChoices(caps, 'group', group, [...protocols, 'vmess']).map(choice => choice.id)).not.toContain('dns_udp');
+});
+
+it.each(['dae', 'other'])('uses the %s probe capabilities without filtering by honk protocols', name => {
+  const engine = engineOf({engine: {name, version: '1'}});
+  const udpOnly: Capabilities = {...caps, resources: {...caps.resources, probes: {...caps.resources.probes, transports: ['udp']}}};
+  for (const protocol of ['http', 'ssr']) {
+    expect(probeChoices(caps, 'node', undefined, [protocol], engine).map(choice => choice.id)).toEqual([
+      'http',
+      'tcp_connect',
+      'dns_tcp',
+      'dns_udp',
+      'dns_both'
+    ]);
+    expect(probeChoices(udpOnly, 'node', undefined, [protocol], engine).map(choice => choice.id)).toEqual(['dns_udp']);
+  }
 });

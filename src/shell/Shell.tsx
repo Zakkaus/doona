@@ -1,7 +1,7 @@
 import './install';
-import {lazy, Suspense, useCallback, useState, type ComponentProps, type ReactNode} from 'react';
+import {lazy, Suspense, useCallback, useMemo, useState, type ComponentProps, type ReactNode} from 'react';
 import {I18nProvider, RouterProvider} from 'react-aria-components';
-import {LangContext, LOCALE, RewordingContext, useT, withCatalogue, type Lang, type Key} from '../i18n';
+import {BackendNameContext, LangContext, LOCALE, RewordingContext, useT, withCatalogue, type Lang, type Key} from '../i18n';
 import {ConfirmDialog, Toasts, ErrorMessage, Loading, PageSkeleton, PageShapeContext, WaitScope} from '../ui/ui';
 import {DraftContext, draftLabels, useDraftGuard} from './draft';
 import {useModeDraft} from '../features/shared/useModeDraft';
@@ -12,19 +12,20 @@ import {resolvedFlag} from '../features/shared/countryFlags';
 import {useCopyDiagnostics} from '../features/shared/useCopyDiagnostics';
 import {readSettings} from './preferences';
 import type {ToastPlacement} from './preferences';
-import {useShell, type ShellModel} from './useShell';
+import {useShell, type ShellModel, type ShellVersion} from './useShell';
 import {applyAppearance} from './useAppearance';
-import {paletteWords} from './palettes';
+import type {PaletteId} from './palettes';
 import {useShellController, useShellFrame, useStartupToasts} from './useShellController';
 import {LoadBoundary} from '../ui/LoadBoundary';
 import {preloadable} from '../ui/preloadable';
 import {expectsAccess} from '../api';
 import {features} from './registry';
-import {headingOf, navGroups} from './view';
+import {headingOf, navGroups, shellWords} from './view';
 import {PageHead} from './PageHead';
 import {useHeldScroll} from './heldScroll';
 import logo from '../logo.svg';
 import type {Frame, FrameProps} from './Frame';
+import {useVersion} from '../store';
 const FlagPicker = lazy(() => import('../ui/FlagPicker').then(module => ({default: module.FlagPicker})));
 
 // Only a backend that refuses the request needs the sign-in forms, so they load on demand.
@@ -40,6 +41,7 @@ export function stampAppearance() {
 export function Shell({lang: initial}: {lang: Lang}) {
   const {settings, lang, ap, route, query, go, confirming, discard, cancel, searchOpen, pickLang, openSearch, closeSearch, navigate, draft, mac} =
     useShellController(initial);
+  const version = useVersion();
   const [flagTarget, setFlagTarget] = useState<{name: string} | null>(null);
   const editFlag = useCallback((name: string) => setFlagTarget({name}), []);
   const lookupFlag = useCallback((name: string) => resolvedFlag(name, ap.flagOverrides, ap.countryFlags), [ap.flagOverrides, ap.countryFlags]);
@@ -47,7 +49,7 @@ export function Shell({lang: initial}: {lang: Lang}) {
     <LangContext.Provider value={lang}>
       <CountryFlagsContext.Provider value={lookupFlag}>
         <FlagEditingContext.Provider value={editFlag}>
-          <RewordingContext.Provider value={paletteWords(ap.palette)}>
+          <ShellText palette={ap.palette} backendName={version.data?.engine.name}>
             {/* The mirrored layout turns React Aria right to left too; the locale keeps its strings and formats. */}
             <I18nProvider locale={LOCALE[lang]} direction={ap.mirrored ? 'rtl' : undefined}>
               <RouterProvider navigate={navigate}>
@@ -55,6 +57,7 @@ export function Shell({lang: initial}: {lang: Lang}) {
                   <ModeDraftGuard />
                   <ShellFrame
                     settings={settings}
+                    version={version}
                     lang={lang}
                     pickLang={pickLang}
                     ap={ap}
@@ -89,10 +92,19 @@ export function Shell({lang: initial}: {lang: Lang}) {
                 <ToastHost placement={ap.toastPlacement} route={route} />
               </RouterProvider>
             </I18nProvider>
-          </RewordingContext.Provider>
+          </ShellText>
         </FlagEditingContext.Provider>
       </CountryFlagsContext.Provider>
     </LangContext.Provider>
+  );
+}
+
+function ShellText({palette, backendName, children}: {palette: PaletteId; backendName: string | undefined; children: ReactNode}) {
+  const words = useMemo(() => shellWords(palette, backendName), [palette, backendName]);
+  return (
+    <BackendNameContext.Provider value={backendName}>
+      <RewordingContext.Provider value={words}>{children}</RewordingContext.Provider>
+    </BackendNameContext.Provider>
   );
 }
 
@@ -156,8 +168,8 @@ export function StartupFrame({route, children}: {route?: string; children: React
   );
 }
 
-function ShellFrame(props: FrameProps) {
-  const view = useShell(props.settings, props.route);
+function ShellFrame({version, ...props}: FrameProps & {version: ShellVersion}) {
+  const view = useShell(props.settings, props.route, version);
   // Signing in takes the whole page: the shell around it would offer nothing that works yet.
   if (view.content.kind === 'login') return <SignIn {...props} view={view} content={view.content} />;
   // A failed read shows with its retry while the rest of startup still waits.

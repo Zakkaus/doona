@@ -95,7 +95,10 @@ export function useConfigPage({go, query}: PageProps) {
   const engine = useMemo(() => engineOf(version), [version]);
   const tabs = configTabs(!!engine.globalSettings, configOf(version), capabilities.data);
   const hint = capabilities.data && limitHint('config', capabilities.data, version, t, lang);
-  const readOnly = source ? readOnlyBadge(source, configWritable, isComplete(source), engine, t, hint) : null;
+  const sourceNote = source && !source.writable && engine.sourceReadOnlyNote?.(source);
+  const readOnly = sourceNote
+    ? {reason: 'refused' as const, label: t('config.readOnly'), note: t(sourceNote)}
+    : source && readOnlyBadge(source, configWritable, isComplete(source), engine, t, hint);
   const canWrite = !!source && !readOnly;
   // Each source keeps the person's last open or collapse of its diagnostics, and the card reports the errors it shows
   // for the tab, a draft's included; away from the card the tab counts the accepted configuration's.

@@ -150,7 +150,9 @@ it('carries reason and other details from an HTTP error into the recovery text',
     )
   );
   expect(error.details).toEqual({reason: 'credential_sources_changed', stage: 'write'});
-  expect(errorText(error, (key, params) => translate('en', key, params), false)).toBe('The sources declaring API secrets have changed. Reload honk and retry.');
+  expect(errorText(error, (key, params) => translate('en', key, params, undefined, undefined, 'honk'), false)).toBe(
+    'The sources declaring API secrets have changed. Reload honk and retry.'
+  );
 });
 
 it('finds the request id on a failure or on the failure that stopped a partial one', () => {
@@ -164,7 +166,7 @@ it('finds the request id on a failure or on the failure that stopped a partial o
 it('shows refusal recovery directly for a failed operation', () => {
   const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params);
   const error = new LocalError('ui.operationFailed', 'Refused', 'permission_denied', {reason: 'credential_sources_changed'});
-  expect(errorText(error, t)).toBe('The sources declaring API secrets have changed. Reload honk and retry.');
+  expect(errorText(error, t)).toBe('The sources declaring API secrets have changed. Reload the backend and retry.');
 });
 
 it('reads Retry-After as a positive number of seconds and as null otherwise', () => {

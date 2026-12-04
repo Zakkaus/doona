@@ -6,10 +6,10 @@ import {useNodeProbe} from './nodes';
 import {capabilities} from '../../mock/fixtures';
 import {deferred} from './testHelpers';
 
-const state = vi.hoisted(() => ({api: null as unknown as Api, cell: null as unknown as ReturnType<typeof actionCell>}));
+const state = vi.hoisted(() => ({engine: 'honk', api: null as unknown as Api, cell: null as unknown as ReturnType<typeof actionCell>}));
 vi.mock('react', async original => ({...(await original<typeof import('react')>()), useCallback: (callback: unknown) => callback}));
 vi.mock('../api/index', () => ({getApi: () => state.api}));
-vi.mock('./runtime', () => ({useCapabilities: () => ({data: capabilities})}));
+vi.mock('./runtime', () => ({useCapabilities: () => ({data: capabilities}), useVersion: () => ({data: {engine: {name: state.engine}}})}));
 vi.mock('./probeOptions', async original => ({
   ...(await original<typeof import('./probeOptions')>()),
   useProbeOptions: () => ({choice: 'dns_udp', family: 'ipv6', cold: true, leaves: true})
@@ -24,6 +24,7 @@ vi.mock('./action', async original => ({
 }));
 beforeEach(() => {
   vi.useFakeTimers();
+  state.engine = 'honk';
   state.api = createMockApi();
   state.cell = actionCell(state.api);
 });
@@ -79,4 +80,23 @@ it('cancels active requests and never starts another node or publishes stale pro
   expect(await sent).toBeUndefined();
   expect(state.api.startProbe).toHaveBeenCalledTimes(4);
   expect(progress).not.toHaveBeenCalled();
+});
+
+it('sends cold single and batch probes for dae HTTP and SSR nodes even when warm is requested', async () => {
+  state.engine = 'dae';
+  const {nodes} = await state.api.nodes({limit: 2});
+  const targets = nodes.map((node, i) => ({...node, protocol: i ? 'ssr' : 'http'}));
+  const start = vi.spyOn(state.api, 'startProbe');
+  const probe = useNodeProbe(vi.fn());
+  const single = probe.probe(targets[0], {choice: 'dns_udp', family: 'ipv6', cold: false, leaves: false});
+  await vi.runAllTimersAsync();
+  await single;
+  const batch = probe.probeMany(targets, vi.fn());
+  await vi.runAllTimersAsync();
+  await batch;
+  expect(start.mock.calls.map(([{kind, warmth, transport}]) => [kind, warmth, transport])).toEqual([
+    ['dns', 'cold', ['udp']],
+    ['http', 'cold', ['tcp']],
+    ['http', 'cold', ['tcp']]
+  ]);
 });

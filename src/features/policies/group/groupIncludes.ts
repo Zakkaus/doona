@@ -155,13 +155,14 @@ export function selectedIncludeLabels(filters: string[], nodes: Node[], provider
     subscriptions: new Map(selectedIncludes(filters, 'subscription').map(tag => [tag, subscriptionLabel(tag, nodes, providers)]))
   };
 }
-export function includeChoices(filters: string[], nodes: Node[], providers: Provider[], locale: string, declaredTags: string[] = []) {
-  const matches = includeMatches(filters, nodes);
+export function includeChoices(filters: string[], nodes: Node[], providers: Provider[], locale: string, declaredTags: string[] = [], preview = true) {
+  // dae uses regexp2, not honk's Rust regex dialect. Only offer region presets and local match counts with honk's matcher.
+  const matches = preview ? includeMatches(filters, nodes) : null;
   const names = new Map(flagChoices(locale).map(region => [region.id, region.label]));
   // Only regions with nodes, and those already selected so that one with no nodes can still be unticked.
   const selectedRegions = new Set(selectedIncludes(filters, 'region'));
-  const regions = regionFilters
-    .map(region => ({id: region.id, label: names.get(region.id) ?? region.id, count: matches.regions.get(region.id)!.length}))
+  const regions = (matches ? regionFilters : [])
+    .map(region => ({id: region.id, label: names.get(region.id) ?? region.id, count: matches!.regions.get(region.id)!.length}))
     .filter(region => region.count > 0 || selectedRegions.has(region.id));
   const subscriptionIds = new Set(providers.filter(provider => provider.kind === 'subscription').map(provider => provider.id));
   const tags = new Set([
@@ -184,7 +185,7 @@ export function includeChoices(filters: string[], nodes: Node[], providers: Prov
     count: nodeCounts.get(name) ?? 0,
     disabled: !isWritableName(name)
   }));
-  return {region: regions, subscription: subscriptions, node: individual, matchedNodes: matches.selected};
+  return {region: regions, subscription: subscriptions, node: individual, matchedNodes: matches?.selected ?? []};
 }
 
 export function retainedIncludes(before: string[], after: string[], nodes: Node[]): string[] {

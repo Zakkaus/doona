@@ -1,4 +1,5 @@
 import type {Group} from '../api/model';
+import type {Engine} from '../api/engines';
 import type {Key} from '../i18n';
 
 // The dae configuration vocabulary the engine accepts, as honk's parser spells it (crates/honk-config/src/parser):
@@ -43,7 +44,7 @@ export const globalKeys = [
 // Which contract kind a native policy expression behaves as, read as honk reads it: the name before `(`, trimmed, in
 // ASCII lower case. Legacy min/random use its selector fallback; other unknown names stay undefined.
 // honk rejects `honk` as the old name of `score`.
-const policyKinds: Record<string, Group['policy']['kind']> = {
+const honkPolicyKinds: Record<string, Group['policy']['kind']> = {
   select: 'selector',
   selector: 'selector',
   fixed: 'selector',
@@ -60,12 +61,15 @@ const policyKinds: Record<string, Group['policy']['kind']> = {
   fallback: 'fallback',
   score: 'score'
 };
-export function policyKind(native: string): Group['policy']['kind'] | undefined {
-  const base = native
-    .split('(', 1)[0]
-    .trim()
-    .replace(/[A-Z]/g, letter => letter.toLowerCase());
-  return Object.hasOwn(policyKinds, base) ? policyKinds[base] : undefined;
+
+// dae cmd/nativeapi_groups.go:125-136 classifies all other policies as urltest.
+const daePolicyKinds: typeof honkPolicyKinds = {select: 'selector', fixed: 'fixed', random: 'random'};
+export function policyKind(native: string, engine: Engine['id'] = 'honk'): Group['policy']['kind'] | undefined {
+  const {dialect, policyKinds, fallbackKind} = groupGrammar[engine];
+  const args = native.indexOf('(');
+  const name = (args === -1 ? native : native.slice(0, args)).trim();
+  const base = dialect === 'dae' ? name : name.replace(/[A-Z]/g, letter => letter.toLowerCase());
+  return Object.hasOwn(policyKinds, base) ? policyKinds[base] : fallbackKind;
 }
 // Written out rather than read from policyKinds, so completion keeps to the spellings dae shares. dae's `random` is
 // left out: honk reads it as an unknown policy and falls back to a selector.
@@ -78,6 +82,22 @@ export const newGroupPolicies: Array<{id: string; label: Key; description: Key}>
   {id: 'roundrobin', label: 'policy.kind.loadbalance', description: 'group.policy.spreadHint'},
   {id: 'select', label: 'policy.kind.selector', description: 'group.policy.manualHint'}
 ];
+// dae common/consts/dialer.go:25-38 and component/outbound/dialer_selection_policy.go:31-82.
+const daePolicies = ['min_moving_avg', 'min_avg10', 'min', 'random', 'fixed', 'select'];
+const honkGroupGrammar = {dialect: 'honk', policies: newGroupPolicies.map(item => item.id), policyKinds: honkPolicyKinds, fallbackKind: undefined} as const;
+export const groupGrammar = {
+  dae: {dialect: 'dae', policies: daePolicies, policyKinds: daePolicyKinds, fallbackKind: 'urltest'},
+  honk: honkGroupGrammar,
+  unknown: honkGroupGrammar
+} as const;
+// dae component/outbound/filter.go:245-319: name accepts exact, keyword and regexp2; subtag accepts exact and regexp2.
+export const daeConditionKind = (kind: string) => kind !== 'group' && kind !== 'subtagKeyword';
+export const indexedPolicy = (policy: string | null) => /^(fixed|select)\s*\(\s*([^()]*)\s*\)$/.exec(policy ?? '');
+export function daePolicyValid(policy: string | null): boolean {
+  const indexed = indexedPolicy(policy);
+  if (indexed) return /^\d+$/.test(indexed[2].trim()) && Number.isSafeInteger(Number(indexed[2]));
+  return policy !== null && policy !== 'fixed' && daePolicies.includes(policy);
+}
 // Built-in outbounds, as nodes, groups and rules name them; a rule may add `(must)`, which keeps DNS traffic from
 // being hijacked for that rule.
 export const builtinOutboundNames = ['direct', 'block'] as const;

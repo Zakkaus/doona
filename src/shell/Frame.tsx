@@ -45,8 +45,7 @@ export function Frame(props: FrameProps & {view: ShellModel}) {
 }
 
 const rereadAll = () => void refetchAll();
-// Applying held rules and reloading honk are separate commands. The latest state is read through a ref so the memoised
-// top bar keeps one callback for each.
+// The latest command state is read through a ref so the memoised top bar keeps one callback for each action.
 function useCommands() {
   const t = useT();
   const capabilities = useCapabilities();

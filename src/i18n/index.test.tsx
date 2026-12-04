@@ -1,9 +1,9 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it} from 'vitest';
-import {LangContext, translate, useT, type Lang, type Params} from './index';
+import {BackendNameContext, LangContext, translate, useT, type Lang, type Params} from './index';
 import type {Key} from './index';
 
-function Message({messageKey, params}: {messageKey: Key; params: Params}) {
+function Message({messageKey, params}: {messageKey: Key; params?: Params}) {
   return useT()(messageKey, params);
 }
 
@@ -18,6 +18,51 @@ it('substitutes placeholders once and selects plural forms in the active languag
   expect(render('en', 'dns.deleted', {n: 2})).toBe('Deleted 2 cache entries');
   expect(render('zh-TW', 'dns.deleted', {n: 1})).toBe('已刪除 1 筆快取項目');
   expect(render('zh-CN', 'dns.deleted', {n: 2})).toBe('已删除 2 条缓存项');
+});
+
+it.each([
+  ['en', 'Reload dae?', 'Suspend dae', 'This backend does not provide the native API'],
+  ['zh-TW', '重載 dae？', '暫停 dae', '此後端未提供原生 API'],
+  ['zh-CN', '重载 dae？', '暂停 dae', '此后端未提供原生 API']
+] as const)('names dae for operations, but not on the no-API page, in %s', (lang, reload, suspend, noApi) => {
+  const markup = renderToStaticMarkup(
+    <LangContext.Provider value={lang}>
+      <BackendNameContext.Provider value="dae">
+        <h2>
+          <Message messageKey="shell.reloadTitle" />
+        </h2>
+        <h2>
+          <Message messageKey="ov.suspendTitle" />
+        </h2>
+        <p>
+          <Message messageKey="ov.suspendHelp" />
+        </p>
+        <p>
+          <Message messageKey="ui.trafficUncounted" />
+        </p>
+      </BackendNameContext.Provider>
+      <h2>
+        <Message messageKey="login.noApiTitle" />
+      </h2>
+    </LangContext.Provider>
+  );
+  expect(markup).toContain(`<h2>${reload}</h2><h2>${suspend}</h2>`);
+  expect(markup.match(/<p>[^<]*dae[^<]*<\/p>/g)).toHaveLength(2);
+  expect(markup).not.toMatch(/honk|\{backendName/);
+  expect(markup).toContain(`<h2>${noApi}</h2>`);
+});
+
+it('keeps the exact backend spelling and falls back to a sentence subject when no version has arrived', () => {
+  const render = (name?: string) =>
+    renderToStaticMarkup(
+      <LangContext.Provider value="en">
+        <BackendNameContext.Provider value={name}>
+          <Message messageKey="nodes.linkRejected" params={{reason: 'unsupported scheme'}} />
+        </BackendNameContext.Provider>
+      </LangContext.Provider>
+    );
+  expect(render('dAe')).toBe('dAe cannot read this link: unsupported scheme');
+  expect(render()).toBe('The backend cannot read this link: unsupported scheme');
 });
 
 it.each<[Key, number | bigint, string]>([

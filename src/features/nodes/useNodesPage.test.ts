@@ -9,6 +9,8 @@ import {runSubscriptionAction, useNodesPage} from './useNodesPage';
 
 const {capabilities, version} = await vi.hoisted(() => import('../../../mock/fixtures'));
 const store = vi.hoisted(() => ({
+  capabilities,
+  version,
   addNode: null as unknown as (input: unknown) => Promise<Node | null>,
   removeNode: vi.fn<(id: string) => Promise<unknown>>(),
   nodes: [] as Node[],
@@ -30,7 +32,7 @@ vi.mock('react', async original => ({
   useLayoutEffect: () => undefined
 }));
 vi.mock('../../store', async () => ({
-  useCapabilities: () => ({data: capabilities}),
+  useCapabilities: () => ({data: store.capabilities}),
   useNodeManage: (reload: () => void) => ({
     addNode: (input: unknown) => store.addNode(input),
     removeNode: (id: string) =>
@@ -45,7 +47,7 @@ vi.mock('../../store', async () => ({
   useProviders: () => ({data: {providers: store.providers}, refetch: store.refetchProviders, loading: false, error: null}),
   useOutboundNames: () => [],
   useProviderRefresh: () => ({refresh: vi.fn()}),
-  useVersion: () => ({data: version}),
+  useVersion: () => ({data: store.version}),
   readConfigFresh: () => Promise.resolve({sources: store.fresh})
 }));
 vi.mock('../../api/index', async original => ({...(await original<typeof import('../../api/index')>()), getApi: () => ({})}));
@@ -103,6 +105,8 @@ it.each([true, false])('waits for source validation before consuming a subscript
 const read = () => hookHarness.render(() => useNodesPage({go: vi.fn(), query: ''}));
 beforeEach(() => {
   hookHarness.reset();
+  store.capabilities = capabilities;
+  store.version = version;
   store.nodes = [];
   store.providers = [];
   store.sources = [];
@@ -112,6 +116,29 @@ beforeEach(() => {
   store.removeNode.mockReset();
 });
 afterEach(() => vi.clearAllMocks());
+
+it.each([
+  ['inline', true, ['node'], true],
+  ['inline', true, ['other'], false],
+  ['inline', true, ['node', 'other'], false],
+  ['inline', true, [], false],
+  ['subscription', true, ['node'], false],
+  ['inline', false, ['node'], false]
+] as const)('gates dae deletion by provider %s, can_manage %s and modules %j', async (kind, canManage, modules, allowed) => {
+  store.version = {...version, engine: {...version.engine, name: 'dae'}};
+  store.capabilities = {...capabilities, resources: {...capabilities.resources, nodes: {...capabilities.resources.nodes, can_manage: canManage}}};
+  const node = {id: 'n', name: 'included', provider_id: 'p', protocol: 'http', group_ids: []} as unknown as Node;
+  store.nodes = [node];
+  store.providers = [{id: 'p', kind, name: 'provider'}] as Provider[];
+  store.sources = modules.map(name => ({kind: 'include', path: `config.d/${name}.dae`, content: "node { included: 'http://proxy:80' }"}) as ConfigSource);
+  store.removeNode.mockResolvedValue(true);
+  read().setDialog({kind: 'removeNodes', items: [node], onRemoved: vi.fn()});
+  expect(read().removeNodes).toEqual(allowed ? [node] : []);
+  read().setDialog({kind: 'removeNode', item: node});
+  expect(read().formValid).toBe(allowed);
+  await read().submit(vi.fn());
+  expect(store.removeNode.mock.calls).toEqual(allowed ? [['n']] : []);
+});
 
 // A request sent from one opening of the dialog settles after the person closed it or opened another: its success
 // must not close the new dialog, and its refusal goes to a toast rather than into the new dialog's alert.

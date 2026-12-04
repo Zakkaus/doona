@@ -13,7 +13,8 @@ import type {LimitLink} from '../shared/limitHint';
 import {backendWords, explainDiagnostic} from '../shared/offlineDependency';
 import {geodataKinds} from '../shared/geodataUpdate';
 import {toast, toastFailure} from '../../ui/ui';
-import {fileName} from '../../dae/sources';
+import {allGroupNames, fileName} from '../../dae/sources';
+import {templateGroups} from '../../dae/setup';
 import type {RuleTemplate, TemplateOptions} from '../../dae/templates';
 import type {PageProps} from '../../shell/routes';
 import {useDraftGuard} from '../../shell/draft';
@@ -93,6 +94,11 @@ export function useRuleTemplates({go, query}: PageProps): RuleTemplatesModel {
   const view = useMemo(() => templatesView(sources, t), [sources, t]);
   const version = useVersion().data;
   const engine = useMemo(() => engineOf(version), [version]);
+  const routing = engine.routing;
+  const routingOnly = routing?.templates === 'routing-only';
+  const accepts = routing?.readable;
+  const readableSyntax = useMemo(() => !accepts || sources.every(source => accepts(source.content)), [accepts, sources]);
+  const defined = useMemo(() => (routingOnly ? allGroupNames(sources).map(group => group.written) : []), [routingOnly, sources]);
   const isComplete = useCompleteness(sources);
   // A new group named like a node takes that name over, so the impact names the nodes it would shadow.
   const nodes = useNodes(readable && offered(resources, 'nodes', {whileLoading: false}));
@@ -127,13 +133,22 @@ export function useRuleTemplates({go, query}: PageProps): RuleTemplatesModel {
   const target = templateTarget({
     sources,
     configWritable: resources?.config.writable === true,
-    daeText: engine.daeText,
+    daeText: !!routing && readableSyntax,
     complete: isComplete,
     holdsCredentials: source => engine.holdsCredentials(source),
     denied
   });
   const setMode = (mode: string) => go('rules', within(query, {view: mode}));
   const selected = picked ?? view.current?.id ?? null;
+  const missing = routingOnly && selected ? templateGroups(selected, defined) : [];
+  const sourceNote = target.source && !target.source.writable && engine.sourceReadOnlyNote?.(target.source);
+  const refusal = sourceNote
+    ? t(sourceNote)
+    : target.refusal
+      ? refusalReason(target.refusal, target.source, t)
+      : missing.length
+        ? t('rule.template.needsGroups', {groups: missing.join(t('ui.listSeparator'))})
+        : null;
   const options: TemplateOptions = {blockAds: view.blockAds, blockQuic: view.blockQuic, networkManagerDirect: view.networkManagerDirect, ...pickedOptions};
   const applying = editor.busy === 'save';
   const dirty = !!selected && (selected !== view.current?.id || templateOptionKeys.some(key => options[key] !== view[key]));
@@ -146,20 +161,20 @@ export function useRuleTemplates({go, query}: PageProps): RuleTemplatesModel {
     },
     'rule.templates'
   );
-  const canApply = dirty && !target.refusal && !!target.source && isComplete(target.source) === true && !editor.busy;
+  const canApply = dirty && !refusal && !!target.source && isComplete(target.source) === true && !editor.busy;
   return {
     ...view,
     ...options,
     setOption: (option, enabled) => setPickedOptions(current => ({...current, [option]: enabled})),
-    available: readable && engine.daeText && !!config.data,
-    pending: readable && engine.daeText && config.loading && !config.data,
+    available: readable && !!routing && !!config.data,
+    pending: readable && !!routing && config.loading && !config.data,
     mode: ruleViewMode(query),
     setMode,
     file: target.source && fileName(target.source),
     selected,
     select: setPicked,
-    refusal: target.refusal && refusalReason(target.refusal, target.source, t),
-    refusalLink: target.refusal ? refusalLink(target.refusal, t, lang) : undefined,
+    refusal,
+    refusalLink: target.refusal && !sourceNote ? refusalLink(target.refusal, t, lang) : undefined,
     canApply,
     open: () => {
       const source = target.source;
@@ -179,7 +194,8 @@ export function useRuleTemplates({go, query}: PageProps): RuleTemplatesModel {
           (nodes.data ?? []).map(node => node.name),
           t
         ),
-        ...templateWrites(selected, source, sources, t, options)
+        ...templateWrites(selected, source, sources, t, options),
+        ...(routingOnly && {withDns: null})
       });
     },
     dialog: dialog && {

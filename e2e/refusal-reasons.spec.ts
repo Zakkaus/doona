@@ -10,7 +10,7 @@ for (const {name, lang, viewport} of [
   test.describe(name, () => {
     test.use({viewport, storage: {'doona-lang': lang, 'doona-scheme': 'light'}});
     test.beforeAll(loadCatalogues);
-    const t: Translator = (key, params) => translate(lang, key, params);
+    const t: Translator = (key, params) => translate(lang, key, params, undefined, undefined, 'honk');
 
     test('the demo listener source reports its secret reason and remains read-only', async ({page}) => {
       await mockBackend(page);
@@ -61,7 +61,7 @@ for (const {name, lang, viewport} of [
         const toast = page.locator('.rp-toast.negative');
         await expect(toast).toHaveCount(1);
         expect(patches).toBe(1);
-        const message = reason === 'listener_secret_in_content' ? t('ui.refusal.listenerSecretInContent') : 'A specific configuration refusal';
+        const message = reason === 'listener_secret_in_content' ? t('ui.refusal.listenerSecretInContentHonk') : 'A specific configuration refusal';
         await expect(toast.locator('.msg')).toHaveText(t('policy.actionFailed', {name: 'auto', error: message}));
         await expect(url).toHaveValue('https://cp.cloudflare.com/generate_204');
         if (shots && reason === 'listener_secret_in_content') await page.screenshot({path: `shots/toast-${name}.png`});
