@@ -43,9 +43,7 @@ function widest(label: HTMLElement, labels: string[]) {
   return Math.ceil(width);
 }
 
-// A trigger's label as wide as the widest of its choices, as a picker keeps its width: picking another choice moves
-// nothing beside it. A longer label still shows whole.
-export function WidestLabel({labels, children}: {labels: readonly string[]; children: ReactNode}) {
+export function useWidestLabel(labels: readonly string[], measureOnFontLoad = true) {
   const ref = useRef<HTMLSpanElement>(null);
   const [width, setWidth] = useState(0);
   const key = labels.join('\0');
@@ -54,11 +52,19 @@ export function WidestLabel({labels, children}: {labels: readonly string[]; chil
     if (!label) return;
     const measure = () => setWidth(widest(label, key ? key.split('\0') : []));
     measure();
+    if (!measureOnFontLoad) return;
     // Packing listeners must read the new label width in the same font event.
     const loaded = () => flushSync(measure);
     document.fonts?.addEventListener('loadingdone', loaded);
     return () => document.fonts?.removeEventListener('loadingdone', loaded);
-  }, [key]);
+  }, [key, measureOnFontLoad]);
+  return {ref, width};
+}
+
+// A trigger's label as wide as the widest of its choices, as a picker keeps its width: picking another choice moves
+// nothing beside it. A longer label still shows whole.
+export function WidestLabel({labels, children}: {labels: readonly string[]; children: ReactNode}) {
+  const {ref, width} = useWidestLabel(labels);
   return (
     <span ref={ref} style={width ? {minInlineSize: width} : undefined}>
       {children}

@@ -90,6 +90,36 @@ async function expectWholeToken(cell: Locator) {
   expect(await cell.evaluate(element => [element, ...element.querySelectorAll('*')].every(node => node.scrollWidth <= node.clientWidth))).toBe(true);
 }
 
+test('Nodes size the name column to its labels and keep a manual resize when filtering', async ({page}) => {
+  const {api, handlers} = await mockBackend(page);
+  const name = 'hk-01 West Coast relay for video';
+  handlers['GET nodes'] = async () => {
+    const list = await api.nodes({limit: 1000});
+    return {...list, nodes: list.nodes.map(node => (node.name === 'hk-01' ? {...node, name} : node))};
+  };
+  await page.goto('/#/nodes?provider=inline');
+  const node = page.getByRole('rowheader', {name, exact: true});
+  await expectWholeToken(node.locator('.rp-node-name'));
+  const header = page.getByRole('columnheader').filter({has: page.getByText('Node', {exact: true})});
+  const width = () => header.evaluate(element => element.getBoundingClientRect().width);
+  const initial = await width();
+  expect(initial).toBeGreaterThan(150);
+  expect(initial).toBeLessThanOrEqual(280);
+  const handle = (await header.locator('.rp-resizer').boundingBox())!;
+  const x = handle.x + handle.width / 2;
+  const y = handle.y + handle.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 48, y, {steps: 6});
+  await page.mouse.up();
+  await expect.poll(width).toBeGreaterThan(initial + 30);
+  const resized = await width();
+  await page.getByRole('searchbox', {name: 'Search nodes'}).fill('sg-01');
+  await expect(page.getByRole('rowheader', {name: 'sg-01', exact: true})).toBeVisible();
+  await expect(node).toHaveCount(0);
+  await expect.poll(width).toBe(resized);
+});
+
 for (const lang of ['en', 'zh-TW'] as const) {
   for (const width of [1280, 1024]) {
     test.describe(`short tokens ${lang} ${width}px`, () => {

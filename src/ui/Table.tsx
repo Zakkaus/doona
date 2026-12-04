@@ -48,6 +48,8 @@ type Col = {
   id: string;
   label: string;
   minWidth: number;
+  preferredWidth?: number;
+  width?: number;
   grow?: number;
   isRowHeader?: boolean;
   drop?: number;
@@ -90,6 +92,7 @@ function TableColumns({
           id={c.id}
           isRowHeader={firstVisibleHeader ? index === 0 : c.isRowHeader}
           allowsSorting={c.sortable}
+          width={c.width}
           defaultWidth={`${c.minWidth * (c.grow ?? (c.isRowHeader ? 2 : 1))}fr`}
           minWidth={c.minWidth}
         >
@@ -181,6 +184,7 @@ export function DataTable<T extends {id: string}>({
   loading,
   sort,
   onSort,
+  onResize,
   getTextValue,
   stream,
   fit,
@@ -209,6 +213,7 @@ export function DataTable<T extends {id: string}>({
   // Header clicks on sortable columns; the caller orders `rows`.
   sort?: TableSort | null;
   onSort?: (sort: TableSort) => void;
+  onResize?: (id: string, width: number) => void;
   getTextValue?: (row: T) => string;
   // Rows arrive continuously (logs, events, connections): virtualised from the start rather than on crossing a threshold.
   stream?: boolean;
@@ -242,7 +247,19 @@ export function DataTable<T extends {id: string}>({
   // Phones keep secondary columns available by scrolling sideways; complete text uses the visible primary width.
   const phone = useMediaQuery(phoneQuery);
   const selectionSpace = selection ? selectionWidth : 0;
-  const shown = useMemo(() => fitColumns(cols, width && width - selectionSpace, phone), [cols, phone, width, selectionSpace]);
+  const shown = useMemo(() => {
+    const available = width === null ? null : width - selectionSpace;
+    const visible = fitColumns(cols, available, phone);
+    if (available === null || !visible.some(column => column.preferredWidth !== undefined)) return visible;
+    // Let measured widths use the space left by the existing column layout.
+    let spare = Math.max(0, available - visible.reduce((total, column) => total + Math.max(column.minWidth, column.width ?? 0), 0));
+    return visible.map(column => {
+      if (column.width !== undefined || column.preferredWidth === undefined) return column;
+      const extra = Math.min(spare, Math.max(0, column.preferredWidth - column.minWidth));
+      spare -= extra;
+      return {...column, width: column.minWidth + extra};
+    });
+  }, [cols, phone, width, selectionSpace]);
   // Groups count as rows for the height, the virtual row count and the reveal offset; a folded group's children do not.
   const flat = useMemo(
     () => (tree ? rows.flatMap(row => (isGroup(row) ? (tree.collapsed(row.group) ? [row] : [row, ...row.children]) : [row])) : rows),
@@ -490,6 +507,15 @@ export function DataTable<T extends {id: string}>({
       data-row-detail={rowDetail || detail ? '' : undefined}
       data-multiline={multiline || undefined}
       style={multiline && !virtual && !flow ? {height: 'auto', maxHeight: height} : {height: fitted}}
+      onResize={
+        onResize &&
+        (widths => {
+          for (const column of shown) {
+            const next = widths.get(column.id);
+            if (column.width !== undefined && typeof next === 'number' && next !== column.width) onResize(column.id, next);
+          }
+        })
+      }
       // RAC (1.21) keeps Home/End inside the row while a cell or a control in one has focus, which is where a click on
       // cut text leaves it. Focus the row and re-dispatch there so the cell cannot handle the original event.
       // The container passes no key handlers, so tree and flow modes render their own div to catch the key first.

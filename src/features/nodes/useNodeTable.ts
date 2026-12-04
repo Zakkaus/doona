@@ -150,6 +150,8 @@ export function useNodeTable(input: NodeTableInput) {
   );
   const cache = useMemo(() => ({build, rows: new WeakMap<Node, NodeTableView['rows'][number]>()}), [build]);
   const rows = useMemo(() => cachedRows(cache.rows, members, cache.build), [cache, members]);
+  // Measure the inventory once for all filters and sorts.
+  const nodeNames = useMemo(() => all.map(node => node.name), [all]);
   const visible = useMemo(() => new Set(rows.map(row => row.id)), [rows]);
   // Selection belongs to the visible filter and source, never to rows hidden by a later navigation.
   const selectionScope = JSON.stringify([input.scopeKey, input.nodeIds, search, activeGroup, activeProtocol]);
@@ -182,6 +184,7 @@ export function useNodeTable(input: NodeTableInput) {
   };
   return {
     rows,
+    nodeNames,
     chains,
     selection: {keys: selectedKeys, onChange: onSelectionChange},
     clearSelection,
@@ -257,6 +260,7 @@ export function useNodeTable(input: NodeTableInput) {
 }
 export type NodeTableView = {
   chains: ReadonlyMap<string, ReturnType<typeof chainHopsView>>;
+  nodeNames: readonly string[];
   selection: {keys: Set<string>; onChange: (keys: Selection) => void};
   clearSelection: () => void;
   removeSelected: () => void;

@@ -1,5 +1,5 @@
 import {ProbeOptionsDialog} from '../shared/ProbeOptionsDialog';
-import {createContext, useContext, useMemo, type ComponentProps} from 'react';
+import {createContext, useContext, useMemo, useState, type ComponentProps} from 'react';
 import {useT} from '../../i18n';
 import {
   Button,
@@ -18,7 +18,8 @@ import {
   type TableColumn,
   Toolbar
 } from '../../ui/ui';
-import {NodeName, FlagEditingContext} from '../../ui/NodeName';
+import {CountryFlagsContext, NodeName, FlagEditingContext} from '../../ui/NodeName';
+import {useWidestLabel} from '../../ui/WidestLabel';
 import {flagKey} from '../../dae/flags';
 import {SettingsContext} from '../../shell/preferences';
 import {flagForName} from '../shared/countryFlags';
@@ -84,13 +85,30 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
   const phone = useMediaQuery(phoneQuery);
   const settings = useContext(SettingsContext);
   const editFlag = useContext(FlagEditingContext);
+  const countryFlag = useContext(CountryFlagsContext);
   const {canManage, canJoin, canCreate, busy, across} = m;
+  const nameLabels = useMemo(
+    () =>
+      phone
+        ? []
+        : m.nodeNames.map(name => {
+            const flag = countryFlag?.(name);
+            return flag ? `${flag} ${name}` : name;
+          }),
+    [countryFlag, m.nodeNames, phone]
+  );
+  // Keep the column still when a web font finishes loading after the first rows appear.
+  const {ref: nameMeasure, width: widestName} = useWidestLabel(nameLabels, false);
+  const [resizedName, setResizedName] = useState<number>();
+  const preferredNameWidth = !phone && widestName > 0 ? Math.min(280, widestName + 32) : undefined;
   const columns = useMemo<TableColumn<NodeTableView['rows'][number]>[]>(
     () => [
       {
         id: 'name',
         label: t('nodes.node'),
         minWidth: phone && canManage ? 100 : 150,
+        preferredWidth: preferredNameWidth,
+        width: phone ? undefined : resizedName,
         grow: 2,
         isRowHeader: true,
         sortable: true,
@@ -174,7 +192,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
         )
       }
     ],
-    [t, editFlag, across, canManage, canJoin, canCreate, busy, phone]
+    [t, editFlag, across, canManage, canJoin, canCreate, busy, phone, preferredNameWidth, resizedName]
   );
   const cols = useMemo(() => (phone ? primaryFirst(columns, 'latency') : columns), [columns, phone]);
   // Kept across renders, so a node read that changes no row leaves the table's collection as it was.
@@ -266,6 +284,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
         {m.canManage && <Button onPress={m.onAdd}>{t('nodes.addNode')}</Button>}
       </Toolbar>
       <ProbeBusy.Provider value={m.probeBusy}>
+        <span ref={nameMeasure} hidden />
         <DataTable
           label={m.label}
           loading={m.loading}
@@ -275,6 +294,9 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
           empty={m.empty}
           sort={m.sort}
           onSort={m.setSort}
+          onResize={(id, width) => {
+            if (id === 'name') setResizedName(width);
+          }}
           cols={cols}
           detail={detail}
         />
