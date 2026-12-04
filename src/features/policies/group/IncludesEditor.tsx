@@ -55,15 +55,17 @@ export function IncludesEditor({model: m}: {model: GroupDialogView}) {
           isDisabled={m.busy}
         />
       )}
-      <SearchMultiSelect
-        label={t('group.nestedGroups')}
-        searchLabel={t('group.searchGroups')}
-        summary={m.includes.groupSummary}
-        items={m.includes.choices.group}
-        value={m.includes.selected.group}
-        onChange={value => m.includes.change('group', value)}
-        isDisabled={m.busy}
-      />
+      {m.nestedGroups && (
+        <SearchMultiSelect
+          label={t('group.nestedGroups')}
+          searchLabel={t('group.searchGroups')}
+          summary={m.includes.groupSummary}
+          items={m.includes.choices.group}
+          value={m.includes.selected.group}
+          onChange={value => m.includes.change('group', value)}
+          isDisabled={m.busy}
+        />
+      )}
       <SearchMultiSelect
         label={t('nav.nodes')}
         searchLabel={t('nodes.search')}

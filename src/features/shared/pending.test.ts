@@ -5,7 +5,7 @@ import {translate, type Translator} from '../../i18n';
 import type {ConfigSource} from '../../api/model';
 import type {PendingRule} from '../../store';
 import {byFile, editProblem, editToast, failureToast, insertRules, partialFailure, pendingView, refusalDetails, ruleFailure} from './pending';
-const t: Translator = (key, params, pluralParam, precision) => translate('en', key, params, pluralParam, precision);
+const t: Translator = (key, params, pluralParam, precision) => translate('en', key, params, pluralParam, precision, 'honk');
 
 async function held() {
   const api = createMockApi();

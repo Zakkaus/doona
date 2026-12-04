@@ -142,7 +142,7 @@ For lite’s separate dependency install and build commands, see [Development](h
 
 ## Support
 
-Report interface problems and ask questions in [doona issues](https://github.com/Zakkaus/doona/issues). Report proxy, routing, DNS and other engine problems in [honk issues](https://github.com/daeuniverse/honk/issues). See [SECURITY.md](.github/SECURITY.md) for reporting a vulnerability.
+Report interface problems and ask questions in [doona issues](https://github.com/Zakkaus/doona/issues). Report proxy, routing, DNS and other engine problems to the engine in use: [honk issues](https://github.com/daeuniverse/honk/issues) or [dae issues](https://github.com/daeuniverse/dae/issues). See [SECURITY.md](.github/SECURITY.md) for reporting a vulnerability.
 
 ## License and credits
 

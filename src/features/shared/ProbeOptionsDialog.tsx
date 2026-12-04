@@ -1,4 +1,6 @@
 import {useId, useState} from 'react';
+import {engineOf} from '../../api/engines';
+import {useVersion} from '../../store/runtime';
 import {useT} from '../../i18n';
 import {latencyProbeChoice, useProbeOptions, type ProbeChoice, type ProbeOptions} from '../../store/probeOptions';
 import {Button, DialogForm, LabeledSelect, ModalDialog, Switch} from '../../ui/ui';
@@ -17,7 +19,9 @@ export function ProbeOptionsDialog({model: m}: {model: ProbeOptionsDialogModel})
   // Starts from the Latency probes settings; a change here applies to this probe only.
   const stored = useProbeOptions();
   const [choice, setChoice] = useState(latencyProbeChoice(m.choices, stored.choice)?.id ?? '');
-  const [cold, setCold] = useState(stored.cold);
+  const {warmProbes} = engineOf(useVersion().data);
+  const [preferCold, setCold] = useState(stored.cold);
+  const cold = !warmProbes || preferCold;
   const [leaves, setLeaves] = useState(stored.leaves);
   const disabled = m.busy || !m.choices.some(item => item.id === choice);
   return (
@@ -44,7 +48,7 @@ export function ProbeOptionsDialog({model: m}: {model: ProbeOptionsDialogModel})
         }}
       >
         <LabeledSelect label={t('probe.kind')} value={choice} onChange={setChoice} items={m.choices.map(item => ({id: item.id, label: t(item.label)}))} />
-        <Switch isSelected={cold} onChange={setCold}>
+        <Switch isSelected={cold} isDisabled={!warmProbes} onChange={setCold}>
           {t('probe.cold')}
         </Switch>
         {m.group && (

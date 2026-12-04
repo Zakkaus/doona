@@ -2,7 +2,7 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {ApiError} from '../api/error';
 import {capabilitiesBase, version} from '../../mock/fixtures';
 import {readSettings} from './preferences';
-import {translate} from '../i18n';
+import {translate, type Translator} from '../i18n';
 import {accessError, shellView, topBarCommands} from './view';
 import {hubs, routePaths} from './routes';
 
@@ -105,7 +105,8 @@ it('puts every page in exactly one hub and shows the hubs as the navigation sect
     ['Settings', ['config', 'settings']]
   ]);
 });
-it('splits the top bar into apply for held rules and reload for honk', () => {
+it('keeps apply for held rules separate from reloading the backend', () => {
+  const t: Translator = (key, params) => translate('en', key, params, undefined, undefined, version.engine.name);
   const none = {count: 0, label: '', busy: false};
   const two = {count: 2, label: t('rule.applyPending', {n: 2}), busy: false};
   expect(topBarCommands(none, true, false, t)).toEqual({apply: null, reload: {label: 'Reload honk', busy: false, blocked: false}});
@@ -118,6 +119,16 @@ it('splits the top bar into apply for held rules and reload for honk', () => {
   // Each waits while the other runs.
   expect(topBarCommands({...two, busy: true}, true, false, t).reload).toMatchObject({blocked: true, busy: false});
   expect(topBarCommands(two, true, true, t)).toMatchObject({apply: {blocked: true}, reload: {busy: true}});
+});
+
+it.each([
+  ['dae', 'Reload dae'],
+  [undefined, 'Reload the backend']
+] as const)('labels reload for backend %s', (backendName, label) => {
+  const commands = topBarCommands({count: 0, label: '', busy: false}, true, false, (key, params) =>
+    translate('en', key, params, undefined, undefined, backendName)
+  );
+  expect(commands.reload?.label).toBe(label);
 });
 
 it('routes a mock authentication refusal to sign-in after leaving offline Settings', async () => {

@@ -1,5 +1,5 @@
 import {LocalError} from '../api/error';
-import {scanConfig, type TextBlock, type TextToken} from './text';
+import {scanConfig, unquote, type TextBlock, type TextToken} from './text';
 
 // The marker lets mode changes remove their catch-all without touching authored rules.
 export type OutboundMode = {mode: 'rule'} | {mode: 'direct'} | {mode: 'global'; target: string};
@@ -31,11 +31,12 @@ export function readMode(text: string): OutboundMode {
   return found ? (found.target === 'direct' ? {mode: 'direct'} : {mode: 'global', target: found.target}) : {mode: 'rule'};
 }
 
-export function writeMode(text: string, next: OutboundMode): string {
+export function writeMode(text: string, next: OutboundMode, extendedMust = false): string {
   const scanned = scanConfig(text);
   for (const range of modeRanges(text, scanned.blocks, scanned.tokens).reverse()) text = text.slice(0, range.from) + text.slice(range.to);
   if (next.mode === 'rule') return text;
   const {blocks, tokens} = scanConfig(text);
+  const ruleTokens = extendedMust ? tokens.filter(token => token.kind !== 'comment') : tokens;
   const block = blocks.find(block => block.name === 'routing');
   if (!block) throw new LocalError('act.modeNoRouting');
   const body = text.slice(block.open + 1, block.close);
@@ -49,29 +50,33 @@ export function writeMode(text: string, next: OutboundMode): string {
     return text.slice(text.lastIndexOf('\n', at - 1) + 1, end === -1 ? undefined : end).trim();
   };
   // Mandatory rules must form a prefix or the catch-all cannot preserve their precedence.
-  for (let i = 0; i < tokens.length; i++) {
-    const arrow = tokens[i];
+  for (let i = 0; i < ruleTokens.length; i++) {
+    const arrow = ruleTokens[i];
     if (arrow.from <= block.open || arrow.to > block.close || arrow.depth !== 1 || arrow.parens !== 0 || text.slice(arrow.from, arrow.to) !== '->') continue;
-    const target = tokens[i + 1],
-      open = tokens[i + 2],
-      modifier = tokens[i + 3],
-      close = tokens[i + 4];
-    const mandatory =
-      target &&
-      open &&
-      modifier &&
-      close &&
-      text.slice(open.from, open.to) === '(' &&
-      text.slice(modifier.from, modifier.to) === 'must' &&
-      text.slice(close.from, close.to) === ')';
+    const raw = (index: number) => (ruleTokens[index] ? text.slice(ruleTokens[index].from, ruleTokens[index].to) : '');
+    let tail = i + 1;
+    let mandatory = extendedMust && raw(tail).startsWith('must_');
+    if (raw(i + 2) === '(') {
+      if (extendedMust) {
+        // dae accepts must as a bare argument alongside a mark, and must_<outbound> as a shorthand.
+        for (tail = i + 3; tail < ruleTokens.length && ruleTokens[tail].parens > 0; tail++) {
+          if (['(', ','].includes(raw(tail - 1)) && unquote(raw(tail)) === 'must' && [',', ')'].includes(raw(tail + 1))) mandatory = true;
+          if (raw(tail) === ')') break;
+        }
+      } else if (raw(i + 3) === 'must' && raw(i + 4) === ')') {
+        mandatory = true;
+        tail = i + 4;
+      }
+    }
     if (!mandatory) {
       ordinary ??= lineOf(arrow.from);
       continue;
     }
     if (ordinary !== null) throw new LocalError('act.modeInterleaved', ordinary);
-    const end = text.indexOf('\n', close.to);
-    at = end !== -1 && end < block.close ? end + 1 : close.to;
-    const following = tokens[i + 5];
+    const endOfTarget = ruleTokens[tail].to;
+    const end = text.indexOf('\n', endOfTarget);
+    at = end !== -1 && end < block.close ? end + 1 : endOfTarget;
+    const following = ruleTokens[tail + 1];
     if (following && following.from < at && following.kind !== 'comment') throw new LocalError('act.modeInterleaved', lineOf(following.from));
   }
   const outbound = next.mode === 'direct' ? 'direct' : next.target;

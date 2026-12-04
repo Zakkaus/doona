@@ -187,7 +187,7 @@ export function useNodesPage({go, query}: PageProps) {
   const source = useMainSourceEdit();
   // A subscription is edited in whichever source declares it, and only in dae text this page knows how to write.
   const version = useVersion().data;
-  const daeText = engineOf(version).daeText;
+  const {daeText, nodeModule} = engineOf(version);
   const parsed =
     dialog?.kind === 'node' &&
     !byChain &&
@@ -273,18 +273,31 @@ export function useNodesPage({go, query}: PageProps) {
   const joinChoices = useMemo(() => joinable.filter(customGroup).map(entry => ({id: entry.name, label: entry.name})), [joinable]);
   const joinPicked = joinPick.filter(name => joinChoices.some(choice => choice.id === name));
   const nodeInInclude = useCallback(
-    (node: Node) => declaredInInclude([...authored, ...authoredChains].filter(item => item.entry.name === node.name)),
-    [authored, authoredChains]
+    (node: Node) => !nodeModule && declaredInInclude([...authored, ...authoredChains].filter(item => item.entry.name === node.name)),
+    [nodeModule, authored, authoredChains]
   );
   const providerInInclude = useCallback((item: ProviderRow) => declaredInInclude(item.sourceTag ? (declared.get(item.sourceTag) ?? []) : []), [declared]);
   const removableNodes = useMemo(() => {
     const inline = new Set((providers.data?.providers ?? []).filter(item => item.kind === 'inline').map(item => item.id));
+    const managed = new Set<string>();
+    if (nodeModule) {
+      const elsewhere = new Set<string>();
+      for (const places of [authored, authoredChains]) {
+        for (const {source, entry} of places) (source.path === nodeModule ? managed : elsewhere).add(entry.name);
+      }
+      for (const name of elsewhere) managed.delete(name);
+    }
     return new Map(
       (resources?.nodes.can_manage ? (nodeList ?? []) : [])
-        .filter(node => node.protocol !== 'chain' && typeof node.provider_id === 'string' && inline.has(node.provider_id) && !nodeInInclude(node))
+        .filter(
+          node =>
+            typeof node.provider_id === 'string' &&
+            inline.has(node.provider_id) &&
+            (nodeModule ? managed.has(node.name) : node.protocol !== 'chain' && !nodeInInclude(node))
+        )
         .map(node => [node.id, node])
     );
-  }, [providers.data, resources?.nodes.can_manage, nodeList, nodeInInclude]);
+  }, [providers.data, resources?.nodes.can_manage, nodeList, nodeInInclude, nodeModule, authored, authoredChains]);
   // honk's DELETE refuses a proxy chain, so a chain declared once in an editable main source is deleted as text.
   const removableChains = useMemo(
     () =>
@@ -308,12 +321,13 @@ export function useNodesPage({go, query}: PageProps) {
   // A node or chain that a group, chain or DNS upstream still names would leave that reference dangling.
   const referrersOf = useCallback(
     (name: string) => {
+      if (nodeModule) return null;
       const labels = sources
         .flatMap(item => nodeReferrers(item.content, name))
         .map(by => (by.kind === 'dns' ? t('nodes.referrerDns', {name: by.name}) : by.name));
       return labels.length ? formatList(lang, [...new Set(labels)]) : null;
     },
-    [sources, t, lang]
+    [nodeModule, sources, t, lang]
   );
   const removeBatch = useMemo(() => {
     const nodes: Node[] = [];
@@ -625,7 +639,7 @@ export function useNodesPage({go, query}: PageProps) {
         toast('positive', t('nodes.removed', {name: dialog.item.name}));
       } else {
         if (referrers) return;
-        if (dialog.item.protocol === 'chain') {
+        if (!nodeModule && dialog.item.protocol === 'chain') {
           const chain = removableChains.get(dialog.item.id);
           if (!chain) {
             refuse(t(nodeInInclude(dialog.item) ? 'nodes.removeInclude' : 'nodes.editNodeMissing'));
@@ -709,7 +723,7 @@ export function useNodesPage({go, query}: PageProps) {
             ? newName !== '' && !!nodeValue.trim() && nodeFormReason('node', newName, nodeValue, t) === null && !nodeNameError && !linkError && !headerError
             : dialog?.kind === 'removeNodes'
               ? removeNodes.length > 0
-              : true;
+              : dialog?.kind !== 'removeNode' || !nodeModule || removableNodes.has(dialog.item.id);
   const formValid = chainState ? chainState.valid : nodeFormValid;
   const subscription: SubscriptionDraft = {name: form.name, url: form.value, interval: form.interval, agent: form.agent, cache: form.cache, route: form.route};
   // A new subscription shows each option the backend lists, with its default preselected or as the placeholder; an

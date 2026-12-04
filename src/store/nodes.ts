@@ -7,7 +7,8 @@ import {gated, pageSize, useResource, walk} from './resource';
 import {activationError, finished, settle, useAction, type SucceededResult} from './action';
 import {optionsProbe, probeChoices, probeDefaults, probeFallback, useProbeOptions} from './probeOptions';
 import {foldFamilies} from '../api/selectors';
-import {useCapabilities} from './runtime';
+import {engineOf} from '../api/engines';
+import {useCapabilities, useVersion} from './runtime';
 export function useNodes(enabled = true) {
   const api = getApi();
   return useResource(
@@ -166,18 +167,19 @@ export function useNodeProbe(refetch: () => void) {
   const stored = useProbeOptions();
   const api = getApi();
   const capabilities = useCapabilities();
+  const engine = engineOf(useVersion().data);
   const {busy, run, cancel} = useAction<string>({rethrow: true});
-  const choices = useCallback((node: Node) => probeChoices(capabilities.data, 'node', undefined, [node.protocol]), [capabilities.data]);
+  const choices = useCallback((node: Node) => probeChoices(capabilities.data, 'node', undefined, [node.protocol], engine), [capabilities.data, engine]);
   const one = useCallback(
     async (node: Node, options: typeof stored, signal: AbortSignal) => {
-      const request = optionsProbe(capabilities.data, {type: 'node', node_id: node.id}, options, undefined, [node.protocol]);
+      const request = optionsProbe(capabilities.data, {type: 'node', node_id: node.id}, options, undefined, [node.protocol], engine);
       if (!request) return;
       const accepted = await api.startProbe(request, signal);
       const result = await settle(api, accepted, signal);
       refetch();
       return {...finished(result, 'probe'), fallback: probeFallback(options.choice, request)};
     },
-    [api, capabilities.data, refetch]
+    [api, capabilities.data, engine, refetch]
   );
   const probe = useCallback((node: Node, options = stored) => run(node.id, signal => one(node, options, signal)), [stored, run, one]);
   const probeMany = useCallback(

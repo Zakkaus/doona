@@ -76,7 +76,7 @@ export function usePolicyGroup(input: PolicyGroupInput) {
   }, [behind, selection, refetch]);
   const {memberSources} = input;
   const members = useMemo(() => memberViews(memberHealth(g, health), t, memberSources), [g, health, t, memberSources]);
-  const card = g ? policyCardView(g, members, control.network, t, outbounds) : null;
+  const card = g ? policyCardView(g, members, control.network, t, outbounds, control.engineId) : null;
   // The fold the reader left the group in. Pinning opens members once and each new visit from a link opens them again,
   // neither of which is remembered.
   const automatic = input.kind === 'auto';
@@ -211,14 +211,15 @@ export function usePolicyGroup(input: PolicyGroupInput) {
           fields: exit ? [...card.fields, {label: t('groups.exit.label'), value: exit, nodeName: true}] : card.fields,
           heading: edit.editing ? t('policy.liveConfig') : null,
           reason: edit.editing ? null : (edit.tip ?? null),
-          interrupt: card.interruptable
-            ? {
-                selected: edit.editing ? edit.interrupt === true : card.interrupt,
-                unset: edit.editing ? edit.interrupt === null : card.interruptUnset,
-                isDisabled: !!control.busy || edit.busy,
-                change: interrupt
-              }
-            : null
+          interrupt:
+            card.interruptable && (!edit.editing || edit.interrupt !== undefined)
+              ? {
+                  selected: edit.editing ? edit.interrupt === true : card.interrupt,
+                  unset: edit.editing ? edit.interrupt === null : card.interruptUnset,
+                  isDisabled: !!control.busy || edit.busy,
+                  change: interrupt
+                }
+              : null
         }
       : null,
     // Why the group's actions are locked, which the card gives as the lock beside its name.

@@ -1,7 +1,9 @@
+import {daeSectionTarget} from './dae';
+
 import {describe, expect, it} from 'vitest';
 import {normalizeCapabilities} from '../capabilities';
 import {capabilities, version} from '../../../mock/fixtures';
-import type {Capabilities, ReportedCapabilities} from '../model';
+import type {Capabilities, ConfigSource, ReportedCapabilities} from '../model';
 import {scanConfig} from '../../dae/text';
 import {configManagement, configOf, engineOf, type EngineSubject} from '.';
 
@@ -40,6 +42,77 @@ describe('engineOf', () => {
     const extension = {'x-honk': {config_export: {available: true}, config_import: {available: false}, config_revisions: {available: true}}};
     const management = configManagement(config, {...capabilities, extensions: extension});
     expect([management.export, management.revisions, management.off.import]).toEqual([managed, managed, managed]);
+  });
+});
+
+describe('dae', () => {
+  const engine = engineOf({engine: {name: 'dae', version: 'test'}});
+  const source = (kind: 'include' | 'main', content: string): ConfigSource => ({
+    kind,
+    id: kind,
+    path: kind === 'main' ? 'config.dae' : 'config.d/policy.dae',
+    writable: kind === 'include',
+    content,
+    content_sha256: '',
+    bytes: content.length,
+    line_count: content.split('\n').length,
+    loaded_at: ''
+  });
+
+  it('uses the default group module only in the absence of a section owner', () => {
+    const fallback = {...source('include', ''), path: 'config.d/group.dae'};
+    const owner = source('include', 'group {}');
+    expect(daeSectionTarget([], 'group')).toBeNull();
+    expect(daeSectionTarget([fallback], 'group')).toBe(fallback);
+    expect(daeSectionTarget([{...fallback, writable: false}], 'group')).toBeNull();
+    expect(daeSectionTarget([fallback, owner], 'group')).toBe(owner);
+    expect(daeSectionTarget([fallback, {...owner, writable: false}], 'group')).toBeNull();
+    expect(daeSectionTarget([fallback, owner, owner], 'group')).toBeNull();
+    expect(daeSectionTarget([fallback, source('include', '/* group {} */')], 'group')).toBeNull();
+  });
+
+  it('uses the top-level api section rather than honk listener settings', () => {
+    expect(engine.id).toBe('dae');
+    const content = "api { listen: '127.0.0.1:9527'\n secret: '<redacted>' }";
+    expect(engine.holdsCredentials({content})).toBe(true);
+    expect(engine.redactedSections(scanConfig(content).blocks).map(section => section.name)).toEqual(['api']);
+    expect(engine.holdsCredentials({content: "# api {\nnode { example: 'socks5://localhost:1080' }"})).toBe(false);
+    expect(engine.snippet([{key: 'api.config_write', value: 'true'}])).toBe('api {\n  config_write: true\n}');
+    expect(engine.globalSettings).toBeNull(); // example.dae:76,87: the form cannot round-trip quoted comma lists.
+    expect(engine.nodeLinkSchemes).toEqual(expect.arrayContaining(['http', 'ssr', 'shadowtls', 'socks5', 'naive+https']));
+    expect(engine.nodeLinkSchemes).not.toContain('socks4');
+  });
+
+  it('distinguishes the reported layout and write switch without guessing from writable alone', () => {
+    const readOnly = (reason?: string) => {
+      const config = {writable: false, 'x-dae': {layout: {reason}}};
+      return patched({config});
+    };
+    expect(engine.reason('config', readOnly('writes_disabled'))).toMatchObject({settings: [{key: 'api.config_write', value: 'true'}]});
+    expect(engine.reason('mode', readOnly('layout_unmanaged'))).toMatchObject({message: 'config.daeLayout', settings: []});
+    expect(engine.reason('config', readOnly())).toBeUndefined();
+    expect(engine.reason('create', patched({config: {create: false}}))).toEqual({code: 'no-switch'});
+    expect(engine.reason('create', patched({config: {create: true}}))).toBeUndefined();
+    expect(engine.reason('flows', capabilities)).toBeUndefined();
+  });
+
+  it('edits only the routing owner and preserves dae mandatory outbounds and other modules', () => {
+    const entry = source('main', 'include { config.d/*.dae api.dae }');
+    const dns = source('include', 'dns { routing { request { fallback: asis } } }');
+    const content =
+      'routing {\n  pname(mosdns) -> must_rules\n  pname(naiveproxy) -> must_direct\n  dip(geoip:private) -> direct(mark: 0x800, must)\n  fallback: my_group\n}';
+    const route = source('include', content);
+    const routing = engine.routing!;
+    expect(routing.modeSource([entry, dns, route])).toBe(route);
+    expect(routing.modeSource([entry, dns])).toBeUndefined();
+    expect(routing.modeSource([{...route, writable: false}])).toBeUndefined();
+    expect(routing.modeSource([{...route, kind: 'main'}])).toBeUndefined();
+    expect(routing.modeSource([entry, route, source('include', 'routing { fallback: direct }')])).toBeUndefined();
+    expect(routing.modeSource([source('include', '/* routing { fallback: direct } */\n' + content)])).toBeUndefined();
+    const global = routing.writeMode(content, {mode: 'global', target: 'my_group'});
+    expect(global).toContain('direct(mark: 0x800, must)\n  l4proto(tcp, udp) -> my_group # doona: outbound mode\n  fallback: my_group');
+    expect(routing.writeMode(global, {mode: 'rule'})).toBe(content);
+    expect(() => routing.writeMode('routing {\n  dport(80) -> direct\n  pname(mosdns) -> must_rules\n}', {mode: 'direct'})).toThrow('act.modeInterleaved');
   });
 });
 

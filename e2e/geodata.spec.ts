@@ -6,7 +6,7 @@ import {translate} from '../src/i18n';
 import type {RuntimeSettings} from '../src/api/model';
 
 test.beforeAll(loadCatalogues);
-const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params);
+const t = (key: Parameters<typeof translate>[1], params?: Parameters<typeof translate>[2]) => translate('en', key, params, undefined, undefined, 'honk');
 const full = geodataPreset('metacubex');
 const loyal = geodataPreset('loyalsoldier');
 // Serves the mock over the network and records every settings PATCH and geodata update the page sends, in order.

@@ -9,7 +9,8 @@ import {activationError, etag, finished, settle, readBackUnconfirmed, useAction}
 import {useSharedControl} from './sharedControl';
 import {optionsProbe, probeChoices, probeFallback, useProbeOptions, type ProbeOptions} from './probeOptions';
 import {nodeIndex, useNodes} from './nodes';
-import {useCapabilities} from './runtime';
+import {engineOf} from '../api/engines';
+import {useCapabilities, useVersion} from './runtime';
 // A probe refused after some batches finished: the batches that did finish, and the error that stopped the rest.
 export type PartialProbeError = LocalError & {cause: unknown; partialResult: ProbeResult; completed: number; total: number};
 export async function probeGroup(
@@ -107,6 +108,7 @@ export function useGroupControl(id: string, refetchGroups: () => unknown, refetc
   const stored = useProbeOptions();
   const api = getApi();
   const capabilities = useCapabilities().data;
+  const engine = engineOf(useVersion().data);
   const own = useNodes(!shared).data;
   const nodes = shared ? shared.nodes : own;
   const resource = useResource({key: ['group', {id}], every: poll.inventory, fetch: signal => api.group(id, signal)}, {paused});
@@ -144,7 +146,7 @@ export function useGroupControl(id: string, refetchGroups: () => unknown, refetc
         : [null],
     [resource.data, nodes, nested, leaves]
   );
-  const request = optionsProbe(capabilities, {type: 'group', group_id: id}, stored, resource.data, protocols);
+  const request = optionsProbe(capabilities, {type: 'group', group_id: id}, stored, resource.data, protocols, engine);
   const limits = capabilities?.resources.probes.limits;
   const canProbe =
     request !== null &&
@@ -172,13 +174,14 @@ export function useGroupControl(id: string, refetchGroups: () => unknown, refetc
   return {
     ...resource,
     data,
+    engineId: engine.id,
     // The load error stays with the resource (shown inline); `actionError` is the last control that failed.
     actionError: action.error,
     network,
     setNetwork,
     busy: action.busy,
     canProbe,
-    probeChoices: resource.data ? probeChoices(capabilities, 'group', resource.data, protocols) : [],
+    probeChoices: resource.data ? probeChoices(capabilities, 'group', resource.data, protocols, engine) : [],
     select: useCallback(
       (member_id: string) => run('selection', signal => api.selectGroup(id, {member_id, network}, signal).catch(readBackUnconfirmed(refetchShown, signal))),
       [api, id, network, run, refetchShown]
@@ -193,7 +196,7 @@ export function useGroupControl(id: string, refetchGroups: () => unknown, refetc
           if (!capabilities || !resource.data || (!options && !canProbe)) throw new LocalError('ui.probeUnsupported');
           try {
             const chosen = options ?? stored;
-            const request = optionsProbe(capabilities, {type: 'group', group_id: id}, chosen, resource.data, protocols);
+            const request = optionsProbe(capabilities, {type: 'group', group_id: id}, chosen, resource.data, protocols, engine);
             const result = await probeGroup(api, capabilities, resource.data, signal, request);
             return {...result, fallback: request ? probeFallback(chosen.choice, request) : undefined};
           } catch (error) {
@@ -201,7 +204,7 @@ export function useGroupControl(id: string, refetchGroups: () => unknown, refetc
             throw error;
           }
         }),
-      [api, id, capabilities, resource.data, protocols, stored, canProbe, run, refetchShown]
+      [api, id, capabilities, engine, resource.data, protocols, stored, canProbe, run, refetchShown]
     ),
     patchConfig: patch,
     // Turning off a value the group never set clears it again rather than writing false.

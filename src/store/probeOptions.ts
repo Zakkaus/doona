@@ -2,7 +2,7 @@ import {useSyncExternalStore} from 'react';
 import type {Capabilities, Group, ProbeRequest} from '../api/model';
 import type {StoragePort} from '../api/profiles';
 import {storageKeys} from '../api/storage';
-import {supportsNodeProbe} from '../dae/probes';
+import {honkProbes} from '../dae/probes';
 import type {Key} from '../i18n';
 
 const choices = [
@@ -62,14 +62,16 @@ export function probeChoices(
   capabilities: Capabilities | undefined,
   type: ProbeRequest['target']['type'],
   group?: Group,
-  protocols?: Array<string | null>
+  protocols?: Array<string | null>,
+  engine = honkProbes
 ): ProbeChoice[] {
   const probes = capabilities?.resources.probes;
+  const accepts = engine.supportsNodeProbe;
   if (!probes?.available || !probes.targets?.includes(type) || !probes.ip_versions?.length) return [];
   return choices.filter(
     choice =>
       probes.kinds?.includes(choice.kind) &&
-      (!protocols || protocols.every(protocol => supportsNodeProbe(protocol, choice.kind, choice.transport))) &&
+      (!accepts || !protocols || protocols.every(protocol => accepts(protocol, choice.kind, choice.transport))) &&
       choice.transport.every(transport => probes.transports?.includes(transport) && (!group || group.capabilities.probe_transports.includes(transport)))
   );
 }
@@ -79,10 +81,11 @@ export function optionsProbe(
   target: ProbeRequest['target'],
   options: ProbeOptions = probeDefaults,
   group?: Group,
-  protocols?: Array<string | null>
+  protocols?: Array<string | null>,
+  engine = honkProbes
 ): ProbeRequest | null {
   // A choice the target cannot carry falls back to HTTP, then to the first it can; probeFallback reports the swap.
-  const choice = latencyProbeChoice(probeChoices(capabilities, target.type, group, protocols), options.choice);
+  const choice = latencyProbeChoice(probeChoices(capabilities, target.type, group, protocols, engine), options.choice);
   if (!choice) return null;
   const versions = capabilities!.resources.probes.ip_versions!;
   const auto = versions.includes('ipv4') ? (versions.includes('ipv6') ? 'any' : 'ipv4') : 'ipv6';
@@ -91,7 +94,7 @@ export function optionsProbe(
     kind: choice.kind,
     transport: [...choice.transport],
     ip_version: options.family !== 'auto' && versions.includes(options.family) ? options.family : auto,
-    warmth: options.cold ? 'cold' : 'warm',
+    warmth: options.cold || !engine.warmProbes ? 'cold' : 'warm',
     ...(target.type === 'group' ? {members: options.leaves ? 'leaves' : 'direct'} : {})
   };
   return request;

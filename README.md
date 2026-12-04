@@ -142,7 +142,7 @@ lite 的獨立相依套件安裝與建置指令見[開發](https://daeuniverse.o
 
 ## 支援
 
-介面問題與提問請到 [doona issues](https://github.com/Zakkaus/doona/issues)。代理、分流、DNS 等引擎問題請提交至 [honk issues](https://github.com/daeuniverse/honk/issues)。通報安全漏洞的方式見 [SECURITY.md](.github/SECURITY.md)。
+介面問題與提問請到 [doona issues](https://github.com/Zakkaus/doona/issues)。代理、分流、DNS 等引擎問題請提交至所用引擎的 [honk issues](https://github.com/daeuniverse/honk/issues) 或 [dae issues](https://github.com/daeuniverse/dae/issues)。通報安全漏洞的方式見 [SECURITY.md](.github/SECURITY.md)。
 
 ## 授權與致謝
 

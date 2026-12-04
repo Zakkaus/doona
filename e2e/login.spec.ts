@@ -258,7 +258,7 @@ test('a Clash API with a saved secret explains that the native API is missing', 
   );
   await page.goto('/#/activity');
   const login = page.locator('.rp-login-page');
-  await expect(login.getByRole('heading', {level: 1})).toHaveText('This honk build has no native API');
+  await expect(login.getByRole('heading', {level: 1})).toHaveText('This backend does not provide the native API');
   await expect(login.locator('.rp-alert')).toHaveCount(0);
   await expect(login.getByLabel('Token', {exact: true})).toHaveCount(0);
 });

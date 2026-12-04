@@ -29,3 +29,6 @@ export function supportsNodeProbe(protocol: string | null, kind: ProbeRequest['k
     ? support.connect && transports.every(transport => transport === 'tcp')
     : support.stream && transports.every(transport => transport === 'tcp' || (kind === 'dns' && support.udp !== false));
 }
+
+export type ProbePolicy = {warmProbes: boolean; supportsNodeProbe?: typeof supportsNodeProbe};
+export const honkProbes: ProbePolicy = {warmProbes: true, supportsNodeProbe};

@@ -218,3 +218,10 @@ it.each(['group', 'protocol', 'nodeIds'] as const)('clears selection when the %s
   else overrides = {nodeIds: [nodes[1].id]};
   expect(read().selection.keys.size).toBe(0);
 });
+
+it('offers new group when the group module is writable even with no writable main', () => {
+  overrides = {source: {...input.source, writable: true, groupTarget: {id: 'module'} as NonNullable<typeof input.source.main>}};
+  expect(read().canCreate).toBe(true);
+  read().rows[0].join('/new');
+  expect(input.onNewGroup).toHaveBeenCalledWith(nodes[0]);
+});

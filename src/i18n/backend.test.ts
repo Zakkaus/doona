@@ -134,3 +134,10 @@ it('keeps the backend detail for removed configuration keys and no longer names 
   });
   expect(backendMessage('destination_rejected', 'Old backend detail', t).summary).toContain('Old backend detail');
 });
+
+it('spaces a Latin backend name in Chinese but not the Chinese fallback', () => {
+  const text = translate('zh-TW', 'ui.refusal.writesDisabled');
+  expect(text).toContain('後端');
+  expect(text).not.toMatch(/ 後端|後端 /);
+  expect(translate('zh-TW', 'ui.refusal.writesDisabled', undefined, undefined, undefined, 'dae')).toMatch(/ dae /);
+});

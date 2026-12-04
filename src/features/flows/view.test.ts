@@ -92,6 +92,13 @@ it('names a policy by what it does, whatever the native spelling', async () => {
   expect(notes('')).toContainEqual({text: t('policy.kind.urltest')});
 });
 
+it('labels a dae random group on the routing map without changing the honk spelling', async () => {
+  const [group] = await createMockApi().groups();
+  const tree = routingTree([], [{...group, policy: {kind: 'random', native: 'random'}}], [], undefined);
+  expect(treeGeometry(tree, 720, t, 'en', 'dae').placed[0].view.notes).toContainEqual({text: t('policy.kind.random')});
+  expect(treeGeometry(tree, 720, t, 'en', 'honk').placed[0].view.notes).toContainEqual({text: t('policy.kind.selector')});
+});
+
 it('bounds each tree reveal while keeping layout, connector endpoints and branch reachability', async () => {
   const rules = await createMockApi().rules();
   const tree = routingTree([], [], [], {...rules, rules: Array.from({length: 4096}, (_, i) => ({...rules.rules[0], rule_id: String(i), outbound: 'direct'}))});

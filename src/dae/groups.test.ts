@@ -10,6 +10,7 @@ import {
   ruleCondition,
   dnsConditionKinds,
   writeGroupEntry,
+  writeDaeGroupEntry,
   nameText,
   nestedIn
 } from './groups';
@@ -420,4 +421,42 @@ it.each([
   const source = `group {\n    g {\n        filter: ${filters}\n        policy: min\n    }\n}\n`;
   const renamed = removeSubtagsFromGroup(addSubtagsToGroup(source, 'g', ['new']), 'g', ['old']);
   expect(readGroupEntries(renamed)[0].filters).toEqual(expected);
+});
+
+it('changes dae membership and policy without rewriting checks or adding honk settings', () => {
+  const checks =
+    "    tcp_check_url: 'https://example.org,1.1.1.1'\n    tcp_check_http_method: HEAD\n    udp_check_dns: 'dns.google:53,8.8.8.8'\n    check_interval: 2m\n    check_tolerance: 55ms";
+  const source = `group {\n  work {\n    filter: name(one) [add_latency: -5ms]\n    policy: random\n${checks}\n  }\n}`;
+  const update = {
+    policy: 'select(2)',
+    filters: ['name(one) [add_latency: -5ms]', "subtag(regex: '(?=hk)hk')"],
+    default: 'one',
+    final: 'direct',
+    exit: 'two',
+    interrupt: 'true'
+  };
+  expect(writeDaeGroupEntry(source, 'work', update)).toBe(source.replace('    policy: random', `    filter: ${update.filters[1]}\n    policy: select(2)`));
+});
+
+it('inserts a dae filter after the complete conjunction', () => {
+  const source = 'group {\n  g {\n    filter: name(edge)\n    && subtag(work)\n    policy: random\n  }\n}';
+  const {filters} = readGroupEntries(source)[0];
+  expect(filters).toEqual(['name(edge) && subtag(work)']);
+  expect(writeDaeGroupEntry(source, 'g', {filters: [...filters, 'name(backup)'], policy: 'random'})).toBe(
+    source.replace('    policy:', '    filter: name(backup)\n    policy:')
+  );
+});
+
+it('edits a dae latency annotation without changing its condition', () => {
+  const source = 'group {\n  g {\n    filter: name(edge) [add_latency: -5ms]\n    policy: random\n  }\n}';
+  const edit = (param: string) => writeDaeGroupEntry(source, 'g', {policy: 'random', filters: [`name(edge) [${param}]`]});
+  expect(edit('add_latency: -10ms')).toBe(source.replace('-5ms', '-10ms'));
+  for (const param of ['other: -10ms', 'add_latency: -10']) expect(() => edit(param)).toThrow('policy.editUnsafe');
+});
+
+it.each(['group(child)', 'subtag(keyword: HK)'])('refuses unsupported dae filter %s', filter => {
+  expect(() => writeDaeGroupEntry('group {}', 'work', {policy: 'random', filters: [filter]})).toThrow('policy.editUnsafe');
+});
+it.each(['score', 'fixed', 'fixed()', 'fixed(abc)', 'select(1, 2)'])('refuses invalid dae policy %s', policy => {
+  expect(() => writeDaeGroupEntry('group {}', 'work', {policy, filters: []})).toThrow('policy.editUnsafe');
 });

@@ -321,7 +321,7 @@ for (const [code, refused] of [
 for (const lang of ['zh-CN', 'zh-TW'] as const)
   test.describe(`edited link rejection in ${lang}`, () => {
     test.use({storage: {'doona-lang': lang}});
-    const t: Translator = (key, params) => translate(lang, key, params);
+    const t: Translator = (key, params) => translate(lang, key, params, undefined, undefined, 'honk');
     for (const message of ['', 'XHTTP padding must stay within 1-8192'])
       test(`a known diagnostic ${message ? 'retains backend detail' : 'with an empty message still rejects'} without writing`, async ({page}) => {
         const {api, handlers, requests} = await mockBackend(page);

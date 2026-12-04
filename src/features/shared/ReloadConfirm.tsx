@@ -1,7 +1,7 @@
 import {useT} from '../../i18n';
 import {ConfirmDialog} from '../../ui/ui';
 
-// Reloading honk rereads its files, so the top bar and the overview both ask first, in the same words.
+// The overview and top bar use the same confirmation because reload rereads the backend's files.
 export function ReloadConfirm({
   isOpen,
   onCancel,

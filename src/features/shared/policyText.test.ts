@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import {translate, type Translator} from '../../i18n';
-import {groupEditSafe, groupPolicyText, policyChoices, policyLabel} from './policyText';
+import {groupEditSafe, groupPolicyText, manualPolicy, policyChoices, policyLabel} from './policyText';
 const t: Translator = (key, params) => translate('en', key, params);
 
 for (const lang of ['en', 'zh-TW', 'zh-CN'] as const) {
@@ -50,6 +50,24 @@ it('names a live native policy with its engine spelling beside it', () => {
   expect(groupPolicyText({kind: 'selector', native: 'fixed(0)'}, t)).toEqual({label: t('policy.kind.selector'), id: 'fixed(0)'});
   expect(groupPolicyText({kind: 'urltest', native: 'min_moving_avg'}, t)).toEqual({label: t('policy.kind.urltest'), id: 'min_moving_avg'});
   expect(groupPolicyText({kind: 'fallback', native: ''}, t)).toEqual({label: t('policy.kind.fallback'), id: 'fallback'});
+});
+
+it.each([
+  ['select', 'selector', true],
+  ['select(2)', 'selector', true],
+  ['fixed(2)', 'fixed', false],
+  ['random', 'random', false],
+  ['min', 'urltest', false],
+  ['min_avg10', 'urltest', false],
+  ['min_moving_avg', 'urltest', false],
+  ['min_last_latency', 'urltest', false]
+] as const)('labels dae text %s as %s and only offers manual selection for select', (native, kind, manual) => {
+  expect(policyLabel(native, t, 'dae')).toBe(t(`policy.kind.${kind}`));
+  expect(manualPolicy(native, 'dae')).toBe(manual);
+});
+
+it('uses the reported dae kind even for a native spelling the editor does not know', () => {
+  expect(groupPolicyText({kind: 'random', native: 'future(1)'}, t, 'dae')).toEqual({label: t('policy.kind.random'), id: 'future(1)'});
 });
 
 it('accepts an unchanged multi-line filter and checks only edited values', () => {

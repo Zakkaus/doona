@@ -1,6 +1,7 @@
 import {createContext, useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
-import {refetchAll, useCapabilities, useCredentialRefusal, useVersion} from '../store';
+import {refetchAll, useCapabilities, useCredentialRefusal} from '../store';
 import type {Settings} from './preferences';
+import type {Version} from '../api/model';
 import {useLang, useT} from '../i18n';
 import {toast, toastErrorDetail} from '../ui/ui';
 import {accessError, duckView, shellView, wordmark, type AboutView, type ShellView} from './view';
@@ -14,10 +15,10 @@ export type ShellModel = ShellView & {
   wordmark: string;
   honk: () => void;
 };
-export function useShell(settings: Settings, route: string): ShellModel {
+export type ShellVersion = {data: Version | undefined; error: Error | null};
+export function useShell(settings: Settings, route: string, version: ShellVersion): ShellModel {
   const t = useT();
   const capabilities = useCapabilities();
-  const version = useVersion();
   const refusal = useCredentialRefusal();
   const capabilityError = accessError(capabilities.error, refusal);
   const [spinning, setSpinning] = useState(false);

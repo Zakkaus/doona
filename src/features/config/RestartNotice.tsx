@@ -31,7 +31,7 @@ export function RestartNotice({settings, sources, command}: {settings: RestartSe
               </span>
             );
           })}
-          <span>{t('config.restart.next')}</span>
+          <span>{t(command ? 'config.restart.nextWithCommand' : 'config.restart.next')}</span>
           {command && (
             <span className="rp-cluster">
               <code className="rp-code rp-limit-snippet">{command}</code>

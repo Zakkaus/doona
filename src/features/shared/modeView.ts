@@ -12,8 +12,10 @@ export function modeView(
   configAvailable: boolean,
   t: LabelFn,
   known = true,
-  reason?: EngineReason
+  reason?: EngineReason,
+  acceptsTarget?: (name: string) => boolean
 ) {
+  if (acceptsTarget) groups = groups.filter(group => acceptsTarget(group.name));
   const shown = writable ? (staged ?? current) : current;
   const target = shown.mode === 'global' ? shown.target : ((current.mode === 'global' ? current.target : groups[0]?.name) ?? '');
   return {

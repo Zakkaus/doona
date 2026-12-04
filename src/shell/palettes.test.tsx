@@ -1,17 +1,20 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it} from 'vitest';
-import {LangContext, RewordingContext, translate, useT, type Key, type Lang} from '../i18n';
-import {DEFAULT_PALETTE, isPaletteId, paletteWords, palettes, type PaletteId} from './palettes';
+import {BackendNameContext, LangContext, RewordingContext, translate, useT, type Key, type Lang} from '../i18n';
+import {DEFAULT_PALETTE, isPaletteId, palettes, type PaletteId} from './palettes';
+import {shellWords} from './view';
 
 function Message({messageKey}: {messageKey: Key}) {
   return useT()(messageKey);
 }
-const render = (lang: Lang, palette: PaletteId, key: Key) =>
+const render = (lang: Lang, palette: PaletteId, key: Key, backendName?: string) =>
   renderToStaticMarkup(
     <LangContext.Provider value={lang}>
-      <RewordingContext.Provider value={paletteWords(palette)}>
-        <Message messageKey={key} />
-      </RewordingContext.Provider>
+      <BackendNameContext.Provider value={backendName}>
+        <RewordingContext.Provider value={shellWords(palette, backendName)}>
+          <Message messageKey={key} />
+        </RewordingContext.Provider>
+      </BackendNameContext.Provider>
     </LangContext.Provider>
   );
 
@@ -34,6 +37,14 @@ it('reads the China and Halloween palette words for their statuses and the catal
   expect(render('en', DEFAULT_PALETTE, 'ui.unavailable')).toBe('Unavailable');
   expect(render('zh-TW', DEFAULT_PALETTE, 'lifecycle.running')).toBe(translate('zh-TW', 'lifecycle.running'));
   expect(render('zh-CN', DEFAULT_PALETTE, 'lifecycle.degraded')).toBe(translate('zh-CN', 'lifecycle.degraded'));
+});
+
+it('reserves honk write recovery instructions for honk without replacing the palette words', () => {
+  const palette = 'halloween/halloween';
+  expect(render('en', palette, 'ui.refusal.writesDisabled', 'honk')).toContain('Enable config_write and configure an API secret or password authentication');
+  expect(render('en', palette, 'ui.refusal.writesDisabled', 'dae')).toBe('Configuration writes are disabled. Check how to enable writes for dae.');
+  expect(render('en', palette, 'ui.refusal.writesDisabled')).not.toMatch(/honk|config_write/);
+  expect(render('en', palette, 'lifecycle.running', 'honk')).toBe('Haunting');
 });
 
 it('offers the Glass materials in order, Clear included', () => {

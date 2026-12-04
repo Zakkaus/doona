@@ -134,7 +134,9 @@ export function blockFields(text: string, block: TextBlock, tokens: TextToken[])
     const token = tokens[i];
     if (token.from <= block.open || token.from >= block.close) continue;
     const raw = text.slice(token.from, token.to);
-    if (token.parens === 0 && (token.kind === 'comment' || (field && text.slice(field.valueTo, token.from).includes('\n')))) field = undefined;
+    // A line that opens with && continues the filter above it (dae pkg/config_parser/walker.go:173-180).
+    const continues = field?.name === 'filter' && raw.startsWith('&&');
+    if (token.parens === 0 && (token.kind === 'comment' || (field && !continues && text.slice(field.valueTo, token.from).includes('\n')))) field = undefined;
     if (token.depth !== block.depth + 1 || token.kind === 'comment') continue;
     const next = tokens[i + 1];
     // Adjacent tokens and comma-separated items belong to the value, including address and URL colons.
