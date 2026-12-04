@@ -22,3 +22,4 @@ export {useLogFeed, useEventFeed, useNoticeFeed, LOG_FEED_LIMIT} from './logs';
 export {historyLost, reopenEvents, useFlowDemand, EVENT_FEED_LIMIT} from './events';
 export {pendingRules, usePendingRules, type PendingRule, type HeldRule, type PendingPlace, type PendingFailure} from './pendingRules';
 export {poll} from './cadence';
+export {useDeviceAliases, saveDeviceAlias, type DeviceAliases} from './deviceAliases';

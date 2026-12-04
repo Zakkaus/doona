@@ -57,7 +57,8 @@ export const Spark = memo(function Spark(props: ComponentProps<typeof LazySpark>
     </LoadBoundary>
   );
 });
-// Scroll long legends so the chart does not stretch adjacent cards. A row with `href` names what it opens.
+// Scroll long legends so the chart does not stretch adjacent cards. A row with `href` names what it opens, and one
+// whose name can repeat brings an `id`.
 export const Donut = memo(
   function Donut({
     label,
@@ -66,7 +67,7 @@ export const Donut = memo(
     legendLimit
   }: {
     label: string;
-    rows: Array<{name: string; value: number | null; text: string; color: string; href?: string}>;
+    rows: Array<{id?: string; name: string; value: number | null; text: string; color: string; href?: string}>;
     total: string;
     legendLimit?: number;
   }) {
@@ -84,7 +85,7 @@ export const Donut = memo(
         </div>
         <div className="lst">
           {legend.slice(0, legendLimit).map(r => (
-            <div key={r.name} className="r">
+            <div key={r.id ?? r.name} className="r">
               <i className="dot" style={{background: r.color}} />
               <span className="n">
                 {r.href ? (

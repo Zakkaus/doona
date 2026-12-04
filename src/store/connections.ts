@@ -13,14 +13,17 @@ import {useAction} from './action';
 // The snapshot each connection list measures its next rates against, by resource key. A list the store no longer
 // holds, such as a source filter left a minute ago, drops its baseline rather than keeping it for the life of the tab.
 const baselines = new WeakMap<Api, Map<string, ConnectionList>>();
-export function connectionsResource(api: Api, src?: string, every?: number) {
-  const key: ResourceKey = ['connections', {src}];
+// The source filters the backend applies: an IP address, a MAC address, or both.
+export type ConnectionFilter = {src?: string; mac?: string};
+export function connectionsResource(api: Api, filter: ConnectionFilter = {}, every?: number) {
+  const {src, mac} = filter;
+  const key: ResourceKey = ['connections', {src, mac}];
   const name = normalizeResourceKey(key);
   return {
     key,
     every,
     fetch: async (signal: AbortSignal) => {
-      const next = await api.connections({type: 'all', detail: 'full', limit: MAX_PAGE, src}, signal);
+      const next = await api.connections({type: 'all', detail: 'full', limit: MAX_PAGE, src, mac}, signal);
       let held = baselines.get(api);
       if (!held) baselines.set(api, (held = new Map()));
       for (const other of held.keys()) if (other !== name && !holds(api, other)) held.delete(other);
@@ -32,8 +35,8 @@ export function connectionsResource(api: Api, src?: string, every?: number) {
     }
   };
 }
-export function useConnections(src?: string, enabled = true, paused = false, every?: number) {
-  return useResource(connectionsResource(getApi(), src, every), {enabled, paused});
+export function useConnections(filter?: ConnectionFilter, enabled = true, paused = false, every?: number) {
+  return useResource(connectionsResource(getApi(), filter, every), {enabled, paused});
 }
 const RATE_WINDOW_MS = 1000;
 const rateFields = ['upload', 'download'] as const;
@@ -109,14 +112,15 @@ export async function closeInBatches(api: CloseApi, query: NonNullable<BulkClose
       return {closed: closed + round.closed, skipped: round.skipped};
     }
     // Only the full detail tier carries `src`.
-    const listing = await api.connections({type, src: query.src, detail: 'full', limit: MAX_PAGE}, signal);
+    const listing = await api.connections({type, src: query.src, mac: query.mac, detail: 'full', limit: MAX_PAGE}, signal);
     const listed = listing[type];
     const sources = new Map<string | undefined, string[]>();
     for (const row of listed) {
       const src = query.src ?? sourceIp(row.src ?? undefined);
       sources.set(src, (sources.get(src) ?? []).concat(row.id));
     }
-    for (const [src, ids] of sources) add(round, src && !query.src ? await closeInBatches(api, {type, src}, signal) : await closeEach(api, ids, signal));
+    for (const [src, ids] of sources)
+      add(round, src && !query.src ? await closeInBatches(api, {type, src, mac: query.mac}, signal) : await closeEach(api, ids, signal));
     closed += round.closed;
     if (!round.closed) return {closed, skipped: type === 'tcp' ? listing.total_tcp : listing.total_udp};
   }
@@ -125,7 +129,7 @@ export async function closeInBatches(api: CloseApi, query: NonNullable<BulkClose
 export function useConnectionClose(refetch: () => void) {
   const api = getApi();
   const {busy, run, cancel} = useAction<string>({rethrow: true});
-  // Bulk close for a selection the contract can express (network and source IP); anything narrower (a text
+  // Bulk close for a selection the contract can express (network, source IP and MAC); anything narrower (a text
   // or outbound filter) closes one by one. Over the advertised bulk limit, listed ids keep the confirmed scope; a
   // selection without them (close everything) goes in batches the limit admits.
   const closeAll = useCallback(

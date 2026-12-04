@@ -814,9 +814,10 @@ export interface paths {
          *     resources.connections.can_close; unavailable closing returns 404
          *     capability_not_supported.
          *
-         *     Combine type and exact source-IP src filters with AND. Missing type and
-         *     type=all do not restrict the set. Without type=tcp, type=udp, or src,
-         *     require all=true or return 400 invalid_request before closing anything.
+         *     Combine type, exact source-IP src and source-MAC mac filters with AND.
+         *     Missing type and type=all do not restrict the set. Without type=tcp,
+         *     type=udp, src, or mac, require all=true or return 400 invalid_request
+         *     before closing anything.
          *     all=true does not override supplied filters. Reject limit and detail,
          *     which apply only to listing.
          *
@@ -2630,6 +2631,8 @@ export interface components {
             pname: string | null;
             state: components["schemas"]["ConnectionState"];
             src?: string;
+            /** @description Source MAC address of the flow's first Ethernet frame in lower case, the router's own interface address for traffic the router sends; null when none was captured, such as on a non-Ethernet interface. */
+            src_mac: string | null;
             dst?: string;
             domain?: string | null;
             outbound: string | null;
@@ -3759,6 +3762,11 @@ export interface components {
          * @example 192.168.1.100
          */
         1: components["schemas"]["IpAddress"];
+        /**
+         * @description Source MAC address, six colon-separated hex octets, matched case-insensitively; applied with type and src before limit. Totals and truncated describe only matching visible entries.
+         * @example aa:bb:cc:dd:ee:ff
+         */
+        2: string;
         /** @example full */
         Detail: "summary" | "full";
         /** @example 100 */
@@ -5511,6 +5519,11 @@ export interface operations {
                  * @example 192.168.1.100
                  */
                 src?: components["schemas"]["IpAddress"];
+                /**
+                 * @description Source MAC address, six colon-separated hex octets, matched case-insensitively; applied with type and src before limit. Totals and truncated describe only matching visible entries.
+                 * @example aa:bb:cc:dd:ee:ff
+                 */
+                mac?: string;
                 /** @example 100 */
                 limit?: components["parameters"]["Limit1000"];
                 /** @example full */
@@ -5549,7 +5562,12 @@ export interface operations {
                  * @example 192.168.1.100
                  */
                 src?: components["parameters"]["1"];
-                /** @description Explicitly permit an unfiltered close; does not override type or src. */
+                /**
+                 * @description Source MAC address, six colon-separated hex octets, matched case-insensitively; applied with type and src before limit. Totals and truncated describe only matching visible entries.
+                 * @example aa:bb:cc:dd:ee:ff
+                 */
+                mac?: components["parameters"]["2"];
+                /** @description Explicitly permit an unfiltered close; does not override type, src, or mac. */
                 all?: boolean;
             };
             header?: never;

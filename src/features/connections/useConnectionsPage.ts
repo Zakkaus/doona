@@ -1,10 +1,21 @@
 import {useCallback, useDeferredValue, useEffect, useMemo, useRef, useState} from 'react';
 import {readTag} from '../shared/taggedId';
-import {useCapabilities, useConnectionClose, useConnections, useFlowDemand, useGroups, useNodes, useOutboundNames, useRuntime} from '../../store';
+import {
+  useCapabilities,
+  useConnectionClose,
+  useConnections,
+  useDeviceAliases,
+  saveDeviceAlias,
+  useFlowDemand,
+  useGroups,
+  useNodes,
+  useOutboundNames,
+  useRuntime
+} from '../../store';
 import {kernelTrafficUncounted} from '../shared/traffic';
 import {outboundTag} from '../shared/link';
 import {ApiError, errorText} from '../../api/error';
-import {chainNames, closedAllTone, connectionRows, ipLiteral, nodeSubscription, outboundLabel, type OutboundNames} from '../../api/selectors';
+import {chainNames, closedAllTone, connectionRows, ipLiteral, macLiteral, nodeSubscription, outboundLabel, type OutboundNames} from '../../api/selectors';
 import {downloadFile, exportName, panelQuery, phoneQuery, toast, toastErrorDetail, useLinked, useMediaQuery, useWhileShown} from '../../ui/ui';
 import {pickTab, tabQuery, within} from '../../shell/route';
 import {useT, useLang, LOCALE} from '../../i18n';
@@ -15,6 +26,7 @@ import {closeSelection, connectionsExport, connectionDetail, filterMenu, type Cl
 import {connectionsView, connectionTableView} from './tableRows';
 import {offered} from '../../api/capabilities';
 import {pathLatency} from './latency';
+import {deviceNames} from '../shared/ranking';
 import {useConnectionRule} from './useConnectionRule';
 import {connectionsTabs} from './nav';
 
@@ -22,7 +34,7 @@ const connectionTabs = connectionsTabs().map(tab => tab.id);
 // The traffic chart comes first; a link into the table (a connection, a source, a filter) opens the table.
 const connectionsFallback = (query: string) => {
   const params = new URLSearchParams(query);
-  return ['id', 'src', 'network', 'out', 'rule', 'q'].some(key => params.has(key)) ? 'list' : 'traffic';
+  return ['id', 'src', 'mac', 'network', 'out', 'rule', 'q'].some(key => params.has(key)) ? 'list' : 'traffic';
 };
 // While the link decides the tab, a change within the page writes it, so clearing the filter or selection that opened
 // the table keeps the table.
@@ -73,8 +85,13 @@ export function useConnectionsPage({go, query}: PageProps) {
   const select = (id: string | null) => go('connections', stay(latest.current, {id}));
   // Filtering follows typing at React's pace, not a fixed delay, so an export or close right after typing sees it.
   const settledText = useDeferredValue(text);
-  const src = ipLiteral(q.get('src') ?? '');
-  const resource = useConnections(src);
+  // A MAC address in any form the backend reads, written as it reports them. One it cannot read is still sent, so its
+  // refusal shows instead of every device. A MAC address names the whole device, so it replaces any source address.
+  const macQuery = q.get('mac') || undefined;
+  const mac = macQuery && (macLiteral(macQuery) ?? macQuery);
+  const src = mac ? undefined : ipLiteral(q.get('src') ?? '');
+  const resource = useConnections({src, mac});
+  const aliases = useDeviceAliases();
   const capabilities = useCapabilities();
   const canClose = capabilities.data?.resources.connections.can_close === true;
   const rulesListed = offered(capabilities.data?.resources, 'rules', {whileLoading: false});
@@ -109,6 +126,7 @@ export function useConnectionsPage({go, query}: PageProps) {
     () => [...new Set(trafficRows.map(row => row.outbound))].sort((a, b) => compareNames(locale)(a ?? '', b ?? '')),
     [trafficRows, locale]
   );
+  const devices = useMemo(() => deviceNames(rows, aliases), [rows, aliases]);
   const needle = settledText.trim().toLowerCase();
   const shown = useMemo(
     () =>
@@ -122,6 +140,8 @@ export function useConnectionsPage({go, query}: PageProps) {
               c.dst,
               c.domain,
               c.src,
+              c.src_mac,
+              c.src_mac && aliases[c.src_mac],
               c.pname,
               outboundLabel(c.outbound, t),
               chainNames(c.chain, names).join(' '),
@@ -132,7 +152,7 @@ export function useConnectionsPage({go, query}: PageProps) {
               .toLowerCase()
               .includes(needle))
       ),
-    [rows, network, out, rule, needle, names, subscriptions, t]
+    [rows, network, out, rule, needle, names, subscriptions, t, aliases]
   );
   const cur = sel ? rows.find(c => c.id === sel) : undefined;
   // A connection opened by its id shows its row: its group unfolds once, when the id arrives or the connection moves
@@ -145,14 +165,26 @@ export function useConnectionsPage({go, query}: PageProps) {
     setCollapse(expandGroup(collapse, target.group));
   }
   const ruleAction = useConnectionRule(cur, go);
-  const lists = useMemo(() => connectionsView(rows, listData, src, rule, out, locale, t), [rows, listData, src, rule, out, locale, t]);
+  const lists = useMemo(
+    () => connectionsView(rows, listData, src, rule, out, locale, t, mac, devices),
+    [rows, listData, src, rule, out, locale, t, mac, devices]
+  );
   const groups = useGroups(offered(capabilities.data?.resources, 'groups', {whileLoading: false})).data;
   const detail = useMemo(() => {
     const base = connectionDetail(cur, locale, t, names, rulesListed, subscriptions);
-    return base && {...base, outboundTag: outboundTag(base.outbound, groups, t)};
-  }, [cur, locale, t, names, rulesListed, subscriptions, groups]);
+    if (!base) return base;
+    const {mac} = base;
+    const alias = (mac && aliases[mac]) || null;
+    // The MAC row reads the name the reader gave the device, with the address beside it.
+    return {...base, outboundTag: outboundTag(base.outbound, groups, t), alias, macText: mac && alias ? t('ui.aside', {text: alias, note: mac}) : mac};
+  }, [cur, locale, t, names, rulesListed, subscriptions, groups, aliases]);
   const model = {...lists, detail};
-  const collection = useMemo(() => connectionTableView(shown, view, locale, names, rulesListed, t), [shown, view, locale, names, rulesListed, t]);
+  const collection = useMemo(
+    () => connectionTableView(shown, view, locale, names, rulesListed, t, devices),
+    [shown, view, locale, names, rulesListed, t, devices]
+  );
+  // The device the detail panel is naming, by its MAC address, and the name being typed.
+  const [naming, setNaming] = useState<{mac: string; name: string} | null>(null);
   const close = async () => {
     if (!model.detail) return;
     const {id} = model.detail;
@@ -177,15 +209,17 @@ export function useConnectionsPage({go, query}: PageProps) {
       return t('ui.valuePair', {label: t('conn.closeFailed'), value: errorText(error, t)});
     }
   };
-  // Picking the chosen device or rule again lifts it, as does an empty value (the menu's "all" entry).
+  // Picking the chosen device or rule again lifts it, as does an empty value (the menu's "all" entry). A device is
+  // picked by its address or by its MAC address, never both.
   const pick = (key: string | number) => {
-    const picked = readTag(String(key), ['src', 'rule'] as const);
-    if (picked?.kind === 'src') {
+    const picked = readTag(String(key), ['src', 'mac', 'rule'] as const);
+    if (picked?.kind === 'src' || picked?.kind === 'mac') {
+      const chosen = picked.kind === 'src' ? src : mac;
       setText('');
-      go('connections', stay(query, {src: !picked.value || src === picked.value ? null : picked.value, q: null}));
+      go('connections', stay(query, {src: null, mac: null, [picked.kind]: !picked.value || chosen === picked.value ? null : picked.value, q: null}));
     } else if (picked?.kind === 'rule') setFilter('rule', rule === picked.value ? 'all' : picked.value);
   };
-  const menu = filterMenu(lists, {network, out, src, rule}, t);
+  const menu = filterMenu(lists, {network, out, src, mac, rule}, t);
   const pickFor = {network: (value: string) => setFilter('network', value), out: (value: string) => setFilter('out', value), src: pick, rule: pick};
   const compactMenu = {
     active: menu.active,
@@ -233,10 +267,10 @@ export function useConnectionsPage({go, query}: PageProps) {
       const hidden = view.hidden.includes(id) ? view.hidden.filter(value => value !== id) : [...view.hidden, id];
       if (hidden.length < columns.length) updateView({hidden});
     },
-    filtered: network !== 'all' || out !== 'all' || rule !== 'all' || !!src || text.trim() !== '',
+    filtered: network !== 'all' || out !== 'all' || rule !== 'all' || !!src || !!mac || text.trim() !== '',
     clear: () => {
       setText('');
-      go('connections', stay(query, {network: null, out: null, rule: null, q: null, src: null}));
+      go('connections', stay(query, {network: null, out: null, rule: null, q: null, src: null, mac: null}));
     },
     error: resource.error,
     retry: resource.refetch,
@@ -246,20 +280,21 @@ export function useConnectionsPage({go, query}: PageProps) {
     canViewFlow,
     closeAll: {
       confirmationText: confirmed?.query
-        ? t(
-            confirmed.query.type === 'all' ? 'conn.closeAllLive' : confirmed.query.type === 'tcp' ? 'conn.closeAllLiveTcp' : 'conn.closeAllLiveUdp',
-            src ? {n: confirmed.count ?? confirmed.ids.length, source: src} : {n: confirmed.count ?? confirmed.ids.length, source: t('conn.anySource')}
-          )
+        ? t(confirmed.query.type === 'all' ? 'conn.closeAllLive' : confirmed.query.type === 'tcp' ? 'conn.closeAllLiveTcp' : 'conn.closeAllLiveUdp', {
+            n: confirmed.count ?? confirmed.ids.length,
+            source: (mac && (aliases[mac] || mac)) || src || t('conn.anySource')
+          })
         : t('conn.closeAllHelp', {n: confirmed?.ids.length ?? 0}),
       open: !!confirmed,
       setOpen: (open: boolean) =>
         setConfirmed(
           open
-            ? q.get('scope') === 'all' && network === 'all' && !src && out === 'all' && rule === 'all' && !needle
+            ? q.get('scope') === 'all' && network === 'all' && !src && !mac && out === 'all' && rule === 'all' && !needle
               ? {ids: [], query: {type: 'all', all: true}, count: (resource.data?.total_tcp ?? 0) + (resource.data?.total_udp ?? 0)}
               : closeSelection(shown, {
                   network,
                   src,
+                  mac,
                   narrowed: out !== 'all' || rule !== 'all' || !!needle,
                   truncated: !!resource.data?.truncated,
                   bulkLimit: capabilities.data?.resources.connections.max_bulk_close
@@ -284,10 +319,23 @@ export function useConnectionsPage({go, query}: PageProps) {
     showFlow: () => {
       if (model.detail && canViewFlow) go('flows', model.detail.flowQuery);
     },
+    // A device known by its MAC address is followed by it, so its IPv4 and IPv6 connections stay together.
     onlyClient: () => {
-      if (model.detail?.source) {
+      if (model.detail?.mac || model.detail?.source) {
         setText('');
-        go('connections', stay(query, {src: model.detail.source, q: null}));
+        go('connections', stay(query, model.detail.mac ? {src: null, mac: model.detail.mac, q: null} : {src: model.detail.source, mac: null, q: null}));
+      }
+    },
+    naming: {
+      open: () => model.detail?.mac && setNaming({mac: model.detail.mac, name: model.detail.alias ?? ''}),
+      mac: naming?.mac ?? '',
+      name: naming?.name ?? '',
+      setName: (name: string) => setNaming(current => current && {...current, name}),
+      isOpen: !!naming,
+      cancel: () => setNaming(null),
+      save: () => {
+        if (naming) saveDeviceAlias(naming.mac, naming.name);
+        setNaming(null);
       }
     },
     canExport: shown.length > 0,

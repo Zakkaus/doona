@@ -1,6 +1,6 @@
 Pin: api-standardize e6b0dbab5599689d965bc18a71be67c809d99d0f + honk 3ae980fed extension
 
-SHA-256: bc7599a8b693a8a28b64704764cc3b2577b93707b425c66d5d9436b60a50ecac
+SHA-256: 250c514b10a19068dfaf9635c9b52aa0b99353943cd9d7d7cb9cac854b6995a6
 
 openapi.yaml combines api-standardize `source/openapi.yaml` at commit
 e6b0dbab5599689d965bc18a71be67c809d99d0f with the unchanged
@@ -18,5 +18,10 @@ optional, as with verify_checksum, because older engines omit it, and leaves out
 The bundle drops the `pattern` of ProviderCreate.name ahead of the matching
 api-standardize and honk changes: a subscription tag may be any text the
 configuration can quote, and names outside [A-Za-z0-9_.-] are written quoted.
+The bundle adds Connection.src_mac and the `mac` query of listing and closing
+connections ahead of the matching honk change for daeuniverse/honk issue 446:
+src_mac is always present, the source MAC address in lower case or null when
+unknown, and `mac`
+matches it case-insensitively, combined with `src` by AND.
 
 Regenerate src/api/types.ts with `pnpm gen:api`.

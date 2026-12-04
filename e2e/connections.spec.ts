@@ -166,7 +166,7 @@ test('activating a checked source or rule removes that filter', async ({page}) =
   const source = page.getByRole('menuitemradio').first();
   const sourceName = await source.locator('.rp-il').innerText();
   await source.click();
-  await expect(page).toHaveURL(new RegExp(`src=${encodeURIComponent(sourceName)}`));
+  await expect(page).toHaveURL(/mac=/);
   await pick.click();
   const selectedSource = page.getByRole('menuitemradio').filter({hasText: sourceName});
   await expect(selectedSource).toHaveAttribute('aria-checked', 'true');

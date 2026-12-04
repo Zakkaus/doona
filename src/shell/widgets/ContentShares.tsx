@@ -1,7 +1,7 @@
 import {useContext, useMemo} from 'react';
 import {useT, useLang, LOCALE, formatNumber} from '../../i18n';
 import {formatBytes, formatLatency, localTime} from '../../i18n/format';
-import {useCapabilities, useConnections, useRuntimeOutbounds, useDnsLog, poll} from '../../store';
+import {useCapabilities, useConnections, useDeviceAliases, useRuntimeOutbounds, useDnsLog, poll} from '../../store';
 import {connectionRows, outboundLabel, outboundUsage} from '../../api/selectors';
 import {connectionRanking} from '../../features/shared/ranking';
 import {outboundColor} from '../../features/activity/widgets';
@@ -12,8 +12,9 @@ import {Bar, columns, Empty, Kv} from '../../ui/ui';
 import {contentLimit, registry, WidgetSurface, type Widget} from './layout';
 import {Reading} from './Reading';
 
-// One share chart for every module that splits a total: donut, waffle, ranked bars or key-value rows, by form.
-type Share = {name: string; count: number; percent?: number; color?: string};
+// One share chart for every module that splits a total: donut, waffle, ranked bars or key-value rows, by form. A share
+// whose name can repeat, such as a device's, brings an id that does not.
+type Share = {id?: string; name: string; count: number; percent?: number; color?: string};
 // The shares with a value, each with its percentage of their total unless it brings its own, and a colour.
 export function shareRows(rows: Share[], colors: readonly string[]) {
   rows = rows.filter(row => row.count > 0);
@@ -26,21 +27,21 @@ function Shares({item, rows, bytes = false, empty}: {item: Widget; rows: Share[]
   const p = usePalette();
   const format = (value: number) => (bytes ? formatBytes(value, locale) : formatNumber(value, locale));
   const {total, rows: shown} = shareRows(rows, p.cat);
-  const shares = shown.map(row => ({...row, text: format(row.count)}));
+  const shares = shown.map(row => ({...row, id: row.id ?? row.name, text: format(row.count)}));
   const chart = {legendLimit: item.rows ?? contentLimit(item.size), label: t(registry[item.id].label)};
   // A split of fixed categories has no row count on the dashboard and lists every one.
   const natural = useContext(WidgetSurface) === 'dashboard' && !registry[item.id].rows;
   if (!total) return <Empty>{empty}</Empty>;
   if (item.form === 'donut') return <Donut {...chart} total={format(total)} rows={shares.map(row => ({...row, value: Math.round(row.pct)}))} />;
-  if (item.form === 'waffle') return <Waffle {...chart} shares={shares.map(row => ({...row, id: row.name, label: row.name}))} />;
+  if (item.form === 'waffle') return <Waffle {...chart} shares={shares.map(row => ({...row, label: row.name}))} />;
   const listed = shares.slice(0, natural ? undefined : (item.rows ?? contentLimit(item.size)));
   return (
     <div className="rp-list rp-columns" style={columns(listed.length)}>
       {listed.map(row =>
         item.form === 'ranked' ? (
-          <Bar key={row.name} label={row.name} value={row.text} pct={row.pct} color={row.color} />
+          <Bar key={row.id} label={row.name} value={row.text} pct={row.pct} color={row.color} />
         ) : (
-          <Kv key={row.name} compact row={item.size !== 'small'} items={[[row.name, row.text]]} />
+          <Kv key={row.id} compact row={item.size !== 'small'} items={[[row.name, row.text]]} />
         )
       )}
     </div>
@@ -49,14 +50,16 @@ function Shares({item, rows, bytes = false, empty}: {item: Widget; rows: Share[]
 export function RankingWidget({item}: {item: Widget}) {
   const t = useT();
   const list = useConnections(undefined, true, false, poll.summary);
+  const aliases = useDeviceAliases();
   const rows = useMemo(
     () =>
-      connectionRanking(list.data, item.by ?? 'dev', item.rows ?? 5).map(row => ({
-        name: row.name,
+      connectionRanking(list.data, item.by ?? 'dev', item.rows ?? 5, aliases).map(row => ({
+        id: row.name,
+        name: row.label,
         count: Number(row.download ?? 0n),
         percent: row.percent ?? undefined
       })),
-    [list.data, item.by, item.rows]
+    [list.data, item.by, item.rows, aliases]
   );
   return (
     <Reading state={list}>
