@@ -8,6 +8,7 @@ import {
   eventSummary,
   logLevelLabels,
   logLevels,
+  macLiteral,
   memoryTone,
   noNodeSources,
   nodeOwner,
@@ -104,6 +105,10 @@ it('reads the port of an address, including a bracketed IPv6 one', () => {
   expect(addressPort('2001:db8::1')).toBeUndefined();
   expect(addressPort('10.0.0.2')).toBeUndefined();
   expect(addressPort(undefined)).toBeUndefined();
+});
+it('reads a MAC address in each form the backend accepts and writes it in lower case with colons', () => {
+  for (const text of ['00:00:5E:00:53:07', '00-00-5e-00-53-07', '0000.5e00.5307', '00005E005307']) expect(macLiteral(text)).toBe('00:00:5e:00:53:07');
+  for (const text of ['', '00:00:5e-00:53:07', '00:00:5e:00:53', '0000.5e00.530g', '10.0.0.7']) expect(macLiteral(text)).toBeUndefined();
 });
 
 it('names every operation status, queued included, and shows an unknown one as sent', () => {

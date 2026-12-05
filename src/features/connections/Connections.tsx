@@ -1,10 +1,13 @@
 import {IpLookup} from '../../ui/IpLookup';
+import {Link} from '../../ui/Link';
 import {ipLookupSites} from '../shared/ipLookup';
 import {OutboundTag} from '../shared/OutboundTag';
 import {
   Badge,
   Button,
   ConfirmButton,
+  ConfirmDialog,
+  Form,
   HelpRow,
   DetailPanel,
   Kv,
@@ -31,11 +34,12 @@ import {useT} from '../../i18n';
 import {useConnectionsPage} from './useConnectionsPage';
 import {connectionsTabs} from './nav';
 import type {ConnectionView} from './viewState';
-import type {ReactNode} from 'react';
+import {useId, type ReactNode} from 'react';
 
 export function Connections(props: PageProps) {
   const t = useT();
   const vm = useConnectionsPage(props);
+  const nameFormId = useId();
   const cur = vm.detail;
   const list = (
     <>
@@ -131,7 +135,7 @@ export function Connections(props: PageProps) {
                     ...(vm.ruleAction.canEdit ? [{id: 'edit-rule', label: t('conn.editRule'), onAction: () => vm.showRule(true)}] : []),
                     ...(vm.canViewFlow ? [{id: 'view-flow', label: t('conn.viewFlow'), onAction: vm.showFlow}] : []),
                     ...(vm.canTrace ? [{id: 'trace', label: t('conn.trace'), onAction: vm.traceConnection}] : []),
-                    ...(cur.source ? [{id: 'only-client', label: t('conn.onlyThisClient'), onAction: vm.onlyClient}] : []),
+                    ...(cur.source || cur.mac ? [{id: 'only-client', label: t('conn.onlyThisClient'), onAction: vm.onlyClient}] : []),
                     ...(vm.canClose && cur.closable
                       ? [
                           {
@@ -174,7 +178,15 @@ export function Connections(props: PageProps) {
                   title={t('conn.section.connection')}
                   items={cur.sections.connection.map(([label, value]) => [
                     label,
-                    typeof value === 'string' ? value : <IpLookup ip={value.ip} address={value.address} sites={ipLookupSites(value.ip)} />
+                    typeof value === 'string' ? (
+                      value
+                    ) : 'mac' in value ? (
+                      <Link appearance="link" layout="inline" tip={t('conn.nameDevice')} onPress={vm.naming.open}>
+                        {cur.macText}
+                      </Link>
+                    ) : (
+                      <IpLookup ip={value.ip} address={value.address} sites={ipLookupSites(value.ip)} />
+                    )
                   ])}
                 />
                 {cur.sections.traffic.length > 0 && (
@@ -201,6 +213,31 @@ export function Connections(props: PageProps) {
       </div>
       {vm.notInSnapshot && <span className="rp-label">{t('conn.notInSnapshot')}</span>}
       <RuleDialog dialog={vm.ruleAction.dialog} />
+      <ConfirmDialog
+        title={t('conn.nameDevice')}
+        isOpen={vm.naming.isOpen}
+        onCancel={vm.naming.cancel}
+        tone="accent"
+        confirmLabel={t('settings.save')}
+        form={nameFormId}
+      >
+        <Form
+          id={nameFormId}
+          className="rp-contents"
+          onSubmit={event => {
+            event.preventDefault();
+            vm.naming.save();
+          }}
+        >
+          <TextField
+            label={t('conn.deviceName')}
+            value={vm.naming.name}
+            onChange={vm.naming.setName}
+            placeholder={vm.naming.mac}
+            description={t('conn.deviceNameHelp')}
+          />
+        </Form>
+      </ConfirmDialog>
     </>
   );
   const content = {

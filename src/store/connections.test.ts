@@ -222,7 +222,7 @@ function watchedLists() {
   const clock = {ms: 0};
   const api = {connections: async () => snapshot(clock.ms, [['a', String(clock.ms)]])} as unknown as Api;
   const read = async (src: string) => {
-    const watched = watchResource(api, connectionsResource(api, src, 0), () => {});
+    const watched = watchResource(api, connectionsResource(api, {src}, 0), () => {});
     await vi.advanceTimersByTimeAsync(0);
     const data = watched.getSnapshot().data!;
     watched.dispose();

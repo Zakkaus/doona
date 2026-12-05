@@ -20,6 +20,8 @@ const chainSources: Partial<Record<Connection['chain_source'], Key>> = {
   reconstructed: 'conn.chainSource.reconstructed'
 };
 type Destination = {ip: string; address: string};
+// The source's MAC address, which the panel lets the reader name.
+type DeviceMac = {mac: string};
 // A byte count and, while the connection moves data, its rate.
 type Amount = {total: string; rate: string | null};
 type Field<T> = [Key, T | null];
@@ -35,10 +37,11 @@ export function connectionDetails(c: Connection, locale: string) {
   // A backend that predates chain_source leaves it out, and the row with it.
   const chainSource = known(c.chain_source);
   return {
-    connection: present<string | MessageRef | Destination>([
+    connection: present<string | MessageRef | Destination | DeviceMac>([
       ['ui.domain', c.domain || null],
       ['conn.f.dst', c.dst ? (ip && isPublicIp(ip) ? {ip, address: c.dst} : c.dst) : null],
       ['ui.device', c.src || null],
+      ['conn.f.mac', c.src_mac ? {mac: c.src_mac} : null],
       ['ui.process', c.pname || null],
       ['conn.f.ingress', c.ingress ? word(c.ingress) : null],
       ['conn.f.started', c.started_at ? localTime(c.started_at, locale) : null]
@@ -59,7 +62,7 @@ export function connectionDetails(c: Connection, locale: string) {
 // choices, and each with an entry that lifts it. The count of filters in force labels the menu's button.
 export function filterMenu(
   lists: ReturnType<typeof connectionsView>,
-  filters: {network: string; out: string; src: string | undefined; rule: string},
+  filters: {network: string; out: string; src: string | undefined; mac?: string; rule: string},
   t: LabelFn
 ) {
   const [devices, rules] = lists.picks;
@@ -77,7 +80,7 @@ export function filterMenu(
     searchLabel
   });
   return {
-    active: [filters.network !== 'all', filters.out !== 'all', !!filters.src, filters.rule !== 'all'].filter(Boolean).length,
+    active: [filters.network !== 'all', filters.out !== 'all', !!filters.src || !!filters.mac, filters.rule !== 'all'].filter(Boolean).length,
     submenus: [
       one(
         'network',
@@ -128,7 +131,11 @@ export function connectionDetail(
         rule: current.rule_expression ? {expression: current.rule_expression, href: ruleHref(current.rule_id, rulesListed)} : null,
         sections: {
           connection: sections.connection.map(
-            ([key, value]) => [t(key), typeof value === 'string' || 'ip' in value ? value : t(value.key, value.params)] as [string, string | Destination]
+            ([key, value]) =>
+              [t(key), typeof value === 'string' || 'ip' in value || 'mac' in value ? value : t(value.key, value.params)] as [
+                string,
+                string | Destination | DeviceMac
+              ]
           ),
           traffic: sections.traffic.map(([key, value]) => [t(key), value] as [string, Amount]),
           provenance: sections.provenance.map(([key, value]) => [t(key), typeof value === 'string' ? value : t(value.key, value.params)] as [string, string])
@@ -149,6 +156,7 @@ export function connectionDetail(
               })
             : null,
         source: current.src ? (sourceIp(current.src) ?? current.src) : null,
+        mac: current.src_mac ?? null,
         closable: current.state === 'active' || current.state === 'dialing' || current.state === 'routing',
         // An ebpf-only observation is kernel-forwarded: the backend has no userspace transport to cancel.
         closeReason: current.observed_by === 'ebpf' ? t('conn.notClosable') : null,
@@ -181,15 +189,17 @@ export function connectionsExport(shown: Array<Connection & {network: string}>, 
   );
 }
 
-// The contract's bulk close selects every live connection of a network and source; anything narrower (an
+// The contract's bulk close selects every live connection of a network, source address and MAC; anything narrower (an
 // outbound, rule or text filter, or a truncated list) closes the listed ids one by one. The ids travel with the
 // bulk query so a 413 from the advertised limit can fall back to them without widening the confirmed scope.
 export type CloseSelection = {ids: string[]; query?: NonNullable<BulkCloseQuery>};
 export function closeSelection(
   shown: Connection[],
-  scope: {network: string; src: string | undefined; narrowed: boolean; truncated: boolean; bulkLimit: number | null | undefined}
+  scope: {network: string; src: string | undefined; mac?: string; narrowed: boolean; truncated: boolean; bulkLimit: number | null | undefined}
 ): CloseSelection {
   const ids = shown.map(c => c.id);
   const overLimit = scope.bulkLimit != null && ids.length > scope.bulkLimit;
-  return scope.narrowed || scope.truncated || overLimit ? {ids} : {ids, query: {type: scope.network as 'all' | 'tcp' | 'udp', src: scope.src, all: true}};
+  return scope.narrowed || scope.truncated || overLimit
+    ? {ids}
+    : {ids, query: {type: scope.network as 'all' | 'tcp' | 'udp', src: scope.src, mac: scope.mac, all: true}};
 }

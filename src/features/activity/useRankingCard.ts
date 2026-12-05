@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react';
-import {poll, useCapabilities, useConnections} from '../../store';
+import {poll, useCapabilities, useConnections, useDeviceAliases} from '../../store';
 import {LOCALE, useLang, useT} from '../../i18n';
 import {usePalette} from '../../ui/charts';
 import {useNearViewport} from '../../ui/ui';
@@ -19,7 +19,8 @@ export function useRankingCard(enabled = true, selection?: {by: string; setBy: (
   const [loaded, setLoaded] = useState(false);
   const connections = useConnections(undefined, enabled && available === true, !near && loaded, poll.summary);
   if (connections.data && !loaded) setLoaded(true);
-  const rows = useMemo(() => activityRanking(connections.data, by, p, locale, t, limit), [connections.data, by, p, locale, t, limit]);
+  const aliases = useDeviceAliases();
+  const rows = useMemo(() => activityRanking(connections.data, by, p, locale, t, limit, aliases), [connections.data, by, p, locale, t, limit, aliases]);
   const state = connections.data ? (rows.length ? 'ready' : 'empty') : connections.error ? 'error' : available === true ? 'loading' : 'unavailable';
   return {
     ref,

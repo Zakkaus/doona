@@ -119,6 +119,17 @@ export function simulatedAddress(result: DnsQueryResponse['results'][number]): s
   return (result.answers ?? []).find(answer => answer.type === result.type)?.data ?? null;
 }
 
+// A MAC address in any form honk's `mac` filter reads (colon, dash, dotted or bare hex, any case), written as honk
+// reports it: lower case with colons.
+export function macLiteral(text: string): string | undefined {
+  const value = text.trim().toLowerCase();
+  if (!/^(?:[\da-f]{2}([:-])[\da-f]{2}(?:\1[\da-f]{2}){4}|[\da-f]{4}\.[\da-f]{4}\.[\da-f]{4}|[\da-f]{12})$/.test(value)) return undefined;
+  return value
+    .replace(/[^\da-f]/g, '')
+    .match(/../g)!
+    .join(':');
+}
+
 export function ipLiteral(text: string): string | undefined {
   const value = text.trim().replace(/^\[([^\]]+)\]$/, '$1');
   if (/^(?:0|[1-9]\d{0,2})(?:\.(?:0|[1-9]\d{0,2})){3}$/.test(value) && value.split('.').every(n => Number(n) <= 255)) return value;

@@ -1,5 +1,5 @@
 import type {Api} from '../src/api/api';
-import type {Capabilities, DnsLogRecord, FlowDetail, RuleList, RuntimeOutbounds, RuntimeSettings} from '../src/api/model';
+import type {Capabilities, Connection, DnsLogRecord, FlowDetail, RuleList, RuntimeOutbounds, RuntimeSettings} from '../src/api/model';
 import {ApiError} from '../src/api/error';
 import {ipLiteral, sourceIp} from '../src/api/selectors';
 import * as fixtures from './fixtures/network';
@@ -14,7 +14,8 @@ function buildDnsLog(flows: FlowDetail[], faults: boolean): DnsLogRecord[] {
   let seed = 941;
   const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
   const domains = [...new Set(flows.map(flow => flow.input.domain).filter((name): name is string => !!name))];
-  const sources = [...new Set([...fixtures.connections.tcp, ...fixtures.connections.udp].map(row => sourceIp(row.src)))];
+  // Lookups come from the IPv4 clients, so one device also connecting over IPv6 leaves the DNS log as it was.
+  const sources = [...new Set([...fixtures.connections.tcp, ...fixtures.connections.udp].map(row => sourceIp(row.src)))].filter(ip => !ip?.includes(':'));
   const blocked = ['ad.doubleclick.net', 'pagead2.googlesyndication.com', 'ads.tracker.example'];
   let age = 0;
   return Array.from({length: 480}, (_, i) => {
@@ -57,6 +58,15 @@ function buildDnsLog(flows: FlowDetail[], faults: boolean): DnsLogRecord[] {
     };
   });
 }
+// The source filters of listing and closing connections: an IP literal and a MAC address, both applied when both are given.
+function sourceFilter(query: {src?: string; mac?: string} | undefined) {
+  const src = query?.src === undefined ? undefined : ipLiteral(query.src);
+  if (query?.src !== undefined && !src) throw new ApiError(400, 'invalid_request', 'Expected a source IP literal');
+  const mac = query?.mac?.toLowerCase();
+  if (mac !== undefined && !/^[0-9a-f]{2}(:[0-9a-f]{2}){5}$/.test(mac)) throw new ApiError(400, 'invalid_request', 'Expected a MAC address');
+  return {src, mac};
+}
+const matches = (c: Connection, src: string | undefined, mac: string | undefined) => (!src || sourceIp(c.src) === src) && (!mac || c.src_mac === mac);
 type NetworkApi = Pick<
   Api,
   | 'connections'
@@ -151,10 +161,9 @@ export function createNetwork(
       if (!capabilities.resources.connections.available) throw new ApiError(404, 'capability_not_supported', 'Connections are unavailable');
       if (busy)
         for (const c of [...connections.tcp, ...connections.udp]) if (c.state === 'active') c.download_bytes = String(BigInt(c.download_bytes ?? '0') + 1460n);
-      const src = query?.src === undefined ? undefined : ipLiteral(query.src);
-      if (query?.src !== undefined && !src) throw new ApiError(400, 'invalid_request', 'Expected a source IP literal');
-      const tcp = query?.type === 'udp' ? [] : connections.tcp.filter(c => !src || sourceIp(c.src) === src);
-      const udp = query?.type === 'tcp' ? [] : connections.udp.filter(c => !src || sourceIp(c.src) === src);
+      const {src, mac} = sourceFilter(query);
+      const tcp = query?.type === 'udp' ? [] : connections.tcp.filter(c => matches(c, src, mac));
+      const udp = query?.type === 'tcp' ? [] : connections.udp.filter(c => matches(c, src, mac));
       const limit = pageLimit(query?.limit);
       // A summary leaves out the endpoints and the domain, which only the full detail carries.
       const shown = <T extends object>(rows: T[]) =>
@@ -306,12 +315,11 @@ export function createNetwork(
     closeConnections: async (query, signal) => {
       signal?.throwIfAborted();
       if (!capabilities.resources.connections.can_close) throw new ApiError(404, 'capability_not_supported', 'Closing connections is unavailable');
-      const src = query?.src === undefined ? undefined : ipLiteral(query.src);
-      if (query?.src !== undefined && !src) throw new ApiError(400, 'invalid_request', 'Expected a source IP literal');
+      const {src, mac} = sourceFilter(query);
       const type = query?.type ?? 'all';
-      if (type === 'all' && !src && !query?.all) throw new ApiError(400, 'invalid_request', 'An unfiltered close needs all=true');
+      if (type === 'all' && !src && !mac && !query?.all) throw new ApiError(400, 'invalid_request', 'An unfiltered close needs all=true');
       const lists: Array<'tcp' | 'udp'> = type === 'tcp' ? ['tcp'] : type === 'udp' ? ['udp'] : ['tcp', 'udp'];
-      const selected = lists.flatMap(network => connections[network].filter(c => !src || sourceIp(c.src) === src).map(c => ({network, c})));
+      const selected = lists.flatMap(network => connections[network].filter(c => matches(c, src, mac)).map(c => ({network, c})));
       const max = capabilities.resources.connections.max_bulk_close ?? 1000;
       if (selected.length > max) throw new ApiError(413, 'request_too_large', `More than ${max} connections match`);
       let closed = 0;
