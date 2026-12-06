@@ -25,6 +25,7 @@ describe('native transport', () => {
     {name: 'group patch', call: (api: Api) => api.patchGroup('proxy', [], '"40"')},
     {name: 'node creation', call: (api: Api) => api.createNode({name: 'edge', link: 'ss://node'})},
     {name: 'node deletion', call: (api: Api) => api.deleteNode('edge')},
+    {name: 'group deletion', call: (api: Api) => api.deleteGroup('proxy')},
     {name: 'provider creation', call: (api: Api) => api.createProvider({name: 'remote', kind: 'subscription', url: 'https://example.org/sub'})},
     {name: 'provider deletion', call: (api: Api) => api.deleteProvider('remote')}
   ])('retains the request context for a $name refusal without a reason', async ({call}) => {
@@ -677,6 +678,7 @@ describe('native transport', () => {
   const writes = [
     {kind: 'node_create', method: 'POST', path: '/api/v1/nodes', call: api => api.createNode({name: 'edge', link: 'vless://x@h:1'}), result: node},
     {kind: 'node_delete', method: 'DELETE', path: '/api/v1/nodes/node-1', call: api => api.deleteNode('node-1'), result: {deleted: 1}},
+    {kind: 'group_delete', method: 'DELETE', path: '/api/v1/groups/group-1', call: api => api.deleteGroup('group-1'), result: {deleted: 1}},
     {
       kind: 'provider_create',
       method: 'POST',

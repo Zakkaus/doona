@@ -105,6 +105,7 @@ export interface Api {
   deleteProvider(providerId: string, signal?: AbortSignal): Promise<DeleteCount | OperationAccepted>;
   createNode(request: NodeCreate, signal?: AbortSignal): Promise<Node | OperationAccepted>;
   deleteNode(nodeId: string, signal?: AbortSignal): Promise<DeleteCount | OperationAccepted>;
+  deleteGroup(groupId: string, signal?: AbortSignal): Promise<DeleteCount | OperationAccepted>;
   geodata(signal?: AbortSignal): Promise<GeoData>;
   /** The running generation's rule dictionary; ids match routing trace and flow evidence. */
   rules(signal?: AbortSignal): Promise<RuleList>;
