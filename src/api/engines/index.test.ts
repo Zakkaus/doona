@@ -110,7 +110,9 @@ describe('dae', () => {
     expect(routing.modeSource([entry, route, source('include', 'routing { fallback: direct }')])).toBeUndefined();
     expect(routing.modeSource([source('include', '/* routing { fallback: direct } */\n' + content)])).toBeUndefined();
     const global = routing.writeMode(content, {mode: 'global', target: 'my_group'});
-    expect(global).toContain('direct(mark: 0x800, must)\n  l4proto(tcp, udp) -> my_group # doona: outbound mode\n  fallback: my_group');
+    expect(global).toContain(
+      "direct(mark: 0x800, must)\n  l4proto(tcp, udp) && !dip(geoip:private) && !dip(224.0.0.0/3, 'ff00::/8') -> my_group # doona: outbound mode\n  fallback: my_group"
+    );
     expect(routing.writeMode(global, {mode: 'rule'})).toBe(content);
     expect(() => routing.writeMode('routing {\n  dport(80) -> direct\n  pname(mosdns) -> must_rules\n}', {mode: 'direct'})).toThrow('act.modeInterleaved');
   });

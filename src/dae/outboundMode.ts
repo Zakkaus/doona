@@ -5,6 +5,8 @@ import {scanConfig, unquote, type TextBlock, type TextToken} from './text';
 export type OutboundMode = {mode: 'rule'} | {mode: 'direct'} | {mode: 'global'; target: string};
 
 const MODE_MARK = '# doona: outbound mode';
+// LAN and multicast destinations stay with the authored rules, as the preset promises.
+const MODE_MATCH = "l4proto(tcp, udp) && !dip(geoip:private) && !dip(224.0.0.0/3, 'ff00::/8')";
 // The marker alone identifies the line, so a hand-edited condition or spacing still reads and is still removed.
 function modeRanges(text: string, blocks: TextBlock[], tokens: TextToken[]) {
   return tokens
@@ -80,7 +82,7 @@ export function writeMode(text: string, next: OutboundMode, extendedMust = false
     if (following && following.from < at && following.kind !== 'comment') throw new LocalError('act.modeInterleaved', lineOf(following.from));
   }
   const outbound = next.mode === 'direct' ? 'direct' : next.target;
-  return text.slice(0, at) + (text[at - 1] === '\n' ? '' : '\n') + `${indent}l4proto(tcp, udp) -> ${outbound} ${MODE_MARK}\n` + text.slice(at);
+  return text.slice(0, at) + (text[at - 1] === '\n' ? '' : '\n') + `${indent}${MODE_MATCH} -> ${outbound} ${MODE_MARK}\n` + text.slice(at);
 }
 
 export const sameMode = (a: OutboundMode, b: OutboundMode) => a.mode === b.mode && (a.mode !== 'global' || b.mode !== 'global' || a.target === b.target);

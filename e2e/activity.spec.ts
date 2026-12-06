@@ -134,7 +134,7 @@ test('the outbound mode is staged and applied as a configuration write with a re
     await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     return page.locator('.cm-content');
   };
-  await expect(await routing()).toContainText('l4proto(tcp, udp) -> direct # doona: outbound mode');
+  await expect(await routing()).toContainText("l4proto(tcp, udp) && !dip(geoip:private) && !dip(224.0.0.0/3, 'ff00::/8') -> direct # doona: outbound mode");
   await page.goto('/#/activity');
   await expect(mode.getByRole('radio', {name: 'Direct', exact: true})).toHaveAttribute('aria-checked', 'true');
   await mode.getByRole('radio', {name: 'Rule', exact: true}).click();

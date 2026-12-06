@@ -94,7 +94,7 @@ test('a managed outbound rule opens Activity with separate mode and target cards
   const {api} = await mockBackend(page);
   const main = (await api.config()).sources.find(source => source.kind === 'main')!;
   await api.pollOperation(await api.replaceConfigSource(main.id, writeMode(main.content, {mode: 'direct'}), `"${main.content_sha256}"`));
-  const managed = (await api.rules()).rules.find(rule => rule.expression === 'l4proto(tcp, udp)')!;
+  const managed = (await api.rules()).rules.find(rule => rule.expression === "l4proto(tcp, udp) && !dip(geoip:private) && !dip(224.0.0.0/3, 'ff00::/8')")!;
   await page.goto('/#/rules?tab=list&view=advanced');
   const row = page.getByRole('row').filter({has: page.getByRole('link', {name: 'Edit outbound mode'})});
   await expect(row.getByRole('button', {name: /^(Edit rule|Remove rule)$/})).toHaveCount(0);
