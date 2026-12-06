@@ -71,6 +71,7 @@ const configurationWrites = new Set([
   'PATCH /api/v1/groups/{group_id}/config',
   'POST /api/v1/nodes',
   'DELETE /api/v1/nodes/{node_id}',
+  'DELETE /api/v1/groups/{group_id}',
   'POST /api/v1/providers',
   'DELETE /api/v1/providers/{provider_id}'
 ]);
