@@ -1,6 +1,7 @@
 import type {Connection} from '../../api/model';
 import {storageKeys} from '../../api/storage';
-import {sourceIp, outboundLabel} from '../../api/selectors';
+import {outboundLabel} from '../../api/selectors';
+import {deviceKey} from '../shared/ranking';
 import type {Key, Translator as LabelFn} from '../../i18n';
 import type {SortDescriptor} from 'react-aria-components';
 
@@ -32,11 +33,13 @@ export function toggleGroup(state: GroupCollapse, group: string): GroupCollapse 
 }
 export const expandGroup = (state: GroupCollapse, group: string) => (isCollapsed(state, group) ? toggleGroup(state, group) : state);
 // Groups key on what the backend sent, not on its label, so a change of language keeps which groups are folded and
-// an outbound named like a built-in label stays its own group. Source groups key on the address without the port, so
-// one client is one group; a connection without an outbound joins `unknown`, which its label already reads as.
+// an outbound named like a built-in label stays its own group. Source groups key on the device, its MAC address or else
+// its address without the port, so one client is one group; a connection without an outbound joins `unknown`, which
+// its label already reads as. A device known by its MAC address reads as its name or address (deviceNames).
 export const groupKey = (row: Connection, group: Exclude<ConnectionView['group'], 'none'>) =>
-  group === 'source' ? (sourceIp(row.src ?? undefined) ?? row.src ?? '—') : (row.outbound ?? 'unknown');
-export const groupName = (key: string, group: Exclude<ConnectionView['group'], 'none'>, t: LabelFn) => (group === 'source' ? key : outboundLabel(key, t));
+  group === 'source' ? (deviceKey(row) ?? row.src ?? '—') : (row.outbound ?? 'unknown');
+export const groupName = (key: string, group: Exclude<ConnectionView['group'], 'none'>, t: LabelFn, devices: Readonly<Record<string, string>> = {}) =>
+  group === 'source' ? devices[key] || key : outboundLabel(key, t);
 
 // Groups and connections share the table's keys. A group's key is its own key after `g:`; a connection keeps its id
 // as its key, the way links and the selection name it, unless the id could read as a group's key or as an escaped

@@ -1049,7 +1049,8 @@ test('the rankings, outbound usage and latency tile open the connections and nod
   const device = ranking.getByRole('link').first();
   const address = (await device.innerText()).trim();
   await device.click();
-  await expect(page).toHaveURL(new RegExp(`#/connections\\?src=${escape(address)}$`));
+  // The device reads as its address and is followed by its MAC address.
+  await expect(page).toHaveURL(/#\/connections\?mac=[\da-f]{2}(?:%3A[\da-f]{2}){5}$/);
   await expect(page.getByRole('tab', {name: 'List', exact: true})).toHaveAttribute('aria-selected', 'true');
   await expect(list).toContainText(address);
   await page.goBack();

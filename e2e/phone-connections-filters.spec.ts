@@ -29,12 +29,12 @@ test.describe('390px', () => {
     await expect(page.getByRole('menuitem', {name: /^Network protocol/})).toContainText('TCP');
     await page.getByRole('menuitem', {name: /^Device/}).click();
     await page.getByRole('menuitemradio').nth(1).click();
-    await expect(page).toHaveURL(/src=\d+\.\d+\.\d+\.\d+/);
+    await expect(page).toHaveURL(/mac=/);
     await expect(page.getByRole('button', {name: 'Filters, 2 applied'})).toBeVisible();
     await page.getByRole('button', {name: 'Filters, 2 applied'}).click();
     await page.getByRole('menuitem', {name: /^Device/}).click();
     await page.getByRole('menuitemradio', {name: 'All devices'}).click();
-    await expect(page).not.toHaveURL(/src=/);
+    await expect(page).not.toHaveURL(/mac=/);
     await page.getByRole('button', {name: 'Clear filters'}).click();
     await expect(page.getByRole('button', {name: 'Filters', exact: true})).toBeVisible();
   });

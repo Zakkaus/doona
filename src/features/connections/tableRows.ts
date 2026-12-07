@@ -4,7 +4,8 @@ import {tagId} from '../shared/taggedId';
 import {ranked} from '../shared/ranked';
 import {enumLabel} from '../../i18n/enum';
 import {addU64, parseU64} from '../../api/u64';
-import {chainPath, connectionStates, nodeLabel, outboundLabel, sourceIp, type OutboundNames} from '../../api/selectors';
+import {chainPath, connectionStates, nodeLabel, outboundLabel, type OutboundNames} from '../../api/selectors';
+import {deviceKey} from '../shared/ranking';
 import {compareNames, formatBytes, formatRate} from '../../i18n/format';
 import {formatNumber, type Translator as LabelFn} from '../../i18n';
 import {ruleHref} from '../shared/link';
@@ -95,7 +96,8 @@ export function connectionTableView(
   locale: string,
   names: OutboundNames,
   rulesListed: boolean,
-  t: LabelFn
+  t: LabelFn,
+  devices: Readonly<Record<string, string>> = {}
 ): ConnectionTableRow[] {
   const project = (c: Connection): ConnectionRowView => {
     const hit = projected.get(c);
@@ -125,7 +127,7 @@ export function connectionTableView(
           id: row.id,
           group: row.group,
           children: row.children.map(project),
-          label: t('conn.groupCount', {name: groupName(row.group, view.group as Exclude<ConnectionView['group'], 'none'>, t), n: row.children.length}),
+          label: t('conn.groupCount', {name: groupName(row.group, view.group as Exclude<ConnectionView['group'], 'none'>, t, devices), n: row.children.length}),
           totals: {down: formatBytes(row.download, locale), state: t('conn.activeCount', {n: row.active})}
         }
   );
@@ -140,7 +142,9 @@ export function connectionsView(
   rule: string,
   out: string,
   locale: string,
-  t: LabelFn
+  t: LabelFn,
+  mac?: string,
+  devices: Readonly<Record<string, string>> = {}
 ) {
   // A link can filter by an outbound no open connection uses, such as one from the usage totals; it stays listed so the
   // picker still shows it.
@@ -152,6 +156,8 @@ export function connectionsView(
     const present = values.flatMap(value => (value ? [value] : []));
     return ranked(present, Infinity).top;
   };
+  // A device known by its MAC address filters by it and reads as its name or address (deviceNames).
+  const macs = new Set(rows.flatMap(c => (c.src_mac ? [c.src_mac] : [])));
   const outboundItems = [{id: 'all', label: t('conn.allOutbounds')}, ...[...outbounds].map(id => ({id, label: outboundLabel(id, t)}))];
   return {
     networks: [
@@ -165,8 +171,12 @@ export function connectionsView(
     picks: [
       {
         title: t('ui.device'),
-        value: tagId('src', src ?? ''),
-        items: seen(rows.map(c => sourceIp(c.src))).map(({key: ip, count}) => ({id: tagId('src', ip), label: ip, desc: formatNumber(count, locale)}))
+        value: mac ? tagId('mac', mac) : tagId('src', src ?? ''),
+        items: seen(rows.map(deviceKey)).map(({key, count}) =>
+          macs.has(key)
+            ? {id: tagId('mac', key), label: devices[key] || key, desc: formatNumber(count, locale)}
+            : {id: tagId('src', key), label: key, desc: formatNumber(count, locale)}
+        )
       },
       {
         title: t('ui.rule'),

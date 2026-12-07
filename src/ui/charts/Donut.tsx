@@ -6,7 +6,7 @@ import {ChartTip, useChartTip} from './tip';
 import {useSelection} from './interaction';
 import {donutAngles} from './layout';
 
-export function DonutPlot({label, rows}: {label: string; rows: Array<{name: string; value: number | null; text: string; color: string}>}) {
+export function DonutPlot({label, rows}: {label: string; rows: Array<{id?: string; name: string; value: number | null; text: string; color: string}>}) {
   const t = useT();
   const [ref, size] = useContentSize<HTMLDivElement>(Math.round, 120);
   const {tip, showAt, hide} = useChartTip();
@@ -67,7 +67,7 @@ export function DonutPlot({label, rows}: {label: string; rows: Array<{name: stri
           <g transform={`translate(${width / 2},${height / 2})`}>
             {sectors.map((sector, index) => (
               <path
-                key={data[index].name}
+                key={data[index].id ?? data[index].name}
                 d={ring({...sector, endAngle: Math.min(sector.endAngle, sector.startAngle + (359.999 * Math.PI) / 180)}) ?? undefined}
                 fill={data[index].color}
                 stroke="none"

@@ -67,7 +67,7 @@ export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', o
     domain_source: connection.domain ? 'dns_mapping' : null,
     pid: null,
     process_path: null,
-    src_mac: null,
+    src_mac: connection.src_mac ?? null,
     ingress: 'lan',
     domain_rule_ids: null,
     dscp: 0,

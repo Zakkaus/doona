@@ -44,7 +44,7 @@ export function RankingCard({model}: {model: ReturnType<typeof useRankingCard>})
         <div className="rp-list rp-columns" style={columns(rows.length)}>
           {rows.map(row => (
             <Bar
-              key={row.name}
+              key={row.id}
               label={
                 <Link appearance="link" href={row.href}>
                   {row.name}
