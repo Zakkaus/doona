@@ -62,7 +62,7 @@ Inspect the rule list in advanced view.
 
 - Edit source files with validation diagnostics.
 - Change global settings through a form.
-- Inspect revisions and export configuration.
+- Back up, compare and switch between configurations, and export them.
 
 ![Configuration editor with validation errors](https://daeuniverse.org/doona/screenshots/en/config-diagnostics.webp)
 
@@ -88,13 +88,13 @@ Available features depend on the backend’s capabilities and configuration; see
 
 doona lite is a preview in testing in 0.1.0-rc.8; its pages and behaviour may change. Both editions connect to the same honk with the same administrator credentials.
 
-| Area               | Standard edition                                          | doona lite (preview)                               |
-| ------------------ | --------------------------------------------------------- | -------------------------------------------------- |
-| Traffic monitoring | Activity, connections, flows, DNS, logs and events        | no monitoring pages                                |
-| Configuration      | source editor, diagnostics, global settings and revisions | forms for nodes, subscriptions and global settings |
-| Groups and rules   | editors, templates and route trace                        | group, routing and DNS editors                     |
-| Intended use       | full interface for everyday management                    | smaller configuration editor                       |
-| Status             | release candidate                                         | preview in testing                                 |
+| Area               | Standard edition                                        | doona lite (preview)                               |
+| ------------------ | ------------------------------------------------------- | -------------------------------------------------- |
+| Traffic monitoring | Activity, connections, flows, DNS, logs and events      | no monitoring pages                                |
+| Configuration      | source editor, diagnostics, global settings and backups | forms for nodes, subscriptions and global settings |
+| Groups and rules   | editors, templates and route trace                      | group, routing and DNS editors                     |
+| Intended use       | full interface for everyday management                  | smaller configuration editor                       |
+| Status             | release candidate                                       | preview in testing                                 |
 
 See the [edition comparison](https://daeuniverse.org/doona/editions) for features, backend requirements and switching editions.
 
