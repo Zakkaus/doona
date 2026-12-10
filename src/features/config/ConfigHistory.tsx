@@ -1,21 +1,8 @@
 import {useT} from '../../i18n';
-import {
-  ContextualHelp,
-  Badge,
-  Button,
-  ConfirmDialog,
-  DataTable,
-  DialogSection,
-  Disclosure,
-  Empty,
-  ErrorMessage,
-  InlineAlert,
-  Kv,
-  ModalDialog,
-  TimeCell
-} from '../../ui/ui';
+import {ContextualHelp, Badge, Button, DataTable, DialogSection, Empty, ErrorMessage, InlineAlert, Kv, ModalDialog, TimeCell} from '../../ui/ui';
 import Download from '../../ui/icons/Download';
 import {useConfigHistory} from './useConfigHistory';
+import {RevisionConfirm} from '../shared/RevisionConfirm';
 
 export function ConfigHistory() {
   const t = useT();
@@ -72,7 +59,25 @@ export function ConfigHistory() {
                     },
                     {id: 'created', label: t('config.revisions.createdAt'), minWidth: 150, render: row => <TimeCell at={row.created_at} />},
                     {id: 'origin', label: t('config.revisions.origin'), minWidth: 110, render: row => row.originText},
-                    {id: 'size', label: t('config.revisions.bytes'), minWidth: 100, render: row => row.size}
+                    {id: 'size', label: t('config.revisions.bytes'), minWidth: 100, render: row => row.size},
+                    ...(h.management.canActivate
+                      ? [
+                          {
+                            id: 'actions',
+                            actions: true,
+                            label: t('ui.actions'),
+                            hideLabel: true,
+                            minWidth: 136,
+                            grow: 0,
+                            render: (row: (typeof h.view.rows)[number]) =>
+                              !row.head && (
+                                <Button small quiet onPress={() => h.show(row.revision)}>
+                                  {t('config.revisions.restore')}
+                                </Button>
+                              )
+                          }
+                        ]
+                      : [])
                   ]}
                 />
               ) : (
@@ -123,53 +128,7 @@ export function ConfigHistory() {
           </>
         )}
       </ModalDialog>
-      <ConfirmDialog
-        title={h.confirmation?.revision === null ? t('config.backup.importTitle') : t('config.revisions.restoreTitle', {revision: h.target?.number ?? ''})}
-        isOpen={!!h.confirmation}
-        onCancel={h.close}
-        onConfirm={() => void h.submit()}
-        isPending={h.busy}
-        isDisabled={h.confirmDisabled}
-        confirmLabel={t(h.confirmation?.revision === null ? 'config.backup.import' : 'config.revisions.restore')}
-        error={h.problem}
-        scrollBody
-      >
-        <p>{h.confirmation?.revision === null ? t('config.backup.importHelp') : t('config.revisions.restoreHelp')}</p>
-        {h.target && <Kv items={h.target.metadata.slice(0, 2)} />}
-        {h.view.headNumber !== undefined && <Kv items={[[t('config.revisions.head'), h.view.headNumber]]} />}
-        {h.confirmation?.operation && !h.busy && (
-          <InlineAlert tone="informative">
-            <p>{t('ui.operationUnknown')}</p>
-            <Button onPress={() => void h.reread()}>{t('ui.refresh')}</Button>
-          </InlineAlert>
-        )}
-        {h.diagnostics.length > 0 && (
-          <DataTable
-            label={t('config.diagnostics')}
-            rows={h.diagnostics}
-            fit
-            cols={[
-              {
-                id: 'message',
-                isRowHeader: true,
-                label: t('config.diagnostics'),
-                minWidth: 220,
-                text: 'wrap',
-                render: row => (
-                  <span>
-                    {row.text}
-                    {row.backend && row.backend !== row.message && (
-                      <Disclosure flush title={t('config.backendText')}>
-                        <code>{row.backend}</code>
-                      </Disclosure>
-                    )}
-                  </span>
-                )
-              }
-            ]}
-          />
-        )}
-      </ConfirmDialog>
+      <RevisionConfirm h={h} />
     </>
   );
 }
