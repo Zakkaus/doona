@@ -95,10 +95,12 @@ const configurationRefusals = new Set(['permission_denied', 'capability_not_supp
 const refusalReasons: Record<string, Key> = {
   configuration_unavailable: 'ui.refusal.configurationUnavailable',
   credential_sources_changed: 'ui.refusal.credentialSourcesChanged',
+  declared_more_than_once: 'ui.refusal.declaredMoreThanOnce',
   import_entry_changed: 'ui.refusal.importEntryChanged',
   listener_secret_in_content: 'ui.refusal.listenerSecretInContent',
   listener_secret_source: 'ui.refusal.listenerSecretSource',
   listener_settings_changed: 'ui.refusal.listenerSettingsChanged',
+  not_source_owned: 'ui.refusal.notSourceOwned',
   store_blocked: 'ui.refusal.storeBlocked',
   unsafe_path: 'ui.refusal.unsafePath',
   writes_disabled: 'ui.refusal.writesDisabled'

@@ -116,6 +116,10 @@ export function useGroupControl(id: string, refetchGroups: () => unknown, refetc
   const data = useMemo(() => resource.data && groupActions(resource.data, capabilities), [resource.data, capabilities]);
   const [network, setNetwork] = useSharedControl<GroupSelectionRequest['network']>(`group-network:${id}`, 'both');
   const action = useAction<'selection' | 'probe' | 'config'>({shared: `group-action:${id}`});
+  // A delete reports its failure in its confirmation dialog rather than the card's toast, so it runs on its own.
+  const removal = useAction<'delete'>({rethrow: true});
+  const {run: runRemoval, cancel: cancelRemoval} = removal;
+  const removalPending = removal.busy === 'delete';
   const {run: act} = action;
   // Every control changes what the lists show, so all three refetch once it has gone through.
   const refetchShown = useCallback(() => Promise.all([refetch(), refetchGroups(), refetchNodes()]), [refetch, refetchGroups, refetchNodes]);
@@ -207,6 +211,31 @@ export function useGroupControl(id: string, refetchGroups: () => unknown, refetc
       [api, id, capabilities, engine, resource.data, protocols, stored, canProbe, run, refetchShown]
     ),
     patchConfig: patch,
+    canDelete: capabilities?.resources.groups.can_delete === true,
+    removing: removalPending,
+    // Resolves to true once the group is gone, after which the lists that showed it are read again; a 202 waits for the
+    // operation. A 409 or 403 removed nothing and is thrown with the backend's message. A 409 also reads the groups
+    // again, as a node write does, so a retry starts from what is there.
+    remove: useCallback(
+      () =>
+        runRemoval('delete', async signal => {
+          const result = await api.deleteGroup(id, signal).catch(error => {
+            if (error instanceof ApiError && error.status === 409 && error.code === 'state_conflict') void refetchGroups();
+            throw activationError(error) ?? error;
+          });
+          if ('operation_id' in result) finished(await settle(api, result, signal), 'group_delete');
+          void refetchGroups();
+          void refetchNodes();
+          return true as const;
+        }),
+      [api, id, runRemoval, refetchGroups, refetchNodes]
+    ),
+    // The backend may have removed the group before the cancel reached it, so the groups are read again rather than
+    // left to the next poll.
+    cancelRemove: useCallback(() => {
+      if (removalPending) void refetchGroups();
+      cancelRemoval();
+    }, [removalPending, refetchGroups, cancelRemoval]),
     // Turning off a value the group never set clears it again rather than writing false.
     setInterrupt: useCallback(
       (value: boolean) =>

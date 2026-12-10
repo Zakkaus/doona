@@ -11,7 +11,7 @@ import type {Help, NodeStatus, KvItem} from '../../ui/ui';
 import {builtinOutboundNames} from '../../dae/vocab';
 import {regionOf} from '../shared/geo';
 import type {PartialProbeError} from '../../store/groups';
-import {errorText} from '../../api/error';
+import {ApiError, errorText} from '../../api/error';
 import {within} from '../../shell/route';
 import {subscriptionNames} from '../shared/subscriptionNames';
 import type {SubscriptionText} from '../../dae/subscriptions';
@@ -106,6 +106,27 @@ export function actionErrorText(error: Error, t: Translator, showRequestId = tru
   const {completed, total, cause} = error as PartialProbeError;
   const progress = t('policy.probePartial', {done: completed, n: total, error: errorText(cause, t, showRequestId)});
   return t('ui.valuePair', {label: errorText(error, t, showRequestId), value: progress});
+}
+// What a refused group delete says still names the group, one line each: groups and subscriptions by the names the
+// page has for their ids, routing rules by their 1-based place, and DNS upstreams and download routes as written.
+type Named = ReadonlyArray<{id: string; name: string}>;
+export function groupReferenceLines(error: unknown, groups: Named, providers: Named, t: Translator): string[] | undefined {
+  if (!(error instanceof ApiError && error.status === 409 && error.code === 'state_conflict')) return undefined;
+  const details = (error.details ?? {}) as Record<string, unknown>;
+  const list = (key: string, line: (item: string) => string) => {
+    const value = details[key];
+    return Array.isArray(value) ? value.map(item => line(String(item))) : [];
+  };
+  const nameOf = (items: Named, id: string) => items.find(item => item.id === id)?.name ?? id;
+  const lines = [
+    ...list('routing_rules', n => t('policy.deleteRef.rule', {n})),
+    ...(details.routing_fallback === true ? [t('policy.deleteRef.fallback')] : []),
+    ...list('dns_upstreams', name => t('policy.deleteRef.upstream', {name})),
+    ...list('groups', id => t('policy.deleteRef.group', {name: nameOf(groups, id)})),
+    ...list('download_routes', path => t('policy.deleteRef.download', {path})),
+    ...list('providers', id => t('policy.deleteRef.subscription', {name: nameOf(providers, id)}))
+  ];
+  return lines.length ? lines : undefined;
 }
 const unknownReasons = new Map<string | null, Key>([
   ['deadline', 'policy.probeReason.deadline'],
