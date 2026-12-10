@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {historyView} from './history';
+import {historyView} from './revisions';
 import {translate, type Translator} from '../../i18n';
 import type {ConfigRevisionList} from '../../api/model';
 const t: Translator = (key, params) => translate('en', key, params);

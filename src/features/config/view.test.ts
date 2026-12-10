@@ -11,13 +11,13 @@ import {
   validateReason,
   sourceView,
   readOnlyBadge,
-  diagnosticRows,
   diagnosticSummary,
   filterDiagnostics,
   diagnosticsOpen,
   sectionSummaries,
   sourceMarks
 } from './view';
+import {diagnosticRows} from '../shared/diagnosticRows';
 import type {ConfigSource} from '../../api/model';
 import {validationSources} from '../../dae/sources';
 import {diagnose} from '../../../mock/config';

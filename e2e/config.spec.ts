@@ -1381,7 +1381,7 @@ test('restore confirms, shows 422 diagnostics, then creates a new revision', asy
   };
   await page.goto('/#/config?tab=history');
   await page.getByRole('rowheader', {name: '1', exact: true}).click();
-  await page.getByRole('button', {name: 'Restore revision', exact: true}).click();
+  await page.getByRole('dialog', {name: 'Revision details'}).getByRole('button', {name: 'Restore revision', exact: true}).click();
   const dialog = page.getByRole('alertdialog', {name: 'Restore revision 1?'});
   expect(requests.filter(request => request.method() === 'POST')).toHaveLength(0);
   await dialog.getByRole('button', {name: 'Restore revision', exact: true}).click();
@@ -1426,7 +1426,7 @@ test('a committed restore failure retains inline diagnostics and copies its orig
   };
   await page.goto('/#/config?tab=history');
   await page.getByRole('rowheader', {name: '1', exact: true}).click();
-  await page.getByRole('button', {name: 'Restore revision', exact: true}).click();
+  await page.getByRole('dialog', {name: 'Revision details'}).getByRole('button', {name: 'Restore revision', exact: true}).click();
   const dialog = page.getByRole('alertdialog', {name: 'Restore revision 1?'});
   await dialog.getByRole('button', {name: 'Restore revision', exact: true}).click();
   await expect(dialog).toContainText('Backend volume is read-only');

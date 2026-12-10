@@ -148,10 +148,17 @@ test('language, theme and palette are each two taps away in the overflow menu', 
   const [moreRect, reportRect, firstRect] = [await box(more), await box(report), await box(top.locator('.rp-actions button:visible').first())];
   expect(moreRect.x + moreRect.width).toBeGreaterThan((await box(top)).width - 24);
   expect(reportRect.x + reportRect.width).toBeLessThanOrEqual(firstRect.x);
-  // The menu is three short rows, each naming its current value, then Reload honk and the Backend row; a row opens its
+  // The menu is four short rows, each naming its current value, then Reload honk and the Backend row; a row opens its
   // choices in the same popover.
   await more.click();
-  await expect(page.getByRole('menuitem')).toHaveText(['LanguageEnglish', 'ThemeLight', 'PaletteRosé Pine Moon', 'Reload honk', 'Backend']);
+  await expect(page.getByRole('menuitem')).toHaveText([
+    'LanguageEnglish',
+    'ThemeLight',
+    'PaletteRosé Pine Moon',
+    'Configuration revisionsRevision 1',
+    'Reload honk',
+    'Backend'
+  ]);
   // Reload from the menu still asks first.
   await page.getByRole('menuitem', {name: 'Reload honk'}).click();
   const confirm = page.getByRole('dialog', {name: 'Reload honk?'});
@@ -188,11 +195,11 @@ test.describe('with the scheme left to the system', () => {
       await expect(page.locator('html')).toHaveAttribute('data-scheme', scheme);
       await page.locator('.rp-top').getByRole('button', {name: 'More options'}).click();
       const icons = page.locator('.rp-subitem .ic > *');
-      await expect(icons).toHaveCount(5);
+      await expect(icons).toHaveCount(6);
       // Read until every icon settles: one read right after the menu opened once caught an icon 10px wide in CI.
       await expect
         .poll(() => icons.evaluateAll(els => els.map(el => [el.getBoundingClientRect().width, el.getBoundingClientRect().height])))
-        .toEqual(Array(5).fill([16, 16]));
+        .toEqual(Array(6).fill([16, 16]));
       await page.keyboard.press('Escape');
     }
   });

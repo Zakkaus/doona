@@ -54,7 +54,7 @@ type MenuButtonProps = {
   // How many of the menu's choices are in force, as S2 badges an ActionButton; zero shows none. The label must say
   // it too, since the badge is hidden from assistive technology.
   count?: number;
-  // Runs when the trigger is hovered or focused, ahead of a press, such as to load what the menu will need.
+  // Runs when the trigger is hovered, focused or, on touch, pressed, such as to load what the menu will need.
   onIntent?: () => void;
 };
 export function MenuButton({
@@ -91,6 +91,7 @@ export function MenuButton({
       isDisabled={isDisabled}
       onHoverStart={onIntent}
       onFocus={onIntent}
+      onPressStart={onIntent}
     >
       {children}
       {badge}
