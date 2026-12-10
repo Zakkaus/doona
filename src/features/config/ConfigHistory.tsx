@@ -1,5 +1,24 @@
+import {useState} from 'react';
 import {useT} from '../../i18n';
-import {ContextualHelp, Badge, Button, DataTable, DialogSection, Empty, ErrorMessage, InlineAlert, Kv, ModalDialog, TimeCell} from '../../ui/ui';
+import {
+  ContextualHelp,
+  Badge,
+  Button,
+  DataTable,
+  DialogSection,
+  Diff,
+  Disclosure,
+  Empty,
+  ErrorMessage,
+  Form,
+  InlineAlert,
+  Kv,
+  ModalDialog,
+  SkeletonBody,
+  TextField,
+  TimeCell
+} from '../../ui/ui';
+import {errorText} from '../../api/error';
 import Download from '../../ui/icons/Download';
 import {useConfigHistory} from './useConfigHistory';
 import {RevisionConfirm} from '../shared/RevisionConfirm';
@@ -57,6 +76,9 @@ export function ConfigHistory() {
                         </span>
                       )
                     },
+                    ...(h.view.rows.some(row => row.name !== undefined)
+                      ? [{id: 'name', label: t('ui.name'), minWidth: 220, render: (row: (typeof h.view.rows)[number]) => row.name ?? '—'}]
+                      : []),
                     {id: 'created', label: t('config.revisions.createdAt'), minWidth: 150, render: row => <TimeCell at={row.created_at} />},
                     {id: 'origin', label: t('config.revisions.origin'), minWidth: 110, render: row => row.originText},
                     {id: 'size', label: t('config.revisions.bytes'), minWidth: 100, render: row => row.size},
@@ -89,6 +111,7 @@ export function ConfigHistory() {
       )}
       <ModalDialog
         title={t('config.revisions.details')}
+        size={h.compared ? 'large' : undefined}
         isOpen={!!h.detail}
         onOpenChange={open => {
           if (!open) h.setSelected(null);
@@ -114,6 +137,19 @@ export function ConfigHistory() {
         {h.detail && (
           <>
             <Kv items={h.detail.metadata} />
+            {h.canRename && <RevisionName key={h.detail.id} name={h.detail.name ?? ''} rename={h.rename} />}
+            {h.compared && (
+              <DialogSection title={t('config.revisions.changes')}>
+                <ErrorMessage error={h.changesError} onRetry={h.retryChanges} />
+                {!h.changes && !h.changesError && <SkeletonBody shape="block" height={144} typical />}
+                {h.changes?.length === 0 && <p>{t('config.revisions.same')}</p>}
+                {h.changes?.map(file => (
+                  <Disclosure key={file.title} flush title={file.title} defaultExpanded>
+                    <Diff rows={file.rows} label={file.title} />
+                  </Disclosure>
+                ))}
+              </DialogSection>
+            )}
             <DialogSection title={t('config.revisions.sources')}>
               {h.detail.sources.map((source, index) => (
                 <Kv
@@ -130,5 +166,31 @@ export function ConfigHistory() {
       </ModalDialog>
       <RevisionConfirm h={h} />
     </>
+  );
+}
+
+function RevisionName({name, rename}: {name: string; rename: ReturnType<typeof useConfigHistory>['rename']}) {
+  const t = useT();
+  const [value, setValue] = useState(name);
+  return (
+    <Form
+      className="rp-contents"
+      onSubmit={event => {
+        event.preventDefault();
+        void rename.run(value);
+      }}
+    >
+      <TextField
+        label={t('ui.name')}
+        value={value}
+        onChange={setValue}
+        error={rename.error ? errorText(rename.error, t) : undefined}
+        action={
+          <Button type="submit" isDisabled={value.trim() === name} isPending={rename.busy}>
+            {t('settings.save')}
+          </Button>
+        }
+      />
+    </Form>
   );
 }

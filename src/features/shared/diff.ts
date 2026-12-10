@@ -1,3 +1,6 @@
+import type {Translator} from '../../i18n';
+import type {DiffRow} from '../../ui/ui';
+
 type DiffLine = {kind: 'same' | 'add' | 'del'; text: string} | {kind: 'gap'; count: number};
 
 // A line diff of two texts with `context` unchanged lines around each change; longer unchanged runs collapse to a gap
@@ -22,6 +25,10 @@ export function lineDiff(before: string, after: string, context = 2): DiffLine[]
   });
   return out;
 }
+
+// The same diff as the kit's Diff lists it.
+export const diffRows = (before: string, after: string, t: Translator): DiffRow[] =>
+  lineDiff(before, after).map(line => (line.kind === 'gap' ? {kind: 'gap', text: t('rule.template.unchanged', {n: line.count})} : line));
 
 // Past this many table cells a changed stretch is shown as its old lines replaced by its new ones: the table grows with
 // the product of the two lengths, and a rewrite that large reads no better line by line.

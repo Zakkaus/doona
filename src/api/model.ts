@@ -121,7 +121,11 @@ export type ConfigRevision = {
   content_sha256: string;
   bytes: number;
   sources: {path: string; sha256: string}[];
+  // Null until it is named. An engine that neither names revisions nor serves their files leaves it out.
+  name?: string | null;
 };
+// `parent` of a file is the index of the file that includes it, null for the main file.
+export type ConfigRevisionDetail = ConfigRevision & {files: {path: string; parent: number | null; sha256: string; content: string}[]};
 export type ConfigRevisionList = {active: number | null; max_revisions: number; revisions: ConfigRevision[]};
 export type ConfigSource = Schema['ConfigSource'];
 // The demo's own validation sends the values its words name as params; honk sends none.

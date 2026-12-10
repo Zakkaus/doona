@@ -243,6 +243,14 @@ export function useConfigRevisions(config: EngineConfig | null, enabled: boolean
   const api = getApi();
   return useResource({key: ['configRevisions'], every: 0, fetch: signal => api.configRevisions(config!, signal)}, {enabled: !!config && enabled});
 }
+// A revision's files never change, so nothing but a reload of everything reads them again.
+export function useConfigRevision(config: EngineConfig | null, revision: number, enabled: boolean) {
+  const api = getApi();
+  return useResource(
+    {key: ['configRevision', {revision}], every: 0, followEvents: false, fetch: signal => api.configRevision(config!, revision, signal)},
+    {enabled: !!config && enabled}
+  );
+}
 type RevisionPending = {revision: number | null; head: number | null | undefined; operation: OperationAccepted};
 export function useConfigRevisionAction(config: EngineConfig | null) {
   const api = getApi();

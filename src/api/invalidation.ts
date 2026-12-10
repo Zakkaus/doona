@@ -21,6 +21,7 @@ export type ResourceName =
   | 'dnsLog'
   | 'runtimeSettings'
   | 'configRevisions'
+  | 'configRevision'
   | 'config'
   | 'providers'
   | 'geodata'

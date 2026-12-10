@@ -1,6 +1,6 @@
 import {VStack} from '@astryxdesign/core/Stack';
 import {Text} from '@astryxdesign/core/Text';
-import {lineDiff} from '../../../../src/features/rules/diff';
+import {lineDiff} from '../../../../src/features/shared/diff';
 
 export function ConfigDiff({before, after}: {before: string; after: string}) {
   return (

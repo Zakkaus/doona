@@ -1,16 +1,17 @@
 import type {Engine} from '../../api/engines';
-import type {ConfigDiagnostic, ConfigSource} from '../../api/model';
+import type {ConfigDiagnostic, ConfigRevisionDetail, ConfigSource} from '../../api/model';
 import {enumLabel} from '../../i18n/enum';
 import {localTime, formatBytes} from '../../i18n/format';
 import type {Key, Translator} from '../../i18n';
 import {refusalMessage, type BackendMessage} from '../../i18n/backend';
+import {diffRows} from '../shared/diff';
 import type {DiagnosticRow} from '../shared/diagnosticRows';
 import {explainDiagnostic} from '../shared/offlineDependency';
 import {fileName, redacted, sourceKinds} from '../../dae/sources';
 import {blockFields, scanConfig, type TextBlock, type TextToken} from '../../dae/text';
 import {href as routeHref} from '../../shell/route';
 import type {EditorMark} from '../../ui/code/CodeEditor';
-import type {Help, KvItem} from '../../ui/ui';
+import type {DiffRow, Help, KvItem} from '../../ui/ui';
 import type {LimitHint} from '../shared/limitHint';
 
 const sectionKinds = ['global', 'subscription', 'node', 'group', 'dns', 'routing'] as const;
@@ -294,4 +295,22 @@ export function validateReason(
 // The version of the active configuration. The generation id is a technical field and is not shown here.
 export function configMetadata(revision: string, t: Translator): KvItem[] {
   return [{label: t('ov.config'), value: revision, help: {title: t('ov.config'), text: t('config.revisionHelp')}}];
+}
+
+// What restoring `revision` changes in the active revision's files, one entry per file that differs.
+export function revisionChanges(active: ConfigRevisionDetail, revision: ConfigRevisionDetail, t: Translator): {title: string; rows: DiffRow[]}[] {
+  const before = new Map(active.files.map(file => [file.path, file.content]));
+  const after = new Map(revision.files.map(file => [file.path, file.content]));
+  const whole = (kind: 'add' | 'del', content: string) =>
+    content
+      .replace(/\n$/, '')
+      .split('\n')
+      .map(text => ({kind, text}));
+  return [...new Set([...after.keys(), ...before.keys()])].flatMap(file => {
+    const [old, next] = [before.get(file), after.get(file)];
+    if (old === next) return [];
+    if (old === undefined) return [{title: t('config.revisions.fileAdded', {file}), rows: whole('add', next!)}];
+    if (next === undefined) return [{title: t('config.revisions.fileRemoved', {file}), rows: whole('del', old)}];
+    return [{title: t('rule.template.changes', {file}), rows: diffRows(old, next, t)}];
+  });
 }

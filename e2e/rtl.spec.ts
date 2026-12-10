@@ -182,7 +182,7 @@ test.describe('right to left at 390px', () => {
     }
     // Each submenu's chevron points left.
     const chevrons = rows.locator('.rp-chev-end');
-    await expect(chevrons).toHaveCount(3);
+    await expect(chevrons).toHaveCount(4);
     for (const chevron of await chevrons.all()) expect(await turn(chevron)).toBe(1);
     // Into a submenu is the left arrow, and back out of it, which its chevron points to, the right.
     await page.getByRole('menuitem', {name: 'Theme'}).focus();
