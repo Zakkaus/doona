@@ -25,7 +25,9 @@ export function useRevisionMenu() {
           hideHeader: true,
           items: rows.map(row => ({
             id: row.id,
-            label: t('config.revisions.item', {revision: row.number}),
+            label: row.name
+              ? t('ui.valuePair', {label: t('config.revisions.item', {revision: row.number}), value: row.name})
+              : t('config.revisions.item', {revision: row.number}),
             desc: [localTime(row.created_at, locale), row.originText].join(t('ui.listSeparator'))
           })),
           value: rows.find(row => row.head)?.id ?? ''

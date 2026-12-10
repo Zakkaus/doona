@@ -16,7 +16,7 @@ import {
   type RuleTemplate
 } from '../../dae/templates';
 import type {DiffRow} from '../../ui/ui';
-import {lineDiff} from './diff';
+import {diffRows} from '../shared/diff';
 
 // Templates that create groups are kept under More templates.
 const primaryTemplates: RuleTemplate[] = ['bypass', 'gfw', 'global'];
@@ -61,10 +61,7 @@ export function templateWrites(
   const before = source.content!;
   const written = (dns: boolean): TemplateWrite => {
     const after = writeTemplate(before, rules, allGroupNames(sources), {dns, ...options, t});
-    return {
-      after,
-      diff: lineDiff(before, after).map(line => (line.kind === 'gap' ? {kind: 'gap', text: t('rule.template.unchanged', {n: line.count})} : line))
-    };
+    return {after, diff: diffRows(before, after, t)};
   };
   return {plain: written(false), withDns: holdsDns(sources.map(item => item.content ?? '')) ? null : written(true)};
 }

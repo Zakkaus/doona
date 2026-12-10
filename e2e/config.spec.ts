@@ -1264,6 +1264,7 @@ async function revisionBackend(page: Page) {
   const backend = await mockBackend(page);
   const {api, handlers} = backend;
   handlers['GET x-honk/config/revisions'] = () => api.configRevisions(honkConfig);
+  for (const n of [1, 2]) handlers[`GET x-honk/config/revisions/${n}`] = () => api.configRevision(honkConfig, n);
   handlers['POST x-honk/config/import'] = request => api.importConfig(honkConfig, request.postDataJSON().replace);
   handlers['POST x-honk/config/revisions/1/activate'] = () => api.activateConfigRevision(honkConfig, 1);
   return backend;

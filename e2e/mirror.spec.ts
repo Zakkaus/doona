@@ -137,7 +137,7 @@ test.describe('mirrored layout at 390px', () => {
     }
     // Each submenu's chevron points left.
     const chevrons = rows.locator('.rp-chev-end');
-    await expect(chevrons).toHaveCount(3);
+    await expect(chevrons).toHaveCount(4);
     for (const chevron of await chevrons.all()) expect(await turn(chevron)).toBe(1);
     await page.getByRole('menuitem', {name: 'Theme'}).focus();
     await page.keyboard.press('ArrowLeft');

@@ -2,22 +2,52 @@ import {useState} from 'react';
 import {getApi} from '../../api';
 import {configOf} from '../../api/engines';
 import {useCapabilities, useConfig, useVersion} from '../../store';
+import {useConfigRevision} from '../../store/config';
 import {useAction} from '../../store/action';
+import {useT} from '../../i18n';
 import {downloadFile} from '../../ui/ui';
 import {useRevisionRestore} from '../shared/useRevisionRestore';
+import {revisionChanges} from './view';
 
 export function useConfigHistory() {
+  const t = useT();
   const api = getApi();
   const extension = configOf(useVersion().data);
   const config = useConfig(useCapabilities().data?.resources.config.available === true);
   const restore = useRevisionRestore(true, extension?.store(config.data));
   const exporting = useAction<'export'>();
   const [selected, setSelected] = useState<string | null>(null);
+  // A new dialog starts without the last one's error.
+  const renaming = useAction<'rename'>({scope: selected});
+  const detail = restore.view.rows.find(row => row.id === selected);
+  // A backend that lists revision names also serves each revision's files.
+  const named = detail?.name !== undefined;
+  const active = restore.list.data?.active ?? null;
+  const compared = named && !detail.head && active !== null;
+  const before = useConfigRevision(extension, active ?? 0, compared);
+  const after = useConfigRevision(extension, detail?.revision ?? 0, compared);
   return {
     ...restore,
-    detail: restore.view.rows.find(row => row.id === selected),
+    detail,
     selected,
     setSelected,
+    compared,
+    changes: before.data && after.data && revisionChanges(before.data, after.data, t),
+    changesError: before.error ?? after.error,
+    retryChanges: () => {
+      void before.refetch();
+      void after.refetch();
+    },
+    canRename: named && restore.management.canActivate,
+    rename: {
+      busy: !!renaming.busy,
+      error: renaming.error,
+      run: async (name: string) => {
+        if (!extension || !detail) return;
+        await renaming.run('rename', signal => api.renameConfigRevision(extension, detail.revision, name.trim() || null, signal));
+        void restore.list.refetch();
+      }
+    },
     exporting: !!exporting.busy,
     exportError: exporting.error,
     export: async () => {
