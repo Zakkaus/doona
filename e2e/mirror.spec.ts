@@ -124,7 +124,7 @@ test.describe('mirrored layout at 390px', () => {
       'LanguageEnglish',
       'ThemeLight',
       'PaletteRosé Pine Moon',
-      'Configuration revisionsRevision 1',
+      'Switch configurationBackup 1',
       'Reload honk',
       'Backend'
     ]);

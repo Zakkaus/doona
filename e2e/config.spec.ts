@@ -44,7 +44,7 @@ for (const scenario of ['unique', 'duplicate', 'node-tag'] as const)
 test('the removed quick setup address opens the default tab', async ({page}) => {
   await page.goto('/#/config?tab=setup');
   const tabs = page.getByRole('tablist', {name: 'Configuration'});
-  await expect(tabs.getByRole('tab')).toHaveText(['Modules', 'Global settings', 'Config files', 'Backups and revisions']);
+  await expect(tabs.getByRole('tab')).toHaveText(['Modules', 'Global settings', 'Config files', 'Backups']);
   await expect(tabs.getByRole('tab', {name: 'Modules'})).toHaveAttribute('aria-selected', 'true');
 });
 
@@ -1276,7 +1276,7 @@ test('history is hidden without its extension and export-only downloads the resp
   delete (capabilities.resources as Record<string, unknown>)['x-honk'];
   await page.goto('/#/config?tab=history');
   await expect(page.getByRole('tab', {name: 'Config files', exact: true})).toBeVisible();
-  await expect(page.getByRole('tab', {name: 'Backups and revisions'})).toHaveCount(0);
+  await expect(page.getByRole('tab', {name: 'Backups'})).toHaveCount(0);
   const extensions = {'x-honk': {config_export: {available: true}}};
   capabilities.extensions = extensions;
   Object.assign(capabilities.resources, extensions, {config: {available: false, create: false}});
@@ -1285,7 +1285,7 @@ test('history is hidden without its extension and export-only downloads the resp
     route.fulfill({body: exported.content, contentType: exported.contentType, headers: {'Content-Disposition': `attachment; filename="${exported.filename}"`}})
   );
   await page.reload();
-  await page.getByRole('tab', {name: 'Backups and revisions'}).click();
+  await page.getByRole('tab', {name: 'Backups'}).click();
   await expect(page.getByRole('button', {name: 'Import server files', exact: true})).toHaveCount(0);
   const download = page.waitForEvent('download');
   await page.getByRole('button', {name: 'Export configuration', exact: true}).click();
@@ -1306,15 +1306,15 @@ test('server import cancels without a write, then succeeds and lists a revision 
   await page.getByRole('button', {name: 'Import server files', exact: true}).click();
   await dialog.getByRole('button', {name: 'Import server files', exact: true}).click();
   await expect(page.locator('.rp-toast.positive')).toContainText('Server configuration imported');
-  const row = page.getByRole('row').filter({hasText: 'Latest database revision'});
+  const row = page.getByRole('row').filter({hasText: 'Current'});
   await expect(row).toContainText('2');
   await row.click();
-  const details = page.getByRole('dialog', {name: 'Revision details'});
+  const details = page.getByRole('dialog', {name: 'Backup details'});
   const revision = (await api.configRevisions(honkConfig)).revisions[0];
   await expect(details).toContainText(revision.content_sha256);
   await expect(details).toContainText(revision.sources[0].path);
   await expect(details).toContainText('demo');
-  await expect(details.getByRole('button', {name: 'Restore revision', exact: true})).toBeDisabled();
+  await expect(details.getByRole('button', {name: 'Switch', exact: true})).toBeDisabled();
 });
 
 test('server import stays available when the revisions list fails', async ({page}) => {
@@ -1326,7 +1326,7 @@ test('server import stays available when the revisions list fails', async ({page
   await expect(page.getByRole('button', {name: 'Retry', exact: true})).toBeVisible();
   await page.getByRole('button', {name: 'Import server files', exact: true}).click();
   const dialog = page.getByRole('alertdialog', {name: 'Replace configuration from server files?'});
-  await expect(dialog).not.toContainText('Latest database revision');
+  await expect(dialog).not.toContainText('Latest backup');
   await dialog.getByRole('button', {name: 'Import server files', exact: true}).click();
   await expect(dialog).toHaveCount(0);
   expect(requests.filter(request => request.method() === 'POST')).toHaveLength(1);
@@ -1359,7 +1359,7 @@ test('an unknown import survives closing and navigation, and refresh reads the a
   await expect(dialog).toHaveCount(0);
   await page.getByRole('link', {name: 'Settings', exact: true}).click();
   await page.getByRole('link', {name: 'Configuration', exact: true}).click();
-  await page.getByRole('tab', {name: 'Backups and revisions', exact: true}).click();
+  await page.getByRole('tab', {name: 'Backups', exact: true}).click();
   await page.getByRole('button', {name: 'Import server files', exact: true}).click();
   await expect(confirm).toBeDisabled();
   expect(requests.filter(request => request.method() === 'POST')).toHaveLength(1);
@@ -1382,16 +1382,16 @@ test('restore confirms, shows 422 diagnostics, then creates a new revision', asy
   };
   await page.goto('/#/config?tab=history');
   await page.getByRole('rowheader', {name: '1', exact: true}).click();
-  await page.getByRole('dialog', {name: 'Revision details'}).getByRole('button', {name: 'Restore revision', exact: true}).click();
-  const dialog = page.getByRole('alertdialog', {name: 'Restore revision 1?'});
+  await page.getByRole('dialog', {name: 'Backup details'}).getByRole('button', {name: 'Switch', exact: true}).click();
+  const dialog = page.getByRole('alertdialog', {name: 'Switch to backup 1?'});
   expect(requests.filter(request => request.method() === 'POST')).toHaveLength(0);
-  await dialog.getByRole('button', {name: 'Restore revision', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Switch', exact: true}).click();
   await expect(dialog).toContainText('Historical source cannot be activated');
   await expect(dialog.getByRole('button', {name: /Open config file|Go to line/})).toHaveCount(0);
   handlers['POST x-honk/config/revisions/1/activate'] = () => api.activateConfigRevision(honkConfig, 1);
-  await dialog.getByRole('button', {name: 'Restore revision', exact: true}).click();
-  await expect(page.locator('.rp-toast.positive')).toContainText('Revision restored');
-  await expect(page.getByRole('row').filter({hasText: 'Latest database revision'})).toContainText('3');
+  await dialog.getByRole('button', {name: 'Switch', exact: true}).click();
+  await expect(page.locator('.rp-toast.positive')).toContainText('Switched to backup 1');
+  await expect(page.getByRole('row').filter({hasText: 'Current'})).toContainText('3');
   const list = await api.configRevisions(honkConfig);
   expect(list.revisions[0]).toMatchObject({revision: 3, parent: 2, origin: 'activate'});
 });
@@ -1427,12 +1427,12 @@ test('a committed restore failure retains inline diagnostics and copies its orig
   };
   await page.goto('/#/config?tab=history');
   await page.getByRole('rowheader', {name: '1', exact: true}).click();
-  await page.getByRole('dialog', {name: 'Revision details'}).getByRole('button', {name: 'Restore revision', exact: true}).click();
-  const dialog = page.getByRole('alertdialog', {name: 'Restore revision 1?'});
-  await dialog.getByRole('button', {name: 'Restore revision', exact: true}).click();
+  await page.getByRole('dialog', {name: 'Backup details'}).getByRole('button', {name: 'Switch', exact: true}).click();
+  const dialog = page.getByRole('alertdialog', {name: 'Switch to backup 1?'});
+  await dialog.getByRole('button', {name: 'Switch', exact: true}).click();
   await expect(dialog).toContainText('Backend volume is read-only');
   await expect(dialog).toContainText('The change is active but was not saved');
-  await expect(dialog.getByRole('button', {name: 'Restore revision', exact: true})).toBeEnabled();
+  await expect(dialog.getByRole('button', {name: 'Switch', exact: true})).toBeEnabled();
   await page.locator('.rp-toast.negative').getByRole('button', {name: 'Copy error', exact: true}).click();
   const copied = await page.evaluate(() => navigator.clipboard.readText());
   expect(copied).toContain('code: store_unavailable');
@@ -1454,13 +1454,13 @@ for (const tab of ['source', 'global'])
     const editor = tab === 'source' ? page.locator('.cm-content') : page.getByRole('textbox', {name: 'Sniffing timeout', exact: true});
     await expect(editor).toBeEditable();
     await editor.fill(tab === 'source' ? (await editor.innerText()) + '\n# unsaved history draft' : '100ms');
-    await page.getByRole('tab', {name: 'Backups and revisions'}).click();
+    await page.getByRole('tab', {name: 'Backups'}).click();
     const dialog = page.getByRole('alertdialog', {name: 'Discard changes not applied?'});
     await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
     if (tab === 'source') await expect(editor).toContainText('unsaved history draft');
     else await expect(editor).toHaveValue('100ms');
     expect(requests.some(request => request.url().includes('/x-honk/'))).toBe(false);
-    await page.getByRole('tab', {name: 'Backups and revisions'}).click();
+    await page.getByRole('tab', {name: 'Backups'}).click();
     await dialog.getByRole('button', {name: 'Discard changes', exact: true}).click();
-    await expect(page.getByRole('grid', {name: 'Backups and revisions'})).toBeVisible();
+    await expect(page.getByRole('grid', {name: 'Backups'})).toBeVisible();
   });

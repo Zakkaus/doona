@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useState, type ComponentProps} from 'react';
 import {useT} from '../../i18n';
 import {
   ContextualHelp,
@@ -23,12 +23,15 @@ import Download from '../../ui/icons/Download';
 import {useConfigHistory} from './useConfigHistory';
 import {RevisionConfirm} from '../shared/RevisionConfirm';
 
+const backupForm = 'config-backup-form';
+
 export function ConfigHistory() {
   const t = useT();
   const h = useConfigHistory();
   return (
     <>
       <div className="rp-cluster">
+        {h.canBackUp && <Button onPress={h.startBackup}>{t('config.backup.create')}</Button>}
         {h.management.export && (
           <Button onPress={() => void h.export()} isPending={h.exporting}>
             <Download />
@@ -72,13 +75,11 @@ export function ConfigHistory() {
                       render: row => (
                         <span className="rp-cluster">
                           {row.number}
-                          {row.head && <Badge>{t('config.revisions.head')}</Badge>}
+                          {row.badge && <Badge>{row.badge}</Badge>}
                         </span>
                       )
                     },
-                    ...(h.view.rows.some(row => row.name !== undefined)
-                      ? [{id: 'name', label: t('ui.name'), minWidth: 220, render: (row: (typeof h.view.rows)[number]) => row.name ?? '—'}]
-                      : []),
+                    ...(h.view.named ? [{id: 'name', label: t('ui.name'), minWidth: 220, render: (row: (typeof h.view.rows)[number]) => row.name ?? '—'}] : []),
                     {id: 'created', label: t('config.revisions.createdAt'), minWidth: 150, render: row => <TimeCell at={row.created_at} />},
                     {id: 'origin', label: t('config.revisions.origin'), minWidth: 110, render: row => row.originText},
                     {id: 'size', label: t('config.revisions.bytes'), minWidth: 100, render: row => row.size},
@@ -92,7 +93,7 @@ export function ConfigHistory() {
                             minWidth: 136,
                             grow: 0,
                             render: (row: (typeof h.view.rows)[number]) =>
-                              !row.head && (
+                              row.canRestore && (
                                 <Button small quiet onPress={() => h.show(row.revision)}>
                                   {t('config.revisions.restore')}
                                 </Button>
@@ -112,6 +113,7 @@ export function ConfigHistory() {
       <ModalDialog
         title={t('config.revisions.details')}
         size={h.compared ? 'large' : undefined}
+        locked={h.rename.busy}
         isOpen={!!h.detail}
         onOpenChange={open => {
           if (!open) h.setSelected(null);
@@ -119,10 +121,12 @@ export function ConfigHistory() {
         scrollBody
         footer={close => (
           <>
-            <Button onPress={close}>{t('ui.close')}</Button>
+            <Button onPress={close} isDisabled={h.rename.busy}>
+              {t('ui.close')}
+            </Button>
             {h.management.canActivate && (
               <Button
-                isDisabled={!h.detail?.canRestore}
+                isDisabled={!h.detail?.canRestore || h.rename.busy}
                 onPress={() => {
                   h.show(h.detail!.revision);
                   h.setSelected(null);
@@ -164,6 +168,27 @@ export function ConfigHistory() {
           </>
         )}
       </ModalDialog>
+      <ModalDialog
+        title={t('config.backup.create')}
+        narrow
+        isOpen={!!h.backup}
+        locked={h.rename.busy}
+        onOpenChange={open => {
+          if (!open) h.closeBackup();
+        }}
+        footer={close => (
+          <>
+            <Button onPress={close} isDisabled={h.rename.busy}>
+              {t('ui.cancel')}
+            </Button>
+            <Button accent type="submit" form={backupForm} isDisabled={!h.backup?.name.trim()} isPending={h.rename.busy}>
+              {t('settings.save')}
+            </Button>
+          </>
+        )}
+      >
+        <NameForm id={backupForm} value={h.backup?.name ?? ''} onChange={h.nameBackup} error={h.rename.error} onSubmit={() => void h.saveBackup()} />
+      </ModalDialog>
       <RevisionConfirm h={h} />
     </>
   );
@@ -173,24 +198,37 @@ function RevisionName({name, rename}: {name: string; rename: ReturnType<typeof u
   const t = useT();
   const [value, setValue] = useState(name);
   return (
+    <NameForm
+      value={value}
+      onChange={setValue}
+      error={rename.error}
+      onSubmit={() => void rename.run(value)}
+      action={
+        <Button type="submit" isDisabled={value.trim() === name} isPending={rename.busy}>
+          {t('settings.save')}
+        </Button>
+      }
+    />
+  );
+}
+
+function NameForm({
+  id,
+  error,
+  onSubmit,
+  ...field
+}: {id?: string; error: Error | null; onSubmit: () => void} & Pick<ComponentProps<typeof TextField>, 'value' | 'onChange' | 'action'>) {
+  const t = useT();
+  return (
     <Form
+      id={id}
       className="rp-contents"
       onSubmit={event => {
         event.preventDefault();
-        void rename.run(value);
+        onSubmit();
       }}
     >
-      <TextField
-        label={t('ui.name')}
-        value={value}
-        onChange={setValue}
-        error={rename.error ? errorText(rename.error, t) : undefined}
-        action={
-          <Button type="submit" isDisabled={value.trim() === name} isPending={rename.busy}>
-            {t('settings.save')}
-          </Button>
-        }
-      />
+      <TextField label={t('ui.name')} error={error ? errorText(error, t) : undefined} {...field} />
     </Form>
   );
 }

@@ -169,7 +169,7 @@ test.describe('right to left at 390px', () => {
       'LanguageEnglish',
       'ThemeLight',
       'PaletteRosé Pine Moon',
-      'Configuration revisionsRevision 1',
+      'Switch configurationBackup 1',
       'Reload honk',
       'Backend'
     ]);
