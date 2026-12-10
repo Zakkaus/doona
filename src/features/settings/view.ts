@@ -105,6 +105,8 @@ export function geodataRows(assets: GeoData['assets'], locale: string) {
     source: asset.source_redacted ?? '—'
   }));
 }
+// A LAN address on the native API's default port, as the engine's listener is usually reached.
+export const apiPlaceholder = 'http://192.168.1.1:9527';
 // A failed connection test links the sign-in section, which also leads to access from another origin.
 export type ConnectionDocs = Extract<DocsAnchor, 'sign-in'>;
 export function profileView(
@@ -122,6 +124,7 @@ export function profileView(
           request: result.requestId ? t('ui.requestNote', {requestId: result.requestId}) : '',
           error: !!result.error,
           id: result.id ?? 0,
+          steps: result.key === 'settings.corsHttps',
           link: result.docs ? {href: docsHref(lang, result.docs), text: t('ov.lim.docsSignIn'), external: true} : undefined
         }
       : null
@@ -167,11 +170,16 @@ export function probeFailure(
   origin: string,
   token = ''
 ): {key: Key; params?: Params; docs?: ConnectionDocs} | null {
-  if (signal.aborted && (signal.reason as {name?: string} | undefined)?.name === 'TimeoutError') return {key: 'settings.timeout'};
+  const backend = new URL(base);
+  // An HTTPS page reaches an HTTP backend only with permission from both the backend and the browser, whose prompt can
+  // outlast the test.
+  const mixed = backend.protocol === 'http:' && origin.startsWith('https:');
+  if (signal.aborted && (signal.reason as {name?: string} | undefined)?.name === 'TimeoutError')
+    return mixed ? {key: 'settings.corsHttps', docs: 'sign-in'} : {key: 'settings.timeout'};
   if (signal.aborted) return null;
   // Fetch does not distinguish cross-origin network failures from CORS rejection; the client wraps both as status 0.
   const unreachable = (error instanceof ApiError && error.code === 'network_error') || error instanceof TypeError;
-  if (unreachable && new URL(base).origin !== origin) return {key: 'settings.cors', docs: 'sign-in'};
+  if (unreachable && backend.origin !== origin) return {key: mixed ? 'settings.corsHttps' : 'settings.cors', docs: 'sign-in'};
   if (unreachable) return {key: 'settings.network', docs: 'sign-in'};
   if (error instanceof ApiError) {
     // The backend refuses a missing and a wrong token alike; which one it was is known here.

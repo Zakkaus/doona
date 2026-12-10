@@ -10,6 +10,8 @@ test.describe('the demo', () => {
   test('shows the sign-in page first, filled with the demo account, and signing in enters it', async ({page}) => {
     await page.goto('/#/activity');
     const login = page.locator('.rp-login-page');
+    await expect(login.getByRole('heading', {level: 1})).toHaveText('Connect to a backend');
+    await login.getByRole('radio', {name: 'View the demo'}).click();
     await expect(login.getByRole('heading', {level: 1})).toHaveText('Sign in');
     await expect(login).toContainText('Connecting to Demo');
     await expect(login.locator('.rp-login-account')).toHaveText('Demo account: demo  Password: demo');
@@ -27,7 +29,7 @@ test.describe('the demo', () => {
   });
 
   test('refuses any other password as a password backend does', async ({page}) => {
-    await page.goto('/#/activity');
+    await page.goto('/?scenario=#/activity');
     const login = page.locator('.rp-login-page');
     await login.getByLabel('Password', {exact: true}).fill('not-the-demo');
     await login.getByRole('button', {name: 'Sign in', exact: true}).click();
@@ -36,7 +38,7 @@ test.describe('the demo', () => {
   });
 
   test('switches language and scheme from the sign-in page', async ({page}) => {
-    await page.goto('/#/activity');
+    await page.goto('/?scenario=#/activity');
     const controls = page.locator('.rp-login-controls');
     await controls.getByRole('button', {name: 'Language', exact: true}).click();
     await page.getByRole('menuitemradio', {name: '繁體中文'}).click();
@@ -53,7 +55,7 @@ test.describe('the demo', () => {
 
   // The three controls are the top bar's quiet icon buttons at the library's size, side by side on one row.
   test('lines up the sign-in controls at one size', async ({page}) => {
-    await page.goto('/#/activity');
+    await page.goto('/?scenario=#/activity');
     const buttons = page.locator('.rp-login-controls').getByRole('button');
     await expect(buttons).toHaveCount(3);
     const boxes = await Promise.all((await buttons.all()).map(button => box(button)));
@@ -66,7 +68,7 @@ test.describe('the demo', () => {
   });
 
   test('picks a palette from the sign-in page, and the page keeps it after a reload', async ({page}) => {
-    await page.goto('/#/activity');
+    await page.goto('/?scenario=#/activity');
     const controls = page.locator('.rp-login-controls');
     await expect(page.locator('html')).not.toHaveAttribute('data-family', 'nord');
     await controls.getByRole('button', {name: 'Palette', exact: true}).click();
@@ -77,7 +79,7 @@ test.describe('the demo', () => {
     await expect(page.locator('.rp-login-page').getByRole('heading', {level: 1})).toHaveText('Sign in');
     await expect(page.locator('html')).toHaveAttribute('data-family', 'nord');
     // The backend settings reached before sign-in draw the top bar, which offers the same menu.
-    await page.locator('.rp-login-page').getByRole('link', {name: 'Change backend URL'}).click();
+    await page.goto('/#/settings');
     await expect(page.locator('.rp-top').getByRole('button', {name: 'Palette', exact: true})).toBeVisible();
   });
 
@@ -88,7 +90,7 @@ test.describe('the demo', () => {
   ]) {
     test(`lists palettes one plain line each at ${viewport.width}px`, async ({page}) => {
       await page.setViewportSize(viewport);
-      await page.goto('/#/activity');
+      await page.goto('/?scenario=#/activity');
       await page.locator('.rp-login-controls').getByRole('button', {name: 'Palette', exact: true}).click();
       const items = page.getByRole('menuitemradio');
       await expect(items.locator('.ic, .rp-dot, .rp-swatch')).toHaveCount(0);
@@ -109,7 +111,7 @@ test.describe('the demo', () => {
   ]) {
     test(`centres the sign-in card at ${viewport.width}px`, async ({page}) => {
       await page.setViewportSize(viewport);
-      await page.goto('/#/activity');
+      await page.goto('/?scenario=#/activity');
       const card = page.locator('.rp-login-card');
       const controls = card.locator('.rp-input, .rp-login-submit');
       await expect(controls).toHaveCount(3);
@@ -305,7 +307,7 @@ test.describe('secret field geometry', () => {
   for (const width of [1440, 390]) {
     test(`the reveal control stays inside its field at ${width}px`, async ({page}) => {
       await page.setViewportSize({width, height: 1000});
-      await page.goto('/#/activity');
+      await page.goto('/?scenario=#/activity');
       const reveal = page.locator('.rp-input .reveal');
       await expect(reveal).toBeVisible();
       const geometry = await reveal.evaluate(el => {

@@ -21,7 +21,9 @@ import {
 import {SelectBoxGroup} from '../../ui/SelectBoxGroup';
 import {preloadGlass, swatchSections} from '../../shell/swatches';
 import type {DateFormat, PaletteId, Scheme, TimeFormat, ToastPlacement, Wordmark} from '../../shell/preferences';
+import {ConnectionAlert} from './ConnectionAlert';
 import {useSettingsPage} from './useSettingsPage';
+import {apiPlaceholder} from './view';
 import {useSignOut} from './useSignOut';
 import {RuntimeSettingsCard} from './RuntimeSettings';
 import {GeodataSettingsCard} from './GeodataSettings';
@@ -155,6 +157,7 @@ export function Settings({query}: PageProps) {
               description={t('settings.apiHelp')}
               error={invalidText}
               name="api"
+              placeholder={apiPlaceholder}
               value={api}
               onChange={changeApi}
             />
@@ -194,13 +197,15 @@ export function Settings({query}: PageProps) {
           </Toolbar>
           <div className="rp-label">{t('settings.saveHelp')}</div>
           {pending && <div role="status">{t('settings.testing')}</div>}
-          {profile.result && (
+          {profile.result?.steps ? (
+            <ConnectionAlert result={profile.result} />
+          ) : profile.result ? (
             <div role={profile.result.role}>
               {profile.result.text}
               {profile.result.request && <span className="rp-code">{profile.result.request}</span>}
               {profile.result.link && <TextLink link={profile.result.link} />}
             </div>
-          )}
+          ) : null}
         </Form>
       </Card>
     ),
