@@ -108,6 +108,8 @@ doona 是用於監控代理流量、管理節點、群組、規則與組態的�
 
 [doona lite（預覽版）](https://demo.daeuniverse.org/lite/)
 
+標準版的登入頁預設連線到自己的 honk，選擇「檢視示範」可查看範例資料。連線前，請將 `https://demo.daeuniverse.org` 加入 honk 的 [`native_api.allow_origins`](https://github.com/daeuniverse/honk/blob/main/doc/zh-TW/reference/experimental.md#native_apiallow_origins)，再重新啟動 honk。請使用 Chrome 或 Edge，並允許網站存取區域網路。
+
 以 [`?scenario=faults`](https://demo.daeuniverse.org/?scenario=faults) 開啟可檢視錯誤狀態，以 `?scenario=` 開啟則恢復正常的示範版。
 
 ## 安裝
