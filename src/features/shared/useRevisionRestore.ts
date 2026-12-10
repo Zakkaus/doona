@@ -3,7 +3,7 @@ import {getApi} from '../../api';
 import {ApiError, LocalError, errorText} from '../../api/error';
 import type {ConfigDiagnostic} from '../../api/model';
 import {configManagement, configOf} from '../../api/engines';
-import {useCapabilities, useVersion} from '../../store';
+import {useCapabilities, useConfig, useVersion} from '../../store';
 import {useConfigRevisions, useConfigRevisionAction} from '../../store/config';
 import {useDialogSession} from '../../shell/draft';
 import {useT, useLang, LOCALE} from '../../i18n';
@@ -12,9 +12,8 @@ import {restartRequired} from '../../dae/sources';
 import {diagnosticRows} from './diagnosticRows';
 import {historyView} from './revisions';
 
-// The import and restore flow behind RevisionConfirm. `load` is false until the caller needs the revision list; `store`
-// says whether the running configuration is the active revision.
-export function useRevisionRestore(load: boolean, store?: {recorded: boolean}) {
+// The import and restore flow behind RevisionConfirm. `load` is false until the caller needs the revision list.
+export function useRevisionRestore(load: boolean) {
   const t = useT();
   const locale = LOCALE[useLang()];
   const api = getApi();
@@ -22,6 +21,9 @@ export function useRevisionRestore(load: boolean, store?: {recorded: boolean}) {
   const extension = configOf(useVersion().data);
   const management = configManagement(extension, capabilities);
   const list = useConfigRevisions(extension, load && management.revisions);
+  const config = useConfig(load && capabilities?.resources.config.available === true);
+  // Says whether the running configuration is the active revision.
+  const store = extension?.store(config.data);
   const action = useConfigRevisionAction(extension);
   const session = useDialogSession();
   useEffect(() => () => session.next(), [session]);
@@ -39,7 +41,11 @@ export function useRevisionRestore(load: boolean, store?: {recorded: boolean}) {
     session.next();
     setProblem(null);
     setDiagnostics([]);
-    setDialog(action.pending ? {revision: action.pending.revision, head: action.pending.head} : {revision, head: list.error ? undefined : list.data?.active});
+    setDialog(
+      action.pending
+        ? {revision: action.pending.revision, head: action.pending.head}
+        : {revision, head: list.error && revision === null ? undefined : list.data?.active}
+    );
   };
   const submit = async (reread = false) => {
     if (!confirmation || action.busy || (reread ? !action.pending : !!action.pending)) return;
@@ -56,7 +62,7 @@ export function useRevisionRestore(load: boolean, store?: {recorded: boolean}) {
         }
         return;
       }
-      toast('positive', t(confirmation.revision === null ? 'config.backup.imported' : 'config.revisions.restored'));
+      toast('positive', confirmation.revision === null ? t('config.backup.imported') : t('config.revisions.restored', {revision: confirmation.revision}));
       if (current()) close();
     } catch (error) {
       if (getApi() !== api) return;
@@ -74,6 +80,7 @@ export function useRevisionRestore(load: boolean, store?: {recorded: boolean}) {
   return {
     management,
     list,
+    store,
     view,
     confirmation,
     target,

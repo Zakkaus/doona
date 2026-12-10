@@ -155,7 +155,7 @@ test('language, theme and palette are each two taps away in the overflow menu', 
     'LanguageEnglish',
     'ThemeLight',
     'PaletteRosé Pine Moon',
-    'Configuration revisionsRevision 1',
+    'Switch configurationBackup 1',
     'Reload honk',
     'Backend'
   ]);

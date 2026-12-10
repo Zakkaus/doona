@@ -1,5 +1,5 @@
 Added
 
-- The top bar lists the latest configuration revisions and restores one after a confirmation, on backends that offer revisions.
-- Each earlier revision under Backups and revisions has its own Restore revision button.
-- On a backend that keeps each revision's files, a revision's details show what restoring it changes in each file, and a revision can be named.
+- The top bar lists configuration backups and switches to one after a confirmation, on backends that keep earlier configurations.
+- The Backups tab, formerly Backups and revisions, has a Switch button for each earlier backup.
+- On a backend that names backups, Back up now names the running configuration, and the top bar lists named backups first. A backup's details show what switching to it changes in each file and can rename it.

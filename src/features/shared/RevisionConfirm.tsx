@@ -27,7 +27,7 @@ export function RevisionConfirm({h}: {h: ReturnType<typeof useRevisionRestore>})
       scrollBody
     >
       <p>{h.confirmation?.revision === null ? t('config.backup.importHelp') : t('config.revisions.restoreHelp')}</p>
-      {h.target && <Kv items={h.target.metadata.slice(0, 2)} />}
+      {h.target && <Kv items={[...(h.target.name ? [[t('ui.name'), h.target.name] satisfies [string, string]] : []), ...h.target.metadata.slice(0, 2)]} />}
       {h.view.headNumber !== undefined && <Kv items={[[t('config.revisions.head'), h.view.headNumber]]} />}
       {drafted && <InlineAlert tone="notice">{t('config.revisions.unsaved')}</InlineAlert>}
       {h.confirmation?.operation && !h.busy && (
