@@ -313,6 +313,10 @@
   width: 40px;
   height: 40px;
 }
+.rp-login-choice {
+  display: flex;
+  margin-bottom: var(--rp-space-8);
+}
 .rp-login-note {
   margin: var(--rp-space-2) 0 0;
   font-size: var(--rp-text-md);

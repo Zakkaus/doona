@@ -155,7 +155,7 @@ const signInPages = [
     name: 'a saved demo profile',
     pages: signedInChunks,
     viewport: {width: 1280, height: 800},
-    ready: (page: Page) => page.locator('.rp-login-page').getByRole('button', {name: 'Sign in', exact: true}),
+    ready: (page: Page) => page.locator('.rp-login-page').getByRole('radio', {name: 'View the demo'}),
     async setup(page: Page) {
       await page.addInitScript(() => {
         localStorage.setItem('doona-profiles', JSON.stringify([{id: 'demo', name: 'Demo', api: 'mock', token: ''}]));

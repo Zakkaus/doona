@@ -37,4 +37,4 @@ export function engineOf(version: Pick<Version, 'engine'> | undefined): Engine {
 }
 
 export {configManagement, configOf} from './config';
-export {engineWords} from './wording';
+export {engineWords, pageOrigin} from './wording';

@@ -51,7 +51,9 @@ function activityOnly(id: string, getModuleInfo: (id: string) => {importedIds: r
     );
     // The sign-in path loads the entry, the sign-in forms and, on the demo, the mock backend, so what they reach stays
     // out of the chunk.
-    const login = ['src/main.tsx', 'src/shell/Login.tsx', 'mock/index.ts'].map(name => fileURLToPath(new URL(name, import.meta.url)));
+    const login = ['src/main.tsx', 'src/shell/Login.tsx', 'src/features/settings/BackendConnect.tsx', 'mock/index.ts'].map(name =>
+      fileURLToPath(new URL(name, import.meta.url))
+    );
     reach = {
       activity: new Set(starts.flatMap(start => [...statics(start, getModuleInfo)])),
       shell: new Set(login.flatMap(start => [...statics(start, getModuleInfo)]))

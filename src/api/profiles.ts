@@ -153,7 +153,7 @@ const NATIVE_API_PORT = 9527;
 
 // The backend address suggested when nothing is saved: the native API on its
 // default port on this page's host. Empty unless the page is served over plain
-// http: the engine's listener speaks http, which an https page may not call.
+// http: the engine's listener speaks only http, so it does not serve an https page itself.
 export function suggestedBackendUrl(loc: {protocol: string; hostname: string} = location): string {
   // `hostname` already brackets an IPv6 address.
   return loc.protocol === 'http:' && loc.hostname ? `http://${loc.hostname}:${NATIVE_API_PORT}` : '';

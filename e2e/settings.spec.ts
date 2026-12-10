@@ -118,6 +118,7 @@ test('saving mock reloads and restores the default activity route', async ({page
   await expect(page).toHaveURL(/#\/activity$/);
   // A saved demo profile signs in with its published account, filled in, before the default route.
   await page.goto('/#/');
+  await page.getByRole('radio', {name: 'View the demo'}).click();
   await expect(page.locator('.rp-login-page')).toContainText('Demo account: demo');
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', {name: 'Sign in', exact: true}).click()]);
   await expect(page.locator('.rp-nav[href="#/activity"]')).toHaveAttribute('aria-current', 'page');
