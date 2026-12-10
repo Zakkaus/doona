@@ -1,5 +1,7 @@
 import type {
   ConfigExport,
+  ConfigRevision,
+  ConfigRevisionDetail,
   ConfigRevisionList,
   Version,
   Capabilities,
@@ -65,6 +67,8 @@ export interface Api {
   exportConfig(config: EngineConfig, signal?: AbortSignal): Promise<ConfigExport>;
   importConfig(config: EngineConfig, replace: boolean, signal?: AbortSignal): Promise<OperationAccepted>;
   configRevisions(config: EngineConfig, signal?: AbortSignal): Promise<ConfigRevisionList>;
+  configRevision(config: EngineConfig, revision: number, signal?: AbortSignal): Promise<ConfigRevisionDetail>;
+  renameConfigRevision(config: EngineConfig, revision: number, name: string | null, signal?: AbortSignal): Promise<ConfigRevision>;
   activateConfigRevision(config: EngineConfig, revision: number, signal?: AbortSignal): Promise<OperationAccepted>;
   discovery(signal?: AbortSignal): Promise<components['schemas']['Discovery']>;
   version(signal?: AbortSignal): Promise<Version>;

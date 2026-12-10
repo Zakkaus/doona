@@ -380,6 +380,9 @@ export function createApi(base: string, token?: string, clock: ServerClock = cre
     },
     importConfig: async (config, replace, signal) => accepted(await writesConfig(starts.POST(config.paths.import, {signal, body: {replace}}))),
     configRevisions: async (config, signal) => read(await client.GET(config.paths.revisions, {signal})),
+    configRevision: async (config, revision, signal) => read(await client.GET(config.paths.revision, {params: {path: {revision}}, signal})),
+    renameConfigRevision: async (config, revision, name, signal) =>
+      read(await client.PATCH(config.paths.revision, {params: {path: {revision}}, body: {name}, signal})),
     activateConfigRevision: async (config, revision, signal) =>
       accepted(await writesConfig(starts.POST(config.paths.activate, {signal, params: {path: {revision}}}))),
     config: async signal => read(await client.GET('/api/v1/config', {signal})),

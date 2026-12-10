@@ -14,12 +14,16 @@ export function historyView(
   const unrecorded = store?.recorded === false;
   return {
     unrecorded,
+    // Whether the backend names revisions.
+    named: !!list?.revisions.some(revision => revision.name !== undefined),
     headNumber: head == null ? undefined : formatNumber(head, locale),
     rows: (list?.revisions ?? []).map(revision => ({
       ...revision,
       id: String(revision.revision),
       number: formatNumber(revision.revision, locale),
       head: revision.revision === list?.active,
+      // The active revision is the running configuration only when the backend says it recorded it.
+      badge: revision.revision === list?.active ? t(store?.recorded ? 'config.revisions.current' : 'config.revisions.head') : null,
       canRestore: canActivate && (revision.revision !== list?.active || unrecorded),
       originText:
         revision.origin === 'import'
@@ -39,4 +43,16 @@ export function historyView(
       ] satisfies [string, string][]
     }))
   };
+}
+
+// The revisions worth switching between: named ones, then recent ones, each content once. The current one is the row
+// with the active revision's content, since switching records that content again under a new number; none is when the
+// running configuration is not recorded.
+export function revisionChoices({rows, unrecorded}: ReturnType<typeof historyView>) {
+  const seen = new Set<string>();
+  const choices = [...rows.filter(row => row.name), ...rows.filter(row => !row.name)]
+    .filter(row => !seen.has(row.content_sha256) && seen.add(row.content_sha256))
+    .slice(0, 5);
+  const active = unrecorded ? undefined : rows.find(row => row.head)?.content_sha256;
+  return {choices, current: choices.find(row => row.content_sha256 === active)?.id ?? ''};
 }

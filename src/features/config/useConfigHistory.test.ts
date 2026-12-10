@@ -19,7 +19,8 @@ vi.mock('react', async original => ({
 vi.mock('../../store', () => ({useCapabilities: () => ({data: capabilities}), useConfig: () => ({data: config}), useVersion: () => ({data: version})}));
 vi.mock('../../store/config', async original => ({
   ...(await original<typeof import('../../store/config')>()),
-  useConfigRevisions: () => list
+  useConfigRevisions: () => list,
+  useConfigRevision: () => ({data: undefined, error: null})
 }));
 vi.mock('../../ui/ui', async () => {
   // The hoisted mock factory runs before static imports are initialized.

@@ -163,9 +163,16 @@ test.describe('right to left at 390px', () => {
 
     await page.locator('.rp-top').getByRole('button', {name: 'More options'}).click();
     const rows = page.locator('.rp-subitem');
-    // Three submenu rows, then Reload honk and Backend, which open a dialog and a popover and have no chevron.
-    await expect(rows).toHaveCount(5);
-    await expect(page.getByRole('menuitem')).toHaveText(['LanguageEnglish', 'ThemeLight', 'PaletteRosé Pine Moon', 'Reload honk', 'Backend']);
+    // Four submenu rows, then Reload honk and Backend, which open a dialog and a popover and have no chevron.
+    await expect(rows).toHaveCount(6);
+    await expect(page.getByRole('menuitem')).toHaveText([
+      'LanguageEnglish',
+      'ThemeLight',
+      'PaletteRosé Pine Moon',
+      'Switch configurationBackup 1',
+      'Reload honk',
+      'Backend'
+    ]);
     for (const row of await rows.all()) {
       const {x, width} = await box(row);
       expect(x).toBeGreaterThanOrEqual(0);
@@ -175,7 +182,7 @@ test.describe('right to left at 390px', () => {
     }
     // Each submenu's chevron points left.
     const chevrons = rows.locator('.rp-chev-end');
-    await expect(chevrons).toHaveCount(3);
+    await expect(chevrons).toHaveCount(4);
     for (const chevron of await chevrons.all()) expect(await turn(chevron)).toBe(1);
     // Into a submenu is the left arrow, and back out of it, which its chevron points to, the right.
     await page.getByRole('menuitem', {name: 'Theme'}).focus();
@@ -185,7 +192,7 @@ test.describe('right to left at 390px', () => {
     expect(await turn(back)).toBe(-1);
     await expect(page.getByRole('menuitemradio', {name: 'Light'})).toBeFocused();
     await page.keyboard.press('ArrowRight');
-    await expect(rows).toHaveCount(5);
+    await expect(rows).toHaveCount(6);
     await expect(page.getByRole('menuitem', {name: 'Theme'})).toBeFocused();
   });
 });
