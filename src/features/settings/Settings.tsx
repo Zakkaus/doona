@@ -28,7 +28,7 @@ import {GeodataSettingsCard} from './GeodataSettings';
 import {ProbeSettingsCard} from './ProbeSettings';
 import {useCopyDiagnostics, useDiagnostics} from '../shared/useCopyDiagnostics';
 import {About} from '../../shell/About';
-import {openShortcuts} from '../../shell/shortcuts';
+import {openShortcuts} from '../../shell/shortcutEvents';
 import type {PageProps, RoutePath} from '../../shell/routes';
 import {replaceRoute, within} from '../../shell/route';
 import {cardTab, settingsCard, settingsCards, settingsTab, type SettingsCardId} from './nav';

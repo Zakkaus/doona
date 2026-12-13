@@ -1,6 +1,6 @@
 import {useT} from '../../i18n';
 import {Light, TextTooltip} from '../../ui/ui';
-import type {CoverageView} from './coverage';
+import type {CoverageView} from './coverageView';
 
 export function Coverage({view}: {view: CoverageView}) {
   const t = useT();
