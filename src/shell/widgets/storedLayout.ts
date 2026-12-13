@@ -10,6 +10,10 @@ export function storedLayout<Layout extends {version: number}>(
 ) {
   let cached: Layout | undefined;
   let lastStored: string | null | undefined;
+  // The session's layout has not reached storage yet: the last write failed, so the same layout given again writes.
+  let unwritten = false;
+  // A layout as storage holds it, so two layouts compare alike whatever order their fields were set in.
+  const canonical = (layout: unknown) => JSON.stringify(parse(JSON.parse(JSON.stringify(layout))));
   const listeners = new Set<() => void>();
   function read(): Layout {
     if (!cached) {
@@ -29,7 +33,7 @@ export function storedLayout<Layout extends {version: number}>(
     let previous = read();
     if (base !== undefined) {
       try {
-        if (JSON.stringify(parse(JSON.parse(localStorage.getItem(key) ?? 'null'))) !== JSON.stringify(base)) return 'conflict';
+        if (canonical(JSON.parse(localStorage.getItem(key) ?? 'null')) !== canonical(base)) return 'conflict';
       } catch {
         /* Storage that cannot be read holds no other tab's changes. */
       }
@@ -44,11 +48,13 @@ export function storedLayout<Layout extends {version: number}>(
       }
     }
     const layout = typeof update === 'function' ? update(previous) : update;
-    // An update that keeps the layout it was given writes nothing and re-renders nobody.
-    if (layout === cached) return 'unchanged';
+    // An update that keeps the layout it was given writes nothing and re-renders nobody, once it is stored.
+    if (layout === cached && !unwritten) return 'unchanged';
+    const changed = layout !== cached;
     cached = layout;
     const written = persist(layout);
-    listeners.forEach(notify => notify());
+    unwritten = !written;
+    if (changed) listeners.forEach(notify => notify());
     return written ? 'saved' : 'failed';
   }
   function persist(layout: Layout) {

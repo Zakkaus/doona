@@ -85,6 +85,9 @@ export const dashboardDefaults = (preset: LayoutPreset = 'status'): DashboardLay
   items: parseItems(presets[preset].map(seat), 'dashboard')
 });
 export const dashboardItems = (layout: DashboardLayout) => layout.items;
+// A card as the gallery previews it and adds it: the default preset's, else its definition's on the dashboard.
+export const galleryCard = (id: WidgetId, cards = dashboardDefaults().items): Widget =>
+  cards.find(item => item.id === id) ?? parseItems([{id}], 'dashboard')[0];
 // A stored layout that no longer parses starts again from the default preset.
 export function parseDashboard(value: unknown): DashboardLayout {
   if (!object(value) || value.version !== 4 || !Array.isArray(value.items) || !layoutPresets.includes(value.preset as LayoutPreset)) return dashboardDefaults();

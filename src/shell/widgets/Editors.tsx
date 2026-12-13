@@ -10,7 +10,7 @@ import {readLayout, saveLayout} from './settings';
 import Settings from '../../ui/icons/Settings';
 import Delete from '../../ui/icons/Delete';
 import {ModuleGallery, ModuleInspector} from './ModuleControls';
-import {dashboardDefaults, dashboardItems, layoutPresets, mapWidgets, tileOf, type DashboardLayout, type LayoutPreset} from './dashboardLayout';
+import {dashboardDefaults, dashboardItems, galleryCard, layoutPresets, mapWidgets, tileOf, type DashboardLayout, type LayoutPreset} from './dashboardLayout';
 import {placeWidget, removeWidget, stepWidget} from './dashboardEdit';
 import {sizeAxes, withPreset, type Preset, type SizeAxis} from './dashboardSizing';
 import {DashboardResize, type ResizeAxis} from '../../ui/DashboardResize';
@@ -170,8 +170,10 @@ export function DashboardEditor({draft, setDraft, render}: Draft & {render: (ite
 function extend(draft: DashboardLayout, id: WidgetId, preset?: Preset): DashboardLayout {
   const added = addInstance(dashboardItems(draft), id);
   if (!added) return draft;
-  // Parsed as the page reads it, so a card added without a size takes its definition's width.
-  return {...draft, items: [...draft.items, ...parseItems([preset ? withPreset(added, preset) : added], 'dashboard')]};
+  // The card the gallery previewed, in its form; parsed as the page reads it, so one added without a size takes its
+  // definition's width.
+  const card: Widget = {...galleryCard(id), width: undefined, ...(added.instance && {instance: added.instance})};
+  return {...draft, items: [...draft.items, ...parseItems([preset ? withPreset(card, preset) : card], 'dashboard')]};
 }
 const presetLabels = {status: 'dashboard.layout.status', traffic: 'dashboard.layout.traffic', node: 'dashboard.layout.node'} as const;
 // The editing page's actions own the draft's lifecycle: the unsaved-draft guard, Cancel's confirmation, the layout

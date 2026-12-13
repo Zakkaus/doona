@@ -7,7 +7,7 @@ import {tileAttributes} from '../../ui/DashboardTile';
 import {EditorOption} from '../../ui/EditorOption';
 import {ResourcePreview} from '../../store/preview';
 import {SamplePreview} from './SamplePreview';
-import {dashboardDefaults, dashboardItems, tileOf} from './dashboardLayout';
+import {dashboardDefaults, galleryCard, tileOf} from './dashboardLayout';
 import {PanelWidget, WidgetCard} from './WidgetCard';
 import {fraction, presetLabel, presetsFor, sizeAxes, withPreset, type Preset, type SizeAxis} from './dashboardSizing';
 import {
@@ -40,12 +40,12 @@ function pageRow(): GalleryRow & {snap: number} {
 export function ModuleGallery({items, add, surface = 'panel'}: {items: Widget[]; add: (id: WidgetId, preset?: Preset) => void; surface?: Surface}) {
   const t = useT();
   const [row] = useState(pageRow);
-  const cards = surface === 'dashboard' ? dashboardItems(dashboardDefaults()) : [];
+  const cards = surface === 'dashboard' ? dashboardDefaults().items : [];
   return (Object.keys(registry) as WidgetId[])
     .filter(id => surface === 'panel' || !onlyPanel(id))
     .map(id => {
       const n = items.filter(item => item.id === id).length;
-      const card = cards.find(item => item.id === id) ?? defaultWidget(id);
+      const card = surface === 'dashboard' ? galleryCard(id, cards) : defaultWidget(id);
       // A preset's share snaps as a chosen width does on the page.
       const share = (preset: Preset) => {
         const f = fraction(preset.width);

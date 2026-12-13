@@ -25,6 +25,8 @@ it('reports a write that fails, and keeps the layout for the session', async () 
   const draft = dashboardDefaults('traffic');
   expect(saveDashboard(draft)).toBe('failed');
   expect(readDashboard()).toBe(draft);
+  // The same draft given again tries the write again rather than passing for saved.
+  expect(saveDashboard(draft)).toBe('failed');
 });
 it("refuses a draft over another tab's changes until it is written without its base", async () => {
   const {values, saveDashboard, readDashboard} = await store(dashboardDefaults());
@@ -44,4 +46,10 @@ it("applies a card's own choice to the stored layout, another tab's changes incl
   expect(saveDashboard(previous => mapWidgets(previous, item => (item.id === 'history' ? {...item, range: 'h1'} : item)))).toBe('saved');
   expect(readDashboard()).toMatchObject({preset: 'traffic'});
   expect(readDashboard().items.find(item => item.id === 'history')?.range).toBe('h1');
+});
+it('takes a layout changed in this tab, its fields in another order, as the stored one', async () => {
+  const {saveDashboard, readDashboard} = await store(dashboardDefaults());
+  const changed = mapWidgets(readDashboard(), item => (item.id === 'history' ? {...item, range: 'h1'} : item));
+  expect(saveDashboard(changed)).toBe('saved');
+  expect(saveDashboard(dashboardDefaults('node'), changed)).toBe('saved');
 });
