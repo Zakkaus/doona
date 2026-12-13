@@ -9,6 +9,8 @@ import type {
   TrafficHistoryQuery,
   MemoryHistory,
   MemoryHistoryQuery,
+  HonkUsage,
+  HonkUsageQuery,
   Datapath,
   DatapathDetail,
   RuntimeMemory,
@@ -59,6 +61,7 @@ import type {
 import type {HonkRuntimeMode, HonkRuntimeModeWrite, RoutingTraceRequest, RoutingTraceResponse} from './model';
 import type {components} from './types';
 import type {EngineConfig} from './engines';
+import type {ExitIpRequest, ExitIpResult} from './embedv2';
 
 export interface Api {
   // The engine's configuration extension, through the routes `config` names.
@@ -75,9 +78,13 @@ export interface Api {
   setRuntimeMode(body: HonkRuntimeModeWrite, signal?: AbortSignal): Promise<HonkRuntimeMode>;
   trafficHistory(query?: TrafficHistoryQuery, signal?: AbortSignal): Promise<TrafficHistory>;
   memoryHistory(query?: MemoryHistoryQuery, signal?: AbortSignal): Promise<MemoryHistory>;
+  usage(query: HonkUsageQuery, signal?: AbortSignal): Promise<HonkUsage>;
+  /** embed-v2: the public address a node's or a group's TCP traffic leaves by; temporary until the contract carries it. */
+  exitIp(request: ExitIpRequest, signal?: AbortSignal): Promise<ExitIpResult>;
   datapath(detail?: DatapathDetail, signal?: AbortSignal): Promise<Datapath>;
   runtimeMemory(signal?: AbortSignal): Promise<RuntimeMemory>;
   nodes(query?: NodeQuery, signal?: AbortSignal): Promise<NodeList>;
+  node(id: string, signal?: AbortSignal): Promise<Node>;
   groups(signal?: AbortSignal): Promise<GroupSummary[]>;
   group(id: string, signal?: AbortSignal): Promise<Group>;
   selectGroup(groupId: string, selection: GroupSelectionRequest, signal?: AbortSignal): Promise<GroupSelectionResult>;

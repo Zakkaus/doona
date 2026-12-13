@@ -8,8 +8,11 @@ export type ResourceName =
   | 'runtimeMode'
   | 'trafficHistory'
   | 'memoryHistory'
+  | 'usageHours'
+  | 'usageDays'
   | 'connections'
   | 'nodes'
+  | 'node'
   | 'groups'
   | 'group'
   // The leaf IDs under a group's nested groups, refreshed with the group resources.

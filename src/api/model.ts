@@ -28,6 +28,9 @@ export type RuntimeOutbounds = Schema['RuntimeOutbounds'];
 export type TrafficHistory = Schema['TrafficHistory'];
 export type TrafficHistoryQuery = operations['getTrafficHistory']['parameters']['query'];
 export type MemoryHistory = Schema['MemoryHistory'];
+// honk's traffic by UTC hour, summed by local hour or day.
+export type HonkUsage = Schema['HonkUsage'];
+export type HonkUsageQuery = NonNullable<operations['getHonkTrafficUsage']['parameters']['query']>;
 export type MemoryHistoryQuery = operations['getMemoryHistory']['parameters']['query'];
 export type Datapath = Schema['Datapath'];
 export type DatapathDetail = components['parameters']['Detail'];

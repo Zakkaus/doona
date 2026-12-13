@@ -2,6 +2,8 @@ import type {Api} from '../src/api/api';
 import type {Capabilities, HonkResources, HonkRuntimeMode, RecorderState} from '../src/api/model';
 import {ApiError} from '../src/api/error';
 import * as fixtures from './fixtures/runtime';
+import {exitIp, usage} from './usage';
+import {exitIpOffered} from '../src/api/embedv2';
 import {now as loaded} from './fixtures/clock';
 
 type RuntimeApi = Pick<
@@ -15,6 +17,8 @@ type RuntimeApi = Pick<
   | 'setRuntimeMode'
   | 'trafficHistory'
   | 'memoryHistory'
+  | 'usage'
+  | 'exitIp'
   | 'datapath'
   | 'runtimeMemory'
 >;
@@ -206,6 +210,18 @@ export function createRuntime(capabilities: Capabilities, big: boolean, flowReco
         };
       });
       return {observed_at: new Date(now).toISOString(), window_seconds, sampled_every_seconds: every, samples};
+    },
+    usage: async (query, signal) => {
+      signal?.throwIfAborted();
+      if (!(capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.runtime_usage.available)
+        throw new ApiError(404, 'capability_not_supported', 'Usage unavailable');
+      return usage(query);
+    },
+    exitIp: async (request, signal) => {
+      signal?.throwIfAborted();
+      if (!exitIpOffered(capabilities.extensions?.['x-honk'])) throw new ApiError(404, 'capability_not_supported', 'Exit IP unavailable');
+      await new Promise(resolve => setTimeout(resolve, 600));
+      return exitIp(request);
     },
     datapath: async (detail, signal) => {
       signal?.throwIfAborted();

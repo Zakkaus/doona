@@ -10,8 +10,10 @@ const extensions = {
     config_revision: {available: false},
     node_share_link: {available: false},
     provider_edit: {available: false},
-    runtime_usage: {available: false, retention_days: 30},
-    runtime_mode: {available: false, writable: false}
+    runtime_mode: {available: false, writable: false},
+    runtime_usage: {available: true, retention_days: 90},
+    // embed-v2, temporary until the contract carries it (src/api/embedv2.ts).
+    exit_ip: {available: true}
   }
 };
 export const capabilities: Capabilities = {
