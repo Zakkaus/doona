@@ -8,4 +8,5 @@ export {Beeswarm, type SwarmPoint} from './Beeswarm';
 export {Waffle} from './Waffle';
 export {MarkerPlot} from './MarkerPlot';
 export {Heatmap} from './Heatmap';
+export {Bars, type BarColumn} from './Bars';
 export {Scatter, ScatterLegend} from './Scatter';

@@ -4,8 +4,10 @@ import LinkOut from './icons/LinkOut';
 import {usePopoverBoundary} from './hooks';
 import './styles/ip-lookup.css';
 
-// A public address that opens a menu of lookup sites; nothing leaves the page until the viewer picks one.
-export function IpLookup({ip, address, sites}: {ip: string; address: string; sites: {name: string; href: string}[]}) {
+// A public address that opens a menu of lookup sites; nothing leaves the page until the viewer picks one. `actions`,
+// such as copying the address or reading it again, come first in their own section.
+export type IpAction = {id: string; label: string; onAction: () => void};
+export function IpLookup({ip, address, sites, actions = []}: {ip: string; address: string; sites: {name: string; href: string}[]; actions?: IpAction[]}) {
   const t = useT();
   const title = t('ip.lookupTitle', {ip});
   const boundary = usePopoverBoundary();
@@ -16,7 +18,18 @@ export function IpLookup({ip, address, sites}: {ip: string; address: string; sit
         <LinkOut />
       </Button>
       <Popover className="rp-popover rp-list-popover rp-ip-lookup-menu" placement="bottom start" boundaryElement={boundary}>
-        <Menu>
+        <Menu onAction={key => actions.find(action => action.id === key)?.onAction()}>
+          {actions.length > 0 && (
+            <MenuSection>
+              {actions.map(action => (
+                <MenuItem key={action.id} id={action.id} className="rp-item plain" textValue={action.label}>
+                  <span className="rp-item-text">
+                    <Text slot="label">{action.label}</Text>
+                  </span>
+                </MenuItem>
+              ))}
+            </MenuSection>
+          )}
           <MenuSection>
             <Header className="rp-sec-h rp-ip-lookup-head">
               {title}

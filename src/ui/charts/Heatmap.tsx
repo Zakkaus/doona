@@ -6,8 +6,9 @@ import {ChartTip, useChartTip} from './tip';
 type HeatRow = {id: string; label: ReactNode; color: string; counts: number[]; titles: string[]};
 
 // Rows by category, columns by time: a cell's tone says how busy that row was then, against the row's own busiest
-// moment, so three errors stand out beside a thousand info records; its title gives the count in words.
-export function Heatmap({label, rows, columns}: {label: string; rows: HeatRow[]; columns: string[]}) {
+// moment, so three errors stand out beside a thousand info records; its title gives the count in words. With `shared`
+// every row is measured against the busiest cell of all, as the hours of one quantity are.
+export function Heatmap({label, rows, columns, shared = false}: {label: string; rows: HeatRow[]; columns: string[]; shared?: boolean}) {
   const describedBy = useChartDescription();
   const {ref: tipRef, tip: tipState, show: showTip, hide: hideTip} = useChartTip();
   // Three marks keep 16px between them; where a longer time, such as one with AM or PM, leaves less, the middle mark
@@ -37,7 +38,7 @@ export function Heatmap({label, rows, columns}: {label: string; rows: HeatRow[];
       style={{['--cols' as string]: columns.length}}
     >
       {rows.map(row => {
-        const peak = Math.max(...row.counts);
+        const peak = shared ? Math.max(...rows.flatMap(other => other.counts)) : Math.max(...row.counts);
         return (
           <div key={row.id} className="row">
             <div className="head">{row.label}</div>

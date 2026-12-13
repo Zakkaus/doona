@@ -386,6 +386,41 @@
   font-weight: 600;
 }
 
+/* Bars (Bars.tsx): each column's parts stack from the baseline, a part's height its share of the busiest column. */
+.rp-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rp-space-2);
+}
+.rp-bars .plot {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  block-size: calc(var(--rp-chart-h) * var(--rp-chart-scale, 1));
+}
+.rp-bars .column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column-reverse;
+  min-inline-size: 0;
+  block-size: 100%;
+  border-radius: var(--rp-r-xs);
+  background: var(--rp-fill);
+  overflow: hidden;
+}
+.rp-bars .part {
+  flex: none;
+  block-size: calc(var(--part) * 100%);
+  background: var(--tone);
+}
+.rp-bars .marks {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--rp-text-xs);
+  color: var(--rp-subtle);
+  white-space: nowrap;
+}
+
 /* A phone gives the track the whole width: name and value above it, three axis marks. */
 @media (max-width: 640px) {
   .rp-markerplot .axis,
