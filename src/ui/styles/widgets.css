@@ -64,6 +64,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The mode's choice and its action keep to their row; a choice too wide for it folds into its menu (Segmented). */
+.rp-exit-rows > .rp-widget-row > .rp-cluster {
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+}
+.rp-exit-rows > .rp-widget-row > .rp-cluster > .rp-btn {
+  flex: none;
+}
 .rp-exit-value {
   display: flex;
   align-items: center;

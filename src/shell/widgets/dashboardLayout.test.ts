@@ -106,19 +106,21 @@ it.each([
   expect(legacyRows({...defaultWidget(id), size})).toBe(rows);
 });
 it.each([
-  ['exit', 'kv', 'box'],
+  ['exit', 'kv', 'exit'],
   ['status', 'facts', 'control'],
   ['status', 'kv', 'box'],
   ['history', 'area', 'stacked'],
   ['connections', 'tile', 'tile'],
-  ['usageToday', 'bars', 'chart'],
+  ['usageToday', 'bars', 'bars'],
+  ['usageHours', 'heatmap', 'heatmap'],
   ['outbounds', 'donut', 'donut'],
-  ['ranking', 'ranked', 'rows']
+  ['ranking', 'ranked', 'ranked'],
+  ['subscriptions', 'kv', 'rows']
 ] as const)('%s as %s holds a %s height before it loads', (id, form, hold) => {
   expect(holdOf({...defaultWidget(id), form})).toBe(hold);
 });
 it("gives a list's held height its row count", () => {
-  expect(tileOf({...defaultWidget('ranking'), form: 'ranked', rows: 8})).toMatchObject({hold: 'rows', rows: 8});
+  expect(tileOf({...defaultWidget('ranking'), form: 'ranked', rows: 8})).toMatchObject({hold: 'ranked', rows: 8});
   expect(tileOf({...defaultWidget('connections'), form: 'tile'}).rows).toBeUndefined();
 });
 const every = ['3', '4', '5', '6', '8', '12'];

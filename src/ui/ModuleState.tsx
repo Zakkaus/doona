@@ -34,7 +34,8 @@ export function readState(reads: Read | readonly Read[], {unavailable = false, e
 }
 
 // A widget body in its read's state. Until the first answer it draws `lines` Skeleton lines and, for a chart, a block
-// of `chart` pixels; a `quiet` body (a preview, which reads nothing) draws a dash instead. A first read that fails
+// of `chart` pixels, or in a card that holds its height (`held`) one block filling it; a `quiet` body (a preview,
+// which reads nothing) draws a dash instead. A first read that fails
 // draws its error and retry alone. A failed refresh keeps the last figures under a badge that names the failure. A
 // backend without the read draws a dash, and its tooltip says why.
 export function ModuleState({
@@ -42,12 +43,14 @@ export function ModuleState({
   lines = 2,
   chart,
   quiet = false,
+  held = false,
   children
 }: {
   state: ReadState;
   lines?: number;
   chart?: number;
   quiet?: boolean;
+  held?: boolean;
   children: ReactNode;
 }) {
   const t = useT();
@@ -61,6 +64,10 @@ export function ModuleState({
   if (state.loading)
     return quiet ? (
       <span aria-hidden="true">—</span>
+    ) : held ? (
+      <SkeletonGroup>
+        <SkeletonBar line="fill" />
+      </SkeletonGroup>
     ) : (
       <SkeletonGroup>
         {Array.from({length: lines}, (_, i) => (

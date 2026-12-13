@@ -4,6 +4,7 @@ import {cx} from './cx';
 import {useWaitAttr} from './Empty';
 import {sized, SkeletonCard, SkeletonStatus, TableSkeleton} from './Skeleton';
 import {tileAttributes, type TileProps} from './tile';
+import {DashboardSection} from './DashboardTile';
 // The dashboard's grid, which the startup Skeleton lays its cards out in as the dashboard does.
 import './styles/dashboard.css';
 
@@ -212,18 +213,19 @@ function DrawPart({part}: {part: PagePart}) {
   );
 }
 
-// Dashboard cards in their cells on the dashboard's grid, each at the height its hold gives it (dashboard.css); a list's
-// height follows its data. The cells name no module, which names the loaded card for whatever looks for it.
+// Dashboard cards in their cells on the dashboard's own packed grid, each holding the height its hold gives it
+// (dashboard.css) and growing with its row as the loaded card does; a list's height follows its data. The cells name no
+// module, which names the loaded card for whatever looks for it.
 export function SkeletonDashboard({tiles}: {tiles: readonly TileProps[]}) {
   return (
     <div className="rp-dashboard">
-      <div className="rp-dash-section">
+      <DashboardSection>
         {tiles.map(tile => (
           <div key={tile.id} className="rp-dashboard-cell" {...tileAttributes({...tile, module: undefined})}>
-            <SkeletonCard card={tile.hold} typical={tile.hold === 'rows'} />
+            <SkeletonCard card={tile.hold} typical={tile.rows !== undefined} />
           </div>
         ))}
-      </div>
+      </DashboardSection>
     </div>
   );
 }

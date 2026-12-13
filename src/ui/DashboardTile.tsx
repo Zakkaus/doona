@@ -15,16 +15,21 @@ export function usePacking(ref: RefObject<HTMLElement | null>) {
 
 // Whether the card's cell is wide (isWide), so its renderer draws the statistics its width has room for.
 export const WideCell = createContext(false);
+// The height the cell's card holds (`tile.hold`), which it keeps while its first reads load.
+export const CellHold = createContext<string | undefined>(undefined);
 
 // A card's cell on the page, the one viewport gate: its preview holds the card's height (`tile.hold`) off screen until
-// the card first comes on screen and loads; a card seen once keeps its own height, so leaving the screen moves nothing.
+// the card first comes on screen and loads, and the card holds it on screen until its reads answer (WidgetCard); a card
+// seen once keeps its own height, so leaving the screen moves nothing.
 export function DashboardTile({tile, visible, targetRef, children}: {tile: TileProps; visible: boolean; targetRef: Ref<HTMLDivElement>; children: ReactNode}) {
   const [seen, setSeen] = useState(visible);
   if (visible && !seen) setSeen(true);
   return (
     <div ref={targetRef} className="rp-dashboard-cell" data-visible={visible} {...tileAttributes(tile)}>
       <WideCell value={isWide(tile)}>
-        <HeldCard value={seen ? undefined : tile.hold}>{children}</HeldCard>
+        <CellHold value={tile.hold}>
+          <HeldCard value={seen ? undefined : tile.hold}>{children}</HeldCard>
+        </CellHold>
       </WideCell>
     </div>
   );

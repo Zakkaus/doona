@@ -98,16 +98,19 @@ export const mapWidgets = (layout: DashboardLayout, map: (item: Widget) => Widge
   items: layout.items.flatMap(item => map(item) ?? [])
 });
 
-// The height a card holds before it loads (dashboard.css), from its definition: a control line, two stacked charts, a
-// value tile, a chart, a donut, or a list of its row count; a card none of these is a box.
-export type Hold = 'control' | 'stacked' | 'tile' | 'chart' | 'donut' | 'rows' | 'box';
+// The height a card holds before it loads (dashboard.css), from its definition: a control line, two stacked charts, the
+// outbound card's rows, a week's heatmap, a value tile, a chart, bars, a donut, or a list of its row count, of lines or
+// of ranked bars; a card none of these is a box.
+export type Hold = 'control' | 'stacked' | 'exit' | 'heatmap' | 'tile' | 'chart' | 'bars' | 'donut' | 'rows' | 'ranked' | 'box';
+const listHold = (hold: Hold) => hold === 'rows' || hold === 'ranked';
 export function holdOf(item: Widget): Hold {
   const definition = registry[item.id];
   if (definition.hold && item.form === definition.forms[0]) return definition.hold;
   if (item.form === 'tile') return 'tile';
   if (item.form === 'donut' || item.form === 'waffle') return 'donut';
-  if (definition.rows) return 'rows';
-  return item.form === 'area' || item.form === 'sparkline' || item.form === 'dots' || item.form === 'bars' ? 'chart' : 'box';
+  if (definition.rows) return item.form === 'ranked' ? 'ranked' : 'rows';
+  if (item.form === 'bars') return 'bars';
+  return item.form === 'area' || item.form === 'sparkline' || item.form === 'dots' ? 'chart' : 'box';
 }
 // A card's cell attributes, the same on the page, in the editor and in the Skeleton.
 // The page passes its preset, so a phone shows that preset's first screen; the editor keeps the list's order.
@@ -118,6 +121,6 @@ export const tileOf = (item: Widget, preset?: LayoutPreset): TileProps => ({
   width: item.width,
   height: item.height,
   hold: holdOf(item),
-  rows: holdOf(item) === 'rows' ? (item.rows ?? legacyRows(item) ?? 8) : undefined,
+  rows: listHold(holdOf(item)) ? (item.rows ?? legacyRows(item) ?? 8) : undefined,
   phone: preset && phoneSeat(preset, item.id)
 });

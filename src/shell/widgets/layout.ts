@@ -26,8 +26,8 @@ type Definition = {
   // The dashboard width a new card takes, when it is not its narrowest.
   width?: DashboardWidth;
   // The height the card holds before it loads in its first dashboard form, when its form does not tell it: a control
-  // line, or two stacked charts (see holdOf).
-  hold?: 'control' | 'stacked';
+  // line, two stacked charts, the outbound card's rows or a week's heatmap (see holdOf).
+  hold?: 'control' | 'stacked' | 'exit' | 'heatmap';
   // The narrowest dashboard width other than a value tile's, when it is not a third, as half for a table of nodes.
   narrowest?: DashboardWidth;
   // The widest dashboard width its content fills, when full width would leave it blank on the right.
@@ -82,7 +82,7 @@ const definitions = {
   // Each outbound's bytes and failures, and the proxied share against direct.
   outbounds: share('widgets.outbounds', 'runtime_outbounds'),
   // Where traffic leaves: the mode and its Global target, the current node, the exit IP and the two busiest rule groups.
-  exit: {...list('widgets.exit', 'runtime'), sizes: ['medium'], width: 5},
+  exit: {...list('widgets.exit', 'runtime'), sizes: ['medium'], hold: 'exit', width: 5},
   group: {...list('widgets.group', 'groups'), sizes: ['medium'], widest: 8},
   status: {...list('widgets.status', 'runtime'), sizes: ['medium'], forms: ['facts', 'kv'], compact: ['kv'], hold: 'control', narrowest: 3},
   notices: list('widgets.notices', 'events'),
@@ -93,7 +93,7 @@ const definitions = {
   history: {...metric('act.traffic', 'runtime'), rate: true, hold: 'stacked'},
   usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'kv'], compact: ['kv', 'bars'], sizes: ['medium'], width: 6},
   usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'kv'], compact: ['kv', 'bars'], sizes: ['medium'], width: 6},
-  usageHours: {...list('widgets.usageHours', 'runtime'), forms: ['heatmap'], compact: ['heatmap'], sizes: ['medium'], narrowest: 6, width: 6},
+  usageHours: {...list('widgets.usageHours', 'runtime'), forms: ['heatmap'], compact: ['heatmap'], sizes: ['medium'], hold: 'heatmap', narrowest: 6, width: 6},
   fastest: {...list('widgets.fastest', 'nodes'), sizes: ['medium'], widest: 6},
   nodeLatency: {
     ...list('ui.nodeLatency', 'nodes'),

@@ -130,6 +130,14 @@
   height: var(--rp-line-caption);
   width: 40%;
 }
+/* The room a held card has under its title (ModuleState), which a one-line control card does not have. */
+.rp-skeleton-bar.fill {
+  flex: 1 1 0;
+  min-block-size: 0;
+}
+.rp-card[data-card='control'] .rp-skeleton-bar.fill {
+  display: none;
+}
 /* A page's Skeleton (PageSkeleton): its parts at the page's gap, rows of M controls, cards to a row, table rows. */
 /* A stand-in never anchors the scroll position, so the page that replaces it does not move the reader. */
 .rp-page-skeleton {

@@ -101,11 +101,11 @@
   }
 }
 
-/* The height a card holds before it loads, as a Skeleton and as the preview of a card not yet on screen: its hold
-   (data-card, from the module's definition in dashboardLayout.ts) and, for a list, its row count. A card holding a
-   control, which every titled card's title line is, is taller by what the control takes over 32px, its height on a
-   phone (--x). A charted card's height step multiplies the chart, whose standard height (--chart) is the chart token
-   the loaded card draws at scale 1. */
+/* The height a card holds before it loads, as a Skeleton, as the preview of a card not yet on screen and while its first
+   reads load: its hold (data-card, from the module's definition in dashboardLayout.ts) and, for a list, its row count.
+   A card holding a control, which every titled card's title line is, is taller by what the control takes over 32px,
+   its height on a phone (--x). A charted card's height step multiplies the chart, whose standard height (--chart) is
+   the chart token the loaded card draws at scale 1. */
 [data-card] {
   --x: calc(var(--rp-control) - 32px);
   --chart-card: calc(2px + 2 * var(--rp-space-4) + 32px + 2 * var(--rp-space-3) + var(--rp-line-body) + var(--chart, 0px));
@@ -117,17 +117,26 @@
 .rp-dashboard-cell[data-height='tall'] {
   --rp-chart-scale: 2;
 }
-:is(.rp-skeleton-cards, .rp-dashboard-cell[data-visible='false']) > .rp-card[data-card] {
+:is(.rp-skeleton-cards, .rp-dashboard-cell) > .rp-card[data-card] {
   --held: calc(var(--h) + var(--x) + var(--chart, 0px) * (var(--rp-chart-scale, 1) - 1));
 }
+/* A Skeleton card fills its cell as a loaded card does, so packing grows it with its row. */
+.rp-dashboard-cell > .rp-skeleton-cards,
 .rp-skeleton-cards > .rp-card[data-card] {
-  height: var(--held);
+  flex: 1;
 }
-.rp-dashboard-cell[data-visible='false'] > .rp-card[data-card] {
+.rp-skeleton-cards > .rp-card[data-card] {
+  min-block-size: var(--held);
+}
+.rp-dashboard-cell > .rp-card[data-card] {
   min-block-size: var(--held);
 }
 [data-card='control'] {
   --h: 66px;
+}
+/* The outbound card: its title line, then five rows a control high (widgets.css). */
+[data-card='exit'] {
+  --h: calc(2px + 2 * var(--rp-space-4) + 32px + var(--rp-space-3) + 5 * var(--rp-control) + 4 * var(--rp-space-2));
 }
 /* A value tile stacks its sparkline under its value below 174px of content (cards-dashboard.css), which is a cell of
    less than 208px, for the card's padding and border. */
@@ -147,8 +156,24 @@
   --chart: var(--rp-chart-stacked-h);
   --h: var(--chart-card);
 }
+/* A donut: its title line, the ring and the note under it, as the outbounds' share and counters (widget-content.css). */
 [data-card='donut'] {
-  --h: 154px;
+  --h: calc(2px + 2 * var(--rp-space-4) + 32px + 2 * var(--rp-space-3) + var(--rp-ring, 112px) + var(--rp-line-caption));
+}
+/* Bars under two readings, with their axis marks (charts.css). */
+[data-card='bars'] {
+  --chart: var(--rp-chart-h);
+  --h: calc(var(--chart-card) + 2 * var(--rp-space-2) + 2 * var(--rp-line-body));
+}
+/* A week's heatmap: seven rows of 22px cells 3px apart and the line of hour marks (charts.css). */
+[data-card='heatmap'] {
+  --h: calc(2px + 2 * var(--rp-space-4) + 32px + var(--rp-space-3) + 7 * (22px + 3px) + var(--rp-line-body));
+}
+/* Ranked bars: the title line, then each row a line over its track (Bar), a gap between rows. */
+[data-card='ranked'] {
+  --h: calc(
+    2px + 2 * var(--rp-space-4) + 32px + var(--rp-space-3) + var(--rp-list-rows, 5) * (var(--rp-line-body) + 2 * var(--rp-space-2)) - var(--rp-space-2)
+  );
 }
 /* A list: its title line, then each row (--rp-list-rows, set on the cell) a line and its gap. */
 [data-card='rows'] {
@@ -176,7 +201,7 @@
 }
 /* WebKit sizes a growing card against its old cell even when the cell is unstretched, so a card measures at its
    content only with its growth turned off. */
-.rp-dash-section[data-measure] > .rp-dashboard-cell > .rp-card,
+.rp-dash-section[data-measure] > .rp-dashboard-cell > :is(.rp-card, .rp-skeleton-cards, .rp-skeleton-cards > .rp-card),
 .rp-dash-section[data-measure] .rp-dashboard-body > .rp-card {
   flex: none;
 }
@@ -380,6 +405,10 @@
 }
 .rp-control-tail > .rp-link {
   min-width: 0;
+}
+/* A status keeps its words on one line; the link beside it gives way first, so the row stays a control high. */
+.rp-control-tail > .rp-light {
+  flex: none;
 }
 
 /* Edit mode keeps every box: the indicator is a line in the gap, and the drop indicator element itself takes no grid

@@ -2,9 +2,10 @@ import {useContext} from 'react';
 import {useT} from '../../i18n';
 import {ResourcePreview} from '../../store/preview';
 import {Card, useNearViewport} from '../../ui/ui';
+import {HeldCard} from '../../ui/Card';
 import {ModuleState} from '../../ui/ModuleState';
 import {WidgetSection} from '../../ui/WidgetPanel';
-import {WideCell} from '../../ui/DashboardTile';
+import {CellHold, WideCell} from '../../ui/DashboardTile';
 import {SamplePreview} from './SamplePreview';
 import {modules} from './modules';
 import {canonicalForm, registry, WidgetSurface, type Surface, type Widget} from './layout';
@@ -22,7 +23,8 @@ function useModule(item: Widget, surface: Surface, onChange: ((item: Widget) => 
 
 // The dashboard's one card renderer: every module is a Card with its title and header, its body in its read's state.
 // The form changes the view only, so a card keeps its read, window, loading and errors whatever it is drawn as.
-// Only the inert previews render it without `onChange`, so their choices go nowhere.
+// Only the inert previews render it without `onChange`, so their choices go nowhere. Until its first reads answer, the
+// card holds its cell's height, as its Skeleton did, so the page keeps its shape while it loads.
 export function WidgetCard({item, onChange}: {item: Widget; onChange?: (item: Widget) => void}) {
   const t = useT();
   const quiet = useContext(ResourcePreview);
@@ -30,13 +32,17 @@ export function WidgetCard({item, onChange}: {item: Widget; onChange?: (item: Wi
   const head = body.head?.({...props, t}) ?? {};
   const title = t(registry[item.id].label);
   const header = head.tile ? {tile: head.tile, title, 'aria-label': title} : {title};
+  const hold = useContext(CellHold);
+  const held = useContext(HeldCard) ?? (state.loading && !quiet ? hold : undefined);
   return (
     <WidgetSurface value="dashboard">
-      <Card {...header} aside={head.aside} help={head.help} reason={head.reason} className={head.className}>
-        <ModuleState state={state} quiet={quiet} lines={body.lines} chart={body.chart}>
-          {View && <View {...props} />}
-        </ModuleState>
-      </Card>
+      <HeldCard value={held}>
+        <Card {...header} aside={head.aside} help={head.help} reason={head.reason} className={head.className}>
+          <ModuleState state={state} quiet={quiet} held={!!held} lines={body.lines} chart={body.chart}>
+            {View && <View {...props} />}
+          </ModuleState>
+        </Card>
+      </HeldCard>
     </WidgetSurface>
   );
 }
