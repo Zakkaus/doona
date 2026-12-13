@@ -22,7 +22,7 @@ it('uses the same nullable field and answer projection for queries and log detai
     domain: 'example.com',
     cache_mode: 'normal',
     query_time: record.observed_at,
-    results: [{...record, type: 'A', cache_entry_id: null}]
+    results: [{...record, type: 'A', cache_entry_id: null, resolver: null}]
   };
   const query = dnsQueryView(result, capabilities.resources, 'A', 'example.com', false, t);
   const data = {observed_at: record.observed_at, total: 1, next_cursor: null, records: [record]};
@@ -195,7 +195,7 @@ it('seeds a new rule from the typed answer records, the client address and the u
     matched: null,
     dns: {type: 'A', answers: ['192.0.2.1', '2001:db8::1'], upstream: 'tls://1.1.1.1', query: {name: 'example.com.', type: 'A'}}
   });
-  const result = {...record, type: 'A', cache_entry_id: null, answers};
+  const result = {...record, type: 'A', cache_entry_id: null, resolver: null, answers};
   const query: DnsQueryResponse = {domain: 'example.com', cache_mode: 'normal', query_time: '2026-01-01T00:00:00Z', results: [result]};
   const card = dnsQueryView(query, capabilities.resources, 'A', 'example.com', false, t).cards[0];
   expect(card.seed.dns?.answers).toEqual(['192.0.2.1', '2001:db8::1']);
@@ -228,7 +228,7 @@ it('leads each answer with its data, links public addresses and names the owner 
     domain: 'example.com',
     cache_mode: 'normal',
     query_time: record.observed_at,
-    results: [{...item, type: 'A', cache_entry_id: null}]
+    results: [{...item, type: 'A', cache_entry_id: null, resolver: null}]
   };
   const data = {observed_at: record.observed_at, total: 1, next_cursor: null, records: [item]};
   const ttl = t('dns.ttl', {ttl: 60});

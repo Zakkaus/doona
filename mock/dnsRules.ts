@@ -61,5 +61,13 @@ export function dnsRulesOf(files: Array<ConfigSource & {content: string}>, gener
     }
   ];
   // entry() keeps each list to its own actions, which the contract types list by list.
-  return {generation_id: generation, request: finish('request') as DnsRuleList['request'], response: finish('response') as DnsRuleList['response']};
+  // The pipeline lists of honk's own DNS engine stay empty; the mock models dae's request and response lists.
+  return {
+    routing: [],
+    node_host: [],
+    resolvers: [],
+    generation_id: generation,
+    request: finish('request') as DnsRuleList['request'],
+    response: finish('response') as DnsRuleList['response']
+  };
 }

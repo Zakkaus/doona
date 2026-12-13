@@ -117,7 +117,7 @@ describe('native API conformance', () => {
     expect(failures(result.checks)).toEqual([]);
     expect(result.summary.exitCode).toBe(0);
     const observedPaths = Object.entries(contract.paths)
-      .filter(([, item]) => item.get?.['x-permission'] === 'observe')
+      .filter(([path, item]) => item.get?.['x-permission'] === 'observe' && !path.includes('/x-'))
       .map(([path]) =>
         path
           .replace('{group_id}', 'group-proxy')

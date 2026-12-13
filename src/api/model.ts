@@ -9,7 +9,9 @@ export type Version = Schema['Version'];
 export type ReportedCapabilities = Schema['Capabilities'];
 // Engine extensions are retained separately from the declared resource keys.
 type Resources = {
-  [K in keyof ReportedCapabilities['resources'] as string extends K ? never : K]-?: NonNullable<ReportedCapabilities['resources'][K]>;
+  [K in keyof ReportedCapabilities['resources'] as string extends K ? never : K extends `x-${string}` ? never : K]-?: NonNullable<
+    ReportedCapabilities['resources'][K]
+  >;
 };
 export type Capabilities = Omit<ReportedCapabilities, 'resources'> & {
   resources: Resources;
@@ -99,7 +101,8 @@ export type Provider = Schema['Provider'];
 export type ProviderList = Schema['ProviderList'];
 export type ProviderQuery = operations['listProviders']['parameters']['query'];
 export type ProviderCreate = Schema['ProviderCreate'];
-export type NodeCreate = Schema['NodeCreate'];
+// The contract takes a share link or a hop list; the add dialog creates from a link only.
+export type NodeCreate = Omit<Schema['NodeCreate'], 'link' | 'hops'> & {link: string};
 export type GeoData = Schema['GeoData'];
 export type GeoAssetKind = Schema['GeoAssetKind'];
 export type GeoDataSettings = Schema['GeoDataSettings'];

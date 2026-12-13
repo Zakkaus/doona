@@ -13,6 +13,7 @@ const summaries: GroupSummary[] = groups.map(group => ({
   icon: group.icon,
   config_revision: group.config_revision,
   policy: group.policy,
+  exit: group.config.exit,
   member_count: group.members.length,
   selection: {tcp_member_id: group.runtime.selection.tcp?.member_id ?? null, udp_member_id: null}
 }));
@@ -21,6 +22,7 @@ const source = (content: string): ConfigSource => ({
   id: 'main',
   path: '/etc/honk/config.dae',
   kind: 'main',
+  parent_source_id: null,
   writable: true,
   loaded_at: '',
   content,

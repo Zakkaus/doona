@@ -280,6 +280,8 @@ export function providerRows(providers: Provider[], nodes: Node[], entries: Subs
       name: t(kind === 'builtin' ? 'nodes.kind.builtin' : 'nodes.kind.unattributed'),
       kind,
       url_redacted: null,
+      format: null,
+      user_agent: null,
       node_count: count,
       updated_at: null,
       expires_at: null,

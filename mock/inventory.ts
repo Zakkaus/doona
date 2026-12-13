@@ -121,6 +121,7 @@ export function createInventory(
         icon: g.icon,
         config_revision: g.config_revision,
         policy: {...g.policy},
+        exit: g.config.exit,
         member_count: g.members.length,
         selection: {tcp_member_id: g.runtime.selection.tcp?.member_id ?? null, udp_member_id: g.runtime.selection.udp?.member_id ?? null}
       }));
