@@ -61,10 +61,13 @@ export function useMode() {
         : groupTargets(groups.data ?? []),
     [published, groups.data, nodes.data]
   );
-  const current = useMemo<OutboundMode>(() => {
-    if (published) return mode === 'global' ? {mode, target: pin} : {mode: mode ?? 'rule'};
-    return content == null ? {mode: 'rule'} : readMode(content);
-  }, [published, mode, pin, content]);
+  const current: OutboundMode = published
+    ? mode === 'global'
+      ? {mode, target: pin}
+      : {mode: mode ?? 'rule'}
+    : content == null
+      ? {mode: 'rule'}
+      : readMode(content);
   const [staged, setStaged] = useModeDraft();
   const action = useAction<'apply'>({shared: 'mode-action'});
   const configAvailable = published || ((!!routing || !version) && !!resources?.config.available);

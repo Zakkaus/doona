@@ -1,4 +1,4 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useMemo, useRef, useState} from 'react';
 import {useT, useLang, LOCALE} from '../../../i18n';
 import {formatBytes, localTime} from '../../../i18n/format';
 import {getApi} from '../../../api';
@@ -117,7 +117,7 @@ function ExitIpRow({offered, target}: {offered: boolean; target: Target | null})
   const [held, setHeld] = useState<{key: string; answer: ExitIpResult} | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const latest = useRef(0);
-  useEffect(() => setHeld(null), [key]);
+  if (held && held.key !== key) setHeld(null);
   const query = async () => {
     if (!target) return;
     const mine = ++latest.current;
