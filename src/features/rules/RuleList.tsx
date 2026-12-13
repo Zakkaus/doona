@@ -101,10 +101,10 @@ const hitsColumn = (t: Translator): TableColumn<Row> => ({
   drop: 1,
   render: row => row.hits
 });
-// The bytes each routing rule carried, from the rule list itself.
+// The bytes each routing rule carried, from the rule list itself; they drop before the hits do.
 const trafficColumns = (t: Translator): TableColumn<Row>[] => [
-  {id: 'upload', label: t('ui.upload'), minWidth: 96, grow: 0, drop: 1, render: row => row.traffic?.upload ?? '—'},
-  {id: 'download', label: t('ui.download'), minWidth: 96, grow: 0, drop: 1, render: row => row.traffic?.download ?? '—'}
+  {id: 'upload', label: t('ui.upload'), minWidth: 96, grow: 0, drop: 0.5, render: row => row.traffic?.upload ?? '—'},
+  {id: 'download', label: t('ui.download'), minWidth: 96, grow: 0, drop: 0.5, render: row => row.traffic?.download ?? '—'}
 ];
 // One rule list with its add and remove dialogs; the routing list and each DNS list render through it.
 export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewSwitch?: ReactNode}) {

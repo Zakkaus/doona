@@ -37,8 +37,8 @@ for (const width of [320, 360]) {
 
 // A phone keeps every column at its minimum width and scrolls the table sideways (src/ui/Table.tsx).
 for (const [width, url, heading, columns] of [
-  [320, '/#/rules?tab=list&view=advanced', 'Routing rules', ['#', 'Expression', 'Outbound', 'Where', 'Hits', 'Actions']],
-  [360, '/#/rules?by=client&tab=list&view=advanced', 'Routing rules', ['#', 'Expression', 'Outbound', 'Where', 'Hits', 'Actions']]
+  [320, '/#/rules?tab=list&view=advanced', 'Routing rules', ['#', 'Expression', 'Outbound', 'Where', 'Hits', 'Upload', 'Download', 'Actions']],
+  [360, '/#/rules?by=client&tab=list&view=advanced', 'Routing rules', ['#', 'Expression', 'Outbound', 'Where', 'Hits', 'Upload', 'Download', 'Actions']]
 ] as const) {
   test.describe(`${width}px`, () => {
     test.use({viewport: {width, height: 800}});
