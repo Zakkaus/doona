@@ -10,6 +10,7 @@ const source = (id: string, content: string, kind: ConfigSource['kind'] = 'inclu
   id,
   path: `/etc/honk/${id}.dae`,
   kind,
+  parent_source_id: kind === 'main' ? null : 'main',
   writable: true,
   loaded_at: '2026-09-30T00:00:00Z',
   content,

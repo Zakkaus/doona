@@ -28,6 +28,7 @@ it('reads a DNS request seed only with the DNS condition kinds', () => {
 const source = (id: string, kind: ConfigSource['kind'], content: string): ConfigSource => ({
   id,
   kind,
+  parent_source_id: kind === 'main' ? null : 'main',
   path: `/etc/honk/${id}.dae`,
   content,
   writable: true,

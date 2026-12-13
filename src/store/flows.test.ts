@@ -14,6 +14,7 @@ function query(addresses: string[]): DnsQueryResponse {
         status: 'NOERROR',
         cached: false,
         cache_entry_id: null,
+        resolver: null,
         upstream: null,
         route: {source: 'default', rule: null},
         question: {name: 'example.org', type: 'A'},

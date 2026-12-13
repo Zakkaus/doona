@@ -67,7 +67,7 @@ it('switches an interval to daily at 03:00 and a cron schedule back to the defau
 it('shows another expression as it is, and keeps the interval alone for a backend without cron', () => {
   expect(read({enabled: true, interval_hours: 24, cron: '30 4 * * 1-5'}).schedule).toEqual({kind: 'custom', cron: '30 4 * * 1-5'});
   hookHarness.reset();
-  const old = read({enabled: true, interval_hours: 24});
+  const old = read({enabled: true, interval_hours: 24} as Parameters<typeof read>[0]);
   expect(old.schedule).toEqual({kind: 'unsupported'});
   old.pick('72');
   expect(saved()).toEqual([{geodata: {auto_update: {interval_hours: 72}}}]);

@@ -288,6 +288,7 @@ export function createNetwork(
             type,
             cached: !!entry,
             cache_entry_id: entry?.entry_id ?? null,
+            resolver: entry?.resolver ?? forced ?? 'cloudflare',
             upstream: entry ? null : (forced ?? 'udp://192.0.2.53'),
             route: {source: forced ? ('forced' as const) : ('default' as const), rule: null},
             status: entry?.status ?? 'NOERROR',

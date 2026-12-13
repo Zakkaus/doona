@@ -140,12 +140,13 @@ export const configNotes: ConfigDiagnostic[] = [
 ];
 // Editable sources hash served text; redacted subscriptions retain the on-disk digest and cannot be written back.
 export const configSources: Array<Omit<ConfigSource, 'content_sha256' | 'bytes' | 'line_count'> & {content: string; onDisk?: string}> = [
-  {id: 'src-main', path: '/etc/honk/config.dae', kind: 'main', writable: true, loaded_at: ago(3600), content: configMain},
-  {id: 'src-rules', path: '/etc/honk/rules.dae', kind: 'include', writable: true, loaded_at: ago(3600), content: configRulesFile},
+  {id: 'src-main', path: '/etc/honk/config.dae', kind: 'main', parent_source_id: null, writable: true, loaded_at: ago(3600), content: configMain},
+  {id: 'src-rules', path: '/etc/honk/rules.dae', kind: 'include', parent_source_id: 'src-main', writable: true, loaded_at: ago(3600), content: configRulesFile},
   {
     id: 'src-auth',
     path: '/etc/honk/config.d/auth.dae',
     kind: 'include',
+    parent_source_id: 'src-main',
     writable: false,
     read_only_reason: 'listener_secret_source',
     loaded_at: ago(3600),
@@ -156,6 +157,7 @@ export const configSources: Array<Omit<ConfigSource, 'content_sha256' | 'bytes' 
     id: 'src-harbor',
     path: '/var/lib/honk/subscriptions/harbor.dae',
     kind: 'subscription',
+    parent_source_id: 'src-main',
     writable: false,
     loaded_at: ago(1800),
     content: configSubscription,
@@ -165,6 +167,7 @@ export const configSources: Array<Omit<ConfigSource, 'content_sha256' | 'bytes' 
     id: 'src-generated',
     path: '/var/lib/honk/generated/backup.dae',
     kind: 'generated',
+    parent_source_id: 'src-main',
     writable: false,
     loaded_at: ago(1800),
     content: configGenerated
