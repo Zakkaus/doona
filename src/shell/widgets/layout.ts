@@ -5,7 +5,7 @@ import {clampPanelOffset, clampPanelSize, type PanelOffset, type PanelSize} from
 import type {Capabilities} from '../../api/model';
 
 // `tile` is a value tile: a figure with its trend line beside or under it, as the dashboard's metrics row draws it.
-export type ModuleForm = 'tile' | 'area' | 'sparkline' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'kv' | 'facts';
+export type ModuleForm = 'tile' | 'area' | 'sparkline' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'kv' | 'facts' | 'bars' | 'heatmap';
 export type ModuleSize = WidgetSize | 'wide';
 export const contentLimit = (size: ModuleSize, limits: readonly [number, number, number] = [1, 3, 8]) =>
   limits[size === 'small' ? 0 : size === 'medium' ? 1 : 2];
@@ -74,20 +74,27 @@ export type HistoryRange = (typeof historyRanges)[number];
 const definitions = {
   speed: {...metric('widgets.speed', 'runtime'), rate: true},
   traffic: {...list('widgets.traffic', 'runtime'), sizes: ['medium'], widest: 6},
+  // The live count, split by TCP and UDP beside it.
   connections: tile(metric('act.active', 'runtime'), {untitled: true}),
-  memory: {...metric('act.memory', 'runtime_memory'), forms: ['area', 'tile', 'sparkline', 'kv'], tile: true, width: 4},
-  cpu: tile(metric('act.cpu', 'runtime'), {untitled: true}),
+  // The engine's CPU and memory, the cgroup's limit and its OOM kills.
+  resources: {...metric('widgets.resources', 'runtime_memory'), forms: ['kv', 'sparkline'], compact: ['kv', 'sparkline'], width: 4},
   ranking: {...share('widgets.ranking', 'connections'), forms: ['ranked', 'kv'], compact: ['ranked', 'kv']},
+  // Each outbound's bytes and failures, and the proxied share against direct.
   outbounds: share('widgets.outbounds', 'runtime_outbounds'),
-  mode: {...list('act.mode', 'config'), sizes: ['medium'], hold: 'control'},
-  global: {...list('act.global', 'config'), sizes: ['medium'], untitled: true, hold: 'control'},
+  // Where traffic leaves: the mode and its Global target, the current node, the exit IP and the two busiest rule groups.
+  exit: {...list('widgets.exit', 'runtime'), sizes: ['medium'], width: 5},
   group: {...list('widgets.group', 'groups'), sizes: ['medium'], widest: 8},
   status: {...list('widgets.status', 'runtime'), sizes: ['medium'], forms: ['facts', 'kv'], compact: ['kv'], hold: 'control', narrowest: 3},
   notices: list('widgets.notices', 'events'),
   download: tile(metric('ui.download', 'runtime'), {rate: true}),
   upload: tile(metric('ui.upload', 'runtime'), {rate: true}),
-  latency: tile(list('act.latency', 'nodes'), {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
+  // The current node: its latency, ten-probe average, stability and recent samples.
+  latency: tile(list('act.currentNode', 'nodes'), {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
   history: {...metric('act.traffic', 'runtime'), rate: true, hold: 'stacked'},
+  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'kv'], compact: ['kv', 'bars'], sizes: ['medium'], width: 6},
+  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'kv'], compact: ['kv', 'bars'], sizes: ['medium'], width: 6},
+  usageHours: {...list('widgets.usageHours', 'runtime'), forms: ['heatmap'], compact: ['heatmap'], sizes: ['medium'], narrowest: 6, width: 6},
+  fastest: {...list('widgets.fastest', 'nodes'), sizes: ['medium'], widest: 6},
   nodeLatency: {
     ...list('ui.nodeLatency', 'nodes'),
     forms: ['dots', 'ranked'],
@@ -96,13 +103,11 @@ const definitions = {
     narrowest: 6,
     groupChoice: 'dashboard.allGroups'
   },
-  sourceHealth: {...list('dashboard.sourceHealth', 'providers'), sizes: ['medium'], rows: true},
-  providerBudget: {...list('dashboard.providerBudget', 'providers'), sizes: ['medium'], rows: true},
+  // Every source with its status, a subscription's quota and expiry, and the data left on all of them.
+  subscriptions: {...list('widgets.subscriptions', 'providers'), sizes: ['medium'], rows: true},
   connectionOutbounds: share('dashboard.connectionOutbounds', 'connections'),
-  connectionNetworks: {...split('dashboard.connectionNetworks', 'connections'), sizes: ['medium'], widest: 6},
   dnsAnswers: {...split('dashboard.dnsAnswers', 'dns_log'), widest: 6},
   policyGroups: {...list('dashboard.policyGroups', 'groups'), rows: true, groupChoice: 'dashboard.allGroups'},
-  outboundErrors: {...share('widgets.outboundErrors', 'runtime_outbounds'), forms: ['ranked', 'kv'], compact: ['ranked', 'kv'], sizes: ['medium', 'large']},
   nodeAvailability: {...list('widgets.nodeAvailability', 'nodes'), sizes: ['small', 'medium'], narrowest: 3, widest: 4},
   // Upstream rows from the panel's large size or the dashboard's tall height; key-value is the median and p95 alone.
   dnsLatency: {...list('widgets.dnsLatency', 'dns_log'), forms: ['dots', 'kv'], compact: ['dots', 'kv'], kvSizes: ['small', 'medium'], widest: 8},
@@ -185,7 +190,7 @@ export type Layout = {
 };
 export const defaults = (): Layout => ({
   version: 4,
-  items: [defaultWidget('speed'), {id: 'memory', form: 'text', size: 'medium'}, defaultWidget('mode')],
+  items: [defaultWidget('speed'), defaultWidget('resources'), defaultWidget('exit')],
   // A fresh panel starts as its header, so it covers no content until the reader opens it.
   collapsed: true,
   pinned: false,

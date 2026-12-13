@@ -65,6 +65,16 @@
 .rp-dash-section > [data-hold='tile'] {
   grid-column: span 6;
 }
+/* A phone's first screen (dashboardLayout.ts phoneSeat): the preset's leading cards first, and a card it folds into
+   another left out. */
+@media (max-width: 767.98px) {
+  .rp-dash-section > [data-phone='lead'] {
+    order: var(--rp-phone-order);
+  }
+  .rp-dash-section > [data-phone='hide'] {
+    display: none;
+  }
+}
 @media (min-width: 768px) {
   .rp-dash-section {
     --rp-dash-snap: 6;

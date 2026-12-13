@@ -74,7 +74,7 @@ const definitions = {
     ...activity,
     // The default preset's cards in their cells; the page draws the saved layout's own (DashboardSkeleton) once its code is in.
     early: true,
-    skeleton: [{dashboard: dashboardDefaults().items.map(tileOf)}],
+    skeleton: [{dashboard: dashboardDefaults().items.map(item => tileOf(item, 'status'))}],
     requires: {}
   },
   overview: {

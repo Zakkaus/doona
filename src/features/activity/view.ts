@@ -37,7 +37,7 @@ const noticeTone = (event: ApiEvent): NoticeRow['tone'] =>
 function noticeDetail(event: ApiEvent, t: LabelFn) {
   const summary = eventSummary(event, t);
   const params = Object.fromEntries(Object.entries(summary.params ?? {}).map(([key, value]) => [key, typeof value === 'string' ? shortId(value) : value]));
-  if (summary.key === 'event.gapUnscopedNoCount') return String(params.reason);
+  if (summary.key === 'event.gapUnscopedNoCount') return backendCode(String(params.reason), t);
   return t(summary.key === 'event.gapUnscoped' ? 'act.noticeGap' : summary.key, params);
 }
 // Identical notices (same level, kind and text) fold into one row with a count wherever they fall in the feed, so a

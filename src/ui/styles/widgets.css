@@ -47,6 +47,35 @@
 .rp-widget-row > .rp-kv-label {
   flex: none;
 }
+/* The outbound card's rows (modules/exit.tsx) each hold a control's height, so a mode change or an exit IP query moves
+   no row; a value's name gives way before its figure does. */
+.rp-exit-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rp-space-2);
+}
+.rp-exit-rows > .rp-widget-row {
+  min-block-size: var(--rp-control);
+}
+.rp-exit-rows > .rp-widget-row > .rp-kv-label {
+  flex: 0 1 auto;
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-exit-value {
+  display: flex;
+  align-items: center;
+  gap: var(--rp-space-2);
+  min-inline-size: 0;
+}
+.rp-exit-name {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .rp-widget-row > .rp-btn {
   min-inline-size: 0;
 }

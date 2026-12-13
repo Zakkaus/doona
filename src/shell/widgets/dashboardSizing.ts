@@ -15,12 +15,13 @@ export const widthLabel = (width: DashboardWidth, t: Translator) =>
 // What a card's height adjusts: a chart's height, a value tile's line included, or a list's row count.
 export function heightKind(item: Widget): 'chart' | 'rows' | undefined {
   // A dot chart without a row count, as DNS latency's, scales like an area chart.
-  if (item.form === 'tile' || item.form === 'area' || item.form === 'sparkline' || (item.form === 'dots' && !registry[item.id].rows)) return 'chart';
+  if (item.form === 'tile' || item.form === 'area' || item.form === 'sparkline' || item.form === 'bars' || (item.form === 'dots' && !registry[item.id].rows))
+    return 'chart';
   return registry[item.id].rows && item.form !== 'donut' && item.form !== 'waffle' ? 'rows' : undefined;
 }
 // The rows a list shows until its height is set: its size's limit. The source lists have none and show every row.
 export function legacyRows(item: Widget): number | undefined {
-  if (item.id === 'sourceHealth' || item.id === 'providerBudget') return undefined;
+  if (item.id === 'subscriptions') return undefined;
   if (item.id === 'nodeLatency') return contentLimit(item.size, [3, 6, 12]);
   return item.id === 'ranking' ? Math.min(5, contentLimit(item.size)) : contentLimit(item.size);
 }

@@ -53,7 +53,7 @@ it.each([
 
 const statusLine = (limited: string | null) =>
   renderToStaticMarkup(
-    createElement(StatusLine, {status: {tone: 'ok', text: 'Running', uptime: '1 h', limited}, t: (key, params) => translate('en', key, params)})
+    createElement(StatusLine, {status: {tone: 'ok', text: 'Running', uptime: '1 h', limited, notices: null}, t: (key, params) => translate('en', key, params)})
   );
 it.each([0, 1, 7])('status offers one overview link with %i features off', count => {
   const limited = count ? translate('en', 'act.limited', {n: count}) : null;

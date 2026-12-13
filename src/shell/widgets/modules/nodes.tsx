@@ -1,10 +1,13 @@
 import {useCallback, useContext, useMemo} from 'react';
-import {useT, useLang, LOCALE, formatNumber} from '../../../i18n';
-import {formatLatency} from '../../../i18n/format';
+import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
+import {formatBytes, formatLatency} from '../../../i18n/format';
 import type {Node, ProviderList} from '../../../api/model';
+import {healthOf, historyOf, stabilityOf} from '../../../api/embedv2';
+import {healthMillis, preferredHealth} from '../../../api/selectors';
+import {parseU64} from '../../../api/u64';
+import {href} from '../../route';
 import {ResourceSamples} from '../../../store/preview';
 import {activityGroupView, GroupMenu, nodeView, useActivityNode, useLatencySpark} from '../../../features/activity/widgets';
-import {seriesFacts} from '../../../features/shared/widgetSeries';
 import {latencyAverages, latencyGroups, latencyMax, latencyPlotRow, latencySummary, providerRowView} from '../../../features/nodes/widgets';
 import {SettingsContext} from '../../preferences';
 import {FactStrip, MarkerPlot, Spark, usePalette} from '../../../ui/charts';
@@ -13,7 +16,7 @@ import {readState} from '../../../ui/ModuleState';
 import Clock from '../../../ui/icons/Clock';
 import {contentLimit} from '../layout';
 import {body, type ViewProps} from '../module';
-import {useGroupsRead, useNodesRead, useProvidersRead} from '../reads';
+import {useGroupsRead, useNodeDetailRead, useNodesRead, useProvidersRead} from '../reads';
 
 // The node a group sends traffic through now and its latency: the group the card follows, or the busiest one.
 type Current = ReturnType<typeof useActivityNode>;
@@ -36,14 +39,33 @@ export const latency = body<Current>({
         }
       : {}
 });
-// The backend keeps no latency history, so the tile's line is the session's own readings of its node.
-function LatencyTile({data: vm, wide}: ViewProps<Current>) {
+// A node's latency facts from its TCP data health row: the ten-probe average, and from embed-v2 how many of the last ten
+// probes answered and their jitter; a backend without them reads a dash.
+export function nodeHealthFacts(node: Node | undefined, t: Translator) {
+  const row = healthOf(node)?.find(health => health.transport === 'tcp' && health.purpose !== 'dns');
+  const stability = stabilityOf(row);
+  return {
+    avg10: formatLatency(row?.avg10_ms ?? null, t),
+    stability: stability ? t('ui.fraction', {part: stability.successes, whole: stability.attempts}) : '—',
+    jitter: formatLatency(stability?.jitter_ms ?? null, t),
+    row
+  };
+}
+// The line is the node detail's last ten samples; a backend that keeps none draws the session's own readings.
+function LatencyTile({data: vm}: ViewProps<Current>) {
   const t = useT();
   const p = usePalette();
   const locale = LOCALE[useLang()];
   const sparklines = useContext(SettingsContext)?.ap.sparklines ?? true;
   const latencyText = useCallback((value: number) => formatLatency(value, t), [t]);
-  const spark = useLatencySpark(vm.nodes, vm.id, JSON.stringify([vm.chosen, vm.id]), sparklines, vm.refetchNodes);
+  const session = useLatencySpark(vm.nodes, vm.id, JSON.stringify([vm.chosen, vm.id]), sparklines, vm.refetchNodes);
+  const detail = useNodeDetailRead(vm.id);
+  const recent = historyOf(nodeHealthFacts(detail.data, t).row);
+  const spark = recent?.length ? {values: recent.map(sample => sample.latency_ms), timestamps: recent.map(sample => Date.parse(sample.observed_at))} : session;
+  const facts = nodeHealthFacts(
+    vm.nodes?.find(node => node.id === vm.id),
+    t
+  );
   return (
     <ValueTile
       value={
@@ -66,7 +88,15 @@ function LatencyTile({data: vm, wide}: ViewProps<Current>) {
         )
       }
       spark={sparklines && <Spark values={spark.values} timestamps={spark.timestamps} color={p.cat[4]} fmt={latencyText} locale={locale} />}
-      facts={wide && <FactStrip facts={seriesFacts([{label: t('act.latency'), values: spark.values}], latencyText, t)} />}
+      facts={
+        <FactStrip
+          facts={[
+            {label: t('nodes.latency.average'), value: facts.avg10},
+            {label: t('widgets.stability'), value: facts.stability},
+            {label: t('widgets.jitter'), value: facts.jitter}
+          ]}
+        />
+      }
     />
   );
 }
@@ -188,59 +218,110 @@ function NodeAvailabilityView({item, data}: ViewProps<Node[]>) {
   );
 }
 
-// Source health lists every source with its status, and its quota under it when the provider reports one; the quota
-// card lists the subscriptions, each as its quota's meter or, without an allowance, its usage, and its expiry.
-type Providers = ProviderList['providers'];
-const sourceModule = (quota: boolean) =>
-  body<Providers>({
-    use: () => {
-      const t = useT();
-      const resource = useProvidersRead();
-      const providers = (resource.data?.providers ?? []).filter(provider => !quota || provider.kind === 'subscription');
-      return {
-        state: {...resource.state, empty: resource.data && !providers.length ? t(quota ? 'act.noSubscriptions' : 'dashboard.noSources') : null},
-        data: providers
-      };
-    },
-    views: {kv: quota ? QuotaView : SourcesView}
-  });
-function SourcesView(props: ViewProps<Providers>) {
-  return <ProviderRows {...props} quota={false} />;
-}
-function QuotaView(props: ViewProps<Providers>) {
-  return <ProviderRows {...props} quota />;
-}
-function ProviderRows({item, data, quota}: ViewProps<Providers> & {quota: boolean}) {
+// Every source with its status, a subscription's quota as a meter and its expiry, under the data left on all the
+// subscriptions, which shows only when each of them reports its allowance.
+type Sources = {providers: ProviderList['providers']; left: string | null};
+export const subscriptions = body<Sources>({
+  use: () => {
+    const t = useT();
+    const locale = LOCALE[useLang()];
+    const resource = useProvidersRead();
+    const providers = (resource.data?.providers ?? []).filter(provider => provider.kind === 'subscription' || provider.kind === 'file');
+    const quotas = providers.filter(provider => provider.kind === 'subscription').map(provider => provider.traffic);
+    const left =
+      quotas.length && quotas.every(traffic => traffic?.total_bytes)
+        ? quotas.reduce((sum, traffic) => {
+            const used = (parseU64(traffic!.upload_bytes) ?? 0n) + (parseU64(traffic!.download_bytes) ?? 0n);
+            const total = parseU64(traffic!.total_bytes) ?? 0n;
+            return sum + (total > used ? total - used : 0n);
+          }, 0n)
+        : null;
+    return {
+      state: {...resource.state, empty: resource.data && !providers.length ? t('act.noSubscriptions') : null},
+      data: {providers, left: left === null ? null : t('widgets.dataLeft', {bytes: formatBytes(left, locale)})}
+    };
+  },
+  views: {kv: SourcesView},
+  head: ({data}) => (data.left ? {aside: <span className="rp-label">{data.left}</span>} : {})
+});
+function SourcesView({item, data}: ViewProps<Sources>) {
   const t = useT();
   const locale = LOCALE[useLang()];
-  const providers = data.slice(0, item.rows);
+  const providers = data.providers.slice(0, item.rows);
   return (
     <div className="rp-list rp-columns" style={columns(providers.length)}>
       {providers.map(provider => {
         const row = providerRowView(provider, undefined, locale, t);
-        const meter = row.quota && <Meter label={quota ? row.name : t('nodes.usage')} value={row.quota.pct} valueLabel={row.usage} tone={row.quota.tone} />;
-        const kv = (value: string) => <Kv compact row={item.size !== 'small'} items={[[row.name, value]]} />;
         return (
           <div key={row.id} className="rp-entry">
-            {quota ? (
-              <>
-                {meter ?? kv(row.usage)}
-                {provider.expires_at && <span className="rp-note">{t('ui.valuePair', {label: t('nodes.expires'), value: row.expires})}</span>}
-              </>
+            {row.quota ? (
+              <Meter label={row.name} value={row.quota.pct} valueLabel={row.usage} tone={row.quota.tone} />
             ) : (
-              <>
-                {kv(row.status ?? '—')}
-                {meter}
-              </>
+              <Kv compact row={item.size !== 'small'} items={[[row.name, row.status ?? '—']]} />
             )}
+            {provider.expires_at && <span className="rp-note">{t('ui.valuePair', {label: t('nodes.expires'), value: row.expires})}</span>}
           </div>
         );
       })}
     </div>
   );
 }
-export const sourceHealth = sourceModule(false);
-export const providerBudget = sourceModule(true);
+
+// The three nodes with the lowest latency, the current one marked, each with how far its latest reading is from its
+// ten-probe average.
+type Fastest = {rows: Array<{id: string; name: string; latency: string; change: string | null; current: boolean; href?: string}>};
+export const fastest = body<Fastest>({
+  use: () => {
+    const t = useT();
+    const nodes = useNodesRead();
+    const current = useActivityNode({chosen: '', setChosen: () => {}}).id;
+    const rows = useMemo(
+      () =>
+        (nodes.data ?? [])
+          .map(node => ({node, ms: healthMillis(preferredHealth(node)), avg: nodeHealthFacts(node, t).row?.avg10_ms ?? null}))
+          .filter((row): row is typeof row & {ms: number} => row.ms !== undefined)
+          .sort((a, b) => a.ms - b.ms)
+          .slice(0, 3)
+          .map(({node, ms, avg}) => ({
+            id: node.id,
+            name: node.name,
+            latency: formatLatency(ms, t),
+            change: avg === null || Math.round(ms - avg) === 0 ? null : `${ms > avg ? '+' : '−'}${formatLatency(Math.abs(ms - avg), t)}`,
+            current: node.id === current
+          })),
+      [nodes.data, current, t]
+    );
+    return {state: {...nodes.state, empty: nodes.data && !rows.length ? t('dashboard.noNodes') : null}, data: {rows}};
+  },
+  views: {kv: FastestView},
+  head: ({t}) => ({
+    aside: (
+      <Link appearance="button" quiet small href={href('nodes')}>
+        {t('act.viewAll')}
+      </Link>
+    )
+  })
+});
+function FastestView({data}: ViewProps<Fastest>) {
+  const t = useT();
+  return (
+    <div className="rp-list">
+      {data.rows.map(row => (
+        <Kv
+          key={row.id}
+          compact
+          row
+          items={[
+            [
+              row.current ? t('ui.aside', {text: row.name, note: t('widgets.current')}) : row.name,
+              row.change ? t('ui.aside', {text: row.latency, note: row.change}) : row.latency
+            ]
+          ]}
+        />
+      ))}
+    </div>
+  );
+}
 
 // Each group with the node it selects now and that node's latency or state.
 type GroupRows = ReturnType<typeof activityGroupView>['options'];

@@ -12,7 +12,7 @@ it.each(layoutPresets)('starts the %s preset with every card sized, and round tr
   expect(parseDashboard(JSON.parse(JSON.stringify(defaults)))).toEqual(defaults);
 });
 it('opens on the status preset, and reads a layout that no longer parses as it', () => {
-  expect(ids(dashboardDefaults()).slice(0, 6)).toEqual(['outbounds', 'latency', 'status', 'download', 'upload', 'history']);
+  expect(ids(dashboardDefaults()).slice(0, 6)).toEqual(['exit', 'latency', 'status', 'download', 'upload', 'usageToday']);
   for (const stored of [null, {version: 3, sections: []}, {version: 4, preset: 'other', items: []}, {version: 4, preset: 'node'}])
     expect(parseDashboard(stored)).toEqual(dashboardDefaults());
 });
@@ -28,7 +28,7 @@ it.each([
 it('steps a card and stops at the page ends, and resizing one card writes only that card', () => {
   const defaults = dashboardDefaults();
   expect(ids(stepWidget(defaults, 'status', 1)).slice(2, 4)).toEqual(['download', 'status']);
-  expect(stepWidget(defaults, 'outbounds', -1)).toBe(defaults);
+  expect(stepWidget(defaults, 'exit', -1)).toBe(defaults);
   const resized = {...defaults, items: defaults.items.map(item => (item.id === 'download' ? withWidth(item, 6) : item))};
   expect(
     parseDashboard(resized)
@@ -43,7 +43,7 @@ it('keeps three independent instances and rejects duplicate ids and invalid form
     group: String(index),
     size: index === 1 ? 'wide' : 'small'
   }));
-  const parsed = parseItems([items[0], {...items[0], group: 'duplicate'}, ...items.slice(1), {...defaultWidget('cpu'), form: 'donut'}], 'dashboard');
+  const parsed = parseItems([items[0], {...items[0], group: 'duplicate'}, ...items.slice(1), {...defaultWidget('connections'), form: 'donut'}], 'dashboard');
   expect(parsed.map(item => [instanceId(item), item.group])).toEqual([
     ['a', '0'],
     ['b', '1'],
@@ -61,11 +61,13 @@ it('declares compatible compact forms and sources for every module', () => {
 
 it.each([
   [{width: 3}, 'history', {width: 4}],
-  [{width: 3}, 'memory', {width: 3}],
+  [{width: 3}, 'connections', {width: 3}],
+  [{width: 3}, 'resources', {width: 4}],
   [{width: 4}, 'nodeLatency', {width: 6}],
-  [{width: 7}, 'cpu', {width: 3}],
-  [{}, 'memory', {width: 4}],
-  [{height: 'huge'}, 'memory', {height: undefined}],
+  [{width: 7}, 'connections', {width: 3}],
+  [{}, 'resources', {width: 4}],
+  [{}, 'exit', {width: 5}],
+  [{height: 'huge'}, 'resources', {height: undefined}],
   [{rows: 12}, 'nodeLatency', {rows: undefined}],
   [{rows: 5}, 'nodeLatency', {rows: 5}]
 ] as const)('reads %o on %s as %o', (fields, id, expected) => {
@@ -73,14 +75,15 @@ it.each([
   for (const [key, value] of Object.entries(expected)) expect(item[key as keyof typeof item]).toBe(value);
 });
 it.each([
-  ['cpu', 'tile', 'chart'],
+  ['connections', 'tile', 'chart'],
   ['latency', 'tile', 'chart'],
   ['latency', 'kv', undefined],
-  ['memory', 'area', 'chart'],
+  ['resources', 'sparkline', 'chart'],
+  ['usageToday', 'bars', 'chart'],
   ['ranking', 'ranked', 'rows'],
   ['notices', 'kv', undefined],
-  ['mode', 'kv', undefined],
-  ['cpu', 'kv', undefined],
+  ['exit', 'kv', undefined],
+  ['connections', 'kv', undefined],
   ['speed', 'sparkline', 'chart'],
   ['dnsAnswers', 'donut', undefined],
   ['dnsAnswers', 'ranked', undefined],
@@ -98,18 +101,17 @@ it.each([
   ['policyGroups', 'small', 1],
   ['ranking', 'large', 5],
   ['ranking', 'medium', 3],
-  ['sourceHealth', 'medium', undefined],
-  ['providerBudget', 'medium', undefined]
+  ['subscriptions', 'medium', undefined]
 ] as const)('%s at %s keeps its earlier %s rows', (id, size, rows) => {
   expect(legacyRows({...defaultWidget(id), size})).toBe(rows);
 });
 it.each([
-  ['mode', 'kv', 'control'],
+  ['exit', 'kv', 'box'],
   ['status', 'facts', 'control'],
   ['status', 'kv', 'box'],
   ['history', 'area', 'stacked'],
-  ['cpu', 'tile', 'tile'],
-  ['memory', 'area', 'chart'],
+  ['connections', 'tile', 'tile'],
+  ['usageToday', 'bars', 'chart'],
   ['outbounds', 'donut', 'donut'],
   ['ranking', 'ranked', 'rows']
 ] as const)('%s as %s holds a %s height before it loads', (id, form, hold) => {
@@ -117,7 +119,7 @@ it.each([
 });
 it("gives a list's held height its row count", () => {
   expect(tileOf({...defaultWidget('ranking'), form: 'ranked', rows: 8})).toMatchObject({hold: 'rows', rows: 8});
-  expect(tileOf({...defaultWidget('cpu'), form: 'tile'}).rows).toBeUndefined();
+  expect(tileOf({...defaultWidget('connections'), form: 'tile'}).rows).toBeUndefined();
 });
 const every = ['3', '4', '5', '6', '8', '12'];
 const third = every.slice(1);
@@ -128,12 +130,10 @@ it.each([
   ['speed', third, chart],
   ['traffic', ['4', '5', '6'], []],
   ['connections', every, chart],
-  ['memory', every, chart],
-  ['cpu', every, chart],
+  ['resources', third, []],
   ['ranking', third, steps],
   ['outbounds', third, []],
-  ['mode', third, []],
-  ['global', third, []],
+  ['exit', third, []],
   ['group', ['4', '5', '6', '8'], []],
   ['status', every, []],
   ['notices', third, []],
@@ -141,14 +141,15 @@ it.each([
   ['upload', every, chart],
   ['latency', every, chart],
   ['history', third, chart],
+  ['usageToday', third, chart],
+  ['usageDaily', third, chart],
+  ['usageHours', ['6', '8', '12'], []],
+  ['fastest', ['4', '5', '6'], []],
   ['nodeLatency', ['6', '8', '12'], ['3', '5', 'auto', '8']],
-  ['sourceHealth', third, [...steps, 'auto']],
-  ['providerBudget', third, [...steps, 'auto']],
+  ['subscriptions', third, [...steps, 'auto']],
   ['connectionOutbounds', third, []],
-  ['connectionNetworks', ['4', '5', '6'], []],
   ['dnsAnswers', ['4', '5', '6'], []],
   ['policyGroups', third, steps],
-  ['outboundErrors', third, steps],
   ['nodeAvailability', ['3', '4'], []],
   ['dnsLatency', ['4', '5', '6', '8'], chart]
 ] as const)('offers %s the widths %j and the heights %j', (id, widths, heights) => {
@@ -178,7 +179,7 @@ it('reads a stored width or row count a card no longer offers as the nearest one
 it("offers widths from the card's narrowest, and its earlier row count beside the three steps", () => {
   const t = (key: string, params?: Record<string, unknown>) => (params ? `${key}:${JSON.stringify(params)}` : key);
   expect(widthsFor('nodeLatency')).toEqual([6, 8, 12]);
-  expect(widthsFor('cpu')).toEqual([3, 4, 5, 6, 8, 12]);
+  expect(widthsFor('connections')).toEqual([3, 4, 5, 6, 8, 12]);
   expect(widthsFor('history')).toEqual([4, 5, 6, 8, 12]);
   const axes = sizeAxes({...defaultWidget('nodeLatency'), size: 'wide'}, t as never);
   expect(axes.width.options.map(option => [option.value, option.label])).toEqual([
@@ -200,40 +201,39 @@ it("offers widths from the card's narrowest, and its earlier row count beside th
   expect([again.value, again.options.map(option => option.value)]).toEqual(['8', ['3', '5', '8', 'auto']]);
   expect(again.set('auto').rows).toBeUndefined();
   // A list that had no limit offers every row as Auto, and reports it.
-  const sources = sizeAxes(defaultWidget('sourceHealth'), t as never).height!;
+  const sources = sizeAxes(defaultWidget('subscriptions'), t as never).height!;
   expect([sources.value, sources.options.at(-1)]).toEqual(['auto', {value: 'auto', label: 'dashboard.allRows'}]);
   // A list whose earlier count is a step has no separate Auto.
   expect(sizeAxes({...defaultWidget('ranking'), size: 'large'}, t as never).height).toMatchObject({
     value: '5',
     options: [{value: '3'}, {value: '5'}, {value: '8'}]
   });
-  expect(withWidth({...defaultWidget('cpu'), size: 'small'}, 6)).toMatchObject({width: 6, size: 'medium'});
-  expect(withWidth({...defaultWidget('cpu'), size: 'large'}, 5)).toMatchObject({width: 5, size: 'large'});
+  expect(withWidth({...defaultWidget('connections'), size: 'small'}, 6)).toMatchObject({width: 6, size: 'medium'});
+  expect(withWidth({...defaultWidget('connections'), size: 'large'}, 5)).toMatchObject({width: 5, size: 'large'});
 });
 
 it('offers gallery presets from the narrowest width, with a tall half where a card has a height', () => {
   const t = defaultWidget;
-  expect(presetsFor({...t('cpu'), form: 'tile'})).toEqual([{width: 3}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
+  expect(presetsFor({...t('connections'), form: 'tile'})).toEqual([{width: 3}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
   expect(presetsFor({...t('history'), form: 'area'})).toEqual([{width: 4}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
-  expect(presetsFor({...t('memory'), form: 'area'})).toEqual([{width: 3, form: 'tile'}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
   expect(presetsFor({...t('nodeLatency'), form: 'ranked'})).toEqual([{width: 6}, {width: 12}, {width: 6, rows: 8}]);
-  expect(withPreset({...t('cpu'), size: 'small'}, {width: 6, height: 'tall'})).toMatchObject({width: 6, height: 'tall', size: 'medium'});
+  expect(withPreset({...t('connections'), size: 'small'}, {width: 6, height: 'tall'})).toMatchObject({width: 6, height: 'tall', size: 'medium'});
 });
 
 it('removes a card and puts it back at its place in the layout as it is by then, once', () => {
   const layout = dashboardDefaults();
   const {layout: removed, restore} = removeWidget(layout, 'upload');
   expect(ids(removed)).not.toContain('upload');
-  const restored = restore(stepWidget(removed, 'history', -1));
-  expect(ids(restored).slice(3, 6)).toEqual(['history', 'upload', 'download']);
+  const restored = restore(stepWidget(removed, 'usageToday', -1));
+  expect(ids(restored).slice(3, 6)).toEqual(['usageToday', 'upload', 'download']);
   expect(restore(restored)).toBe(restored);
 });
 it('puts a removed card back only while its module is under its instance limit', () => {
-  const cpu = (instance?: string) => ({...defaultWidget('cpu'), width: 3 as const, ...(instance ? {instance} : {})});
+  const cpu = (instance?: string) => ({...defaultWidget('connections'), width: 3 as const, ...(instance ? {instance} : {})});
   const layout = {...dashboardDefaults(), items: [cpu('b'), cpu('c')]};
   const {layout: removed, restore, restorable} = removeWidget(layout, 'b');
   expect(restorable(removed)).toBe(true);
-  const full = {...removed, items: [...removed.items, addInstance(removed.items, 'cpu')!, addInstance([...removed.items, cpu('x')], 'cpu')!]};
+  const full = {...removed, items: [...removed.items, addInstance(removed.items, 'connections')!, addInstance([...removed.items, cpu('x')], 'connections')!]};
   expect(restorable(full)).toBe(false);
   expect(restore(full)).toBe(full);
 });

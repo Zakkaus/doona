@@ -1,6 +1,5 @@
 import {useContext} from 'react';
 import {useT} from '../../i18n';
-import {useCapabilities} from '../../store';
 import {ResourcePreview} from '../../store/preview';
 import {Card, useNearViewport} from '../../ui/ui';
 import {ModuleState} from '../../ui/ModuleState';
@@ -74,14 +73,9 @@ export function PanelWidget({
 function PanelBody({item, sample = false, onChange}: {item: Widget; sample?: boolean; onChange?: (item: Widget) => void}) {
   const t = useT();
   const quiet = useContext(ResourcePreview);
-  const metrics = useCapabilities().data?.resources.runtime_memory?.metrics ?? [];
-  const singleMemory = item.id === 'memory' && metrics.filter(metric => metric === 'process.rss_bytes' || metric === 'cgroup.current_bytes').length === 1;
   const {body, state, View, props} = useModule(item, 'panel', onChange, false);
   return (
-    <WidgetSection
-      label={t(registry[item.id].label)}
-      hideLabel={item.size === 'small' || singleMemory || registry[item.id].untitled || (item.id === 'divider' && !sample)}
-    >
+    <WidgetSection label={t(registry[item.id].label)} hideLabel={item.size === 'small' || registry[item.id].untitled || (item.id === 'divider' && !sample)}>
       <ModuleState state={state} quiet={quiet && !sample} lines={item.rows ?? body.lines} chart={item.size !== 'small' ? body.chart && 48 : undefined}>
         {View && <View {...props} />}
       </ModuleState>

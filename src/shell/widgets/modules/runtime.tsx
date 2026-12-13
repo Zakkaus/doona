@@ -2,31 +2,27 @@ import {useContext, useMemo} from 'react';
 import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
 import {formatBytes, formatBytesFraction, formatCpu, formatDuration, formatRate, localTime} from '../../../i18n/format';
 import {useCapabilities, useVersion} from '../../../store';
-import {ResourceSamples} from '../../../store/preview';
 import type {RuntimeMemory} from '../../../api/model';
 import {offered} from '../../../api/capabilities';
 import {memoryTone} from '../../../api/selectors';
 import {parseU64, pctU64} from '../../../api/u64';
-import {window as ringWindow} from '../../../api/rings';
 import {kernelTrafficUncounted, trafficRanges, trafficWindow} from '../../../features/shared/traffic';
-import {foldCpu, seriesFacts, sparkPoints, sparkWindow, useCpuRing} from '../../../features/shared/widgetSeries';
+import {seriesFacts, sparkPoints} from '../../../features/shared/widgetSeries';
 import {engineStatus} from '../../../features/shared/engineStatus';
 import {limitCount} from '../../../features/shared/limitCauses';
 import {SettingsContext} from '../../preferences';
+import {useNotices} from '../../../features/activity/widgets';
 import {href} from '../../route';
 import {AreaChart, FactStrip, Legend, Spark, usePalette} from '../../../ui/charts';
 import {WidgetAreaChart} from '../../../ui/charts/compact';
-import {Badge, ContextualHelp, Empty, Kv, Light, Link, Meter, Segmented, TextTooltip, ValueTile} from '../../../ui/ui';
+import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TextTooltip, ValueTile} from '../../../ui/ui';
 import {readState} from '../../../ui/ModuleState';
-import Cpu from '../../../ui/icons/Cpu';
 import Download from '../../../ui/icons/Download';
 import Home from '../../../ui/icons/Home';
 import LinkIcon from '../../../ui/icons/Link';
-import MemoryIcon from '../../../ui/icons/Memory';
 import Upload from '../../../ui/icons/Upload';
 import {historyRanges, registry, type ModuleForm, type Widget} from '../layout';
 import {scaleOf} from '../dashboardSizing';
-import {sampleCpu} from '../samples';
 import {body, type ViewProps} from '../module';
 import {useMemoryRead, useRuntimeRead, useTrafficRead} from '../reads';
 
@@ -46,6 +42,8 @@ type Figures = {
   spark: {timestamps: number[]; values: Array<number | null>; color: string; floor?: number};
   // Cumulative bytes carry when their counter started instead of a chart.
   since?: string;
+  // The tile lists the readings after its value, as the connections' TCP and UDP counts.
+  split?: true;
 };
 const live = trafficRanges.live.seconds;
 const rateText =
@@ -110,17 +108,23 @@ export const connections = body<Figures>({
       lines: series => [{label: t('act.active'), color: colors[2], values: series.connections}],
       count: true
     }));
-    const value = fmt(read.runtime.data?.traffic.connections.total);
+    const counts = read.runtime.data?.traffic.connections;
+    const value = fmt(counts?.total);
     return {
       state: read.runtime.state,
       data: {
         value,
         link: href('connections', {tab: 'list'}),
-        readings: [[lines[0].label, value]],
+        readings: [
+          [lines[0].label, value],
+          ['TCP', fmt(counts?.tcp)],
+          ['UDP', fmt(counts?.udp)]
+        ],
         timestamps: read.series.timestamps,
         lines,
         fmt,
-        spark: {timestamps: spark.timestamps, values: spark.lines[0].values, color: lines[0].color}
+        spark: {timestamps: spark.timestamps, values: spark.lines[0].values, color: lines[0].color},
+        split: true
       }
     };
   },
@@ -184,42 +188,6 @@ export const traffic = body<Figures>({
   },
   views: figureViews()
 });
-// The backend keeps no CPU history, so CPU draws the session's own polls; a preview with none draws sample ones.
-export const cpu = body<Figures>({
-  use: () => {
-    const t = useT();
-    const p = usePalette();
-    const runtime = useRuntimeRead();
-    const preview = useContext(ResourceSamples);
-    const ring = useCpuRing(runtime.data);
-    const fallback = !!preview && !ring.fine.length && !ring.coarse.length;
-    const series = useMemo(
-      () => ringWindow(ring, fallback ? sampleCpu : [], live, foldCpu, preview ? (fallback ? sampleCpu.at(-1)?.time : ring.fine.at(-1)?.time) : undefined),
-      [ring, preview, fallback]
-    );
-    const spark = useMemo(() => sparkWindow(ring, live, foldCpu), [ring]);
-    const fmt: Format = value => formatCpu(value ?? null, t);
-    const value = fmt(runtime.data?.process.cpu_percent);
-    return {
-      state: runtime.state,
-      data: {
-        value,
-        link: href('overview'),
-        readings: [[t('act.cpu'), value]],
-        timestamps: series.samples.map(sample => sample.time),
-        lines: [{label: t('act.cpu'), color: p.cat[1], values: series.samples.map(sample => sample.value)}],
-        fmt,
-        // Percent of one core: the line keeps a 0 to 100 scale and grows only past one busy core.
-        spark: {...spark, color: p.cat[1], floor: 100}
-      }
-    };
-  },
-  views: figureViews(),
-  head: ({form, t}) =>
-    form === 'tile' ? {tile: {icon: <Cpu />, tint: 2, kind: 'metric'}, aside: <ContextualHelp title={t('act.cpu')} text={t('act.cpuHelp')} />} : {},
-  chart: 48
-});
-
 function figureViews() {
   return {tile: FigureTile, area: FigureChart, sparkline: FigureChart, kv: FigureList};
 }
@@ -238,7 +206,13 @@ function FigureTile({item, data, wide}: ViewProps<Figures>) {
         </Link>
       }
       spark={sparklines && <Spark {...data.spark} fmt={data.fmt} locale={locale} />}
-      facts={wide && <FactStrip facts={seriesFacts([{label, values: data.spark.values}], data.fmt, t)} />}
+      facts={
+        data.split ? (
+          <FactStrip facts={data.readings.slice(1).map(([label, value]) => ({label, value}))} />
+        ) : (
+          wide && <FactStrip facts={seriesFacts([{label, values: data.spark.values}], data.fmt, t)} />
+        )
+      }
     />
   );
 }
@@ -401,8 +375,8 @@ function HistoryList({item, data, wide}: ViewProps<History>) {
   );
 }
 
-// Resident memory and the cgroup's use, over the backend's memory history merged with the session's polls. Past the
-// narrowest size the readings add the cgroup's use against its limit: a meter in the key-value form, text in a
+// The engine's resources: CPU, from the runtime's poll, then resident memory and the cgroup's use, over the backend's
+// memory history merged with the session's polls. Past the narrowest size the readings add the cgroup's use against its limit: a meter in the key-value form, text in a
 // chart's, and the limit's absence named where there is no positive limit to measure against. Any form names the OOM
 // kills when there were some.
 type Memory = {
@@ -418,13 +392,15 @@ type Memory = {
   resident: Line;
   value: string;
   fmt: Format;
+  cpu: string;
 };
-export const memory = body<Memory>({
+export const resources = body<Memory>({
   use: () => {
     const t = useT();
     const locale = LOCALE[useLang()];
     const p = usePalette();
     const read = useMemoryRead();
+    const runtime = useRuntimeRead();
     const metrics = useCapabilities().data?.resources.runtime_memory?.metrics ?? [];
     const rss = metrics.includes('process.rss_bytes');
     const cgroup = metrics.includes('cgroup.current_bytes');
@@ -439,7 +415,9 @@ export const memory = body<Memory>({
     const resident = rss || !cgroup;
     return {
       // The history's failure is the chart's, over the polls it still draws.
-      state: readState([read, {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}], {unavailable: read.state.unavailable}),
+      state: readState([read, runtime, {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}], {
+        unavailable: read.state.unavailable
+      }),
       data: {
         memory: read.data,
         rss,
@@ -452,60 +430,27 @@ export const memory = body<Memory>({
         sampled: series.samples.length > 1,
         resident: lines[0],
         value: formatBytes((resident ? read.data?.process?.rss_bytes : read.data?.cgroup?.current_bytes) ?? null, locale),
-        fmt: value => formatBytes(value ?? null, locale)
+        fmt: value => formatBytes(value ?? null, locale),
+        cpu: formatCpu(runtime.data?.process.cpu_percent, t)
       }
     };
   },
-  views: {area: MemoryArea, tile: MemoryTile, sparkline: MemoryReadings, kv: MemoryReadings},
-  head: ({form, surface, t}) =>
-    form === 'tile'
-      ? {tile: {icon: <MemoryIcon />, tint: 5, kind: 'metric'}}
-      : form === 'area' && surface === 'dashboard'
-        ? {
-            aside: (
+  views: {kv: MemoryReadings, sparkline: MemoryReadings},
+  head: ({surface, t}) =>
+    surface === 'dashboard'
+      ? {
+          aside: (
+            <span className="rp-cluster nowrap">
+              <ContextualHelp title={t('act.cpu')} text={t('act.cpuHelp')} />
               <Link appearance="button" quiet small href={href('overview')}>
                 {t('act.viewDetails')}
               </Link>
-            )
-          }
-        : {},
+            </span>
+          )
+        }
+      : {},
   chart: 120
 });
-function MemoryArea({data}: ViewProps<Memory>) {
-  const t = useT();
-  const locale = LOCALE[useLang()];
-  if (!data.sampled) return <Empty>{t('act.sampling')}</Empty>;
-  return (
-    <AreaChart
-      legend={<Legend series={data.lines} fmt={data.fmt} />}
-      label={t('act.memory')}
-      series={data.lines}
-      timestamps={data.timestamps}
-      fmt={data.fmt}
-      locale={locale}
-      fill
-      baseline="auto"
-      window={data.window}
-    />
-  );
-}
-function MemoryTile({data, wide}: ViewProps<Memory>) {
-  const t = useT();
-  const locale = LOCALE[useLang()];
-  const sparklines = useContext(SettingsContext)?.ap.sparklines ?? true;
-  return (
-    <ValueTile
-      // The value opens the overview, where the cgroup's limit and events sit.
-      value={
-        <Link appearance="link" href={href('overview')} label={t('ui.valuePair', {label: t('act.memory'), value: data.value})}>
-          <span className="rp-big">{data.value}</span>
-        </Link>
-      }
-      spark={sparklines && <Spark values={data.resident.values} timestamps={data.timestamps} color={data.resident.color} fmt={data.fmt} locale={locale} />}
-      facts={wide && <FactStrip facts={seriesFacts([data.resident], value => data.fmt(value), t)} />}
-    />
-  );
-}
 function MemoryReadings({item, form, surface, data, wide}: ViewProps<Memory>) {
   const t = useT();
   const locale = LOCALE[useLang()];
@@ -524,6 +469,7 @@ function MemoryReadings({item, form, surface, data, wide}: ViewProps<Memory>) {
         compact
         row={!narrow}
         items={[
+          [t('act.cpu'), data.cpu] as [string, string],
           ...(data.rss ? [[t('act.rss'), bytes(data.memory?.process?.rss_bytes ?? null)] as [string, string]] : []),
           ...(data.cgroup && share === null && (!narrow || !data.rss)
             ? [[t('act.cgroup'), !narrow && limited ? formatBytesFraction(used, limit, locale, t) : bytes(used)] as [string, string]]
@@ -565,9 +511,9 @@ function MemoryReadings({item, form, surface, data, wide}: ViewProps<Memory>) {
   );
 }
 
-// The engine's state, as System status shows it, its uptime, and how many features run limited, which the status
-// line's one link counts and leads to.
-type Status = {tone: Parameters<typeof Light>[0]['tone']; text: string; uptime: string; limited: string | null};
+// The engine's state, as System status shows it, its uptime, how many features run limited and how many notices need
+// attention, the notices card's own count. The status line's one link leads to the first of these that is set.
+type Status = {tone: Parameters<typeof Light>[0]['tone']; text: string; uptime: string; limited: string | null; notices: string | null};
 export const status = body<Status>({
   use: () => {
     const t = useT();
@@ -575,6 +521,7 @@ export const status = body<Status>({
     const capabilities = useCapabilities().data;
     const runtime = useRuntimeRead();
     const version = useVersion();
+    const notices = useNotices();
     const limitNotice = useContext(SettingsContext)?.ap.limitNotice ?? true;
     const {tone, text} = engineStatus(runtime.data?.lifecycle.state, runtime.data?.datapath.state, '—', t);
     const limited = capabilities && limitNotice ? limitCount(capabilities, version.data) : 0;
@@ -584,7 +531,8 @@ export const status = body<Status>({
         tone,
         text,
         uptime: formatDuration(runtime.data?.lifecycle.uptime_seconds ?? null, locale),
-        limited: limited ? t('act.limited', {n: limited}) : null
+        limited: limited ? t('act.limited', {n: limited}) : null,
+        notices: notices.total ? t('act.noticeTotal', {n: notices.total}) : null
       }
     };
   },
@@ -593,13 +541,14 @@ export const status = body<Status>({
     form === 'facts' && surface === 'dashboard' ? {tile: {icon: <Home />, tint: 1, kind: 'control'}, aside: <StatusLine status={data} t={t} />} : {},
   lines: 1
 });
-// The state and one link to System status: to its limits card when features run limited, counting them.
+// The state and one link: to System status's limits card when features run limited, to the events with notices.
 export function StatusLine({status, t}: {status: Status; t: Translator}) {
+  const target = status.limited ? href('overview', {card: 'limits'}) : status.notices ? href('events') : href('overview');
   return (
     <span className="rp-control-tail">
       <Light tone={status.tone}>{status.text}</Light>
-      <Link appearance="button" quiet href={href('overview', status.limited ? {card: 'limits'} : {})}>
-        <TextTooltip>{status.limited ?? t('act.viewDetails')}</TextTooltip>
+      <Link appearance="button" quiet href={target}>
+        <TextTooltip>{status.limited ?? status.notices ?? t('act.viewDetails')}</TextTooltip>
       </Link>
     </span>
   );
@@ -609,7 +558,11 @@ function StatusList({item, data}: ViewProps<Status>) {
   return (
     <>
       <Light tone={data.tone}>{data.text}</Light>
-      <Kv compact row={item.size !== 'small'} items={[[t('ov.uptime'), data.uptime]]} />
+      <Kv
+        compact
+        row={item.size !== 'small'}
+        items={[[t('ov.uptime'), data.uptime], ...(data.notices ? [[t('widgets.notices'), data.notices] as [string, string]] : [])]}
+      />
     </>
   );
 }

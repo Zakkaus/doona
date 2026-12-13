@@ -1,6 +1,6 @@
 import {useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from 'react';
 import {useT} from '../../i18n';
-import {Button, ChoiceMenu, ConfirmDialog, ModalDialog, PopoverDialog, PrimaryActions, VisuallyHidden, closeToast, toast} from '../../ui/ui';
+import {Button, ConfirmDialog, ModalDialog, PopoverDialog, PrimaryActions, Segmented, VisuallyHidden, closeToast, toast} from '../../ui/ui';
 import {useDraftGuard} from '../draft';
 import {saveDashboard} from './dashboardSettings';
 import {SortableCanvas, reorderKeys} from '../../ui/SortableCanvas';
@@ -196,14 +196,13 @@ export function DashboardActions({draft, saved, base, setDraft, onClose}: Draft 
           <ModuleGallery items={dashboardItems(draft)} add={(id, preset) => setDraft(extend(draft, id, preset))} surface="dashboard" />
         </div>
       </ModalDialog>
-      <ChoiceMenu
+      {/* Every preset on view, so the three layouts are one press apart. */}
+      <Segmented
         label={t('dashboard.layoutPreset')}
         value={draft.preset}
         onChange={preset => setDraft(dashboardDefaults(preset as LayoutPreset))}
-        items={layoutPresets.map(preset => ({id: preset, label: t(presetLabels[preset])}))}
-      >
-        {t(presetLabels[draft.preset])}
-      </ChoiceMenu>
+        items={layoutPresets.map((preset): [string, string] => [preset, t(presetLabels[preset])])}
+      />
       <Button onPress={() => setDraft(dashboardDefaults(draft.preset))}>{t('widgets.reset')}</Button>
       <Button onPress={() => (dirty ? setConfirm(true) : onClose())}>{t('ui.cancel')}</Button>
       <Button

@@ -1,9 +1,11 @@
 import type {WidgetId} from '../layout';
 import type {Body} from '../module';
-import {connections, cpu, download, history, memory, speed, status, traffic, upload} from './runtime';
-import {connectionNetworks, connectionOutbounds, dnsAnswers, dnsLatency, outboundErrors, outbounds, ranking} from './shares';
-import {latency, nodeAvailability, nodeLatency, policyGroups, providerBudget, sourceHealth} from './nodes';
-import {divider, global, group, mode, notices} from './controls';
+import {connections, download, history, resources, speed, status, traffic, upload} from './runtime';
+import {connectionOutbounds, dnsAnswers, dnsLatency, outbounds, ranking} from './shares';
+import {fastest, latency, nodeAvailability, nodeLatency, policyGroups, subscriptions} from './nodes';
+import {divider, group, notices} from './controls';
+import {exit} from './exit';
+import {usageDaily, usageHours, usageToday} from './usage';
 
 // Every module's body, by its registry id: a new module adds its registry entry and its body here, nothing else.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- each body is typed by its own data; the card only passes it on.
@@ -11,12 +13,10 @@ export const modules: Record<WidgetId, Body<any>> = {
   speed,
   traffic,
   connections,
-  memory,
-  cpu,
+  resources,
   ranking,
   outbounds,
-  mode,
-  global,
+  exit,
   group,
   status,
   notices,
@@ -24,14 +24,15 @@ export const modules: Record<WidgetId, Body<any>> = {
   upload,
   latency,
   history,
+  usageToday,
+  usageDaily,
+  usageHours,
+  fastest,
   nodeLatency,
-  sourceHealth,
-  providerBudget,
+  subscriptions,
   connectionOutbounds,
-  connectionNetworks,
   dnsAnswers,
   policyGroups,
-  outboundErrors,
   nodeAvailability,
   dnsLatency,
   divider

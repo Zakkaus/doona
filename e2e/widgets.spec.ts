@@ -134,7 +134,7 @@ test.describe('medium-width widget editor', () => {
       size: {width: 640, height: 640},
       items: [
         {id: 'speed', size: 'medium', form: 'sparkline'},
-        {id: 'memory', size: 'medium', form: 'kv'},
+        {id: 'resources', size: 'medium', form: 'kv'},
         {id: 'divider', size: 'medium', form: 'kv'}
       ]
     });
@@ -482,7 +482,7 @@ test("the editor's drag handles stay inside their own rows", async ({page}) => {
 // mode and one draft.
 test.describe('mode writes beside a wide panel', () => {
   test('segmented outbound mode applies once and persists across reload', async ({page}) => {
-    await save(page, {...open(), items: [{id: 'mode', form: 'text', size: 'medium'}], size: wide});
+    await save(page, {...open(), items: [{id: 'exit', form: 'text', size: 'medium'}], size: wide});
     const backend = await mockBackend(page);
     await page.goto('/#/activity');
     const widget = page.locator('[data-widget-id="mode"]');
@@ -498,7 +498,7 @@ test.describe('mode writes beside a wide panel', () => {
   });
 
   test('a pending mode write blocks both hosts and a failed write keeps their shared draft', async ({page}) => {
-    await save(page, {...open(), items: [{id: 'mode', form: 'text', size: 'medium'}], size: wide});
+    await save(page, {...open(), items: [{id: 'exit', form: 'text', size: 'medium'}], size: wide});
     const backend = await mockBackend(page);
     let release!: () => void;
     const held = new Promise<void>(resolve => {
@@ -888,7 +888,7 @@ test('a panel saved with the former split opens with its rates widget split', as
 test.describe('three-column editor at 1440', () => {
   test.use({viewport: {width: 1440, height: 900}});
   test('the preview, the library and the inspector scroll on their own, and the width grip stays whole', async ({page}) => {
-    const ids: WidgetId[] = ['speed', 'memory', 'mode', 'notices', 'cpu', 'connections', 'global', 'group'];
+    const ids: WidgetId[] = ['speed', 'resources', 'exit', 'notices', 'resources', 'connections', 'exit', 'group'];
     await save(page, {
       ...open(),
       items: [...ids, ...ids]
@@ -1449,9 +1449,8 @@ test.describe('small and narrow panel widgets', () => {
           ['ranking', 'ranked', 'small'],
           ['ranking', 'kv', 'medium'],
           ['ranking', 'ranked', 'large'],
-          ['sourceHealth', 'kv', 'medium'],
-          ['providerBudget', 'kv', 'medium'],
-          ['memory', 'kv', 'medium'],
+          ['subscriptions', 'kv', 'medium'],
+          ['resources', 'kv', 'medium'],
           ['policyGroups', 'kv', 'small'],
           ['policyGroups', 'kv', 'large'],
           ['notices', 'kv', 'medium'],
@@ -1525,8 +1524,8 @@ test.describe('small and narrow panel widgets', () => {
     test(`outbound failures, node availability and DNS latency fill every panel size at width ${width}`, async ({page}) => {
       const items = (
         [
-          ['outboundErrors', 'ranked', 'medium'],
-          ['outboundErrors', 'kv', 'large'],
+          ['outbounds', 'ranked', 'medium'],
+          ['outbounds', 'kv', 'large'],
           ['nodeAvailability', 'kv', 'small'],
           ['nodeAvailability', 'kv', 'medium'],
           ['dnsLatency', 'kv', 'small'],
@@ -1539,8 +1538,8 @@ test.describe('small and narrow panel widgets', () => {
       const body = floating(page).locator('.rp-widget-body');
       const widget = (id: WidgetId, n: number) => body.locator(`[data-module="${id}"]`).nth(n);
       // Only the outbounds with failures, the mock's two; three node counts from medium; upstream strips only when large.
-      await expect(widget('outboundErrors', 0).locator('.rp-bar .l')).toHaveText(['proxy', 'gaming']);
-      await expect(widget('outboundErrors', 1).locator('.rp-kv .k')).toHaveText(['proxy', 'gaming']);
+      await expect(widget('outbounds', 0).locator('.rp-bar .l')).toHaveText(['proxy', 'gaming']);
+      await expect(widget('outbounds', 1).locator('.rp-kv .k')).toHaveText(['proxy', 'gaming']);
       await expect(widget('nodeAvailability', 0).locator('.rp-kv > div')).toHaveCount(1);
       await expect(widget('nodeAvailability', 1).locator('.rp-kv > div')).toHaveCount(3);
       await expect(widget('dnsLatency', 0).locator('.rp-kv > div')).toHaveCount(1);
@@ -1597,7 +1596,7 @@ test.describe('small and narrow panel widgets', () => {
     });
   for (const width of [200, 280])
     test(`charts at panel width ${width} fit the panel at every size`, async ({page}) => {
-      const ids = ['speed', 'history', 'memory', 'cpu', 'download', 'connections'] as const;
+      const ids = ['speed', 'history', 'resources', 'download', 'connections'] as const;
       const sizes = ['small', 'medium', 'large'] as const;
       const items = ids.flatMap(id => sizes.map(size => ({...defaultWidget(id), form: 'sparkline', size, instance: `${id}-${size}`})));
       await save(page, {...open(), items, size: {width, height: 900}} as Layout);
@@ -1618,7 +1617,7 @@ test.describe('small and narrow panel widgets', () => {
         ['sparkline', 'large'],
         ['kv', 'medium']
       ] as const
-    ).map(([form, size]) => ({...defaultWidget('memory'), form, size, instance: `memory-${form}-${size}`}));
+    ).map(([form, size]) => ({...defaultWidget('resources'), form, size, instance: `memory-${form}-${size}`}));
     await save(page, {...open(), items, size: {width: 280, height: 900}} as Layout);
     await page.goto('/#/settings');
     const body = floating(page).locator('.rp-widget-body');
@@ -1673,7 +1672,7 @@ for (const [lang, slash] of [
   test.describe(`the docked memory meter in ${lang}`, () => {
     test.use({viewport: {width: 1280, height: 900}, storage: {'doona-lang': lang}});
     test('puts its label and its value on one row at the default dock width', async ({page}) => {
-      await save(page, {...open(), docked: true, items: [{...defaultWidget('memory'), form: 'kv', size: 'medium'}]});
+      await save(page, {...open(), docked: true, items: [{...defaultWidget('resources'), form: 'kv', size: 'medium'}]});
       await page.goto('/#/settings');
       const meter = page.locator('.rp-side-dock').getByRole('meter');
       await expect(meter.locator('.v')).toHaveText(new RegExp(`^\\S+${slash}\\S+ MB$`));

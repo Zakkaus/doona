@@ -1,71 +1,17 @@
 import {useT} from '../../../i18n';
 import {useGroupControl} from '../../../store';
-import {useMode} from '../../../features/shared/useMode';
-import {GlobalTarget, ModeSwitch, NoticeList, useNotices} from '../../../features/activity/widgets';
+import {NoticeList, useNotices} from '../../../features/activity/widgets';
 import {selectMember} from '../../../features/shared/selectMember';
 import {href} from '../../route';
-import {Button, ChoiceMenu, Divider, Empty, ErrorMessage, Kv, Link, Segmented, WidestLabel} from '../../../ui/ui';
+import {Button, ChoiceMenu, Divider, Empty, ErrorMessage, Kv, Link, Segmented} from '../../../ui/ui';
 import {ModuleState, readState, type ReadState} from '../../../ui/ModuleState';
 import {WidgetRow} from '../../../ui/WidgetPanel';
-import Filter from '../../../ui/icons/Filter';
-import Shuffle from '../../../ui/icons/Shuffle';
 import {contentLimit} from '../layout';
 import {body, type ViewProps} from '../module';
 import {useGroupsRead} from '../reads';
 
 // A control's state: it is drawn at once, and a failed read of what it edits shows above it.
 const control = (error: Error | null, retry: () => unknown): ReadState => ({loading: false, error, retry, stale: false, unavailable: false});
-
-// The outbound mode and the Global target share one draft: the dashboard draws each as a control card, the panel as
-// the mode's choice with the target under it while Global is chosen.
-type Mode = ReturnType<typeof useMode>;
-const useModeRead = () => {
-  const m = useMode();
-  return {state: control(m.error, m.retry), data: m};
-};
-export const mode = body<Mode>({
-  use: useModeRead,
-  views: {kv: ({surface, data}) => (surface === 'panel' ? <ModePanel m={data} targetOnly={false} /> : null)},
-  head: ({data, surface}) =>
-    surface === 'dashboard' ? {tile: {icon: <Shuffle />, tint: 3, kind: 'control'}, aside: <ModeSwitch model={data} />, reason: data.reasons.mode} : {}
-});
-export const global = body<Mode>({
-  use: useModeRead,
-  views: {kv: ({surface, data}) => (surface === 'panel' ? <ModePanel m={data} targetOnly /> : null)},
-  head: ({data, surface}) =>
-    surface === 'dashboard' ? {tile: {icon: <Filter />, tint: 2, kind: 'control'}, aside: <GlobalTarget model={data} />, reason: data.reasons.global} : {}
-});
-// In the panel the choice fills the width and Apply takes its own row below it, on every host.
-function ModePanel({m, targetOnly}: {m: Mode; targetOnly: boolean}) {
-  const t = useT();
-  return (
-    <>
-      {!targetOnly && <ModeSwitch model={m} fill />}
-      {(targetOnly || m.mode === 'global') && (
-        <WidgetRow label={t('act.global')}>
-          {targetOnly ? (
-            <GlobalTarget model={m} />
-          ) : (
-            <span className="rp-cluster">
-              <ChoiceMenu
-                quiet
-                label={t('act.global')}
-                value={m.target}
-                onChange={m.pickTarget}
-                isDisabled={m.busy || !m.writable}
-                items={m.targets}
-                searchLabel={t('ui.filterOutbounds')}
-              >
-                <WidestLabel labels={m.targets.map(target => target.label)}>{m.targetText}</WidestLabel>
-              </ChoiceMenu>
-            </span>
-          )}
-        </WidgetRow>
-      )}
-      {m.incomplete && <span className="rp-label">{t('act.globalMissing')}</span>}
-    </>
-  );
-}
 
 // Works without setup: the first manual group until the card picks another; with none, one jump to create a group.
 export const cardGroup = <G extends {id: string; policy: {kind: string}}>(groups: readonly G[] | undefined, chosen: string | undefined) =>

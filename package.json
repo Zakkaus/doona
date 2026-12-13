@@ -41,7 +41,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm check:i18n && pnpm format:check && pnpm test && pnpm check:gen"
   },
   "sizeBudget": {
-    "startupLogin": 227000,
+    "startupLogin": 227050,
     "startupActivity": 343000,
     "startupCss": 30000,
     "locale": 27000,
@@ -49,7 +49,7 @@
     "route": 76000,
     "routePart": 17000,
     "routeConfig": 206000,
-    "mock": 44000
+    "mock": 44400
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

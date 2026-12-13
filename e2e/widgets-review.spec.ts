@@ -74,7 +74,7 @@ test('panel mode stages a draft until Apply and writes the chosen mode', async (
   const backend = await mockBackend(page);
   await page.addInitScript(value => localStorage.setItem('doona-widgets', JSON.stringify(value)), {
     ...defaults(),
-    items: [defaultWidget('mode')],
+    items: [defaultWidget('exit')],
     size: {width: 480, height: 640}
   });
   // The page's mode card holds its segmented control whole from 1440px.
@@ -101,7 +101,7 @@ for (const host of ['panel', 'dashboard'] as const) {
           localStorage.setItem('doona-widgets', JSON.stringify({...layout, visible: host === 'panel', items: [item]}));
           localStorage.setItem('doona-dashboard', JSON.stringify({version: 2, sections: [{id: 'quick', items: [item]}]}));
         },
-        {host, layout: defaults(), item: defaultWidget('global')}
+        {host, layout: defaults(), item: defaultWidget('exit')}
       );
       await page.goto(host === 'panel' ? '/#/settings' : '/#/activity');
       if (host === 'panel' && width === 1280) await panel(page).getByRole('button', {name: 'Expand widgets', exact: true}).click();

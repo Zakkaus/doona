@@ -12,7 +12,7 @@ it('derives reusable preview snapshots without browser storage, network calls or
     const samples = await pending;
     for (const [name, value] of Object.entries(samples)) expect(hasPreviewData(value), name).toBe(true);
     expect(samples.nodes).toHaveLength(8);
-    for (const id of ['outboundErrors', 'dnsLatency'] as const)
+    for (const id of ['outbounds', 'dnsLatency'] as const)
       expect(
         hasModulePreviewData(id === 'dnsLatency' ? 'dnsLog' : 'runtimeOutbounds', id === 'dnsLatency' ? samples.dnsLog : samples.runtimeOutbounds, id),
         id
