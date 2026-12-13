@@ -1,5 +1,5 @@
 import type {TileProps} from '../../ui/DashboardTile';
-import {defaultWidget, instanceId, object, parseItems, registry, type DashboardWidth, type Widget, type WidgetId} from './layout';
+import {instanceId, object, parseItems, registry, type DashboardWidth, type Widget, type WidgetId} from './layout';
 import {legacyRows} from './dashboardSizing';
 
 // The Activity page's cards, in one list on one grid. The layout starts as one of three named presets; adding,
@@ -16,13 +16,13 @@ const presets: Record<LayoutPreset, readonly Seat[]> = {
     ['status', 3],
     ['download', 3],
     ['upload', 3],
-    ['history', 6, {form: 'area'}],
+    ['history', 6],
     ['mode', 4],
     ['global', 4],
     ['notices', 4],
     ['connections', 3],
     ['cpu', 3],
-    ['memory', 6, {form: 'area'}],
+    ['memory', 6],
     ['ranking', 6, {rows: 5}],
     ['nodeLatency', 6, {size: 'wide'}],
     ['connectionOutbounds', 4],
@@ -34,7 +34,7 @@ const presets: Record<LayoutPreset, readonly Seat[]> = {
     ['upload', 3],
     ['connections', 3],
     ['status', 3],
-    ['history', 12, {form: 'area'}],
+    ['history', 12],
     ['outbounds', 6],
     ['ranking', 6, {rows: 5}]
   ],
@@ -49,8 +49,8 @@ const presets: Record<LayoutPreset, readonly Seat[]> = {
     ['nodeLatency', 12, {size: 'wide'}]
   ]
 };
-// A preset's card in its dashboard form: the registry's first, a value tile where it offers one.
-const seat = ([id, width, fields]: Seat): Widget => ({...defaultWidget(id), form: registry[id].forms[0], width, ...fields});
+// A preset's card, which parsing gives its dashboard form: the registry's first, a value tile where it offers one.
+const seat = ([id, width, fields]: Seat) => ({id, width, ...fields});
 // Parsed like a stored layout, so a reset draft equals the same layout saved and read back.
 export const dashboardDefaults = (preset: LayoutPreset = 'status'): DashboardLayout => ({
   version: 4,

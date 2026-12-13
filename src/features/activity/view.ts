@@ -4,17 +4,7 @@ import {latencyTone} from '../../ui/ui';
 import {enumLabel} from '../../i18n/enum';
 import {backendCode} from '../../i18n/backend';
 import {isBuiltinOutbound} from '../../dae/vocab';
-import {
-  connectionRows,
-  eventKindLabels,
-  eventSummary,
-  healthMillis,
-  outboundLabel,
-  outboundUsage,
-  preferredHealth,
-  resolveSelectedLeaf,
-  shortId
-} from '../../api/selectors';
+import {eventKindLabels, eventSummary, healthMillis, outboundLabel, outboundUsage, preferredHealth, resolveSelectedLeaf, shortId} from '../../api/selectors';
 import {localTime, formatBytes, formatRate, formatLatency, formatCpu} from '../../i18n/format';
 import {formatNumber, type Key, type Translator as LabelFn} from '../../i18n';
 import {connectionRanking} from '../shared/ranking';
@@ -101,7 +91,7 @@ export function nodeView(nodes: Node[], chosen: string, t: LabelFn) {
     healthError: health?.error ? backendCode(health.error, t) : undefined
   };
 }
-export function activityGroupView(groups: GroupSummary[], nodes: Node[], chosen: string, t: LabelFn, connections?: ConnectionList) {
+export function activityGroupView(groups: GroupSummary[], nodes: Node[], chosen: string, t: LabelFn, outbounds?: RuntimeOutbounds) {
   const byName = new Map(groups.map(group => [group.name, group]));
   const byId = new Map(groups.map(group => [group.id, group]));
   const nodesById = new Map(nodes.map(node => [node.id, node]));
@@ -115,11 +105,8 @@ export function activityGroupView(groups: GroupSummary[], nodes: Node[], chosen:
       node
     };
   });
-  const active = new Map<string, number>();
-  for (const connection of connectionRows(connections)) {
-    // Outbound grouping keys on the backend's outbound name, not the leaf in its chain.
-    if (connection.state === 'active' && connection.outbound) active.set(connection.outbound, (active.get(connection.outbound) ?? 0) + 1);
-  }
+  // The runtime counts each group's active connections by its outbound name, so the busiest needs no connection list.
+  const active = new Map(outbounds?.outbounds.filter(outbound => outbound.kind === 'group').map(outbound => [outbound.name, outbound.active_connections]));
   let busiest: (typeof options)[number] | undefined;
   for (const option of options) {
     if ((active.get(option.label) ?? 0) > (active.get(busiest?.label ?? '') ?? 0)) busiest = option;

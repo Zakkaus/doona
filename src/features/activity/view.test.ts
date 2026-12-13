@@ -5,7 +5,7 @@ import {engineOf} from '../../api/engines';
 import {limitHint, reasonHint} from '../shared/limitHint';
 import {interestingNotice} from '../../api/selectors';
 import {modeReasons, modeView} from '../shared/modeView';
-import type {ApiEvent, Connection, ConnectionList, GroupSummary} from '../../api/model';
+import type {ApiEvent, GroupSummary, RuntimeOutbounds} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
 import {pickMenuKey} from '../../ui/ui';
 import {activityOutbounds, activityRanking, activityView, activityGroupView, nodeView, noticeRows, outboundColor, setupNotices, trafficState} from './view';
@@ -67,16 +67,23 @@ const groupFixtures = () => {
   }));
   return {nodes, groups: summaries};
 };
-const connection = (outbound: string | null, state: Connection['state'] = 'active') => ({...connections.tcp[0], outbound, chain: ['gaming', 'jp-01'], state});
+// The runtime's outbound counters with one active connection per name, a node's under `kind`.
+const busy = (names: string[], kind: 'group' | 'node' = 'group'): RuntimeOutbounds => ({
+  ...runtimeOutbounds,
+  outbounds: [...new Set(names)].map(name => ({...runtimeOutbounds.outbounds[0], name, kind, active_connections: names.filter(other => other === name).length}))
+});
 
-it('counts active TCP and UDP connections by outbound name and keeps group list order on ties', () => {
+it("follows the group with the most active connections by the runtime's counters and keeps group list order on ties", () => {
   const {nodes, groups} = groupFixtures();
-  const snapshot: ConnectionList = {...connections, tcp: [connection('auto'), connection('proxy')], udp: [connection('auto')]};
+  const snapshot = busy(['auto', 'proxy', 'auto']);
   expect(activityGroupView(groups, nodes, '', t, snapshot)).toMatchObject({id: 'sg-01', name: 'sg-01', latency: '63 ms'});
-  const ignored = ['closed', 'blocked', 'failed', 'dialing'].map(state => connection('auto', state as Connection['state']));
-  expect(
-    activityGroupView(groups, nodes, '', t, {...snapshot, tcp: [...snapshot.tcp, ...ignored, connection(null), connection('missing')], udp: []})
-  ).toMatchObject({id: 'hk-01', name: 'hk-01', latency: '84 ms'});
+  // A node's counter of the same name, and a name no group has, count for no group.
+  const others = busy(['auto', 'auto', 'auto'], 'node').outbounds.concat(busy(['missing']).outbounds);
+  expect(activityGroupView(groups, nodes, '', t, {...snapshot, outbounds: [...busy(['auto', 'proxy']).outbounds, ...others]})).toMatchObject({
+    id: 'hk-01',
+    name: 'hk-01',
+    latency: '84 ms'
+  });
   const renamed = groups.map(group => ({...group, id: `id-${group.id}`}));
   expect(activityGroupView(renamed, nodes, '', t, snapshot)).toMatchObject({id: 'sg-01', name: 'sg-01', latency: '63 ms'});
 });
@@ -100,7 +107,7 @@ it('resolves nested groups by member ID, keeps one transport and handles missing
 it('uses the first measured active group without connections and the node fallback without groups', () => {
   const {nodes, groups} = groupFixtures();
   groups[0].selection.tcp_member_id = 'jp-01';
-  for (const snapshot of [undefined, {...connections, tcp: [], udp: []}, {...connections, tcp: [connection('missing')], udp: []}]) {
+  for (const snapshot of [undefined, busy([]), busy(['missing'])]) {
     expect(activityGroupView(groups, nodes, '', t, snapshot)).toMatchObject({id: 'sg-01', name: 'sg-01', latency: '63 ms'});
   }
   expect(activityGroupView([], nodes, '', t)).toMatchObject({id: 'hk-01', name: 'hk-01', chosen: '', options: []});
@@ -110,7 +117,7 @@ it('uses the first measured active group without connections and the node fallba
 it('shows an em dash for an unmeasured active node even when its group is busiest', () => {
   const {nodes, groups} = groupFixtures();
   nodes[0].health = [];
-  const snapshot = {...connections, tcp: [connection('proxy')], udp: []};
+  const snapshot = busy(['proxy']);
   expect(activityGroupView(groups, nodes, '', t, snapshot)).toMatchObject({id: 'hk-01', latency: '—', status: t('ui.unknown')});
   expect(activityGroupView(groups, nodes, 'proxy', t).latency).toBe('—');
   nodes[0].health = nodeFixtures(0).nodes[0].health.map(h => ({...h, latency_ms: 0}));
@@ -119,7 +126,7 @@ it('shows an em dash for an unmeasured active node even when its group is busies
 
 it('remembers a group, follows its current member and defaults when a stored group disappears or follow is chosen', () => {
   const {nodes, groups} = groupFixtures();
-  const snapshot = {...connections, tcp: [connection('auto')], udp: []};
+  const snapshot = busy(['auto']);
   expect(activityGroupView(groups, nodes, 'proxy', t, snapshot)).toMatchObject({id: 'hk-01', chosen: 'proxy'});
   groups[0].selection.tcp_member_id = 'jp-01';
   expect(activityGroupView(groups, nodes, 'proxy', t, snapshot)).toMatchObject({id: 'jp-01', chosen: 'proxy', latency: '—'});

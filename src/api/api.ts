@@ -56,7 +56,7 @@ import type {
   ConfigValidationRequest,
   ConfigValidationResult
 } from './model';
-import type {RoutingTraceRequest, RoutingTraceResponse} from './model';
+import type {HonkRuntimeMode, HonkRuntimeModeWrite, RoutingTraceRequest, RoutingTraceResponse} from './model';
 import type {components} from './types';
 import type {EngineConfig} from './engines';
 
@@ -71,6 +71,8 @@ export interface Api {
   capabilities(signal?: AbortSignal): Promise<Capabilities>;
   runtime(signal?: AbortSignal): Promise<Runtime>;
   runtimeOutbounds(signal?: AbortSignal): Promise<RuntimeOutbounds>;
+  runtimeMode(signal?: AbortSignal): Promise<HonkRuntimeMode>;
+  setRuntimeMode(body: HonkRuntimeModeWrite, signal?: AbortSignal): Promise<HonkRuntimeMode>;
   trafficHistory(query?: TrafficHistoryQuery, signal?: AbortSignal): Promise<TrafficHistory>;
   memoryHistory(query?: MemoryHistoryQuery, signal?: AbortSignal): Promise<MemoryHistory>;
   datapath(detail?: DatapathDetail, signal?: AbortSignal): Promise<Datapath>;

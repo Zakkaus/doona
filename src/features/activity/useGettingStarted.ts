@@ -33,8 +33,6 @@ export function useGettingStarted() {
     ? {nodes: true, rules: true, connection: true}
     : setupCompletion(nodes.data ?? [], config.data?.sources ?? [], groups.data ?? [], providers.data?.providers ?? []);
   const ready = !!nodes.data && !!providers.data && !!config.data && !!groups.data;
-  const supported = (['nodes', 'providers', 'config', 'groups'] as const).every(resource => offered(resources, resource, {whileLoading: false}));
-  const failed = !!(nodes.error || providers.error || config.error || groups.error);
   const complete = ready && Object.values(done).every(Boolean);
   useEffect(() => {
     if (stopped || !complete) return;
@@ -46,7 +44,6 @@ export function useGettingStarted() {
   }, [stopped, complete]);
   return {
     done,
-    pending: !stopped && supported && !ready && !failed,
     visible: !stopped && ready && !complete,
     // Finished or dismissed before: the card cannot appear above the dashboard.
     settled: !!stopped,

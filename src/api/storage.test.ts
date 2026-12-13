@@ -28,7 +28,6 @@ it('keeps the keys browsers already hold', () => {
     'doona-api-token',
     'doona-rings-',
     'doona-connections-view',
-    'doona-activity-group',
     'doona-policy-folds',
     'doona-alive-only',
     'doona-getting-started',

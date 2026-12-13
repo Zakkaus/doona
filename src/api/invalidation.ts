@@ -5,6 +5,7 @@ export type ResourceName =
   | 'version'
   | 'runtime'
   | 'runtimeOutbounds'
+  | 'runtimeMode'
   | 'trafficHistory'
   | 'memoryHistory'
   | 'connections'
@@ -37,6 +38,7 @@ export const invalidations: Record<EventKind, {now: ResourceName[] | 'all'}> = {
     now: [
       'runtime',
       'runtimeOutbounds',
+      'runtimeMode',
       'trafficHistory',
       'memoryHistory',
       'runtimeMemory',
@@ -55,6 +57,7 @@ export const invalidations: Record<EventKind, {now: ResourceName[] | 'all'}> = {
     now: [
       'capabilities',
       'runtime',
+      'runtimeMode',
       'runtimeSettings',
       'config',
       'configRevisions',

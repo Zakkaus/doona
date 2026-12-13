@@ -1,7 +1,7 @@
 import {useContext, useMemo} from 'react';
 import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
 import {formatBytes, formatBytesFraction, formatCpu, formatDuration, formatRate, localTime} from '../../../i18n/format';
-import {useCapabilities, useDatapath, useVersion} from '../../../store';
+import {useCapabilities, useVersion} from '../../../store';
 import {ResourceSamples} from '../../../store/preview';
 import type {RuntimeMemory} from '../../../api/model';
 import {offered} from '../../../api/capabilities';
@@ -574,10 +574,9 @@ export const status = body<Status>({
     const locale = LOCALE[useLang()];
     const capabilities = useCapabilities().data;
     const runtime = useRuntimeRead();
-    const datapath = useDatapath(offered(capabilities?.resources, 'datapath', {whileLoading: false}));
     const version = useVersion();
     const limitNotice = useContext(SettingsContext)?.ap.limitNotice ?? true;
-    const {tone, text} = engineStatus(runtime.data?.lifecycle.state, datapath.data?.state, '—', t);
+    const {tone, text} = engineStatus(runtime.data?.lifecycle.state, runtime.data?.datapath.state, '—', t);
     const limited = capabilities && limitNotice ? limitCount(capabilities, version.data) : 0;
     return {
       state: runtime.state,

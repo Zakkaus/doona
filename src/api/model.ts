@@ -19,6 +19,11 @@ export type Capabilities = Omit<ReportedCapabilities, 'resources'> & {
   unreported?: ReadonlyArray<keyof Resources>;
 };
 export type Runtime = Schema['Runtime'];
+// honk's published outbound mode and pinned Global target, and the write that changes both.
+export type HonkRuntimeMode = components['responses']['HonkRuntimeMode']['content']['application/json'];
+export type HonkRuntimeModeWrite = operations['setHonkRuntimeMode']['requestBody']['content']['application/json'];
+// honk's own resources, which normalizeCapabilities keeps among the extensions under `x-honk`.
+export type HonkResources = NonNullable<ReportedCapabilities['resources']['x-honk']>;
 export type RuntimeOutbounds = Schema['RuntimeOutbounds'];
 export type TrafficHistory = Schema['TrafficHistory'];
 export type TrafficHistoryQuery = operations['getTrafficHistory']['parameters']['query'];

@@ -29,8 +29,8 @@ export function Activity({query}: PageProps) {
   const close = () => setDraft(null);
   if (!capabilities.data && capabilities.error) return null;
   // The saved layout's cards stand in their places at their usual heights (the registry's Skeleton) until the
-  // capabilities and the first-run reads decide what the page shows.
-  if (!capabilities.data || setup.pending) return <PageSkeleton shape={savedCards} />;
+  // capabilities decide what the page shows; the getting-started card joins above them once its reads are in.
+  if (!capabilities.data) return <PageSkeleton shape={savedCards} />;
   // A card's own choices, such as its group, save at once outside the editor.
   const update = (item: Widget) => {
     if (saveDashboard(previous => mapWidgets(previous, replaceWidget(item))) === 'failed') toast('warning', t('dashboard.saveFailed'));

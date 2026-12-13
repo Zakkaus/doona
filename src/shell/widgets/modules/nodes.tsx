@@ -19,7 +19,7 @@ import {useGroupsRead, useNodesRead, useProvidersRead} from '../reads';
 type Current = ReturnType<typeof useActivityNode>;
 export const latency = body<Current>({
   use: (item, change) => {
-    const vm = useActivityNode(undefined, {chosen: item.group ?? '', setChosen: group => change({...item, group})});
+    const vm = useActivityNode({chosen: item.group ?? '', setChosen: group => change({...item, group})});
     return {state: {loading: vm.loading, error: vm.error, retry: vm.retry, stale: !!vm.error && !vm.loading, unavailable: false}, data: vm};
   },
   views: {tile: LatencyTile, kv: LatencyList},
