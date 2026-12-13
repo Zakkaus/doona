@@ -41,6 +41,24 @@ const edit = async (page: Page) => {
 };
 // Each preset's cards in reading order, as dashboardLayout.ts lays them out.
 const presets = {
+  overview: [
+    'status',
+    'latency',
+    'download',
+    'upload',
+    'exit',
+    'outbounds',
+    'history',
+    'usageToday',
+    'usageDaily',
+    'usageHours',
+    'ranking',
+    'connections',
+    'fastest',
+    'subscriptions',
+    'notices',
+    'resources'
+  ],
   status: [
     'status',
     'latency',
@@ -91,19 +109,34 @@ const presets = {
     'usageToday',
     'connections',
     'subscriptions'
+  ],
+  compact: ['status', 'download', 'upload', 'connections', 'history', 'usageToday', 'usageDaily', 'outbounds'],
+  usage: [
+    'status',
+    'download',
+    'upload',
+    'connections',
+    'usageToday',
+    'usageDaily',
+    'usageHours',
+    'ranking',
+    'outbounds',
+    'history',
+    'subscriptions',
+    'resources'
   ]
 };
 
-test('a first visit lays the status preset on a 12-column grid, wider cards in twelfths', async ({page}) => {
+test('a first visit lays the overview preset on a 12-column grid, wider cards in twelfths', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/#/activity');
   await expect(tile(page, 'resources').locator('.rp-card')).toBeVisible();
-  expect(await order(page)).toEqual(presets.status);
+  expect(await order(page)).toEqual(presets.overview);
   expect(await widths(page)).toMatchObject({status: '3', latency: '3', exit: '6', usageToday: '6'});
   // The first row holds the status, the current node and both rates; every row ends at the section's end.
-  const [status, upload, ranking] = [await box(tile(page, 'status')), await box(tile(page, 'upload')), await box(tile(page, 'ranking'))];
+  const [status, upload, outbounds] = [await box(tile(page, 'status')), await box(tile(page, 'upload')), await box(tile(page, 'outbounds'))];
   expect(Math.abs(upload.y - status.y)).toBeLessThanOrEqual(2);
-  expect(Math.abs(upload.x + upload.width - (ranking.x + ranking.width))).toBeLessThanOrEqual(1);
+  expect(Math.abs(upload.x + upload.width - (outbounds.x + outbounds.width))).toBeLessThanOrEqual(1);
 });
 
 test('the layout control swaps the preset in the draft; Cancel drops it and Done keeps it through a reload', async ({page}) => {
@@ -116,7 +149,7 @@ test('the layout control swaps the preset in the draft; Cancel drops it and Done
     .getByRole('alertdialog')
     .getByRole('button', {name: /discard/i})
     .click();
-  await expect.poll(() => order(page)).toEqual(presets.status);
+  await expect.poll(() => order(page)).toEqual(presets.overview);
   expect(await stored(page)).toBeNull();
   await open(page);
   await page.getByRole('radio', {name: 'Nodes first', exact: true}).click();
@@ -148,7 +181,7 @@ test('drags a card by its handle into a new place and moves it by keyboard', asy
   // A drop lands in the slot of the last dragover, so wait for the slot after upload, not for any slot.
   await expect(page.locator('.rp-dashboard-cell[data-instance="upload"] + .rp-canvas-drop[data-drop-target]')).toHaveCount(1);
   await page.mouse.up();
-  const moved = presets.status.filter(id => id !== 'download');
+  const moved = presets.overview.filter(id => id !== 'download');
   moved.splice(moved.indexOf('upload') + 1, 0, 'download');
   await expect.poll(() => order(page)).toEqual(moved);
   // The keyboard: Enter picks the card up, an arrow chooses the slot, Enter drops it.
@@ -206,7 +239,7 @@ test('the gallery adds a card and a removal says so and undoes it in place', asy
   const notice = page.getByRole('alertdialog').filter({hasText: 'Active connections removed'});
   await expect(notice).toBeVisible();
   await notice.getByRole('button', {name: 'Undo', exact: true}).click();
-  await expect.poll(() => order(page)).toEqual(presets.status);
+  await expect.poll(() => order(page)).toEqual(presets.overview);
   await page.getByRole('button', {name: 'Widget gallery', exact: true}).click();
   const gallery = page.getByRole('dialog', {name: 'Widget gallery'});
   await gallery.getByRole('button', {name: 'Add Group quick switch', exact: true}).first().click();
@@ -217,7 +250,7 @@ test('the gallery adds a card and a removal says so and undoes it in place', asy
 });
 
 // A phone keeps each preset's order: its first row's value tiles two to a row, status first, then the rows after it.
-for (const preset of ['status', 'traffic', 'node'] as const)
+for (const preset of ['overview', 'status', 'traffic', 'node', 'compact', 'usage'] as const)
   test.describe(`the ${preset} preset`, () => {
     test.use({storage: {'doona-dashboard': JSON.stringify({version: 4, preset, items: presets[preset].map(id => ({id}))})}});
     test('a phone lays it out in its order, two value tiles to a row', async ({page}) => {
@@ -231,7 +264,7 @@ for (const preset of ['status', 'traffic', 'node'] as const)
             return {id: (cell as HTMLElement).dataset.instance!, top: Math.round(b.top), left: Math.round(b.left)};
           })
         );
-      // The startup Skeleton draws preset A until the dashboard's code is in, so the order is polled.
+      // The startup Skeleton draws the overview preset until the dashboard's code is in, so the order is polled.
       await expect.poll(async () => [...(await cells())].sort((a, b) => a.top - b.top || a.left - b.left).map(cell => cell.id)).toEqual(presets[preset]);
       const placed = await cells();
       const [first, second, third, fourth] = presets[preset].slice(0, 4).map(id => placed.find(cell => cell.id === id)!);

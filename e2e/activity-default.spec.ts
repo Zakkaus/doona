@@ -1,9 +1,9 @@
 import {test, expect} from './fixtures';
 const environment = (globalThis as {process?: {env: Record<string, string | undefined>}}).process?.env;
 const shots = environment?.DOONA_SHOT_DIR ?? 'shots';
-// Preset A, status first: the cards that answer the four first-screen questions on a wide screen, and on a phone its
+// The overview preset: the cards that answer the four first-screen questions on a wide screen, and on a phone its
 // first row two tiles to a line, then the outbound card.
-const wideFirst = ['status', 'latency', 'download', 'upload', 'exit', 'ranking'];
+const wideFirst = ['status', 'latency', 'download', 'upload', 'exit', 'outbounds', 'history', 'usageToday'];
 const phoneFirst = ['status', 'latency', 'download', 'upload', 'exit'];
 for (const lang of ['en', 'zh-TW'])
   test.describe(`default Activity ${lang}`, () => {
@@ -15,7 +15,7 @@ for (const lang of ['en', 'zh-TW'])
       [768, 1024],
       [390, 844]
     ]) {
-      test(`lays out preset A at ${width}`, async ({page}) => {
+      test(`lays out the overview preset at ${width}`, async ({page}) => {
         await page.setViewportSize({width, height});
         await page.goto('/#/activity');
         const cells = page.locator('.rp-dash-section > .rp-dashboard-cell');
@@ -52,8 +52,10 @@ for (const lang of ['en', 'zh-TW'])
           );
         const live = await measure();
         await page.getByRole('button', {name: lang === 'en' ? 'Edit dashboard' : '編輯儀表板', exact: true}).click();
-        // The preset switch is on view in the editor, all three layouts at once.
-        await expect(page.getByRole('radiogroup', {name: lang === 'en' ? 'Layout' : '版面'}).getByRole('radio')).toHaveCount(3);
+        // The preset switch is on view in the editor, all six layouts at once; on a phone they fold into its picker.
+        const layout = lang === 'en' ? 'Layout' : '版面';
+        if (phone) await expect(page.locator('.rp-segfit[data-collapsed]').filter({has: page.locator(`[aria-label="${layout}"]`)})).toHaveCount(1);
+        else await expect(page.getByRole('radiogroup', {name: layout}).getByRole('radio')).toHaveCount(6);
         const editing = page.locator('.rp-dash-section .rp-dashboard-body > .rp-card');
         await expect(editing).toHaveCount(16);
         // The editor keeps every width of the wide page and stays within 8 px of each live height. Below 1280 the page

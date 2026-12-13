@@ -23,8 +23,8 @@ it.each(layoutPresets)('lays the %s preset in rows that each fill the twelve tra
   for (const row of rows) expect(row.reduce((sum, [, width]) => sum + width, 0)).toBe(12);
   expect(dashboardDefaults(preset).items.map(item => [item.id, item.width])).toEqual(rows.flat());
 });
-it('opens on the status preset, and reads a layout that no longer parses as it', () => {
-  expect(ids(dashboardDefaults()).slice(0, 6)).toEqual(['status', 'latency', 'download', 'upload', 'exit', 'ranking']);
+it('opens on the overview preset, and reads a layout that no longer parses as it', () => {
+  expect(ids(dashboardDefaults()).slice(0, 6)).toEqual(['status', 'latency', 'download', 'upload', 'exit', 'outbounds']);
   for (const stored of [null, {version: 3, sections: []}, {version: 4, preset: 'other', items: []}, {version: 4, preset: 'node'}])
     expect(parseDashboard(stored)).toEqual(dashboardDefaults());
 });

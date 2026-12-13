@@ -11,16 +11,16 @@ const seats: readonly Seat[] = [
   ['download', 3, 'tile'],
   ['upload', 3, 'tile'],
   ['exit', 6, 'exit'],
-  ['ranking', 6, 'ranked', {rows: 5}],
+  ['outbounds', 6, 'donut'],
+  ['history', 6, 'stacked'],
   ['usageToday', 6, 'bars'],
   ['usageDaily', 6, 'bars'],
-  ['history', 6, 'stacked'],
   ['usageHours', 6, 'heatmap'],
-  ['outbounds', 6, 'donut'],
+  ['ranking', 6, 'ranked', {rows: 5}],
   ['connections', 6, 'chart'],
-  ['notices', 6, 'box'],
+  ['fastest', 6, 'box'],
   ['subscriptions', 6, 'rows', {rows: 8}],
-  ['resources', 6, 'box'],
-  ['fastest', 6, 'box']
+  ['notices', 6, 'box'],
+  ['resources', 6, 'box']
 ];
 export const defaultDashboard: readonly TileProps[] = seats.map(([module, width, hold, more]) => ({id: module, module, size: 'medium', width, hold, ...more}));

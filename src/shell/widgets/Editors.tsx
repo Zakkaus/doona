@@ -175,7 +175,14 @@ function extend(draft: DashboardLayout, id: WidgetId, preset?: Preset): Dashboar
   const card: Widget = {...galleryCard(id), width: undefined, ...(added.instance && {instance: added.instance})};
   return {...draft, items: [...draft.items, ...parseItems([preset ? withPreset(card, preset) : card], 'dashboard')]};
 }
-const presetLabels = {status: 'dashboard.layout.status', traffic: 'dashboard.layout.traffic', node: 'dashboard.layout.node'} as const;
+const presetLabels = {
+  overview: 'dashboard.layout.overview',
+  status: 'dashboard.layout.status',
+  traffic: 'dashboard.layout.traffic',
+  node: 'dashboard.layout.node',
+  compact: 'dashboard.layout.compact',
+  usage: 'dashboard.layout.usage'
+} as const;
 // The editing page's actions own the draft's lifecycle: the unsaved-draft guard, Cancel's confirmation, the layout
 // preset, Reset and Done. Done keeps the editor open when the layout could not be written or another tab changed it
 // since editing began (`base`); the toast then offers to write this one over it.
@@ -198,7 +205,7 @@ export function DashboardActions({draft, saved, base, setDraft, onClose}: Draft 
           <ModuleGallery items={dashboardItems(draft)} add={(id, preset) => setDraft(extend(draft, id, preset))} surface="dashboard" />
         </div>
       </ModalDialog>
-      {/* Every preset on view, so the three layouts are one press apart. */}
+      {/* Every preset on view, so the layouts are one press apart; too many for the row, it folds into a picker. */}
       <Segmented
         label={t('dashboard.layoutPreset')}
         value={draft.preset}
