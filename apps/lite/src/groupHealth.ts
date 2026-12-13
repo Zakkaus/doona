@@ -14,6 +14,7 @@ export function healthFallback(nodes: Node[], groups: Group[]): HealthFallback {
     new Map(nodes.map(node => [node.id, preferredHealth(node)])),
     groups.map(item => ({
       ...item,
+      exit: item.config.exit,
       member_count: item.members.length,
       selection: {tcp_member_id: item.runtime.selection.tcp?.member_id ?? null, udp_member_id: item.runtime.selection.udp?.member_id ?? null}
     }))
