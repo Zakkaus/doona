@@ -132,7 +132,7 @@ it.each([
   expect(holdOf({...defaultWidget(id), form})).toBe(hold);
 });
 it("matches the startup Skeleton's table, which the startup bundle carries without the dashboard's code", () => {
-  expect(defaultDashboard).toEqual(dashboardDefaults().items.map(item => tileOf(item, 'status')));
+  expect(defaultDashboard).toEqual(dashboardDefaults().items.map(item => tileOf(item)));
 });
 it("gives a list's held height its row count", () => {
   expect(tileOf({...defaultWidget('ranking'), form: 'ranked', rows: 8})).toMatchObject({hold: 'ranked', rows: 8});

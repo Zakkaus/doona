@@ -2294,8 +2294,15 @@
   "ui.domain": "Domain",
   "ui.done": "Done",
   "ui.download": "Download",
+  "ui.duration.day": {
+    "one": "{n} day",
+    "other": "{n} days"
+  },
   "ui.duration.dayHour": "{days} {hours}",
+  "ui.duration.hour": "{n} hr",
   "ui.duration.hourMinute": "{hours} {minutes}",
+  "ui.duration.minute": "{n} min",
+  "ui.duration.second": "{n} sec",
   "ui.elapsed": "Elapsed",
   "ui.empty": "No data",
   "ui.errGenerationChanged": "The routing changed during simulation. Run the query again.",

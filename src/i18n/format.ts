@@ -16,25 +16,21 @@ export function relativeStart(startedAt: string | null, locale: string, now = Da
 }
 // The catalogue language for an Intl locale, for formatters that take a locale.
 const langOf = (locale: string) => languages.find(language => language.locale === locale)?.id ?? REFERENCE_LANG;
-const durationUnits = new Map<string, Intl.NumberFormat>();
-/** Seconds (a UInt64 string) as days / hours / minutes; below a minute, seconds. */
+/** Seconds (a UInt64 string) as days / hours / minutes; below a minute, seconds. The catalogue spells each unit, so
+ * every browser spaces a number from its unit alike: ICU data differs, and Safari writes zh-TW `9天`. */
 export function formatDuration(seconds: string | null, locale: string): string {
   if (seconds === null) return '—';
   const total = parseU64(seconds);
   if (total === null) return '—';
+  const lang = langOf(locale);
   const d = total / 86400n,
     h = (total % 86400n) / 3600n,
     m = (total % 3600n) / 60n;
-  const unit = (value: bigint, name: string) => {
-    const key = locale + '/' + name;
-    let formatter = durationUnits.get(key);
-    if (!formatter) durationUnits.set(key, (formatter = new Intl.NumberFormat(locale, {style: 'unit', unit: name, unitDisplay: 'short'})));
-    return formatter.format(value);
-  };
-  if (d > 0n) return translate(langOf(locale), 'ui.duration.dayHour', {days: unit(d, 'day'), hours: unit(h, 'hour')});
-  if (h > 0n) return translate(langOf(locale), 'ui.duration.hourMinute', {hours: unit(h, 'hour'), minutes: unit(m, 'minute')});
-  if (m > 0n) return unit(m, 'minute');
-  return unit(total, 'second');
+  const unit = (n: bigint, key: Key) => translate(lang, key, {n});
+  if (d > 0n) return translate(lang, 'ui.duration.dayHour', {days: unit(d, 'ui.duration.day'), hours: unit(h, 'ui.duration.hour')});
+  if (h > 0n) return translate(lang, 'ui.duration.hourMinute', {hours: unit(h, 'ui.duration.hour'), minutes: unit(m, 'ui.duration.minute')});
+  if (m > 0n) return unit(m, 'ui.duration.minute');
+  return unit(total, 'ui.duration.second');
 }
 // The reader's date order. Automatic follows the browser's first language tag, so an English interface in an
 // Australian browser writes 27/10/26. Day-Month-Year and Month-Day-Year stand for a locale that writes that order, so

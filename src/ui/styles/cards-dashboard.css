@@ -555,6 +555,26 @@
   flex: none;
   margin-inline-start: 0;
 }
+/* Below 220px of content the caption and a node name do not share the line (Current node, a flag, a short name and
+   the help need it), so the picker takes the caption's place in the caption's type, colour and inset, its flag left
+   out: the label row is the icon and one line of caption text in every tile, and the hidden caption names the tile. */
+@container rp-tile (width < 220px) {
+  .rp-tile-head[data-layout='responsive'] > .rp-tile-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rp-tile-head[data-layout='responsive'] .rp-select {
+    padding-inline-start: 0;
+    color: var(--rp-subtle);
+  }
+  .rp-tile-head[data-layout='responsive'] .rp-node-flag {
+    display: none;
+  }
+}
 .rp-tile-body {
   display: flex;
   align-items: center;
@@ -716,20 +736,6 @@
    narrow tile keeps that row, holding the status or nothing, so tiles in a row match before and after data. This is
    the one place the width is set: a dashboard row reads --rp-tile-stack to stack all its tiles (see packSection). */
 @container rp-tile (width < 174px) {
-  /* Too narrow for the caption and a node name: the caption leaves the view, the icon and the picker stay, close
-     enough that a short node name still fits, and the caption still names the tile, as the wordmark still names its
-     button. */
-  .rp-tile-head[data-layout='responsive'] {
-    gap: var(--rp-space-1);
-  }
-  .rp-tile-head[data-layout='responsive'] > .rp-tile-caption {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   .rp-tile-body {
     --rp-tile-stack: 1;
     display: grid;

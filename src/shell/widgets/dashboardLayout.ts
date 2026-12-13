@@ -9,8 +9,9 @@ export type LayoutPreset = (typeof layoutPresets)[number];
 export type DashboardLayout = {version: 4; preset: LayoutPreset; items: Widget[]};
 // Each preset as rows of cards, each card's width in twelfths: a row's widths add up to twelve, so no row leaves room
 // at its end, and its cards are of like height, as the row is as tall as its tallest: value tiles together, a short
-// list beside a tile or other short lists, a chart, a donut or the outbound card beside another. A answers the status
-// first, B the traffic, C the nodes; the first two rows are each preset's first screen at 1440 wide.
+// list beside a tile or other short lists, a chart, a donut or the outbound card beside another. Every preset leads with
+// the status; then A answers the current node, B the traffic, C the nodes. The first two rows are each preset's first
+// screen at 1440 wide, and a phone keeps the list's order, two value tiles to a row.
 type Span = 3 | 4 | 6 | 12;
 type Seat = readonly [WidgetId, Span, Partial<Widget>?];
 const presets: Record<LayoutPreset, ReadonlyArray<readonly Seat[]>> = {
@@ -48,10 +49,10 @@ const presets: Record<LayoutPreset, ReadonlyArray<readonly Seat[]>> = {
   ],
   traffic: [
     [
+      ['status', 3],
       ['download', 3],
       ['upload', 3],
-      ['latency', 3],
-      ['status', 3]
+      ['latency', 3]
     ],
     [
       ['usageToday', 6],
@@ -106,19 +107,6 @@ const presets: Record<LayoutPreset, ReadonlyArray<readonly Seat[]>> = {
 };
 // Each preset's rows as card ids and widths, for the test that every row fills the grid.
 export const presetRows = (preset: LayoutPreset) => presets[preset].map(row => row.map(([id, width]) => [id, width] as const));
-// A phone's first screen, which differs from the wide one's: these cards lead, in this order, and the rest keep the
-// list's; A folds the current node into the outbound card's node row, so its own card stays off a phone.
-const phoneFirst: Record<LayoutPreset, {lead: readonly WidgetId[]; hide?: readonly WidgetId[]}> = {
-  status: {lead: ['status', 'exit', 'download', 'upload', 'usageToday'], hide: ['latency']},
-  traffic: {lead: ['download', 'upload', 'usageToday', 'history']},
-  node: {lead: ['exit', 'latency', 'download', 'upload']}
-};
-export function phoneSeat(preset: LayoutPreset, id: WidgetId): TileProps['phone'] {
-  const {lead, hide} = phoneFirst[preset];
-  if (hide?.includes(id)) return 'hide';
-  const i = lead.indexOf(id);
-  return i < 0 ? undefined : i - lead.length;
-}
 // A preset's card, which parsing gives its dashboard form: the registry's first, a value tile where it offers one.
 const seat = ([id, width, fields]: Seat) => ({id, width, ...fields});
 // Parsed like a stored layout, so a reset draft equals the same layout saved and read back.
@@ -156,14 +144,12 @@ export function holdOf(item: Widget): Hold {
   return item.form === 'area' || item.form === 'sparkline' || item.form === 'dots' ? 'chart' : 'box';
 }
 // A card's cell attributes, the same on the page, in the editor and in the Skeleton.
-// The page passes its preset, so a phone shows that preset's first screen; the editor keeps the list's order.
-export const tileOf = (item: Widget, preset?: LayoutPreset): TileProps => ({
+export const tileOf = (item: Widget): TileProps => ({
   id: instanceId(item),
   module: item.id,
   size: item.size,
   width: item.width,
   height: item.height,
   hold: holdOf(item),
-  rows: listHold(holdOf(item)) ? (item.rows ?? legacyRows(item) ?? 8) : undefined,
-  phone: preset && phoneSeat(preset, item.id)
+  rows: listHold(holdOf(item)) ? (item.rows ?? legacyRows(item) ?? 8) : undefined
 });

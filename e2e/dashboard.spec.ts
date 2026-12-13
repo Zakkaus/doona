@@ -60,10 +60,10 @@ const presets = {
     'fastest'
   ],
   traffic: [
+    'status',
     'download',
     'upload',
     'latency',
-    'status',
     'usageToday',
     'history',
     'usageDaily',
@@ -216,21 +216,30 @@ test('the gallery adds a card and a removal says so and undoes it in place', asy
   await expect.poll(async () => (await stored(page))?.items.map(item => item.id)).toContain('group');
 });
 
-test('a phone leads with the preset first screen and keeps the current node off it for status first', async ({page}) => {
-  await page.setViewportSize({width: 390, height: 844});
-  await page.goto('/#/activity');
-  await expect(tile(page, 'status').locator('.rp-card')).toBeVisible();
-  const tops = await page
-    .locator('.rp-dashboard-cell')
-    .evaluateAll(cells =>
-      cells
-        .filter(cell => cell.getBoundingClientRect().height > 0)
-        .map(cell => [(cell as HTMLElement).dataset.instance, Math.round(cell.getBoundingClientRect().y)])
-    );
-  const ids = (tops as [string, number][]).sort((a, b) => a[1] - b[1]).map(([id]) => id);
-  expect(ids.slice(0, 2)).toEqual(['status', 'exit']);
-  expect(ids).not.toContain('latency');
-});
+// A phone keeps each preset's order: its first row's value tiles two to a row, status first, then the rows after it.
+for (const preset of ['status', 'traffic', 'node'] as const)
+  test.describe(`the ${preset} preset`, () => {
+    test.use({storage: {'doona-dashboard': JSON.stringify({version: 4, preset, items: presets[preset].map(id => ({id}))})}});
+    test('a phone lays it out in its order, two value tiles to a row', async ({page}) => {
+      await page.setViewportSize({width: 393, height: 852});
+      await page.goto('/#/activity');
+      await expect(tile(page, 'download').locator('.rp-tile-val')).toBeVisible();
+      const cells = () =>
+        page.locator('.rp-dashboard-cell').evaluateAll(nodes =>
+          nodes.map(cell => {
+            const b = cell.getBoundingClientRect();
+            return {id: (cell as HTMLElement).dataset.instance!, top: Math.round(b.top), left: Math.round(b.left)};
+          })
+        );
+      // The startup Skeleton draws preset A until the dashboard's code is in, so the order is polled.
+      await expect.poll(async () => [...(await cells())].sort((a, b) => a.top - b.top || a.left - b.left).map(cell => cell.id)).toEqual(presets[preset]);
+      const placed = await cells();
+      const [first, second, third, fourth] = presets[preset].slice(0, 4).map(id => placed.find(cell => cell.id === id)!);
+      expect(first.top).toBe(second.top);
+      expect(third.top).toBe(fourth.top);
+      expect(third.top).toBeGreaterThan(first.top);
+    });
+  });
 
 test.describe('status details link', () => {
   test.use({storage: {'doona-lang': 'zh-TW'}, viewport: {width: 1440, height: 900}});

@@ -1,10 +1,10 @@
 import {test, expect} from './fixtures';
 const environment = (globalThis as {process?: {env: Record<string, string | undefined>}}).process?.env;
 const shots = environment?.DOONA_SHOT_DIR ?? 'shots';
-// Preset A, status first: the cards that answer the four first-screen questions on a wide screen, and on a phone the
-// status line, the outbound card, the rates side by side and today's usage, with the current node folded away.
+// Preset A, status first: the cards that answer the four first-screen questions on a wide screen, and on a phone its
+// first row two tiles to a line, then the outbound card.
 const wideFirst = ['status', 'latency', 'download', 'upload', 'exit', 'ranking'];
-const phoneFirst = ['status', 'exit', 'download', 'upload'];
+const phoneFirst = ['status', 'latency', 'download', 'upload', 'exit'];
 for (const lang of ['en', 'zh-TW'])
   test.describe(`default Activity ${lang}`, () => {
     test.use({storage: {'doona-lang': lang}});
@@ -21,16 +21,20 @@ for (const lang of ['en', 'zh-TW'])
         const cells = page.locator('.rp-dash-section > .rp-dashboard-cell');
         await expect(cells).toHaveCount(16);
         const phone = width < 768;
-        await expect(page.locator(".rp-dashboard-cell[data-module='latency']")).toBeVisible({visible: !phone});
         for (const id of phone ? phoneFirst : wideFirst) {
           const card = page.locator(`.rp-dashboard-cell[data-module='${id}'] > .rp-card`);
           await expect(card, id).toBeVisible();
           if (width === 1440 || phone) expect((await card.boundingBox())!.y, `${id} on the first screen`).toBeLessThan(height);
         }
-        // On a phone the status line leads, above the outbound card.
+        // On a phone the status tile leads beside the current node, both rates under them, then the outbound card.
         if (phone) {
-          const [status, exit] = await Promise.all(['status', 'exit'].map(id => page.locator(`[data-module='${id}'] > .rp-card`).boundingBox()));
-          expect(status!.y).toBeLessThan(exit!.y);
+          const [status, latency, download, exit] = await Promise.all(
+            ['status', 'latency', 'download', 'exit'].map(id => page.locator(`[data-module='${id}'] > .rp-card`).boundingBox())
+          );
+          expect(status!.y).toBe(latency!.y);
+          expect(status!.x).toBeLessThan(latency!.x);
+          expect(download!.y).toBeGreaterThan(status!.y);
+          expect(exit!.y).toBeGreaterThan(download!.y);
         }
         const cards = page.locator('.rp-dash-section > .rp-dashboard-cell:visible > .rp-card');
         for (const card of await cards.all()) {

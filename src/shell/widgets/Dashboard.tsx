@@ -7,7 +7,7 @@ import {DashboardSection, DashboardTile} from '../../ui/DashboardTile';
 import {useCapabilities} from '../../store';
 import {ResourcePreview} from '../../store/preview';
 import {useDashboardLayout, saveDashboard} from './dashboardSettings';
-import {dashboardItems, mapWidgets, tileOf, type DashboardLayout, type LayoutPreset} from './dashboardLayout';
+import {dashboardItems, mapWidgets, tileOf, type DashboardLayout} from './dashboardLayout';
 import {instanceId, replaceWidget, type Widget} from './layout';
 import {GettingStarted, useGettingStarted} from '../../features/activity/widgets';
 import {CardJump} from './CardJump';
@@ -66,7 +66,7 @@ export function Activity({query}: PageProps) {
           layout.items.length > 0 && (
             <DashboardSection>
               {layout.items.map(item => (
-                <DashboardModule key={instanceId(item)} item={item} preset={layout.preset} onChange={update} />
+                <DashboardModule key={instanceId(item)} item={item} onChange={update} />
               ))}
             </DashboardSection>
           )
@@ -80,10 +80,10 @@ export function Activity({query}: PageProps) {
     </>
   );
 }
-function DashboardModule({item, preset, onChange}: {item: Widget; preset: LayoutPreset; onChange: (item: Widget) => void}) {
+function DashboardModule({item, onChange}: {item: Widget; onChange: (item: Widget) => void}) {
   const [ref, visible] = useNearViewport(undefined, 0);
   return (
-    <DashboardTile tile={tileOf(item, preset)} visible={visible} targetRef={ref}>
+    <DashboardTile tile={tileOf(item)} visible={visible} targetRef={ref}>
       <ResourcePreview value={!visible}>
         <WidgetCard item={item} onChange={onChange} />
       </ResourcePreview>

@@ -1,18 +1,18 @@
 import type {TileProps} from '../../ui/tile';
 
 // The default preset's cards in their cells, as the startup Skeleton draws them before the dashboard's code is in: each
-// card's module, width and hold, then a list's rows and its place on a phone. The table lives here, free of runtime
+// card's module, width and hold, then a list's rows. The table lives here, free of runtime
 // imports, because the dashboard's code is not in the startup bundle, and a test compares it with dashboardLayout's
 // default preset. A layout the reader changed redraws as DashboardSkeleton once it is.
-type Seat = readonly [module: string, width: number, hold: string, more?: Pick<TileProps, 'rows' | 'phone'>];
+type Seat = readonly [module: string, width: number, hold: string, more?: Pick<TileProps, 'rows'>];
 const seats: readonly Seat[] = [
-  ['status', 3, 'noted', {phone: -5}],
-  ['latency', 3, 'tile', {phone: 'hide'}],
-  ['download', 3, 'tile', {phone: -3}],
-  ['upload', 3, 'tile', {phone: -2}],
-  ['exit', 6, 'exit', {phone: -4}],
+  ['status', 3, 'noted'],
+  ['latency', 3, 'tile'],
+  ['download', 3, 'tile'],
+  ['upload', 3, 'tile'],
+  ['exit', 6, 'exit'],
   ['ranking', 6, 'ranked', {rows: 5}],
-  ['usageToday', 6, 'bars', {phone: -1}],
+  ['usageToday', 6, 'bars'],
   ['usageDaily', 6, 'bars'],
   ['history', 6, 'stacked'],
   ['usageHours', 6, 'heatmap'],
