@@ -4,7 +4,7 @@ import {configSources} from '../../../mock/fixtures/configuration';
 import {nodeFixtures, providers as providerFixtures} from '../../../mock/fixtures/inventory';
 import {demoRouting, demoRoutingInclude} from '../../dae/startingRouting';
 import {templates, templateRules, type RuleTemplate, type TemplateOptions} from '../../dae/templates';
-import {setupCompletion} from './gettingStarted';
+import {setupCompletion} from './setupCompletion';
 
 const {nodes, groups} = nodeFixtures(0);
 const summaries: GroupSummary[] = groups.map(group => ({

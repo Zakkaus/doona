@@ -7,7 +7,7 @@ import {formatList, formatNumber, LOCALE, type Lang, type Translator} from '../.
 import {chainPath, connectionStates, nodeLabel, outboundLabel, sourceIp, type MessageRef, type OutboundNames} from '../../api/selectors';
 import {word} from '../../api/labels';
 import {localTime, formatLatency} from '../../i18n/format';
-import {coverageView, type CoverageView} from '../shared/coverage';
+import {coverageView, type CoverageView} from '../shared/coverageView';
 import {latencyTone} from '../../ui/ui';
 import {groupPolicyText} from '../shared/policyText';
 import type {RoutingTree, TreeBy, TreeItem} from './map';

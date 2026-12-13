@@ -4,7 +4,7 @@ import {Button, ModalDialog} from '../ui/ui';
 import type {ShortcutView} from './view';
 import {isRoutePath, type PageProps} from './routes';
 import {preloadSearch} from './search/load';
-import {onOpenShortcuts} from './shortcuts';
+import {onOpenShortcuts} from './shortcutEvents';
 
 export function Shortcuts({
   go,
