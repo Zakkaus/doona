@@ -4,7 +4,7 @@ import {withCatalogue, type Key} from '../i18n';
 import type {ComponentType} from 'react';
 import {preloadable} from '../ui/preloadable';
 import type {PageShape} from '../ui/PageSkeleton';
-import {dashboardDefaults, tileOf} from './widgets/dashboardLayout';
+import {defaultDashboard} from './widgets/skeleton';
 import {policyCards} from '../features/policies/skeleton';
 import {trafficSkeleton} from '../features/connections/skeleton';
 import {configSkeleton} from '../features/config/skeleton';
@@ -74,7 +74,7 @@ const definitions = {
     ...activity,
     // The default preset's cards in their cells; the page draws the saved layout's own (DashboardSkeleton) once its code is in.
     early: true,
-    skeleton: [{dashboard: dashboardDefaults().items.map(item => tileOf(item, 'status'))}],
+    skeleton: [{dashboard: defaultDashboard}],
     requires: {}
   },
   overview: {

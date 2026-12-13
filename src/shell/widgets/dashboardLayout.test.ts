@@ -1,5 +1,6 @@
 import {expect, it} from 'vitest';
 import {dashboardDefaults, dashboardItems, holdOf, layoutPresets, parseDashboard, tileOf} from './dashboardLayout';
+import {defaultDashboard} from './skeleton';
 import {placeWidget, removeWidget, stepWidget} from './dashboardEdit';
 import {defaultWidget, instanceId, parseItems, registry, formsFor, widthsFor} from './layout';
 import {addInstance, moveWidget} from './instances';
@@ -118,6 +119,9 @@ it.each([
   ['subscriptions', 'kv', 'rows']
 ] as const)('%s as %s holds a %s height before it loads', (id, form, hold) => {
   expect(holdOf({...defaultWidget(id), form})).toBe(hold);
+});
+it("matches the startup Skeleton's table, which the startup bundle carries without the dashboard's code", () => {
+  expect(defaultDashboard).toEqual(dashboardDefaults().items.map(item => tileOf(item, 'status')));
 });
 it("gives a list's held height its row count", () => {
   expect(tileOf({...defaultWidget('ranking'), form: 'ranked', rows: 8})).toMatchObject({hold: 'ranked', rows: 8});

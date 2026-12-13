@@ -41,7 +41,7 @@
     "check": "pnpm typecheck && pnpm lint && pnpm check:i18n && pnpm format:check && pnpm test && pnpm check:gen"
   },
   "sizeBudget": {
-    "startupLogin": 227050,
+    "startupLogin": 227000,
     "startupActivity": 343000,
     "startupCss": 30000,
     "locale": 27000,
