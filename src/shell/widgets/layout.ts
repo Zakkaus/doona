@@ -4,7 +4,8 @@ import type {WidgetSize} from '../../ui/WidgetGrid';
 import {clampPanelOffset, clampPanelSize, type PanelOffset, type PanelSize} from '../../ui/panelSize';
 import type {Capabilities} from '../../api/model';
 
-export type ModuleForm = 'area' | 'sparkline' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'kv' | 'facts';
+// `tile` is a value tile: a figure with its trend line beside or under it, as the dashboard's metrics row draws it.
+export type ModuleForm = 'tile' | 'area' | 'sparkline' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'kv' | 'facts';
 export type ModuleSize = WidgetSize | 'wide';
 export const contentLimit = (size: ModuleSize, limits: readonly [number, number, number] = [1, 3, 8]) =>
   limits[size === 'small' ? 0 : size === 'medium' ? 1 : 2];
@@ -20,8 +21,7 @@ type Definition = {
   // The panel's sizes for the key-value form when they are fewer than `sizes`, as a metric's large one draws no more
   // than its medium one.
   kvSizes?: WidgetSize[];
-  // A value tile: a fifth of a row wide at the narrowest, as five share main's metrics row, and a sparkline in every
-  // form of main's card.
+  // Offers the value tile form: a fifth of a row wide at the narrowest, as five share a row.
   tile?: true;
   // The narrowest dashboard width other than a value tile's, when it is not a third, as half for a table of nodes.
   narrowest?: DashboardWidth;
@@ -60,13 +60,18 @@ const split = (label: Key, resource: Definition['resource']): Definition => ({
   compact: ['donut', 'ranked', 'kv']
 });
 const share = (label: Key, resource: Definition['resource']): Definition => ({...split(label, resource), rows: true});
+// A value tile first on the dashboard; the panel keeps its compact forms.
+const tile = (definition: Definition, extra: Partial<Definition>): Definition => ({...definition, ...extra, forms: ['tile', ...definition.forms], tile: true});
 export const maxInstances = 3;
+// The traffic chart's windows, the ones the backend's history serves (see trafficRanges).
+export const historyRanges = ['live', 'm10', 'h1'] as const;
+export type HistoryRange = (typeof historyRanges)[number];
 const definitions = {
   speed: {...metric('widgets.speed', 'runtime'), rate: true},
   traffic: {...list('widgets.traffic', 'runtime'), sizes: ['medium'], widest: '1/2'},
-  connections: {...metric('act.active', 'runtime'), tile: true, untitled: true},
-  memory: {...metric('act.memory', 'runtime_memory'), tile: true},
-  cpu: {...metric('act.cpu', 'runtime'), tile: true, untitled: true},
+  connections: tile(metric('act.active', 'runtime'), {untitled: true}),
+  memory: {...metric('act.memory', 'runtime_memory'), forms: ['area', 'tile', 'sparkline', 'kv'], tile: true},
+  cpu: tile(metric('act.cpu', 'runtime'), {untitled: true}),
   ranking: {...share('widgets.ranking', 'connections'), forms: ['ranked', 'kv'], compact: ['ranked', 'kv']},
   outbounds: share('widgets.outbounds', 'runtime_outbounds'),
   mode: {...list('act.mode', 'config'), sizes: ['medium']},
@@ -74,9 +79,9 @@ const definitions = {
   group: {...list('widgets.group', 'groups'), sizes: ['medium'], widest: '2/3'},
   status: {...list('widgets.status', 'runtime'), sizes: ['medium'], forms: ['facts', 'kv'], compact: ['kv']},
   notices: list('widgets.notices', 'events'),
-  download: {...metric('ui.download', 'runtime'), tile: true, rate: true},
-  upload: {...metric('ui.upload', 'runtime'), tile: true, rate: true},
-  latency: {...list('act.latency', 'nodes'), sizes: ['medium'], tile: true, groupChoice: 'act.groupFollow'},
+  download: tile(metric('ui.download', 'runtime'), {rate: true}),
+  upload: tile(metric('ui.upload', 'runtime'), {rate: true}),
+  latency: tile(list('act.latency', 'nodes'), {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
   history: {...metric('act.traffic', 'runtime'), rate: true},
   nodeLatency: {
     ...list('ui.nodeLatency', 'nodes'),
@@ -109,6 +114,8 @@ export type Widget = {
   by?: 'dev' | 'domain';
   // The rates widget draws download and upload as two sparklines instead of one chart; absent while combined.
   split?: true;
+  // The traffic chart's window; absent for live.
+  range?: HistoryRange;
   // Dashboard only, see dashboardSizing.ts; absent means Auto width, standard height and the list's own row count.
   width?: DashboardWidth;
   height?: DashboardHeight;
@@ -217,6 +224,7 @@ export function parseItems(values: unknown[], surface: Surface, legacy = false):
     if (value.group !== undefined) item.group = value.group as string;
     if (id === 'ranking') item.by = value.by === 'domain' ? 'domain' : 'dev';
     if (id === 'speed' && value.split === true) item.split = true;
+    if (id === 'history' && value.range !== 'live' && historyRanges.includes(value.range as HistoryRange)) item.range = value.range as HistoryRange;
     if (surface === 'dashboard') {
       if (widths.includes(value.width as DashboardWidth)) item.width = nearestWidth(id, value.width as DashboardWidth);
       if (heights.includes(value.height as DashboardHeight)) item.height = value.height as DashboardHeight;

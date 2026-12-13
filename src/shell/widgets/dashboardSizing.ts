@@ -9,18 +9,14 @@ const heightLabels = {short: 'dashboard.height.short', standard: 'dashboard.heig
 const heightScale = {short: 0.75, standard: 1, tall: 2} as const satisfies Record<DashboardHeight, number>;
 
 export const fraction = (width: DashboardWidth) => (width === 'full' ? 1 : Number(width[0]) / Number(width[2]));
-// What a card's height adjusts: a chart's height, or a list's row count. `main` is whether the card renders main's
-// Activity content (see `mainCard`), whose value tiles carry a sparkline in every form.
-export function heightKind(item: Widget, main: boolean): 'chart' | 'rows' | undefined {
+// What a card's height adjusts: a chart's height, a value tile's line included, or a list's row count.
+export function heightKind(item: Widget): 'chart' | 'rows' | undefined {
   // A dot chart without a row count, as DNS latency's, scales like an area chart.
-  if ((main && registry[item.id].tile) || item.form === 'area' || item.form === 'sparkline' || (item.form === 'dots' && !registry[item.id].rows))
-    return 'chart';
+  if (item.form === 'tile' || item.form === 'area' || item.form === 'sparkline' || (item.form === 'dots' && !registry[item.id].rows)) return 'chart';
   return registry[item.id].rows && item.form !== 'donut' && item.form !== 'waffle' ? 'rows' : undefined;
 }
-// The rows a list shows until its height is set: the limit it had before lists had a height. The source lists have none
-// and show every row.
-export function legacyRows(item: Widget, main: boolean): number | undefined {
-  if (main) return item.id === 'ranking' ? 5 : undefined;
+// The rows a list shows until its height is set: its size's limit. The source lists have none and show every row.
+export function legacyRows(item: Widget): number | undefined {
   if (item.id === 'sourceHealth' || item.id === 'providerBudget') return undefined;
   if (item.id === 'nodeLatency') return contentLimit(item.size, [3, 6, 12]);
   return item.id === 'ranking' ? Math.min(5, contentLimit(item.size)) : contentLimit(item.size);
@@ -36,7 +32,7 @@ export const scaleOf = (item: Pick<Widget, 'height'>) => heightScale[item.height
 // A card's width and height choices, for its settings and its edge handles alike. `fraction` is absent for Auto.
 export type SizeChoice = {value: string; label: string; fraction?: number};
 export type SizeAxis = {label: string; value: string; options: SizeChoice[]; set: (value: string) => Widget};
-export function sizeAxes(item: Widget, main: boolean, t: Translator): {width: SizeAxis; height?: SizeAxis} {
+export function sizeAxes(item: Widget, t: Translator): {width: SizeAxis; height?: SizeAxis} {
   const width: SizeAxis = {
     label: t('dashboard.width'),
     value: item.width ?? 'auto',
@@ -46,7 +42,7 @@ export function sizeAxes(item: Widget, main: boolean, t: Translator): {width: Si
     ],
     set: value => withWidth(item, value === 'auto' ? undefined : (value as DashboardWidth))
   };
-  const kind = heightKind(item, main);
+  const kind = heightKind(item);
   if (kind === 'chart')
     return {
       width,
@@ -60,7 +56,7 @@ export function sizeAxes(item: Widget, main: boolean, t: Translator): {width: Si
   if (kind !== 'rows') return {width};
   // The three steps, and the list's own earlier count as Auto (absent rows) when it is none of them: a number, or every
   // row for a list that had no limit. Auto stays on offer whatever the current choice.
-  const legacy = legacyRows(item, main);
+  const legacy = legacyRows(item);
   const auto = legacy === undefined || !(rowChoices as readonly number[]).includes(legacy);
   const steps: Array<SizeChoice & {n: number}> = rowChoices.map(n => ({value: String(n), label: t('dashboard.rows', {n}), n}));
   if (auto) steps.push({value: 'auto', label: legacy === undefined ? t('dashboard.allRows') : t('dashboard.rows', {n: legacy}), n: legacy ?? Infinity});
@@ -86,15 +82,15 @@ export const withPreset = (item: Widget, preset: Preset): Widget => ({
 });
 // The gallery's sizes for a card: its narrowest width of a quarter or more, a half and full width, then a half at its
 // tallest height, when it has one.
-export function presetsFor(item: Widget, main: boolean): Preset[] {
+export function presetsFor(item: Widget): Preset[] {
   const allowed = widthsFor(item.id);
   const narrowest = allowed.find(width => width !== '1/5')!;
   // A value tile whose card is a chart, as memory's, offers its narrow sizes as the tile.
-  const tiled = registry[item.id].tile && item.form !== 'sparkline';
+  const tiled = registry[item.id].tile && item.form !== 'tile';
   const presets: Preset[] = [...new Set([narrowest, '1/2' as const, 'full' as const])]
     .filter(width => allowed.includes(width))
-    .map(width => (tiled && fraction(width) < 1 / 3 ? {width, form: 'sparkline'} : {width}));
-  const kind = heightKind(item, main);
+    .map(width => (tiled && fraction(width) < 1 / 3 ? {width, form: 'tile'} : {width}));
+  const kind = heightKind(item);
   if (kind === 'chart') presets.push({width: '1/2', height: 'tall'});
   if (kind === 'rows') presets.push({width: '1/2', rows: rowChoices.at(-1)});
   return presets;

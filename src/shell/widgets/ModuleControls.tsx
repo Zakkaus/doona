@@ -7,9 +7,8 @@ import {tileAttributes} from '../../ui/DashboardTile';
 import {EditorOption} from '../../ui/EditorOption';
 import {ResourcePreview} from '../../store/preview';
 import {SamplePreview} from './SamplePreview';
-import {dashboardDefaults, dashboardItems, mainCard, tileOf} from './dashboardLayout';
-import {WidgetCard} from './WidgetCard';
-import {WidgetContent} from './WidgetContent';
+import {dashboardDefaults, dashboardItems, tileOf} from './dashboardLayout';
+import {PanelWidget, WidgetCard} from './WidgetCard';
 import {fraction, presetLabel, presetsFor, sizeAxes, withPreset, type Preset, type SizeAxis} from './dashboardSizing';
 import {
   canonicalForm,
@@ -64,7 +63,7 @@ export function ModuleGallery({items, add, surface = 'panel'}: {items: Widget[];
           row={row}
           presets={
             surface === 'dashboard'
-              ? presetsFor(card, mainCard(card)).map(preset => {
+              ? presetsFor(card).map(preset => {
                   const item = withPreset(card, preset);
                   const size = presetLabel(preset, t);
                   return {
@@ -77,7 +76,7 @@ export function ModuleGallery({items, add, surface = 'panel'}: {items: Widget[];
                       <SamplePreview id={id}>
                         <ResourcePreview value>
                           <div className="rp-dashboard-cell" {...tileAttributes(tileOf(item))} data-tile={item.height === 'tall' ? 'stacked' : undefined}>
-                            <WidgetCard item={item} preview />
+                            <WidgetCard item={item} />
                           </div>
                         </ResourcePreview>
                       </SamplePreview>
@@ -87,12 +86,13 @@ export function ModuleGallery({items, add, surface = 'panel'}: {items: Widget[];
               : undefined
           }
         >
-          {surface === 'panel' && <WidgetContent item={defaultWidget(id)} preview sample />}
+          {surface === 'panel' && <PanelWidget item={defaultWidget(id)} preview sample />}
         </WidgetGalleryTile>
       );
     });
 }
 const formLabels = {
+  tile: 'dashboard.form.tile',
   area: 'dashboard.form.area',
   sparkline: 'dashboard.form.sparkline',
   donut: 'dashboard.form.donut',
@@ -126,7 +126,7 @@ export function ModuleInspector({
   return (
     <>
       {surface === 'dashboard' &&
-        Object.values(sizeAxes(active, mainCard(active), t)).map(
+        Object.values(sizeAxes(active, t)).map(
           (axis: SizeAxis | undefined) =>
             axis && (
               <EditorOption key={axis.label} label={axis.label}>

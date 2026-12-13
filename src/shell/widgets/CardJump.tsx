@@ -1,5 +1,6 @@
 import {dashboardItems, type DashboardLayout} from './dashboardLayout';
-import {ActivityCard} from '../../features/activity/widgets';
+import {WidgetCard} from './WidgetCard';
+import {defaultWidget} from './layout';
 import {useLanding} from '../../ui/landing';
 
 // `?card=` lands on the first card of that kind on the dashboard. The mode card is the one other pages send people to
@@ -13,7 +14,7 @@ export function CardJump({card, layout}: {card: string; layout: DashboardLayout}
   });
   return present || card !== 'mode' ? null : (
     <div data-module="mode">
-      <ActivityCard item={{id: 'mode'}} />
+      <WidgetCard item={defaultWidget('mode')} />
     </div>
   );
 }

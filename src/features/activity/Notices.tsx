@@ -1,49 +1,6 @@
-import {DeferredLoading} from './DeferredLoading';
-import {useT} from '../../i18n';
-import {href} from '../../shell/route';
-import {Card, ChartWait, columns, Empty, ErrorMessage, Light, Link, TextTooltip} from '../../ui/ui';
+import {columns, Light, Link} from '../../ui/ui';
 import type {NoticeRow} from './view';
 
-type NoticesModel = {
-  rows: NoticeRow[];
-  total: number;
-  error: Error | null;
-  retry: () => void;
-  loading: boolean;
-  empty: string;
-};
-
-export function Notices({rows, total, error, retry, loading, empty}: NoticesModel) {
-  const t = useT();
-  return (
-    <Card aria-label={t('act.issues')}>
-      {/* One line in every state: the count appearing must not wrap the header and grow the row. */}
-      <div className="rp-row nowrap">
-        <div className="rp-cluster nowrap">
-          <h2 className="rp-h3 rp-grow">
-            <TextTooltip>{t('act.issues')}</TextTooltip>
-          </h2>
-          {total > 0 && <span className="rp-label">{total}</span>}
-        </div>
-        <Link appearance="button" quiet small href={href('events')}>
-          {t('act.viewAll')}
-        </Link>
-      </div>
-      {error && <ErrorMessage error={error} onRetry={retry} />}
-      {loading ? (
-        <ChartWait>
-          <DeferredLoading count={4} />
-        </ChartWait>
-      ) : rows.length === 0 ? (
-        <ChartWait>
-          <Empty>{empty}</Empty>
-        </ChartWait>
-      ) : (
-        <NoticeList rows={rows} label={t('act.issues')} />
-      )}
-    </Card>
-  );
-}
 export function NoticeList({rows, label}: {rows: NoticeRow[]; label: string}) {
   return (
     <div className="rp-list rp-list-labeled rp-columns" role="list" aria-label={label} style={columns(rows.length)}>

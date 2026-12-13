@@ -5,12 +5,12 @@ import {useDraftGuard} from '../draft';
 import {saveDashboard} from './dashboardSettings';
 import {SortableCanvas, reorderKeys} from '../../ui/SortableCanvas';
 import {WidgetEditorLayout} from '../../ui/WidgetPanel';
-import {WidgetContent} from './WidgetContent';
+import {PanelWidget} from './WidgetCard';
 import {readLayout, saveLayout} from './settings';
 import Settings from '../../ui/icons/Settings';
 import Delete from '../../ui/icons/Delete';
 import {ModuleGallery, ModuleInspector} from './ModuleControls';
-import {dashboardDefaults, dashboardItems, mainCard, mapWidgets, tileOf, type DashboardLayout} from './dashboardLayout';
+import {dashboardDefaults, dashboardItems, mapWidgets, tileOf, type DashboardLayout} from './dashboardLayout';
 import {placeWidget, removeWidget, stepWidget} from './dashboardEdit';
 import {sizeAxes, withPreset, type Preset, type SizeAxis} from './dashboardSizing';
 import {DashboardResize, type ResizeAxis} from '../../ui/DashboardResize';
@@ -96,7 +96,7 @@ export function DashboardEditor({draft, setDraft, render}: Draft & {render: (ite
           refusal={t('dashboard.noRoom')}
           rearm={rearm}
           resize={({item}) => {
-            const axes = sizeAxes(item, mainCard(item), t);
+            const axes = sizeAxes(item, t);
             const handle = (axis: SizeAxis | undefined, label: string): ResizeAxis | undefined =>
               axis && {
                 label,
@@ -319,7 +319,7 @@ export function WidgetEditor({onClose, backend}: {onClose: () => void; backend: 
                 announce(t('widgets.reordered'));
               }}
             >
-              {({item}) => <WidgetContent item={item} preview />}
+              {({item}) => <PanelWidget item={item} preview />}
             </SortableCanvas>
           }
           inspector={

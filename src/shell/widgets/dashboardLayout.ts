@@ -12,7 +12,7 @@ const mainSections: Record<Exclude<Profile, 'extensions'>, WidgetId[]> = {
   traffic: ['history', 'outbounds'],
   details: ['ranking', 'memory', 'notices']
 };
-const mainForms: Partial<Record<WidgetId, Widget['form']>> = {history: 'area', memory: 'area', status: 'facts'};
+const mainForms: Partial<Record<WidgetId, Partial<Widget>>> = {history: {form: 'area'}, memory: {form: 'area'}, status: {form: 'facts'}, ranking: {rows: 5}};
 // The main cards whose footprint differs from their section's other cards: the mode card takes a full row at tablet
 // width, the last two metrics take three of six tracks between 1100 and 1279px and CPU a full row below, notices a full
 // row at 1024-1279px. A footprint belongs to the card's first instance, not to whichever card sits in that position.
@@ -27,12 +27,8 @@ export const tileOf = (item: Widget): TileProps => ({
   width: item.width,
   height: item.height
 });
-const mainWidget = (id: WidgetId): Widget => ({...defaultWidget(id), ...(mainForms[id] ? {form: mainForms[id]} : {})});
-// Main's own content renders a card while it keeps main's display, or a value tile's sparkline, which memory offers
-// beside its chart; another display needs the general renderer.
-export const mainCard = (item: Widget) =>
-  Object.values(mainSections).some(ids => ids.includes(item.id)) &&
-  (item.form === mainWidget(item.id).form || (registry[item.id].tile === true && item.form === 'sparkline'));
+// A default card in its dashboard form: the registry's first, a value tile where it offers one.
+const mainWidget = (id: WidgetId): Widget => ({...defaultWidget(id), form: registry[id].forms[0], ...mainForms[id]});
 // Parsed like a stored layout, so a reset draft equals the same layout saved and read back.
 export const dashboardDefaults = (): DashboardLayout =>
   sectioned([

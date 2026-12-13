@@ -1,6 +1,6 @@
 import {expect, it, vi} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {ModeApply, ModeCards} from './ModeSwitch';
+import {GlobalTarget, ModeApply} from './ModeSwitch';
 import {LangContext} from '../../i18n';
 
 it.each([
@@ -13,8 +13,7 @@ it.each([
   const noop = () => {};
   const markup = renderToStaticMarkup(
     <LangContext.Provider value="en">
-      <ModeCards
-        part="global"
+      <GlobalTarget
         model={{
           ...state,
           mode: 'global',

@@ -8,8 +8,8 @@ import {useCapabilities} from '../../store';
 import {ResourcePreview} from '../../store/preview';
 import {useDashboardLayout, saveDashboard} from './dashboardSettings';
 import {dashboardItems, mapWidgets, tileOf, type DashboardLayout} from './dashboardLayout';
-import {instanceId, registry, replaceWidget, type Widget} from './layout';
-import {GettingStarted, RuntimeAlert, useGettingStarted} from '../../features/activity/widgets';
+import {instanceId, replaceWidget, type Widget} from './layout';
+import {GettingStarted, useGettingStarted} from '../../features/activity/widgets';
 import {CardJump} from './CardJump';
 import {WidgetCard} from './WidgetCard';
 import '../../ui/styles/dashboard.css';
@@ -44,9 +44,6 @@ export function Activity({query}: PageProps) {
       </PageActions>
       {card && <CardJump card={card} layout={layout} />}
       <GettingStarted model={setup} />
-      {!dashboardItems(layout).some(item => item.id === 'status') && dashboardItems(layout).some(item => registry[item.id].resource === 'runtime') && (
-        <RuntimeAlert />
-      )}
       <div className="rp-dashboard" data-editing={editing || undefined}>
         {editing ? (
           <Suspense>
