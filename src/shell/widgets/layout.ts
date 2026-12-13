@@ -5,7 +5,10 @@ import {clampPanelOffset, clampPanelSize, type PanelOffset, type PanelSize} from
 import type {Capabilities} from '../../api/model';
 
 // `tile` is a value tile: a figure with its trend line beside or under it, as the dashboard's metrics row draws it.
-export type ModuleForm = 'tile' | 'area' | 'sparkline' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'kv' | 'facts' | 'bars' | 'heatmap' | 'table';
+// A time series draws as an area, a line, bars or a table; shares as a donut, a waffle, horizontal bars (`ranked`) or a
+// ranked list; nodes as a list or a marker plot (`dots`). `kv` is a card's readings alone.
+export type ModuleForm =
+  'tile' | 'area' | 'sparkline' | 'line' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'list' | 'kv' | 'facts' | 'bars' | 'heatmap' | 'table';
 export type ModuleSize = WidgetSize | 'wide';
 export const contentLimit = (size: ModuleSize, limits: readonly [number, number, number] = [1, 3, 8]) =>
   limits[size === 'small' ? 0 : size === 'medium' ? 1 : 2];
@@ -47,7 +50,7 @@ type Definition = {
 const metric = (label: Key, resource: Definition['resource']): Definition => ({
   label,
   resource,
-  forms: ['area', 'sparkline', 'kv'],
+  forms: ['area', 'sparkline', 'line', 'bars', 'table', 'kv'],
   compact: ['sparkline', 'kv'],
   sizes: ['small', 'medium', 'large'],
   kvSizes: ['small', 'medium']
@@ -62,8 +65,8 @@ const list = (label: Key, resource: Definition['resource']): Definition => ({
 // A split of a total; one of a fixed few categories, as answers by outcome, has no row count and needs at most half a row.
 const split = (label: Key, resource: Definition['resource']): Definition => ({
   ...list(label, resource),
-  forms: ['donut', 'waffle', 'ranked', 'kv'],
-  compact: ['donut', 'ranked', 'kv']
+  forms: ['donut', 'waffle', 'ranked', 'list'],
+  compact: ['donut', 'ranked', 'list']
 });
 const share = (label: Key, resource: Definition['resource']): Definition => ({...split(label, resource), rows: true});
 // A value tile first on the dashboard; the panel keeps its compact forms.
@@ -77,9 +80,15 @@ const definitions = {
   traffic: {...list('widgets.traffic', 'runtime'), sizes: ['medium'], widest: 6},
   // The live count, split by TCP and UDP beside it.
   connections: tile(metric('act.active', 'runtime'), {untitled: true}),
-  // The engine's CPU and memory, the cgroup's limit and its OOM kills.
-  resources: {...metric('widgets.resources', 'runtime_memory'), forms: ['kv', 'sparkline'], compact: ['kv', 'sparkline'], width: 4},
-  ranking: {...share('widgets.ranking', 'connections'), forms: ['ranked', 'kv'], compact: ['ranked', 'kv']},
+  // The engine's CPU and memory, the cgroup's limit and its OOM kills. Resident memory lies within the cgroup's use, so
+  // the two never stack as bars.
+  resources: {
+    ...metric('widgets.resources', 'runtime_memory'),
+    forms: ['kv', 'sparkline', 'area', 'line', 'table'],
+    compact: ['kv', 'sparkline'],
+    width: 4
+  },
+  ranking: {...share('widgets.ranking', 'connections'), forms: ['ranked', 'donut', 'list'], compact: ['ranked', 'list']},
   // Each outbound's bytes and failures, and the proxied share against direct.
   outbounds: share('widgets.outbounds', 'runtime_outbounds'),
   // Where traffic leaves: the mode and its Global target, the current node, the exit IP and the two busiest rule groups.
@@ -90,24 +99,24 @@ const definitions = {
   download: tile(metric('ui.download', 'runtime'), {rate: true}),
   upload: tile(metric('ui.upload', 'runtime'), {rate: true}),
   // The current node: its latency, ten-probe average, stability and recent samples.
-  latency: tile(list('act.currentNode', 'nodes'), {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
+  latency: tile({...list('act.currentNode', 'nodes'), forms: ['area', 'line', 'bars', 'table', 'kv']}, {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
   history: {...metric('act.traffic', 'runtime'), rate: true, hold: 'stacked'},
-  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'area', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
-  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'area', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
+  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
+  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
   usageHours: {
     ...list('widgets.usageHours', 'runtime'),
-    forms: ['heatmap', 'bars'],
+    forms: ['heatmap', 'bars', 'area', 'line', 'table'],
     compact: ['heatmap', 'bars'],
     sizes: ['medium'],
     hold: 'heatmap',
     narrowest: 6,
     width: 6
   },
-  fastest: {...list('widgets.fastest', 'nodes'), sizes: ['medium'], widest: 6},
+  fastest: {...list('widgets.fastest', 'nodes'), forms: ['list', 'dots'], compact: ['list'], sizes: ['medium'], widest: 6},
   nodeLatency: {
     ...list('ui.nodeLatency', 'nodes'),
-    forms: ['dots', 'ranked'],
-    compact: ['dots', 'ranked'],
+    forms: ['dots', 'list'],
+    compact: ['dots', 'list'],
     rows: true,
     narrowest: 6,
     groupChoice: 'dashboard.allGroups'
@@ -116,7 +125,7 @@ const definitions = {
   subscriptions: {...list('widgets.subscriptions', 'providers'), sizes: ['medium'], rows: true},
   connectionOutbounds: share('dashboard.connectionOutbounds', 'connections'),
   dnsAnswers: {...split('dashboard.dnsAnswers', 'dns_log'), widest: 6},
-  policyGroups: {...list('dashboard.policyGroups', 'groups'), rows: true, groupChoice: 'dashboard.allGroups'},
+  policyGroups: {...list('dashboard.policyGroups', 'groups'), forms: ['list', 'dots'], compact: ['list'], rows: true, groupChoice: 'dashboard.allGroups'},
   nodeAvailability: {...list('widgets.nodeAvailability', 'nodes'), sizes: ['small', 'medium'], narrowest: 3, widest: 4},
   // Upstream rows from the panel's large size or the dashboard's tall height; key-value is the median and p95 alone.
   dnsLatency: {...list('widgets.dnsLatency', 'dns_log'), forms: ['dots', 'kv'], compact: ['dots', 'kv'], kvSizes: ['small', 'medium'], widest: 8},

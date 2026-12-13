@@ -1447,7 +1447,7 @@ test.describe('small and narrow panel widgets', () => {
       const items = (
         [
           ['ranking', 'ranked', 'small'],
-          ['ranking', 'kv', 'medium'],
+          ['ranking', 'list', 'medium'],
           ['ranking', 'ranked', 'large'],
           ['subscriptions', 'kv', 'medium'],
           ['resources', 'kv', 'medium'],

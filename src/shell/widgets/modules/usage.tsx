@@ -4,10 +4,8 @@ import {formatBytes} from '../../../i18n/format';
 import type {HonkUsage} from '../../../api/model';
 import type {UsageBucketV2} from '../../../api/embedv2';
 import {parseU64} from '../../../api/u64';
-import {AreaChart, Bars, Heatmap, Legend, NumberTable, usePalette, type BarColumn, type NumberRow, type Series} from '../../../ui/charts';
-import {Kv} from '../../../ui/ui';
-import {registry} from '../layout';
-import {body, type ViewProps} from '../module';
+import {Heatmap, SeriesArea, SeriesBars, SeriesLine, SeriesTable, usePalette, type SeriesData} from '../../../ui/charts';
+import {body, view, type ViewProps} from '../module';
 import {useUsageRead} from '../reads';
 
 // honk's usage by local hour or day (#483 `/x-honk/runtime/usage`): today by the hour, its ended hours against the same
@@ -35,92 +33,41 @@ function buckets(usage: HonkUsage | undefined): Bucket[] {
   });
 }
 const sum = (rows: Bucket[]) => rows.reduce((total, row) => total + row.down + row.up, 0);
-function columnOf(id: string, label: string, row: Pick<Bucket, 'down' | 'up' | 'connections'> | undefined, t: Translator, locale: string): BarColumn {
-  const title = [
+function titleOf(label: string, row: Figures | undefined, t: Translator, locale: string) {
+  return [
     t('widgets.usagePeriod', {period: label, down: formatBytes(row?.down ?? 0, locale), up: formatBytes(row?.up ?? 0, locale)}),
     ...(row?.connections != null ? [t('widgets.usageConnections', {n: row.connections})] : [])
   ];
-  return {id, values: [row?.down ?? 0, row?.up ?? 0], title};
 }
 // One period of a usage card: when it starts, its label, its bucket, and whether it has begun, as a later hour of today
 // has not.
-type Period = {id: string; label: string; at: number; row: Bucket | undefined; begun: boolean};
-// What every view of a usage card draws from the same periods: bars, the area chart's two series, and the table, whose
-// rows run from the latest period that has begun back to the first.
-type Usage = {
-  columns: BarColumn[];
-  marks: string[];
-  readings: Array<[string, string]>;
-  lines: Series[];
-  timestamps: number[];
-  window: {since: number; until: number};
-  period: string;
-  table: NumberRow[];
-};
-function usageOf(
-  periods: Period[],
-  marks: string[],
-  readings: Array<[string, string]>,
-  period: string,
-  t: Translator,
-  locale: string,
-  colors: string[]
-): Usage {
-  const value = (pick: (row: Bucket) => number) => periods.map(({row, begun}) => (begun ? (row ? pick(row) : 0) : null));
-  const bytes = (value: number) => formatBytes(value, locale);
+type Figures = Pick<Bucket, 'down' | 'up' | 'connections'>;
+type Period = {label: string; at: number; row: Figures | undefined; begun: boolean};
+// Download and upload over the card's periods as every view draws them: the bars under the card's readings, the
+// legend carrying each series' total, and the table each period's sum.
+type Usage = SeriesData;
+function usageOf(periods: Period[], readings: Array<[string, string]>, label: string, period: string, t: Translator, locale: string, colors: string[]): Usage {
+  const value = (pick: (row: Figures) => number) => periods.map(({row, begun}) => (begun ? (row ? pick(row) : 0) : null));
   return {
-    columns: periods.map(({id, label, row}) => columnOf(id, label, row, t, locale)),
-    marks,
-    readings,
-    lines: [
+    label,
+    series: [
       {label: t('ui.download'), color: colors[0], values: value(row => row.down)},
       {label: t('ui.upload'), color: colors[1], values: value(row => row.up)}
     ],
     timestamps: periods.map(({at}) => at),
-    window: {since: periods[0].at, until: periods[periods.length - 1].at},
+    fmt: value => formatBytes(value ?? null, locale),
+    locale,
     period,
-    table: periods
-      .filter(({begun}) => begun)
-      .reverse()
-      .map(({id, label, row}) => ({
-        id,
-        cells: [label, bytes(row?.up ?? 0), bytes(row?.down ?? 0), bytes((row?.up ?? 0) + (row?.down ?? 0))]
-      }))
+    periods: periods.map(({label}) => label),
+    window: {since: periods[0].at, until: periods[periods.length - 1].at},
+    legendValue: line => line.values.reduce<number>((sum, value) => sum + (value ?? 0), 0),
+    readings,
+    titles: periods.map(({label, row}) => titleOf(label, row, t, locale)),
+    total: t('widgets.usageSum')
   };
 }
-function UsageBars({item, data}: ViewProps<Usage>) {
-  const t = useT();
-  return (
-    <>
-      <Kv compact row items={data.readings} />
-      <Bars label={t(registry[item.id].label)} columns={data.columns} colors={data.lines.map(line => line.color)} marks={data.marks} />
-    </>
-  );
-}
-// Download and upload as the traffic card draws them, each series' legend entry carrying its total over the card's periods.
-function UsageArea({item, data}: ViewProps<Usage>) {
-  const t = useT();
-  const locale = LOCALE[useLang()];
-  const fmt = (value: number | null | undefined) => formatBytes(value ?? null, locale);
-  const total = (line: Series) => line.values.reduce<number>((sum, value) => sum + (value ?? 0), 0);
-  return (
-    <AreaChart
-      legend={<Legend series={data.lines} fmt={fmt} value={total} />}
-      label={t(registry[item.id].label)}
-      series={data.lines}
-      timestamps={data.timestamps}
-      fmt={fmt}
-      locale={locale}
-      fill
-      window={data.window}
-    />
-  );
-}
-function UsageTable({item, data}: ViewProps<Usage>) {
-  const t = useT();
-  return <NumberTable label={t(registry[item.id].label)} columns={[data.period, t('ui.upload'), t('ui.download'), t('widgets.usageSum')]} rows={data.table} />;
-}
-const usageViews = {bars: UsageBars, area: UsageArea, table: UsageTable};
+const usage = ({data}: ViewProps<Usage>) => data;
+const usageViews = {bars: view(SeriesBars, usage), area: view(SeriesArea, usage), line: view(SeriesLine, usage), table: view(SeriesTable, usage)};
 
 export const usageToday = body<Usage>({
   use: () => {
@@ -143,8 +90,7 @@ export const usageToday = body<Usage>({
       const midnight = new Date(now);
       const at = (h: number) => new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate(), h).getTime();
       return usageOf(
-        Array.from({length: 24}, (_, h) => ({id: String(h), label: hour(h), at: at(h), row: todays.find(row => row.hour === h), begun: at(h) <= now})),
-        [hour(0), hour(12), hour(23)],
+        Array.from({length: 24}, (_, h) => ({label: hour(h), at: at(h), row: todays.find(row => row.hour === h), begun: at(h) <= now})),
         [
           [t('widgets.usageTotal'), formatBytes(sum(todays), locale)],
           [
@@ -152,6 +98,7 @@ export const usageToday = body<Usage>({
             byNow.length ? t(change < 0 ? 'widgets.usageLess' : 'widgets.usageMore', {bytes: formatBytes(Math.abs(change), locale)}) : '—'
           ]
         ],
+        t('widgets.usageToday'),
         t('widgets.usageHour'),
         t,
         locale,
@@ -180,12 +127,12 @@ export const usageDaily = body<Usage>({
       const monday = dateOf(now.getTime() - ((now.getDay() + 6) % 7) * 24 * HOUR);
       const month = days[29].slice(0, 7);
       return usageOf(
-        days.map(date => ({id: date, label: label(date), at: new Date(`${date}T00:00:00`).getTime(), row: rows.find(row => row.date === date), begun: true})),
-        [label(days[0]), label(days[15]), label(days[29])],
+        days.map(date => ({label: label(date), at: new Date(`${date}T00:00:00`).getTime(), row: rows.find(row => row.date === date), begun: true})),
         [
           [t('widgets.usageWeek'), formatBytes(sum(rows.filter(row => row.date >= monday)), locale)],
           [t('widgets.usageMonth'), formatBytes(sum(rows.filter(row => row.date.startsWith(month))), locale)]
         ],
+        t('widgets.usageDaily'),
         t('widgets.usageDay'),
         t,
         locale,
@@ -199,13 +146,12 @@ export const usageDaily = body<Usage>({
 });
 
 // The last seven days, a row each with today last, by local hour, every cell against the busiest hour of the week.
-// Its bars view draws each hour of the day averaged over the seven days, under the busiest hour and the daily average.
+// Its other views draw each hour of the day averaged over the seven days, the bars under the busiest hour and the daily
+// average.
 type Hours = {
   rows: Array<{id: string; label: string; color: string; counts: number[]; titles: string[]}>;
   columns: string[];
-  average: BarColumn[];
-  colors: string[];
-  readings: Array<[string, string]>;
+  average: SeriesData;
 };
 export const usageHours = body<Hours>({
   use: () => {
@@ -222,24 +168,28 @@ export const usageHours = body<Hours>({
       const recorded = rows.filter(row => week.includes(row.date));
       const mean = (h: number, pick: (row: Bucket) => number) =>
         recorded.filter(row => row.hour === h).reduce((total, row) => total + pick(row), 0) / week.length;
-      const average = hours.map((label, h) =>
-        columnOf(
-          String(h),
-          t('widgets.usageHourAverage', {hour: label}),
-          {down: mean(h, row => row.down), up: mean(h, row => row.up), connections: null},
-          t,
-          locale
-        )
-      );
-      const totals = average.map(column => column.values[0] + column.values[1]);
+      const totals = hours.map((_, h) => mean(h, row => row.down + row.up));
       const busiest = totals.indexOf(Math.max(...totals));
-      return {
-        average,
-        colors: [p.cat[0], p.cat[3]],
-        readings: [
+      const midnight = new Date(now);
+      const average = usageOf(
+        hours.map((label, h) => ({
+          label: t('widgets.usageHourAverage', {hour: label}),
+          at: new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate(), h).getTime(),
+          row: {down: mean(h, row => row.down), up: mean(h, row => row.up), connections: null},
+          begun: true
+        })),
+        [
           [t('widgets.usagePeak'), recorded.length ? hours[busiest] : '—'],
           [t('widgets.usageDailyAverage'), formatBytes(sum(recorded) / week.length, locale)]
-        ] as Array<[string, string]>,
+        ],
+        t('widgets.usageHours'),
+        t('widgets.usageHour'),
+        t,
+        locale,
+        [p.cat[0], p.cat[3]]
+      );
+      return {
+        average: {...average, periods: hours},
         columns: hours,
         rows: Array.from({length: 7}, (_, i) => {
           const date = dateOf(now - (6 - i) * 24 * HOUR);
@@ -266,17 +216,17 @@ export const usageHours = body<Hours>({
     }, [read.data, t, locale, p]);
     return {state: read.state, data};
   },
-  views: {heatmap: HoursView, bars: HourBars},
+  views: {
+    heatmap: HoursView,
+    bars: view(SeriesBars, hourly),
+    area: view(SeriesArea, hourly),
+    line: view(SeriesLine, hourly),
+    table: view(SeriesTable, hourly)
+  },
   chart: 160
 });
-function HourBars({data}: ViewProps<Hours>) {
-  const t = useT();
-  return (
-    <>
-      <Kv compact row items={data.readings} />
-      <Bars label={t('widgets.usageHours')} columns={data.average} colors={data.colors} marks={[data.columns[0], data.columns[12], data.columns[23]]} />
-    </>
-  );
+function hourly({data}: ViewProps<Hours>) {
+  return data.average;
 }
 function HoursView({data}: ViewProps<Hours>) {
   const t = useT();

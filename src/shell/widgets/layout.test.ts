@@ -62,8 +62,8 @@ it.each(metrics)('offers the panel %s only small and medium as a list of values'
 });
 it.each([
   ['notices', 'kv'],
-  ['ranking', 'kv'],
-  ['outbounds', 'kv'],
+  ['ranking', 'list'],
+  ['outbounds', 'list'],
   ['nodeLatency', 'dots'],
   ['exit', 'kv']
 ] as const)('keeps the sizes of the panel %s as a %s', (id, form) => {
@@ -86,7 +86,7 @@ it.each([
   ['speed', 'sparkline', 'large'],
   ['resources', 'sparkline', 'large'],
   ['notices', 'kv', 'large'],
-  ['ranking', 'kv', 'large']
+  ['ranking', 'list', 'large']
 ] as const)('reads a stored large %s as a %s as %s', (id, form, size) => {
   expect(parseLayout({version: 4, items: [{id, form, size: 'large'}]}).items[0]).toMatchObject({size});
 });
@@ -199,7 +199,7 @@ it.each([
   [
     'charted',
     idsWith(definition => definition.forms.some(form => form === 'area' || form === 'sparkline')),
-    ['speed', 'history', 'download', 'upload', 'connections', 'resources', 'usageToday', 'usageDaily']
+    ['speed', 'history', 'download', 'upload', 'connections', 'resources', 'usageToday', 'usageDaily', 'usageHours', 'latency']
   ],
   ['lists', idsWith(definition => definition.rows), ['nodeLatency', 'ranking', 'policyGroups', 'subscriptions', 'outbounds', 'connectionOutbounds']],
   ['rates', idsWith(definition => definition.rate), ['speed', 'history', 'download', 'upload']],

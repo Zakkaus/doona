@@ -68,7 +68,7 @@ it('keeps three independent instances and rejects duplicate ids and invalid form
 it('declares compatible compact forms and sources for every module', () => {
   for (const id of Object.keys(registry) as Array<keyof typeof registry>)
     for (const form of formsFor(id, 'panel')) expect(formsFor(id, 'dashboard')).toContain(form);
-  expect(formsFor('nodeLatency', 'dashboard')).toEqual(['dots', 'ranked']);
+  expect(formsFor('nodeLatency', 'dashboard')).toEqual(['dots', 'list']);
 });
 
 it.each([
@@ -180,7 +180,7 @@ it('reads a stored width or row count a card no longer offers as the nearest one
       {id: 'traffic', form: 'kv', size: 'medium', width: 12},
       {id: 'group', form: 'kv', size: 'medium', width: 12},
       {id: 'dnsAnswers', form: 'ranked', size: 'medium', width: 8, rows: 8},
-      {id: 'nodeLatency', form: 'ranked', size: 'medium', width: 3, rows: 8},
+      {id: 'nodeLatency', form: 'list', size: 'medium', width: 3, rows: 8},
       {id: 'notices', form: 'kv', size: 'medium', rows: 5}
     ],
     'dashboard'
@@ -233,7 +233,7 @@ it('offers gallery presets from the narrowest width, with a tall half where a ca
   const t = defaultWidget;
   expect(presetsFor({...t('connections'), form: 'tile'})).toEqual([{width: 3}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
   expect(presetsFor({...t('history'), form: 'area'})).toEqual([{width: 4}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
-  expect(presetsFor({...t('nodeLatency'), form: 'ranked'})).toEqual([{width: 6}, {width: 12}, {width: 6, rows: 8}]);
+  expect(presetsFor({...t('nodeLatency'), form: 'list'})).toEqual([{width: 6}, {width: 12}, {width: 6, rows: 8}]);
   expect(withPreset({...t('connections'), size: 'small'}, {width: 6, height: 'tall'})).toMatchObject({width: 6, height: 'tall', size: 'medium'});
 });
 

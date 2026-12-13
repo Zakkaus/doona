@@ -1,5 +1,5 @@
-import {useContext, useMemo} from 'react';
-import {useT, useLang, LOCALE, formatNumber} from '../../../i18n';
+import {useMemo} from 'react';
+import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
 import {formatBytes, formatLatency, localTime} from '../../../i18n/format';
 import {useCapabilities, useDeviceAliases, useRuntimeOutbounds} from '../../../store';
 import {connectionRows, outboundLabel, outboundUsage} from '../../../api/selectors';
@@ -8,11 +8,11 @@ import {outboundColor} from '../../../features/activity/widgets';
 import {dnsAnalysis, dnsOutcomes, type LatencySample} from '../../../features/dns/widgets';
 import {ranked} from '../../../features/shared/ranked';
 import {href} from '../../route';
-import {Beeswarm, Donut, Waffle, usePalette} from '../../../ui/charts';
-import {Badge, Bar, columns, Kv, Link, Segmented} from '../../../ui/ui';
+import {Beeswarm, ShareBars, ShareDonut, ShareList, ShareWaffle, usePalette, type ShareData} from '../../../ui/charts';
+import {Badge, Kv, Segmented} from '../../../ui/ui';
 import {readState} from '../../../ui/ModuleState';
-import {contentLimit, registry, WidgetSurface, type Widget} from '../layout';
-import {body, type ViewProps} from '../module';
+import {contentLimit, registry, type Widget} from '../layout';
+import {body, view, type ViewProps} from '../module';
 import {useConnectionsRead, useDnsRead, useOutboundsRead} from '../reads';
 
 // One share chart for every module that splits a total: donut, waffle, ranked bars or key-value rows, by form. A share
@@ -47,49 +47,23 @@ function useShares(rows: Share[], bytes: boolean): Pick<Shares, 'rows' | 'total'
     })
   };
 }
-function ShareView({item, form, data}: ViewProps<Shares>) {
-  const t = useT();
-  const chart = {legendLimit: rowLimit(item), label: t(registry[item.id].label)};
-  // A split of fixed categories has no row count on the dashboard and lists every one.
-  const natural = useContext(WidgetSurface) === 'dashboard' && !registry[item.id].rows;
-  const listed = data.rows.slice(0, natural ? undefined : rowLimit(item));
-  return (
-    <>
-      {form === 'donut' ? (
-        <Donut {...chart} total={data.total} rows={data.rows.map(row => ({...row, value: Math.round(row.pct), href: row.link}))} />
-      ) : form === 'waffle' ? (
-        <Waffle {...chart} shares={data.rows.map(row => ({...row, count: row.count ?? 0, label: row.name}))} />
-      ) : (
-        <div className="rp-list rp-columns" style={columns(listed.length)}>
-          {listed.map(row =>
-            form === 'ranked' ? (
-              <Bar
-                key={row.id}
-                label={
-                  row.link ? (
-                    <Link appearance="link" href={row.link}>
-                      {row.name}
-                    </Link>
-                  ) : (
-                    row.name
-                  )
-                }
-                value={row.text}
-                share={row.share}
-                pct={row.pct}
-                color={row.color}
-              />
-            ) : (
-              <Kv key={row.id} compact row={item.size !== 'small'} items={[[row.name, row.text]]} />
-            )
-          )}
-        </div>
-      )}
-      {data.note && item.size !== 'small' && <span className="rp-label rp-counter-since">{data.note}</span>}
-    </>
-  );
+// The rows a list shows; a split of fixed categories has no row count on the dashboard and lists every one.
+function shareData({item, surface, data}: ViewProps<Shares>, t: Translator): ShareData {
+  return {
+    label: t(registry[item.id].label),
+    rows: data.rows,
+    total: data.total,
+    limit: surface === 'dashboard' && !registry[item.id].rows ? undefined : rowLimit(item),
+    note: data.note,
+    small: item.size === 'small'
+  };
 }
-const shareViews = {donut: ShareView, waffle: ShareView, ranked: ShareView, kv: ShareView};
+const shareViews = {
+  donut: view(ShareDonut, shareData),
+  waffle: view(ShareWaffle, shareData),
+  ranked: view(ShareBars, shareData),
+  list: view(ShareList, shareData)
+};
 
 // Devices or domains by the bytes they downloaded over the connections listed now.
 export const ranking = body<Shares & {truncated: boolean}>({
@@ -117,7 +91,7 @@ export const ranking = body<Shares & {truncated: boolean}>({
       data: {...shares, truncated: !!list.data?.truncated}
     };
   },
-  views: shareViews,
+  views: {ranked: shareViews.ranked, donut: shareViews.donut, list: shareViews.list},
   head: ({item, data, surface, change, t}) =>
     surface === 'dashboard'
       ? {
@@ -255,21 +229,28 @@ export const dnsLatency = body<DnsLatency>({
       data: analysis
     };
   },
-  views: {dots: DnsLatencyView, kv: DnsLatencyView}
+  views: {dots: DnsSwarm, kv: DnsReadings}
 });
-function DnsLatencyView({item, form, surface, data: analysis}: ViewProps<DnsLatency>) {
+// The median and p95 alone.
+function DnsReadings({item, data: analysis}: ViewProps<DnsLatency>) {
   const t = useT();
-  const p = usePalette();
-  const point = (sample: LatencySample) => ({id: sample.id, value: sample.value, color: p.cat[2], lines: [sample.name, formatLatency(sample.value, t)]});
-  const tall = surface === 'panel' ? item.size === 'large' : item.height === 'tall';
   const facts: Array<[string, string]> = [
     [t('dns.chart.median'), formatLatency(analysis.typical, t)],
     [t('dns.chart.p95'), formatLatency(analysis.slowest, t)]
   ];
+  return <Kv compact row={item.size !== 'small'} items={facts.slice(0, item.size === 'small' ? 1 : 2)} />;
+}
+// The readings over a swarm of the lookups and, tall, a strip per upstream.
+function DnsSwarm(props: ViewProps<DnsLatency>) {
+  const {item, surface, data: analysis} = props;
+  const t = useT();
+  const p = usePalette();
+  const point = (sample: LatencySample) => ({id: sample.id, value: sample.value, color: p.cat[2], lines: [sample.name, formatLatency(sample.value, t)]});
+  const tall = surface === 'panel' ? item.size === 'large' : item.height === 'tall';
   return (
     <>
-      <Kv compact row={item.size !== 'small'} items={facts.slice(0, item.size === 'small' ? 1 : 2)} />
-      {form === 'dots' && item.size !== 'small' && (
+      <DnsReadings {...props} />
+      {item.size !== 'small' && (
         <Beeswarm
           label={t('widgets.dnsLatency')}
           points={analysis.samples.map(point)}

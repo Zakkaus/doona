@@ -13,7 +13,7 @@ import {limitCount} from '../../../features/shared/limitCauses';
 import {SettingsContext} from '../../preferences';
 import {useNotices} from '../../../features/activity/widgets';
 import {href} from '../../route';
-import {AreaChart, FactStrip, Legend, Spark, usePalette} from '../../../ui/charts';
+import {FactStrip, SeriesArea, SeriesBars, SeriesLine, SeriesTable, Spark, usePalette, type SeriesData} from '../../../ui/charts';
 import {WidgetAreaChart} from '../../../ui/charts/compact';
 import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TileNote, TileNoteParts, ValueTile} from '../../../ui/ui';
 import {readState} from '../../../ui/ModuleState';
@@ -23,7 +23,7 @@ import LinkIcon from '../../../ui/icons/Link';
 import Upload from '../../../ui/icons/Upload';
 import {historyRanges, registry, type ModuleForm, type Widget} from '../layout';
 import {scaleOf} from '../dashboardSizing';
-import {body, type ViewProps} from '../module';
+import {body, view, type ViewProps} from '../module';
 import {useMemoryRead, useRuntimeRead, useTrafficRead} from '../reads';
 
 type Line = {label: string; color: string; values: Array<number | null>};
@@ -38,6 +38,7 @@ type Figures = {
   timestamps: number[];
   lines: Line[];
   fmt: Format;
+  locale: string;
   widest?: string;
   spark: {timestamps: number[]; values: Array<number | null>; color: string; floor?: number};
   // Cumulative bytes carry when their counter started instead of a chart.
@@ -90,6 +91,7 @@ const rateModule = (direction: 'download' | 'upload') =>
           timestamps: read.series.timestamps,
           lines,
           fmt,
+          locale,
           widest: formatRate(888e6, locale),
           spark: {timestamps: spark.timestamps, values: spark.lines[0].values, color: lines[0].color, floor: 100}
         }
@@ -104,7 +106,7 @@ export const download = rateModule('download');
 export const upload = rateModule('upload');
 export const connections = body<Figures>({
   use: () => {
-    const {read, lines, spark, fmt} = useTraffic((t, _locale, colors) => ({
+    const {read, lines, spark, fmt, locale} = useTraffic((t, _locale, colors) => ({
       lines: series => [{label: t('act.active'), color: colors[2], values: series.connections}],
       count: true
     }));
@@ -123,6 +125,7 @@ export const connections = body<Figures>({
         timestamps: read.series.timestamps,
         lines,
         fmt,
+        locale,
         spark: {timestamps: spark.timestamps, values: spark.lines[0].values, color: lines[0].color},
         split: true
       }
@@ -154,6 +157,7 @@ export const speed = body<Figures>({
         timestamps: read.series.timestamps,
         lines,
         fmt,
+        locale,
         widest: formatRate(888e6, locale),
         spark: {timestamps: spark.timestamps, values: spark.lines[0].values, color: lines[0].color}
       }
@@ -181,6 +185,7 @@ export const traffic = body<Figures>({
         timestamps: [],
         lines: [],
         fmt: value => formatBytes(value ?? null, locale),
+        locale,
         spark: {timestamps: [], values: [], color: ''},
         since: t('act.since', {time: localTime(runtime.data?.traffic.counter_since ?? null, locale)})
       }
@@ -189,7 +194,29 @@ export const traffic = body<Figures>({
   views: figureViews()
 });
 function figureViews() {
-  return {tile: FigureTile, area: FigureChart, sparkline: FigureChart, kv: FigureList};
+  return {
+    tile: FigureTile,
+    area: FigureArea,
+    sparkline: FigureChart,
+    line: view(SeriesLine, figureSeries),
+    bars: view(SeriesBars, figureSeries),
+    table: view(SeriesTable, figureSeries),
+    kv: FigureList
+  };
+}
+// The figure's lines as a time series; the legend carries each line's live value.
+function figureSeries({item, data}: ViewProps<Figures>, t: Translator): SeriesData {
+  return {
+    label: t(registry[item.id].label),
+    series: data.lines,
+    timestamps: data.timestamps,
+    fmt: data.fmt,
+    locale: data.locale,
+    period: t('ui.time'),
+    widest: data.widest,
+    // Download and upload take a plot each in the area chart.
+    split: data.lines.length > 1
+  };
 }
 // A value tile: the figure, which opens where it is detailed, and its line, with the line's peak and average on a wide
 // card. With the lines switched off in the settings the tile shows its figure alone.
@@ -216,7 +243,18 @@ function FigureTile({item, data, wide}: ViewProps<Figures>) {
     />
   );
 }
-// The chart forms: a full area chart, or a compact one per series; a rate's chart leaves its readings to the legend.
+// The area chart, filling the card, under the readings a rate's legend does not carry.
+function FigureArea(props: ViewProps<Figures>) {
+  const t = useT();
+  const {item, form, data} = props;
+  return (
+    <>
+      {!chartedRates(item, form) && <Kv compact row items={data.readings} />}
+      <SeriesArea {...figureSeries(props, t)} />
+    </>
+  );
+}
+// The sparkline form: a compact chart per series; a rate's chart leaves its readings to the legend.
 function FigureChart({item, form, data, wide}: ViewProps<Figures>) {
   const t = useT();
   const locale = LOCALE[useLang()];
@@ -227,7 +265,7 @@ function FigureChart({item, form, data, wide}: ViewProps<Figures>) {
       {!small && (
         <div className="rp-chart-stats">
           <WidgetAreaChart
-            size={form === 'sparkline' ? (large(item) ? 'widget' : 'compact') : 'normal'}
+            size={large(item) ? 'widget' : 'compact'}
             scale={scaleOf(item)}
             label={t(registry[item.id].label)}
             locale={locale}
@@ -271,6 +309,7 @@ type History = {
   timestamps: number[];
   window: {since: number; until: number};
   fmt: Format;
+  locale: string;
   readings: Array<[string, string]>;
   uncounted: boolean;
 };
@@ -303,6 +342,7 @@ export const history = body<History>({
         timestamps: series.timestamps,
         window: {since: series.since, until: series.until},
         fmt,
+        locale,
         readings: [
           [lines[0].label, formatRate(rates?.download_bytes_per_second ?? null, locale)],
           [lines[1].label, formatRate(rates?.upload_bytes_per_second ?? null, locale)]
@@ -311,7 +351,14 @@ export const history = body<History>({
       }
     };
   },
-  views: {area: HistoryArea, sparkline: HistoryChart, kv: HistoryList},
+  views: {
+    area: view(SeriesArea, historySeries),
+    sparkline: HistoryChart,
+    line: view(SeriesLine, historySeries),
+    bars: view(SeriesBars, historySeries),
+    table: view(SeriesTable, historySeries),
+    kv: HistoryList
+  },
   head: ({item, data, surface, change, t}) => ({
     help: data.uncounted ? {title: t('act.traffic'), text: t('ui.trafficUncounted')} : undefined,
     aside: surface === 'dashboard' && (
@@ -326,22 +373,18 @@ export const history = body<History>({
   lines: 1,
   chart: 160
 });
-function HistoryArea({data}: ViewProps<History>) {
-  const t = useT();
-  const locale = LOCALE[useLang()];
-  return (
-    <AreaChart
-      legend={<Legend series={data.lines} fmt={data.fmt} />}
-      label={t('act.traffic')}
-      series={data.lines}
-      timestamps={data.timestamps}
-      fmt={data.fmt}
-      locale={locale}
-      fill
-      split
-      window={data.window}
-    />
-  );
+// Download and upload take a plot each in the area chart.
+function historySeries({data}: ViewProps<History>, t: Translator): SeriesData {
+  return {
+    label: t('act.traffic'),
+    series: data.lines,
+    timestamps: data.timestamps,
+    fmt: data.fmt,
+    locale: data.locale,
+    period: t('ui.time'),
+    window: data.window,
+    split: true
+  };
 }
 function HistoryChart({item, data, wide}: ViewProps<History>) {
   const t = useT();
@@ -392,6 +435,7 @@ type Memory = {
   resident: Line;
   value: string;
   fmt: Format;
+  locale: string;
   cpu: string;
 };
 export const resources = body<Memory>({
@@ -431,11 +475,18 @@ export const resources = body<Memory>({
         resident: lines[0],
         value: formatBytes((resident ? read.data?.process?.rss_bytes : read.data?.cgroup?.current_bytes) ?? null, locale),
         fmt: value => formatBytes(value ?? null, locale),
+        locale,
         cpu: formatCpu(runtime.data?.process.cpu_percent, t)
       }
     };
   },
-  views: {kv: MemoryReadings, sparkline: MemoryReadings},
+  views: {
+    kv: MemoryReadings,
+    sparkline: MemoryChart,
+    area: view(SeriesArea, memorySeries),
+    line: view(SeriesLine, memorySeries),
+    table: view(SeriesTable, memorySeries)
+  },
   head: ({surface, t}) =>
     surface === 'dashboard'
       ? {
@@ -451,19 +502,18 @@ export const resources = body<Memory>({
       : {},
   chart: 120
 });
-function MemoryReadings({item, form, surface, data, wide}: ViewProps<Memory>) {
+// The readings: CPU, resident memory and the cgroup's use, which `meter` draws against its limit where there is one.
+function MemoryFigures({item, data, meter}: {item: Widget; data: Memory; meter: boolean}) {
   const t = useT();
   const locale = LOCALE[useLang()];
   const narrow = item.size === 'small';
   const used = data.memory?.cgroup?.current_bytes ?? null;
   const limit = data.memory?.cgroup?.limit_bytes ?? null;
   const limited = (parseU64(limit) ?? 0n) > 0n;
-  const share = form === 'kv' && !narrow && limited ? pctU64(used, limit) : null;
+  const share = meter && !narrow && limited ? pctU64(used, limit) : null;
   const kills = narrow ? null : parseU64(data.memory?.cgroup?.events?.oom_kill ?? null);
-  // The panel's medium size keeps to these readings, and its chart starts at large.
-  const charted = form !== 'kv' && !narrow && (surface === 'dashboard' || large(item));
   const bytes = (value: string | null) => formatBytes(value, locale);
-  const readings = (
+  return (
     <>
       <Kv
         compact
@@ -482,17 +532,29 @@ function MemoryReadings({item, form, surface, data, wide}: ViewProps<Memory>) {
       {!data.rss && !data.cgroup && <span className="rp-label">{t('widgets.unavailable')}</span>}
     </>
   );
-  const stats = <FactStrip facts={seriesFacts(data.lines, value => data.fmt(value), t)} />;
+}
+// The key-value form: the readings, which a wide card lists the chart's statistics beside.
+function MemoryReadings({item, data, wide}: ViewProps<Memory>) {
+  const t = useT();
+  const readings = <MemoryFigures item={item} data={data} meter />;
+  return wide ? (
+    <div className="rp-chart-stats">
+      <div className="rp-col">{readings}</div>
+      <FactStrip facts={seriesFacts(data.lines, value => data.fmt(value), t)} />
+    </div>
+  ) : (
+    readings
+  );
+}
+// The readings over a sparkline per memory figure; the panel's medium size keeps to the readings, and its chart starts
+// at large.
+function MemoryChart({item, surface, data, wide}: ViewProps<Memory>) {
+  const t = useT();
+  const locale = LOCALE[useLang()];
+  const charted = item.size !== 'small' && (surface === 'dashboard' || large(item));
   return (
     <>
-      {form === 'kv' && wide ? (
-        <div className="rp-chart-stats">
-          <div className="rp-col">{readings}</div>
-          {stats}
-        </div>
-      ) : (
-        readings
-      )}
+      <MemoryFigures item={item} data={data} meter={false} />
       {charted && (
         <div className="rp-chart-stats">
           <WidgetAreaChart
@@ -504,11 +566,23 @@ function MemoryReadings({item, form, surface, data, wide}: ViewProps<Memory>) {
             series={data.lines}
             fmt={value => data.fmt(value)}
           />
-          {wide && stats}
+          {wide && <FactStrip facts={seriesFacts(data.lines, value => data.fmt(value), t)} />}
         </div>
       )}
     </>
   );
+}
+// Resident memory and the cgroup's use share one scale, so the area chart draws them on one plot.
+function memorySeries({data}: ViewProps<Memory>, t: Translator): SeriesData {
+  return {
+    label: t('act.memory'),
+    series: data.lines,
+    timestamps: data.timestamps,
+    fmt: data.fmt,
+    locale: data.locale,
+    period: t('ui.time'),
+    window: data.window
+  };
 }
 
 // The engine's state, as System status shows it, its uptime and version, how many features run limited and how many

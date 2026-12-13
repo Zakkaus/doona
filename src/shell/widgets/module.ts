@@ -1,5 +1,5 @@
-import type {ComponentType, ReactNode} from 'react';
-import type {Translator} from '../../i18n';
+import {createElement, type ComponentType, type ReactNode} from 'react';
+import {useT, type Translator} from '../../i18n';
 import type {Help} from '../../ui/ContextualHelp';
 import type {TileHeader} from '../../ui/Card';
 import type {ReadState} from '../../ui/ModuleState';
@@ -25,3 +25,10 @@ export type Body<D> = {
 export type Head = {tile?: TileHeader; aside?: ReactNode; help?: Help; reason?: string | null; className?: string};
 // Ties a body's views to its read's data type.
 export const body = <D>(module: Body<D>) => module;
+// A view drawn by one of the shared chart views (ui/charts/views.tsx) from the card's data, which `pick` maps onto the
+// view's shape: `views: {area: view(SeriesArea, series), line: view(SeriesLine, series)}`.
+export function view<D, P extends object>(Shared: ComponentType<P>, pick: (props: ViewProps<D>, t: Translator) => P) {
+  return function CardView(props: ViewProps<D>) {
+    return createElement(Shared, pick(props, useT()));
+  };
+}
