@@ -10,8 +10,8 @@ import {registry} from '../layout';
 import {body, type ViewProps} from '../module';
 import {useUsageRead} from '../reads';
 
-// honk's usage by local hour or day (#483 `/x-honk/runtime/usage`): today by the hour against yesterday by the same
-// time, the last 30 days by day with this week's and this month's totals, and the last 7 days hour by hour. A
+// honk's usage by local hour or day (#483 `/x-honk/runtime/usage`): today by the hour, its ended hours against the same
+// hours yesterday, the last 30 days by day with this week's and this month's totals, and the last 7 days hour by hour. A
 // backend without usage, as dae, draws a dash. The connections opened in each period (embed-v2) join its title
 // where the backend reports them.
 type Bucket = {at: number; date: string; hour: number; down: number; up: number; connections: number | null};
@@ -65,8 +65,11 @@ export const usageToday = body<Usage>({
       const today = dateOf(now);
       const yesterday = dateOf(now - 24 * HOUR);
       const todays = rows.filter(row => row.date === today);
-      const byNow = rows.filter(row => row.date === yesterday && row.at <= now - 24 * HOUR);
-      const change = sum(todays) - sum(byNow);
+      // Today's ended hours against the same hours yesterday, so the hour under way weighs on neither side.
+      const ended = (row: Bucket, end: number) => row.at + HOUR <= end;
+      const sofar = todays.filter(row => ended(row, now));
+      const byNow = rows.filter(row => row.date === yesterday && ended(row, now - 24 * HOUR));
+      const change = sum(sofar) - sum(byNow);
       const hour = (h: number) => `${String(h).padStart(2, '0')}:00`;
       return {
         columns: Array.from({length: 24}, (_, h) =>
@@ -150,13 +153,21 @@ export const usageHours = body<Hours>({
           const date = dateOf(now - (6 - i) * 24 * HOUR);
           const label = weekday.format(new Date(`${date}T12:00:00`));
           const day = rows.filter(row => row.date === date);
-          const counts = hours.map((_, h) => sum(day.filter(row => row.hour === h)));
+          const cells = hours.map((_, h) => day.filter(row => row.hour === h));
+          const counts = cells.map(sum);
           return {
             id: date,
             label,
             color: p.cat[0],
             counts,
-            titles: counts.map((count, h) => t('ui.valuePair', {label: `${label} ${hours[h]}`, value: formatBytes(count, locale)}))
+            titles: cells.map((cell, h) => {
+              const value = formatBytes(counts[h], locale);
+              const opened = cell.some(row => row.connections !== null) ? cell.reduce((total, row) => total + (row.connections ?? 0), 0) : null;
+              return t('ui.valuePair', {
+                label: `${label} ${hours[h]}`,
+                value: opened === null ? value : t('ui.aside', {text: value, note: t('widgets.usageConnections', {n: opened})})
+              });
+            })
           };
         })
       };

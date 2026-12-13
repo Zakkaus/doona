@@ -59,8 +59,16 @@ const forget = (name: string) => {
 // brings a change. The history is a ring kept like the CPU's, by selection and across visits; a preview (the dashboard
 // editor draws its cards as previews) records nothing and shows the line its selection holds. The line restarts when
 // the card's selection changes or it is switched off. A card that opens with fewer than two readings brings one read of
-// the node list forward, an event gap after the list it has, so its line does not wait for the next inventory poll.
-export function useLatencySpark(nodes: Node[] | undefined, id: string, key: string, enabled: boolean, refetch: () => Promise<RefreshOutcome> | undefined) {
+// the node list forward, an event gap after the list it has, so its line does not wait for the next inventory poll;
+// `hurry` off holds that read back, as for a card whose backend keeps the samples itself.
+export function useLatencySpark(
+  nodes: Node[] | undefined,
+  id: string,
+  key: string,
+  enabled: boolean,
+  refetch: () => Promise<RefreshOutcome> | undefined,
+  hurry = true
+) {
   const preview = useContext(ResourcePreview);
   // Encoded, so storage keys carry no brackets for the ring pruner to take as their owner.
   const name = `latency-${encodeURIComponent(key)}`;
@@ -97,7 +105,7 @@ export function useLatencySpark(nodes: Node[] | undefined, id: string, key: stri
   const loaded = nodes !== undefined;
   const early = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!live || !loaded || !short || early.current === name) return;
+    if (!live || !hurry || !loaded || !short || early.current === name) return;
     let active = true;
     const timer = setTimeout(() => {
       early.current = name;
@@ -123,6 +131,6 @@ export function useLatencySpark(nodes: Node[] | undefined, id: string, key: stri
       active = false;
       clearTimeout(timer);
     };
-  }, [live, loaded, short, name, id, refetch]);
+  }, [live, hurry, loaded, short, name, id, refetch]);
   return spark;
 }

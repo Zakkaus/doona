@@ -17,12 +17,13 @@ import {useConnectionsRead, useDnsRead, useOutboundsRead} from '../reads';
 
 // One share chart for every module that splits a total: donut, waffle, ranked bars or key-value rows, by form. A share
 // whose name can repeat, such as a device's, brings an id that does not; one with `link` opens where it is listed.
-// A null count is one the backend did not report: the row stays, its value a dash, outside the total.
-type Share = {id?: string; name: string; count: number | null; percent?: number; color?: string; link?: string; share?: string};
-// The shares with a value or an unknown one, each with its percentage of the known total unless it brings its own, and a
-// colour; a share of nothing is left out.
+// A null count is one the backend did not report: the row stays, its value a dash, outside the total. `note` is a fact
+// every form shows beside the value, as an outbound's failures.
+type Share = {id?: string; name: string; count: number | null; percent?: number; color?: string; link?: string; share?: string; note?: string};
+// The shares with a value, an unknown one or a note, each with its percentage of the known total unless it brings its
+// own, and a colour; a share of nothing to tell is left out.
 export function shareRows(rows: Share[], colors: readonly string[]) {
-  rows = rows.filter(row => row.count !== 0);
+  rows = rows.filter(row => row.count !== 0 || row.note);
   const total = rows.reduce((sum, row) => sum + (row.count ?? 0), 0);
   return {
     total,
@@ -32,12 +33,19 @@ export function shareRows(rows: Share[], colors: readonly string[]) {
 type Shares = {rows: Array<Share & {id: string; pct: number; color: string; text: string}>; total: string; note?: string | null};
 // The rows a list shows: its row count, or its size's limit.
 const rowLimit = (item: Widget) => item.rows ?? contentLimit(item.size);
-function useShares(rows: Share[], bytes: boolean): Pick<Shares, 'rows' | 'total'> & {count: number} {
+function useShares(rows: Share[], bytes: boolean): Pick<Shares, 'rows' | 'total'> {
   const locale = LOCALE[useLang()];
   const p = usePalette();
   const format = (value: number) => (bytes ? formatBytes(value, locale) : formatNumber(value, locale));
   const {total, rows: shown} = shareRows(rows, p.cat);
-  return {count: total, total: format(total), rows: shown.map(row => ({...row, id: row.id ?? row.name, text: row.count === null ? '—' : format(row.count)}))};
+  const t = useT();
+  return {
+    total: format(total),
+    rows: shown.map(row => {
+      const value = row.count === null ? '—' : format(row.count);
+      return {...row, id: row.id ?? row.name, text: row.note ? t('ui.aside', {text: value, note: row.note}) : value};
+    })
+  };
 }
 function ShareView({item, form, data}: ViewProps<Shares>) {
   const t = useT();
@@ -104,7 +112,10 @@ export const ranking = body<Shares & {truncated: boolean}>({
       [list.data, by, limit, aliases, t]
     );
     const shares = useShares(rows, true);
-    return {state: {...list.state, empty: list.data && !shares.count ? t('act.rankingEmpty') : null}, data: {...shares, truncated: !!list.data?.truncated}};
+    return {
+      state: {...list.state, empty: list.data && !shares.rows.length ? t('act.rankingEmpty') : null},
+      data: {...shares, truncated: !!list.data?.truncated}
+    };
   },
   views: shareViews,
   head: ({item, data, surface, change, t}) =>
@@ -147,7 +158,7 @@ export const outbounds = body<Shares>({
           name: outboundLabel(row.name, t),
           count: row.bytes === null ? null : Number(row.bytes),
           color: outboundColor(row, i, p),
-          share: row.errors ? t('widgets.failures', {n: Number(row.errors)}) : undefined,
+          note: row.errors ? t('widgets.failures', {n: Number(row.errors)}) : undefined,
           // The connections through this outbound now; the usage counts since the counters started.
           link: href('connections', {out: row.name})
         })),
@@ -158,7 +169,7 @@ export const outbounds = body<Shares>({
     const total = usage.total ?? 0n;
     const proxied = total ? Math.round((Number(total - direct) / Number(total)) * 100) : null;
     return {
-      state: {...resource.state, empty: resource.data && !shares.count ? t('ui.empty') : null},
+      state: {...resource.state, empty: resource.data && !shares.rows.length ? t('ui.empty') : null},
       data: {
         ...shares,
         note:
@@ -203,7 +214,7 @@ const connectionModule = (by: 'outbound' | 'network') =>
       }, [resource.data, usage.data, palette, t, limit]);
       const shares = useShares(rows, false);
       return {
-        state: {...resource.state, empty: resource.data && !shares.count ? t('dashboard.noConnections') : null},
+        state: {...resource.state, empty: resource.data && !shares.rows.length ? t('dashboard.noConnections') : null},
         data: {...shares, note: resource.data?.truncated ? t('widgets.sampled') : null}
       };
     },
@@ -222,7 +233,7 @@ export const dnsAnswers = body<Shares>({
       false
     );
     return {
-      state: {...resource.state, empty: resource.data && !shares.count ? t('dashboard.noQueries') : null},
+      state: {...resource.state, empty: resource.data && !shares.rows.length ? t('dashboard.noQueries') : null},
       data: {...shares, note: analysis.total > 0 ? t('dashboard.dnsSample', {n: analysis.total}) : null}
     };
   },

@@ -41,7 +41,10 @@ it.each([
   expect(shares.rows.map(row => row.pct)).toEqual(pct);
   expect(shares.rows.map(row => row.color)).toEqual(colors);
 });
-it('has no total without a row that has a value, so the card shows its empty text', () => expect(shareRows([{name: 'a', count: 0}], []).total).toBe(0));
+it('leaves out a share of nothing, unless it has a note to show', () => {
+  expect(shareRows([{name: 'a', count: 0}], []).rows).toEqual([]);
+  expect(shareRows([{name: 'a', count: 0, note: '2 failures'}], ['#0']).rows).toMatchObject([{name: 'a', note: '2 failures'}]);
+});
 it.each([
   ['a charted rate widget leaves its rates to the legend', 'speed', 'medium', 'sparkline', true],
   ['a large area chart', 'history', 'large', 'area', true],

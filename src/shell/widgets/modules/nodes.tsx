@@ -58,9 +58,10 @@ function LatencyTile({data: vm}: ViewProps<Current>) {
   const locale = LOCALE[useLang()];
   const sparklines = useContext(SettingsContext)?.ap.sparklines ?? true;
   const latencyText = useCallback((value: number) => formatLatency(value, t), [t]);
-  const session = useLatencySpark(vm.nodes, vm.id, JSON.stringify([vm.chosen, vm.id]), sparklines, vm.refetchNodes);
   const detail = useNodeDetailRead(vm.id);
   const recent = historyOf(nodeHealthFacts(detail.data, t).row);
+  // The session's own readings stand in only for a backend that keeps no samples, so only then is a read brought forward.
+  const session = useLatencySpark(vm.nodes, vm.id, JSON.stringify([vm.chosen, vm.id]), sparklines, vm.refetchNodes, !detail.loading && !recent?.length);
   const spark = recent?.length ? {values: recent.map(sample => sample.latency_ms), timestamps: recent.map(sample => Date.parse(sample.observed_at))} : session;
   const facts = nodeHealthFacts(
     vm.nodes?.find(node => node.id === vm.id),
@@ -228,13 +229,11 @@ export const subscriptions = body<Sources>({
     const resource = useProvidersRead();
     const providers = (resource.data?.providers ?? []).filter(provider => provider.kind === 'subscription' || provider.kind === 'file');
     const quotas = providers.filter(provider => provider.kind === 'subscription').map(provider => provider.traffic);
+    // Each allowance with what it used; one figure unknown leaves the sum unknown, never counted as nothing used.
+    const known = quotas.map(traffic => [traffic?.total_bytes, traffic?.upload_bytes, traffic?.download_bytes].map(value => parseU64(value ?? null)));
     const left =
-      quotas.length && quotas.every(traffic => traffic?.total_bytes)
-        ? quotas.reduce((sum, traffic) => {
-            const used = (parseU64(traffic!.upload_bytes) ?? 0n) + (parseU64(traffic!.download_bytes) ?? 0n);
-            const total = parseU64(traffic!.total_bytes) ?? 0n;
-            return sum + (total > used ? total - used : 0n);
-          }, 0n)
+      known.length && known.every(figures => figures.every(value => value !== null))
+        ? known.reduce((sum, [total, up, down]) => sum + (total! > up! + down! ? total! - up! - down! : 0n), 0n)
         : null;
     return {
       state: {...resource.state, empty: resource.data && !providers.length ? t('act.noSubscriptions') : null},
