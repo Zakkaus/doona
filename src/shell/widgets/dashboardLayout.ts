@@ -214,7 +214,7 @@ export function holdOf(item: Widget): Hold {
   if (item.form === 'tile') return 'tile';
   if (item.form === 'donut' || item.form === 'waffle') return 'donut';
   if (definition.rows) return item.form === 'ranked' ? 'ranked' : 'rows';
-  if (item.form === 'bars') return 'bars';
+  if (item.form === 'bars' || item.form === 'table') return 'bars';
   return item.form === 'area' || item.form === 'sparkline' || item.form === 'dots' ? 'chart' : 'box';
 }
 // A card's cell attributes, the same on the page, in the editor and in the Skeleton.

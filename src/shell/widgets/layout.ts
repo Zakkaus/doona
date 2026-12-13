@@ -5,7 +5,7 @@ import {clampPanelOffset, clampPanelSize, type PanelOffset, type PanelSize} from
 import type {Capabilities} from '../../api/model';
 
 // `tile` is a value tile: a figure with its trend line beside or under it, as the dashboard's metrics row draws it.
-export type ModuleForm = 'tile' | 'area' | 'sparkline' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'kv' | 'facts' | 'bars' | 'heatmap';
+export type ModuleForm = 'tile' | 'area' | 'sparkline' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'kv' | 'facts' | 'bars' | 'heatmap' | 'table';
 export type ModuleSize = WidgetSize | 'wide';
 export const contentLimit = (size: ModuleSize, limits: readonly [number, number, number] = [1, 3, 8]) =>
   limits[size === 'small' ? 0 : size === 'medium' ? 1 : 2];
@@ -92,9 +92,17 @@ const definitions = {
   // The current node: its latency, ten-probe average, stability and recent samples.
   latency: tile(list('act.currentNode', 'nodes'), {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
   history: {...metric('act.traffic', 'runtime'), rate: true, hold: 'stacked'},
-  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'kv'], compact: ['kv', 'bars'], sizes: ['medium'], width: 6},
-  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'kv'], compact: ['kv', 'bars'], sizes: ['medium'], width: 6},
-  usageHours: {...list('widgets.usageHours', 'runtime'), forms: ['heatmap'], compact: ['heatmap'], sizes: ['medium'], hold: 'heatmap', narrowest: 6, width: 6},
+  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'area', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
+  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'area', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
+  usageHours: {
+    ...list('widgets.usageHours', 'runtime'),
+    forms: ['heatmap', 'bars'],
+    compact: ['heatmap', 'bars'],
+    sizes: ['medium'],
+    hold: 'heatmap',
+    narrowest: 6,
+    width: 6
+  },
   fastest: {...list('widgets.fastest', 'nodes'), sizes: ['medium'], widest: 6},
   nodeLatency: {
     ...list('ui.nodeLatency', 'nodes'),

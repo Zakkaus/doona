@@ -14,11 +14,22 @@ export function seriesTipLines(series: Series[], index: number, fmt: (v: number)
     .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
     .map(s => t('ui.valuePair', {label: s.label, value: fmt(s.values[index]!)}));
 }
-export function Legend({series, fmt, widest}: {series: Series[]; fmt: (v: number | null | undefined) => string; widest?: string}) {
+// Each entry's value is its series' latest, unless `value` picks another, as a period's total.
+export function Legend({
+  series,
+  fmt,
+  widest,
+  value = s => s.values[s.values.length - 1]
+}: {
+  series: Series[];
+  fmt: (v: number | null | undefined) => string;
+  widest?: string;
+  value?: (s: Series) => number | null | undefined;
+}) {
   return (
     <div className="rp-legend">
       {series.map(s => (
-        <LegendItem key={s.label} swatch={s.color} label={s.label} value={fmt(s.values[s.values.length - 1])} widest={widest} />
+        <LegendItem key={s.label} swatch={s.color} label={s.label} value={fmt(value(s))} widest={widest} />
       ))}
     </div>
   );

@@ -102,7 +102,8 @@ const formLabels = {
   kv: 'dashboard.form.kv',
   facts: 'dashboard.form.facts',
   bars: 'dashboard.form.bars',
-  heatmap: 'dashboard.form.heatmap'
+  heatmap: 'dashboard.form.heatmap',
+  table: 'dashboard.form.table'
 } as const;
 const sizeLabels = {small: 'widgets.small', medium: 'widgets.medium', large: 'widgets.large', wide: 'dashboard.wide'} as const;
 export function ModuleInspector({

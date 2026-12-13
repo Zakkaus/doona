@@ -199,7 +199,7 @@ it.each([
   [
     'charted',
     idsWith(definition => definition.forms.some(form => form === 'area' || form === 'sparkline')),
-    ['speed', 'history', 'download', 'upload', 'connections', 'resources']
+    ['speed', 'history', 'download', 'upload', 'connections', 'resources', 'usageToday', 'usageDaily']
   ],
   ['lists', idsWith(definition => definition.rows), ['nodeLatency', 'ranking', 'policyGroups', 'subscriptions', 'outbounds', 'connectionOutbounds']],
   ['rates', idsWith(definition => definition.rate), ['speed', 'history', 'download', 'upload']],

@@ -591,3 +591,41 @@
 .rp-counter-since {
   text-wrap: balance;
 }
+
+/* NumberTable: as tall as Bars under their two readings (the card's 'bars' hold, dashboard.css), growing with its row,
+   the rows scrolling within it under the held header. */
+.rp-numtable {
+  flex: 1 0 auto;
+  block-size: calc(var(--rp-chart-h) * var(--rp-chart-scale, 1) + 3 * var(--rp-line-body) + var(--rp-space-2) + var(--rp-space-3));
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.rp-numtable table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--rp-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.rp-numtable :is(th, td) {
+  padding: var(--rp-space-1) var(--rp-space-2);
+  border-block-end: 1px solid var(--rp-line);
+  text-align: end;
+  white-space: nowrap;
+}
+.rp-numtable :is(th, td):first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+.rp-numtable :is(th, td):last-child {
+  padding-inline-end: 0;
+}
+.rp-numtable thead th {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--rp-base);
+  color: var(--rp-subtle-text);
+  font-weight: 500;
+}
+.rp-numtable tbody th {
+  font-weight: 400;
+}
