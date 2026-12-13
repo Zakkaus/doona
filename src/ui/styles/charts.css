@@ -330,16 +330,19 @@
 .rp-chart-hold > :not(.rp-skeleton-cover) {
   visibility: hidden;
 }
+/* The row labels share one column as wide as the widest of them, and the cells take the rest of the line. Rows are 22px
+   high, and share the room of a heatmap made taller, as a dashboard row makes its card (dashboard.css). */
 .rp-heatmap {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: repeat(var(--rows), minmax(22px, 1fr)) auto;
+  gap: 3px var(--rp-space-3);
 }
 .rp-heatmap .row {
   display: grid;
-  grid-template-columns: minmax(96px, 180px) minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--rp-space-3);
 }
 .rp-heatmap .cells {
   display: grid;
@@ -347,7 +350,7 @@
   gap: 3px;
 }
 .rp-heatmap .cell {
-  height: 22px;
+  min-height: 22px;
   border-radius: var(--rp-r-xs);
   background: var(--rp-fill);
 }

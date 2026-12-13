@@ -135,9 +135,6 @@
   flex: 1 1 0;
   min-block-size: 0;
 }
-.rp-card[data-card='control'] .rp-skeleton-bar.fill {
-  display: none;
-}
 /* A page's Skeleton (PageSkeleton): its parts at the page's gap, rows of M controls, cards to a row, table rows. */
 /* A stand-in never anchors the scroll position, so the page that replaces it does not move the reader. */
 .rp-page-skeleton {
@@ -517,10 +514,6 @@
     grid-column: 1 / -1;
   }
 }
-/* The notices card keeps its waiting height, the chart-wait floor, when its rows arrive, and grows with them. */
-.rp-dash-section .rp-list-labeled {
-  min-height: 182px;
-}
 .rp-qlabel {
   display: flex;
   align-items: center;
@@ -574,6 +567,30 @@
   align-items: baseline;
   gap: var(--rp-space-2);
   white-space: nowrap;
+}
+/* Caption lines in a sparkline's place (TileNote), at the tile's end; a stacked tile starts them under its value. */
+.rp-tile-note {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  min-width: 0;
+  font-size: var(--rp-text-xs);
+  line-height: var(--rp-line-caption);
+  color: var(--rp-subtle);
+}
+.rp-tile-note > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-tile-note > .rp-link {
+  align-self: auto;
+  min-height: 0;
+  padding: 0;
+}
+[data-tile='stacked'] .rp-tile-note {
+  align-items: flex-start;
 }
 /* A value that opens what it measures is a link only as tall as the value, so the tile keeps its height. */
 .rp-tile-val > .rp-link {
@@ -704,6 +721,21 @@
   .rp-tile-body > .rp-spark {
     width: 100%;
     max-width: none;
+  }
+}
+/* A note in the sparkline's place needs more room than a sparkline: its longest line, about 85px, so a tile with one
+   stacks in a cell narrower than 98 + 12 + 85 and the card's 34px of padding and border, 230px; its hold follows
+   (dashboard.css). */
+@container rp-tile (width < 230px) {
+  .rp-tile-body:has(> .rp-tile-note) {
+    --rp-tile-stack: 1;
+    display: grid;
+    grid-template-rows: var(--rp-value-line) auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: var(--rp-space-2);
+    height: auto;
   }
 }
 

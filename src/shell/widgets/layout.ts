@@ -25,9 +25,10 @@ type Definition = {
   tile?: true;
   // The dashboard width a new card takes, when it is not its narrowest.
   width?: DashboardWidth;
-  // The height the card holds before it loads in its first dashboard form, when its form does not tell it: a control
-  // line, two stacked charts, the outbound card's rows or a week's heatmap (see holdOf).
-  hold?: 'control' | 'stacked' | 'exit' | 'heatmap';
+  // The height the card holds before it loads in its first dashboard form, when its form does not tell it: a value
+  // tile with a note in its sparkline's place, two stacked charts, the outbound card's rows or a week's heatmap (see
+  // holdOf).
+  hold?: 'noted' | 'stacked' | 'exit' | 'heatmap';
   // The narrowest dashboard width other than a value tile's, when it is not a third, as half for a table of nodes.
   narrowest?: DashboardWidth;
   // The widest dashboard width its content fills, when full width would leave it blank on the right.
@@ -84,7 +85,7 @@ const definitions = {
   // Where traffic leaves: the mode and its Global target, the current node, the exit IP and the two busiest rule groups.
   exit: {...list('widgets.exit', 'runtime'), sizes: ['medium'], hold: 'exit', width: 5},
   group: {...list('widgets.group', 'groups'), sizes: ['medium'], widest: 8},
-  status: {...list('widgets.status', 'runtime'), sizes: ['medium'], forms: ['facts', 'kv'], compact: ['kv'], hold: 'control', narrowest: 3},
+  status: {...list('widgets.status', 'runtime'), sizes: ['medium'], forms: ['facts', 'kv'], compact: ['kv'], hold: 'noted', narrowest: 3},
   notices: list('widgets.notices', 'events'),
   download: tile(metric('ui.download', 'runtime'), {rate: true}),
   upload: tile(metric('ui.upload', 'runtime'), {rate: true}),

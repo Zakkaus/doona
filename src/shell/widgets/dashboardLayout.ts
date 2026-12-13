@@ -1,5 +1,5 @@
 import type {TileProps} from '../../ui/DashboardTile';
-import {instanceId, object, parseItems, registry, type DashboardWidth, type Widget, type WidgetId} from './layout';
+import {instanceId, object, parseItems, registry, type Widget, type WidgetId} from './layout';
 import {legacyRows} from './dashboardSizing';
 
 // The Activity page's cards, in one list on one grid. The layout starts as one of three named presets; adding,
@@ -7,63 +7,105 @@ import {legacyRows} from './dashboardSizing';
 export const layoutPresets = ['status', 'traffic', 'node'] as const;
 export type LayoutPreset = (typeof layoutPresets)[number];
 export type DashboardLayout = {version: 4; preset: LayoutPreset; items: Widget[]};
-// Each preset's cards and widths in twelfths, in reading order, row by row: every row spans all twelve, and the cards
-// of a row are of like height, as the row is as tall as its tallest. A answers the status first, B the traffic, C the
-// nodes; the first two rows are each preset's first screen at 1440 wide.
-type Seat = readonly [WidgetId, DashboardWidth, Partial<Widget>?];
-const presets: Record<LayoutPreset, readonly Seat[]> = {
+// Each preset as rows of cards, each card's width in twelfths: a row's widths add up to twelve, so no row leaves room
+// at its end, and its cards are of like height, as the row is as tall as its tallest: value tiles together, a short
+// list beside a tile or other short lists, a chart, a donut or the outbound card beside another. A answers the status
+// first, B the traffic, C the nodes; the first two rows are each preset's first screen at 1440 wide.
+type Span = 3 | 4 | 6 | 12;
+type Seat = readonly [WidgetId, Span, Partial<Widget>?];
+const presets: Record<LayoutPreset, ReadonlyArray<readonly Seat[]>> = {
   status: [
-    ['status', 3],
-    ['latency', 3],
-    ['download', 3],
-    ['upload', 3],
-    ['exit', 6],
-    ['ranking', 6, {rows: 5}],
-    ['usageToday', 6],
-    ['usageDaily', 6],
-    ['history', 6],
-    ['usageHours', 6],
-    ['outbounds', 5],
-    ['notices', 4],
-    ['connections', 3],
-    ['subscriptions', 4],
-    ['resources', 4],
-    ['fastest', 4]
+    [
+      ['status', 3],
+      ['latency', 3],
+      ['download', 3],
+      ['upload', 3]
+    ],
+    [
+      ['exit', 6],
+      ['ranking', 6, {rows: 5}]
+    ],
+    [
+      ['usageToday', 6],
+      ['usageDaily', 6]
+    ],
+    [
+      ['history', 6],
+      ['usageHours', 6]
+    ],
+    [
+      ['outbounds', 6],
+      ['connections', 6, {form: 'sparkline'}]
+    ],
+    [
+      ['notices', 6],
+      ['subscriptions', 6]
+    ],
+    [
+      ['resources', 6],
+      ['fastest', 6]
+    ]
   ],
   traffic: [
-    ['download', 3],
-    ['upload', 3],
-    ['connections', 3],
-    ['status', 3],
-    ['usageToday', 6],
-    ['history', 6],
-    ['usageDaily', 6],
-    ['usageHours', 6],
-    ['outbounds', 6],
-    ['ranking', 6, {rows: 5}],
-    ['exit', 4],
-    ['notices', 4],
-    ['latency', 4],
-    ['subscriptions', 4],
-    ['resources', 4],
-    ['fastest', 4]
+    [
+      ['download', 3],
+      ['upload', 3],
+      ['latency', 3],
+      ['status', 3]
+    ],
+    [
+      ['usageToday', 6],
+      ['history', 6]
+    ],
+    [
+      ['usageDaily', 6],
+      ['usageHours', 6]
+    ],
+    [
+      ['outbounds', 6],
+      ['connections', 6, {form: 'sparkline'}]
+    ],
+    [
+      ['ranking', 6, {rows: 5}],
+      ['exit', 6]
+    ],
+    [
+      ['notices', 6],
+      ['subscriptions', 6]
+    ],
+    [
+      ['resources', 6],
+      ['fastest', 6]
+    ]
   ],
   node: [
-    ['status', 3],
-    ['latency', 3],
-    ['download', 3],
-    ['upload', 3],
-    ['exit', 6],
-    ['outbounds', 6],
-    ['fastest', 4],
-    ['subscriptions', 4],
-    ['resources', 4],
-    ['history', 6],
-    ['usageToday', 6],
-    ['notices', 6],
-    ['connections', 6]
+    [
+      ['status', 3],
+      ['latency', 3],
+      ['download', 3],
+      ['upload', 3]
+    ],
+    [
+      ['exit', 6],
+      ['outbounds', 6]
+    ],
+    [
+      ['fastest', 4],
+      ['notices', 4],
+      ['resources', 4]
+    ],
+    [
+      ['history', 6],
+      ['usageToday', 6]
+    ],
+    [
+      ['connections', 6],
+      ['subscriptions', 6]
+    ]
   ]
 };
+// Each preset's rows as card ids and widths, for the test that every row fills the grid.
+export const presetRows = (preset: LayoutPreset) => presets[preset].map(row => row.map(([id, width]) => [id, width] as const));
 // A phone's first screen, which differs from the wide one's: these cards lead, in this order, and the rest keep the
 // list's; A folds the current node into the outbound card's node row, so its own card stays off a phone.
 const phoneFirst: Record<LayoutPreset, {lead: readonly WidgetId[]; hide?: readonly WidgetId[]}> = {
@@ -83,7 +125,7 @@ const seat = ([id, width, fields]: Seat) => ({id, width, ...fields});
 export const dashboardDefaults = (preset: LayoutPreset = 'status'): DashboardLayout => ({
   version: 4,
   preset,
-  items: parseItems(presets[preset].map(seat), 'dashboard')
+  items: parseItems(presets[preset].flat().map(seat), 'dashboard')
 });
 export const dashboardItems = (layout: DashboardLayout) => layout.items;
 // A card as the gallery previews it and adds it: the default preset's, else its definition's on the dashboard.
@@ -99,10 +141,10 @@ export const mapWidgets = (layout: DashboardLayout, map: (item: Widget) => Widge
   items: layout.items.flatMap(item => map(item) ?? [])
 });
 
-// The height a card holds before it loads (dashboard.css), from its definition: a control line, two stacked charts, the
-// outbound card's rows, a week's heatmap, a value tile, a chart, bars, a donut, or a list of its row count, of lines or
+// The height a card holds before it loads (dashboard.css), from its definition: a value tile with a note, two stacked
+// charts, the outbound card's rows, a week's heatmap, a value tile, a chart, bars, a donut, or a list of its row count, of lines or
 // of ranked bars; a card none of these is a box.
-export type Hold = 'control' | 'stacked' | 'exit' | 'heatmap' | 'tile' | 'chart' | 'bars' | 'donut' | 'rows' | 'ranked' | 'box';
+export type Hold = 'noted' | 'stacked' | 'exit' | 'heatmap' | 'tile' | 'chart' | 'bars' | 'donut' | 'rows' | 'ranked' | 'box';
 const listHold = (hold: Hold) => hold === 'rows' || hold === 'ranked';
 export function holdOf(item: Widget): Hold {
   const definition = registry[item.id];

@@ -50,6 +50,10 @@ export function ValueTile({
     </div>
   );
 }
+// A value tile's lines of caption text in its sparkline's place, each one line that ellipsises, at the tile's end.
+export function TileNote({children}: {children: ReactNode}) {
+  return <span className="rp-tile-note">{children}</span>;
+}
 // `href` is the rule's place in the rule list, built by the feature; without it the expression stands alone. `tooltip`
 // replaces the expression in the tooltip, and `className` styles the expression.
 export function RuleRef({expression, href, tooltip, className}: {expression: string | null; href?: string; tooltip?: string; className?: string}) {

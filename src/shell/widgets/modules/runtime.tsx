@@ -15,7 +15,7 @@ import {useNotices} from '../../../features/activity/widgets';
 import {href} from '../../route';
 import {AreaChart, FactStrip, Legend, Spark, usePalette} from '../../../ui/charts';
 import {WidgetAreaChart} from '../../../ui/charts/compact';
-import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TextTooltip, ValueTile} from '../../../ui/ui';
+import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TextTooltip, TileNote, ValueTile} from '../../../ui/ui';
 import {readState} from '../../../ui/ModuleState';
 import Download from '../../../ui/icons/Download';
 import Home from '../../../ui/icons/Home';
@@ -511,9 +511,16 @@ function MemoryReadings({item, form, surface, data, wide}: ViewProps<Memory>) {
   );
 }
 
-// The engine's state, as System status shows it, its uptime, how many features run limited and how many notices need
-// attention, the notices card's own count. The status line's one link leads to the first of these that is set.
-type Status = {tone: Parameters<typeof Light>[0]['tone']; text: string; uptime: string; limited: string | null; notices: string | null};
+// The engine's state, as System status shows it, its uptime and version, how many features run limited and how many
+// notices need attention, the notices card's own count. The tile's one link leads to the first of these that is set.
+type Status = {
+  tone: Parameters<typeof Light>[0]['tone'];
+  text: string;
+  uptime: string;
+  version: string;
+  limited: string | null;
+  notices: string | null;
+};
 export const status = body<Status>({
   use: () => {
     const t = useT();
@@ -531,26 +538,41 @@ export const status = body<Status>({
         tone,
         text,
         uptime: formatDuration(runtime.data?.lifecycle.uptime_seconds ?? null, locale),
+        version: version.data?.engine.version ?? '—',
         limited: limited ? t('act.limited', {n: limited}) : null,
         notices: notices.total ? t('act.noticeTotal', {n: notices.total}) : null
       }
     };
   },
-  views: {facts: () => null, kv: StatusList},
-  head: ({form, surface, data, t}) =>
-    form === 'facts' && surface === 'dashboard' ? {tile: {icon: <Home />, tint: 1, kind: 'control'}, aside: <StatusLine status={data} t={t} />} : {},
+  views: {facts: StatusTile, kv: StatusList},
+  head: ({form, surface}) => (form === 'facts' && surface === 'dashboard' ? {tile: {icon: <Home />, tint: 1, kind: 'metric'}} : {}),
   lines: 1
 });
-// The state and one link: to System status's limits card when features run limited, to the events with notices.
-export function StatusLine({status, t}: {status: Status; t: Translator}) {
+// A value tile: the state as its value, and where the others draw their sparkline, its note, two lines as high as one.
+function StatusTile({data}: ViewProps<Status>) {
+  const t = useT();
+  return (
+    <ValueTile
+      value={
+        <Light tone={data.tone}>
+          <span className="rp-big">{data.text}</span>
+        </Light>
+      }
+      status={<StatusNote status={data} t={t} />}
+    />
+  );
+}
+// The uptime and version, which give way with an ellipsis in a narrow tile, and one link: to System status's limits
+// card when features run limited, to the events with notices.
+export function StatusNote({status, t}: {status: Status; t: Translator}) {
   const target = status.limited ? href('overview', {card: 'limits'}) : status.notices ? href('events') : href('overview');
   return (
-    <span className="rp-control-tail">
-      <Light tone={status.tone}>{status.text}</Light>
-      <Link appearance="button" quiet href={target}>
-        <TextTooltip>{status.limited ?? status.notices ?? t('act.viewDetails')}</TextTooltip>
+    <TileNote>
+      <TextTooltip>{`${status.uptime} ${status.version}`}</TextTooltip>
+      <Link appearance="link" href={target}>
+        {status.limited ?? status.notices ?? t('act.viewDetails')}
       </Link>
-    </span>
+    </TileNote>
   );
 }
 function StatusList({item, data}: ViewProps<Status>) {

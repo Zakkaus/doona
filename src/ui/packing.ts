@@ -38,7 +38,9 @@ const tracksOf = (section: HTMLElement) => getComputedStyle(section).gridTemplat
 // Row packing for a section grid: cards flow into rows by their widths, each row as tall as its tallest card, which
 // every card of the row stretches to, so tiles in a row share one height. Value tiles of a row share one layout
 // (tileLayouts). With `fill`, the last card of a row that leaves tracks free grows into them (rowFill); the editor
-// keeps a card's chosen width and shows the free space instead (DashboardGaps). Returns the function that stops packing.
+// keeps a card's chosen width and shows the free space instead (DashboardGaps). A phone's grid (--rp-dash-snap: none,
+// dashboard.css) has no chosen widths to keep, so it always fills, in the editor too. Returns the function that stops
+// packing.
 export function packSection(section: HTMLElement, fill = false): () => void {
   const cells = () =>
     [...section.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.classList.contains('rp-dashboard-cell'));
@@ -48,7 +50,7 @@ export function packSection(section: HTMLElement, fill = false): () => void {
     const list = cells();
     for (const cell of list) cell.style.removeProperty('grid-column');
     // Rows follow the cards' spans alone, so a row's free tracks are known before any tile's layout.
-    if (fill) {
+    if (fill || getComputedStyle(section).getPropertyValue('--rp-dash-snap').trim() === 'none') {
       const top = tops(list);
       const spans = list.map(spanOf);
       rowFill(

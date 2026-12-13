@@ -35,7 +35,7 @@ export function Heatmap({label, rows, columns, shared = false}: {label: string; 
       role="group"
       aria-label={label}
       aria-describedby={describedBy}
-      style={{['--cols' as string]: columns.length}}
+      style={{['--cols' as string]: columns.length, ['--rows' as string]: rows.length}}
     >
       {rows.map(row => {
         const peak = shared ? Math.max(...rows.flatMap(other => other.counts)) : Math.max(...row.counts);

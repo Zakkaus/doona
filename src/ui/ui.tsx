@@ -44,7 +44,7 @@ export {Light, Badge} from './Badge';
 export {Bar, Meter} from './Meter';
 export {Kv, KvSections, type KvItem} from './Kv';
 export {ContextualHelp, IconTip, HelpRow, type Help} from './ContextualHelp';
-export {type NodeStatus, latencyTone, CardLink, ValueTile, RuleRef} from './Tile';
+export {type NodeStatus, latencyTone, CardLink, TileNote, ValueTile, RuleRef} from './Tile';
 export {Tag, Tags, LinkTag, FitTags} from './Tag';
 export {ActionGroup, MoreMenu, type Action} from './ActionGroup';
 export {Card, cardClass} from './Card';

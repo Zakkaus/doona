@@ -6,7 +6,7 @@ import type {TileProps} from '../../ui/tile';
 // default preset. A layout the reader changed redraws as DashboardSkeleton once it is.
 type Seat = readonly [module: string, width: number, hold: string, more?: Pick<TileProps, 'rows' | 'phone'>];
 const seats: readonly Seat[] = [
-  ['status', 3, 'control', {phone: -5}],
+  ['status', 3, 'noted', {phone: -5}],
   ['latency', 3, 'tile', {phone: 'hide'}],
   ['download', 3, 'tile', {phone: -3}],
   ['upload', 3, 'tile', {phone: -2}],
@@ -16,11 +16,11 @@ const seats: readonly Seat[] = [
   ['usageDaily', 6, 'bars'],
   ['history', 6, 'stacked'],
   ['usageHours', 6, 'heatmap'],
-  ['outbounds', 5, 'donut'],
-  ['notices', 4, 'box'],
-  ['connections', 3, 'tile'],
-  ['subscriptions', 4, 'rows', {rows: 8}],
-  ['resources', 4, 'box'],
-  ['fastest', 4, 'box']
+  ['outbounds', 6, 'donut'],
+  ['connections', 6, 'chart'],
+  ['notices', 6, 'box'],
+  ['subscriptions', 6, 'rows', {rows: 8}],
+  ['resources', 6, 'box'],
+  ['fastest', 6, 'box']
 ];
 export const defaultDashboard: readonly TileProps[] = seats.map(([module, width, hold, more]) => ({id: module, module, size: 'medium', width, hold, ...more}));
