@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {dashboardDefaults, dashboardItems, holdOf, layoutPresets, parseDashboard, tileOf} from './dashboardLayout';
+import {dashboardDefaults, dashboardItems, holdOf, layoutPresets, parseDashboard, presetRows, tileOf} from './dashboardLayout';
 import {defaultDashboard} from './skeleton';
 import {placeWidget, removeWidget, stepWidget} from './dashboardEdit';
 import {defaultWidget, instanceId, parseItems, registry, formsFor, widthsFor} from './layout';
@@ -17,6 +17,11 @@ it.each(layoutPresets)('starts the %s preset with every card sized, and round tr
     [0]
   );
   expect(rows.every(sum => sum === 12)).toBe(true);
+});
+it.each(layoutPresets)('lays the %s preset in rows that each fill the twelve tracks at a width it keeps', preset => {
+  const rows = presetRows(preset);
+  for (const row of rows) expect(row.reduce((sum, [, width]) => sum + width, 0)).toBe(12);
+  expect(dashboardDefaults(preset).items.map(item => [item.id, item.width])).toEqual(rows.flat());
 });
 it('opens on the status preset, and reads a layout that no longer parses as it', () => {
   expect(ids(dashboardDefaults()).slice(0, 6)).toEqual(['status', 'latency', 'download', 'upload', 'exit', 'ranking']);
@@ -114,7 +119,7 @@ it.each([
 });
 it.each([
   ['exit', 'kv', 'exit'],
-  ['status', 'facts', 'control'],
+  ['status', 'facts', 'noted'],
   ['status', 'kv', 'box'],
   ['history', 'area', 'stacked'],
   ['connections', 'tile', 'tile'],

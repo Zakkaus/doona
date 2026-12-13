@@ -3,7 +3,7 @@ import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {translate} from '../../i18n';
 import {cardGroup} from './modules/controls';
-import {chartedRates, StatusLine} from './modules/runtime';
+import {chartedRates, StatusNote} from './modules/runtime';
 import {shareRows} from './modules/shares';
 const groups = [
   {id: 'auto', policy: {kind: 'urltest'}},
@@ -56,7 +56,10 @@ it.each([
 
 const statusLine = (limited: string | null) =>
   renderToStaticMarkup(
-    createElement(StatusLine, {status: {tone: 'ok', text: 'Running', uptime: '1 h', limited, notices: null}, t: (key, params) => translate('en', key, params)})
+    createElement(StatusNote, {
+      status: {tone: 'ok', text: 'Running', uptime: '1 h', version: 'honk 1.0', limited, notices: null},
+      t: (key, params) => translate('en', key, params)
+    })
   );
 it.each([0, 1, 7])('status offers one overview link with %i features off', count => {
   const limited = count ? translate('en', 'act.limited', {n: count}) : null;
@@ -64,6 +67,5 @@ it.each([0, 1, 7])('status offers one overview link with %i features off', count
   expect(links).toHaveLength(1);
   // Counting the features that are off links to the card that lists them.
   expect(links[0][0]).toContain(count ? 'href="#/overview?card=limits"' : 'href="#/overview"');
-  // The link's words sit in a span that ellipsises them when the card is narrow.
   expect(links[0][1].replace(/<[^>]*>/g, '')).toBe(limited ?? translate('en', 'act.viewDetails'));
 });

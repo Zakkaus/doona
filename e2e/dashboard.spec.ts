@@ -53,8 +53,8 @@ const presets = {
     'history',
     'usageHours',
     'outbounds',
-    'notices',
     'connections',
+    'notices',
     'subscriptions',
     'resources',
     'fastest'
@@ -62,17 +62,17 @@ const presets = {
   traffic: [
     'download',
     'upload',
-    'connections',
+    'latency',
     'status',
     'usageToday',
     'history',
     'usageDaily',
     'usageHours',
     'outbounds',
+    'connections',
     'ranking',
     'exit',
     'notices',
-    'latency',
     'subscriptions',
     'resources',
     'fastest'
@@ -85,12 +85,12 @@ const presets = {
     'exit',
     'outbounds',
     'fastest',
-    'subscriptions',
+    'notices',
     'resources',
     'history',
     'usageToday',
-    'notices',
-    'connections'
+    'connections',
+    'subscriptions'
   ]
 };
 
@@ -236,23 +236,28 @@ test.describe('status details link', () => {
   test.use({storage: {'doona-lang': 'zh-TW'}, viewport: {width: 1440, height: 900}});
   test.beforeAll(loadCatalogues);
 
-  test('one feature off is the only link, on the status line', async ({page}) => {
+  test("one feature off is the only link, in the status tile's note", async ({page}) => {
     await page.goto('/#/activity');
     const summary = translate('zh-TW', 'act.limited', {n: 1});
     const links = tile(page, 'status').getByRole('link');
     await expect(links).toHaveCount(1);
     await expect(links).toHaveText(summary);
     await expect(links).toHaveAccessibleName(summary);
-    // At 1440px the status line fits its third: the light at the start and the link at the end of one line.
-    const line = await tile(page, 'status')
-      .locator('.rp-control-card > .rp-row')
-      .evaluate(row => {
-        const light = row.firstElementChild!.getBoundingClientRect();
-        const link = row.lastElementChild!.getBoundingClientRect();
-        return {centres: Math.abs(light.top + light.height / 2 - link.top - link.height / 2), end: Math.abs(row.getBoundingClientRect().right - link.right)};
-      });
-    expect(line.centres).toBeLessThanOrEqual(1);
-    expect(line.end).toBeLessThanOrEqual(1);
+    // At 1440px the note fits its quarter: the link whole at the tile's end, and the state on the line the other tiles
+    // put their value on.
+    const note = await tile(page, 'status')
+      .locator('.rp-tile-note > .rp-link')
+      .evaluate(link => ({
+        whole: link.scrollWidth <= link.clientWidth,
+        end: Math.abs(link.closest('.rp-tile-body')!.getBoundingClientRect().right - link.getBoundingClientRect().right)
+      }));
+    expect(note.whole).toBe(true);
+    expect(note.end).toBeLessThanOrEqual(1);
+    const centre = (cell: string) =>
+      tile(page, cell)
+        .locator('.rp-tile-val .rp-big')
+        .evaluate(value => value.getBoundingClientRect().top + value.getBoundingClientRect().height / 2);
+    expect(Math.abs((await centre('status')) - (await centre('download')))).toBeLessThanOrEqual(1);
     await links.click();
     await expect(page).toHaveURL(/#\/overview\?card=limits$/);
   });
