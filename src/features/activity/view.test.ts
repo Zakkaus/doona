@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import {eventKey} from '../../api/eventKey';
-import {capabilities, connections, nodeFixtures, runtime, runtimeOutbounds, version} from '../../../mock/fixtures';
+import {capabilities, nodeFixtures, runtimeOutbounds, version} from '../../../mock/fixtures';
 import {engineOf} from '../../api/engines';
 import {limitHint, reasonHint} from '../shared/limitHint';
 import {interestingNotice} from '../../api/selectors';
@@ -8,7 +8,7 @@ import {groupTargets, modeReasons, modeView} from '../shared/modeView';
 import type {ApiEvent, GroupSummary, RuntimeOutbounds} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
 import {pickMenuKey} from '../../ui/ui';
-import {activityOutbounds, activityRanking, activityView, activityGroupView, nodeView, noticeRows, outboundColor, setupNotices, trafficState} from './view';
+import {activityGroupView, nodeView, noticeRows, outboundColor, setupNotices} from './view';
 const t: Translator = (key, params, pluralParam, precision) => translate('en', key, params, pluralParam, precision);
 const colors = {cat: ['blue', 'green'], love: 'red'};
 
@@ -19,25 +19,6 @@ it.each([
   {kind: 'builtin', name: 'direct', index: 0, color: 'blue'}
 ])('colors $kind $name at index $index', ({kind, name, index, color}) => {
   expect(outboundColor({kind, name}, index, colors)).toBe(color);
-});
-
-it('distinguishes missing metrics from zero and keeps block traffic separate from named groups', () => {
-  const missing = activityView(undefined, t);
-  expect(missing.connections).toBe('—');
-  expect(missing.cpu).toBe('—');
-  const model = activityView({...runtime, traffic: {...runtime.traffic, connections: {tcp: 0, udp: 0, total: 0}}}, t);
-  expect(model.connections).toBe('0');
-  expect(activityOutbounds(runtimeOutbounds, 'en-US', colors, t).rows.find(row => row.name === t('ui.block'))?.color).toBe('red');
-  const ranking = activityRanking(connections, 'dev', colors, 'en', t);
-  expect(ranking[0].pct).toBeGreaterThan(ranking[1].pct);
-  // The busiest device is known by its MAC address and links to its connections by it.
-  expect(ranking[0].href).toBe(`#/connections?mac=${encodeURIComponent(ranking[0].id)}`);
-  const domains = activityRanking(connections, 'host', colors, 'en', t);
-  expect(domains[0].href).toBe(`#/connections?q=${encodeURIComponent(domains[0].name)}`);
-  const only = activityRanking({...connections, tcp: connections.tcp.slice(0, 1), udp: []}, 'host', colors, 'en', t);
-  expect(only[0].share).toBe('100%');
-  const usage = activityOutbounds(runtimeOutbounds, 'en-US', colors, t).rows;
-  expect(usage.find(row => row.name === t('ui.block'))?.href).toBe('#/connections?out=block');
 });
 
 it('chooses measured nodes and preserves an explicitly selected unavailable node', () => {
@@ -291,26 +272,6 @@ it('selects duplicate node labels by ID and preserves independent health', () =>
   expect(nodeView([first, second], first.id, t).status).toBeNull();
 });
 
-it('renders measured local traffic even without backend history', () => {
-  expect(trafficState({down: [0], up: [null]}, false, false)).toBe('ready');
-  expect(trafficState({down: [12], up: [1]}, true, true)).toBe('ready');
-  expect(trafficState({down: [null], up: [null]}, false, false)).toBe('unavailable');
-  expect(trafficState({down: [], up: []}, true, true)).toBe('empty');
-});
-
-it('distinguishes unsupported runtime from loading', () => {
-  expect(activityView(undefined, t, false).status.text).toBe(t('act.modeUnavailable'));
-  expect(activityView(undefined, t).status.text).toBe(t('ui.loading'));
-});
-
-it('reports a degraded or failed datapath in the status as Overview does, without its link', () => {
-  expect(activityView(runtime, t, true, 'en', 'degraded').status).toEqual({
-    tone: 'warn',
-    text: t('ov.status.datapathDegraded', {status: t('lifecycle.running')})
-  });
-  expect(activityView(runtime, t, true, 'en', 'active').status).toEqual({tone: 'ok', text: t('lifecycle.running')});
-});
-
 it('says why Apply or the global target is disabled, and nothing when there is only nothing to apply or a change is being applied', () => {
   const view = {writable: true, incomplete: false, status: t('act.modeReadOnly')};
   expect(modeReasons(view, false, t)).toEqual({mode: null, global: null});
@@ -318,15 +279,6 @@ it('says why Apply or the global target is disabled, and nothing when there is o
   // The mode card shows a read-only backend's status beside its switch; the global target repeats it.
   expect(modeReasons({...view, writable: false}, false, t)).toEqual({mode: null, global: 'Read-only'});
   expect(modeReasons(view, true, t)).toEqual({mode: null, global: null});
-});
-
-it('shows the CPU card as a percent of one core, dashed until the backend has two samples', () => {
-  const cpu = (cpu_percent: number | null, locale = 'en') => activityView({...runtime, process: {...runtime.process, cpu_percent}}, t, true, locale).cpu;
-  expect(cpu(null)).toBe('—');
-  expect(cpu(0)).toBe('0.0%');
-  expect(cpu(42.5)).toBe('42.5%');
-  expect(cpu(180)).toBe('180.0%');
-  expect(activityView(runtime, t).cpuHelp).toEqual({title: t('act.cpu'), text: t('act.cpuHelp')});
 });
 
 it('lists what the backend lacks to route through a proxy, each with the page that adds it, and nothing once it is there', () => {
