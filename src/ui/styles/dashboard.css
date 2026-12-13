@@ -18,6 +18,11 @@
   flex: 1 0 auto;
   align-content: center;
 }
+/* Bars in such a card grow their plot into the room. */
+:is(.rp-dashboard-cell, .rp-dashboard-body) > .rp-card > .rp-bars,
+:is(.rp-dashboard-cell, .rp-dashboard-body) > .rp-card > .rp-bars .plot {
+  flex: 1 0 auto;
+}
 /* A heatmap in such a card grows its rows, and their cells, into the room instead. */
 :is(.rp-dashboard-cell, .rp-dashboard-body) > .rp-card > .rp-heatmap {
   flex: 1 0 auto;

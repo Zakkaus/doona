@@ -84,7 +84,8 @@ export function AreaPlot({
   fill,
   split = false,
   bare = false,
-  inset = 2
+  inset = 2,
+  line = false
 }: {
   label: string;
   series: Series[];
@@ -106,6 +107,8 @@ export function AreaPlot({
   bare?: boolean;
   // A bare plot's inline margin, as a sparkline's `inset`.
   inset?: number;
+  // Lines without the fill under them.
+  line?: boolean;
 }) {
   const t = useT();
   const p = usePalette();
@@ -319,7 +322,8 @@ export function AreaPlot({
                 baseline={yOf(k, Math.max(0, axes[panelOf(k)].domain[0]))}
                 color={s.color}
                 id={uid + k}
-                strokeWidth={bare ? 2 : 1.75}
+                strokeWidth={bare || line ? 2 : 1.75}
+                filled={!line}
               />
             ))}
             {!bare &&

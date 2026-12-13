@@ -15,13 +15,16 @@ export const Curve = memo(function Curve({
   baseline,
   color,
   id,
-  strokeWidth
+  strokeWidth,
+  filled = true
 }: {
   points: Array<{x: number; y: number} | null>;
   baseline: number;
   color: string;
   id: string;
   strokeWidth: number;
+  // Without it, a line alone.
+  filled?: boolean;
 }) {
   if (points.length === 1) {
     const point = points[0];
@@ -43,7 +46,7 @@ export const Curve = memo(function Curve({
     .digits(3);
   return (
     <g>
-      <path d={fill(points) ?? undefined} stroke="none" fill={`url(#${id})`} fillOpacity={0.6} />
+      {filled && <path d={fill(points) ?? undefined} stroke="none" fill={`url(#${id})`} fillOpacity={0.6} />}
       <path className="rp-area-curve" d={stroke(points) ?? undefined} stroke={color} strokeWidth={strokeWidth} fill="none" />
     </g>
   );

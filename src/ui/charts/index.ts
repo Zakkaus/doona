@@ -11,3 +11,5 @@ export {Heatmap} from './Heatmap';
 export {Bars, type BarColumn} from './Bars';
 export {Scatter, ScatterLegend} from './Scatter';
 export {NumberTable, type NumberRow} from './NumberTable';
+export {SeriesArea, SeriesLine, SeriesBars, SeriesTable, ShareDonut, ShareWaffle, ShareBars, ShareList, NodeList, NodeMarkers} from './views';
+export type {SeriesData, ShareData, ShareRow, NodeData, NodePoint} from './views';

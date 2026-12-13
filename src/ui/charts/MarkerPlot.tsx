@@ -26,7 +26,7 @@ type MarkerRow = {
 };
 // `notes` are the rows that have no value to draw, summed up in a sentence each (say, which nodes are unavailable).
 type MarkerGroup = {id: string; label: string; rows: MarkerRow[]; notes: ReactNode[]};
-type MarkerLegend = {kind: 'dot' | 'ring' | 'line'; label: string; tone?: 'notice'};
+export type MarkerLegend = {kind: 'dot' | 'ring' | 'line'; label: string; tone?: 'notice'};
 
 function Marker({kind, tone}: {kind: MarkerLegend['kind']; tone?: 'notice'}) {
   return <i className={'rp-marker ' + kind + (tone ? ' ' + tone : '')} aria-hidden="true" />;
