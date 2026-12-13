@@ -57,7 +57,7 @@ test('first-run setup opens Settings and connects to the currently chosen page',
   await page.locator('[name=api]').fill('mock');
   await Promise.all([page.waitForEvent('load'), page.getByRole('region', {name: 'Connect to a backend', exact: true}).locator('button[type=submit]').click()]);
   await expect(page).toHaveURL(/#\/rules$/);
-  await expect(page.locator('.rp-login-page')).toBeVisible();
+  await page.getByRole('radio', {name: 'View the demo'}).click();
   await Promise.all([page.waitForEvent('load'), page.getByRole('button', {name: 'Sign in', exact: true}).click()]);
   await expect(page.locator('.rp-nav[href="#/rules"]')).toHaveAttribute('aria-current', 'page');
 });
@@ -71,7 +71,7 @@ test.describe('saved startup choice', () => {
   ]) {
     test(`sign-in preserves the destination for ${url}`, async ({page}) => {
       await page.goto(url);
-      await expect(page.locator('.rp-login-page')).toBeVisible();
+      await page.getByRole('radio', {name: 'View the demo'}).click();
       await Promise.all([page.waitForEvent('load'), page.getByRole('button', {name: 'Sign in', exact: true}).click()]);
       await expect(page.locator(`.rp-nav[href="#/${route}"]`)).toHaveAttribute('aria-current', 'page');
       if (route === 'nodes') await expect(page).toHaveURL(/#\/nodes\?tab=latency$/);

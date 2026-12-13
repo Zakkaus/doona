@@ -26,11 +26,12 @@ function readPairing(query: string): {api: string; token: string} | null {
   return api ? {api, token: params.get('token') ?? ''} : null;
 }
 
-export function useBackendForm(query: string, startPage: RoutePath = defaultRoute) {
+// `startApi` fills the address field in place of the saved backend's.
+export function useBackendForm(query: string, startPage: RoutePath = defaultRoute, startApi?: string) {
   const t = useT();
   const [saved] = useState(readSettings);
   // A first run suggests the native API on this page's host; a saved backend wins.
-  const [defaultApi] = useState(() => saved.api ?? suggestedBackendUrl());
+  const [defaultApi] = useState(() => startApi ?? saved.api ?? suggestedBackendUrl());
   const [api, setApi] = useState(defaultApi);
   const [token, setToken] = useState(saved.token);
   const [paired, setPaired] = useState(false);
@@ -252,6 +253,30 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
       toast('positive', t('settings.reachable', {version}));
     });
   };
+  // Saves the address as a profile of its own once it answers, and reloads into its sign-in. The active profile is kept.
+  const connect = async () => {
+    if (running() || saveLock.current) return;
+    resetProbe();
+    const base = validate(api);
+    if (base === null) return;
+    // The form shows only on the demo, so its address keeps the active profile.
+    if (isDemoApi(base)) {
+      persist(saved.profiles, saved.activeId);
+      return;
+    }
+    await runProbe(base, '', outcome => {
+      // A backend that asks for a token has answered; its sign-in takes the token.
+      if ('failure' in outcome && outcome.failure.key !== 'settings.unauthorized') {
+        setResult({...outcome.failure, error: true, requestId: outcome.requestId});
+        return;
+      }
+      // Another tab may have saved a profile while this one waited.
+      const {profiles} = readProfiles();
+      const known = profiles.find(profile => profile.api === base);
+      const profile = known ?? {id: uuid(), name: new URL(base).host, api: base, token: ''};
+      persist(known ? profiles : [...profiles, profile], profile.id);
+    });
+  };
 
   const [dialog, showDialog] = useState<'add' | 'rename' | 'delete' | null>(null);
   // A dialog shows only what happens in it; a connection test from before is dropped.
@@ -309,6 +334,7 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
     switchPending: switchId !== null,
     cancelSwitch: () => setSwitchId(null),
     testConnection,
+    connect,
     keepDemo
   };
 }

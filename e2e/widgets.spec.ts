@@ -1228,7 +1228,7 @@ for (const width of [1280, 390]) {
         titles: true,
         items: [...open().items, {id: 'download', size: 'small', form: 'kv'}, {id: 'upload', size: 'small', form: 'kv'}]
       });
-      await page.goto('/#/activity');
+      await page.goto('/?scenario=#/activity');
       await page.getByRole('button', {name: '登入', exact: true}).click();
       const side = page.locator('nav.rp-side');
       const dock = side.locator('.rp-side-dock');
@@ -1382,7 +1382,7 @@ test.describe('sidebar scrollbars at 1280x640', () => {
   test.use({viewport: {width: 1280, height: 640}, storage: darkTraditional});
   test("the scrollbars keep the top bar's inline gap from the links and the panel, and the mode control splits evenly", async ({page}) => {
     await save(page, {...open(), docked: true, titles: true});
-    await page.goto('/#/activity');
+    await page.goto('/?scenario=#/activity');
     await page.getByRole('button', {name: '登入', exact: true}).click();
     const side = page.locator('nav.rp-side');
     const dock = side.locator('.rp-side-dock');

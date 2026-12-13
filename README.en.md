@@ -108,6 +108,8 @@ Try the UI with sample data; no backend is needed.
 
 [doona lite (preview)](https://demo.daeuniverse.org/lite/)
 
+The standard edition's sign-in page connects to your own honk by default; choose "View the demo" for the sample data. Before you connect, add `https://demo.daeuniverse.org` to honk's [`native_api.allow_origins`](https://github.com/daeuniverse/honk/blob/main/doc/en/reference/experimental.md#native_apiallow_origins), and restart honk. Use Chrome or Edge, and allow the site to access the local network.
+
 To see error states, use [`?scenario=faults`](https://demo.daeuniverse.org/?scenario=faults); `?scenario=` returns to the healthy demo.
 
 ## Install

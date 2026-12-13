@@ -206,6 +206,7 @@ export function useLogin(profileId: string, api: string, backend: string, reject
   const usesPassword = kind === 'setup' || kind === 'login';
   const fieldError = (field: Field) => (problems[field] ? t(problems[field]) : undefined);
   return {
+    demo,
     kind,
     discoveryError: discovery.error,
     retryDiscovery: () => setDiscovery(state => ({attempt: state.attempt + 1, error: null})),
