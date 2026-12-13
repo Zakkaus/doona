@@ -1,7 +1,7 @@
 import {createContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject} from 'react';
 import {packSection} from './packing';
 import {HeldCard} from './Card';
-import {isWide, tileAttributes, type TileProps} from './tile';
+import {isWide, tileAttributes, type TileProps} from './tileLayout';
 
 export {isWide, tileAttributes, type TileProps};
 

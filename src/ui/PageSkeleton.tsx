@@ -3,7 +3,7 @@ import {useT, type Key} from '../i18n';
 import {cx} from './cx';
 import {useWaitAttr} from './Empty';
 import {sized, SkeletonCard, SkeletonStatus, TableSkeleton} from './Skeleton';
-import {tileAttributes, type TileProps} from './tile';
+import {tileAttributes, type TileProps} from './tileLayout';
 import {DashboardSection} from './DashboardTile';
 // The dashboard's grid, which the startup Skeleton lays its cards out in as the dashboard does.
 import './styles/dashboard.css';

@@ -1,4 +1,4 @@
-import type {TileProps} from '../../ui/tile';
+import type {TileProps} from '../../ui/tileLayout';
 
 // The default preset's cards in their cells, as the startup Skeleton draws them before the dashboard's code is in: each
 // card's module, width and hold, then a list's rows. The table lives here, free of runtime
