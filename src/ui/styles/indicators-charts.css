@@ -381,8 +381,9 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
+/* The name keeps its width and a long value, as bytes with failures, wraps under itself instead. */
 .rp-donut .r .n {
-  flex: 1;
+  flex: 1 0 auto;
   min-width: 0;
   overflow: visible;
   text-overflow: ellipsis;
