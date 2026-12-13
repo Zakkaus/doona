@@ -50,9 +50,22 @@ export function ValueTile({
     </div>
   );
 }
-// A value tile's lines of caption text in its sparkline's place, each one line that ellipsises, at the tile's end.
+// A value tile's lines of caption text in its sparkline's place and box, each one line that ellipsises.
 export function TileNote({children}: {children: ReactNode}) {
   return <span className="rp-tile-note">{children}</span>;
+}
+// A note line of parts: the first ellipsises where even it does not fit, and each later one shows whole or not at all,
+// dropping from the end.
+export function TileNoteParts({parts}: {parts: string[]}) {
+  const [first, ...rest] = parts;
+  return (
+    <span className="rp-tile-note-parts">
+      <TextTooltip tooltipText={parts.join(' ')}>{first}</TextTooltip>
+      {rest.map(part => (
+        <span key={part}>{part}</span>
+      ))}
+    </span>
+  );
 }
 // `href` is the rule's place in the rule list, built by the feature; without it the expression stands alone. `tooltip`
 // replaces the expression in the tooltip, and `className` styles the expression.

@@ -243,16 +243,22 @@ test.describe('status details link', () => {
     await expect(links).toHaveCount(1);
     await expect(links).toHaveText(summary);
     await expect(links).toHaveAccessibleName(summary);
-    // At 1440px the note fits its quarter: the link whole at the tile's end, and the state on the line the other tiles
-    // put their value on.
+    // At 1440px the note fits its quarter: the link whole, in the box the other tiles draw their sparkline in, and the
+    // state on the line the other tiles put their value on.
     const note = await tile(page, 'status')
       .locator('.rp-tile-note > .rp-link')
-      .evaluate(link => ({
-        whole: link.scrollWidth <= link.clientWidth,
-        end: Math.abs(link.closest('.rp-tile-body')!.getBoundingClientRect().right - link.getBoundingClientRect().right)
-      }));
-    expect(note.whole).toBe(true);
-    expect(note.end).toBeLessThanOrEqual(1);
+      .evaluate(link => link.scrollWidth <= link.clientWidth);
+    expect(note).toBe(true);
+    const box = async (cell: string, part: string) =>
+      tile(page, cell)
+        .locator(part)
+        .evaluate(element => {
+          const card = element.closest('.rp-card')!.getBoundingClientRect();
+          const own = element.getBoundingClientRect();
+          return [own.left - card.left, own.right - card.left, own.top - card.top, own.bottom - card.top];
+        });
+    const [noteBox, sparkBox] = [await box('status', '.rp-tile-note'), await box('download', '.rp-spark')];
+    noteBox.forEach((edge, i) => expect(Math.abs(edge - sparkBox[i])).toBeLessThanOrEqual(1));
     const centre = (cell: string) =>
       tile(page, cell)
         .locator('.rp-tile-val .rp-big')

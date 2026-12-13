@@ -15,7 +15,7 @@ import {useNotices} from '../../../features/activity/widgets';
 import {href} from '../../route';
 import {AreaChart, FactStrip, Legend, Spark, usePalette} from '../../../ui/charts';
 import {WidgetAreaChart} from '../../../ui/charts/compact';
-import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TextTooltip, TileNote, ValueTile} from '../../../ui/ui';
+import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TileNote, TileNoteParts, ValueTile} from '../../../ui/ui';
 import {readState} from '../../../ui/ModuleState';
 import Download from '../../../ui/icons/Download';
 import Home from '../../../ui/icons/Home';
@@ -562,13 +562,13 @@ function StatusTile({data}: ViewProps<Status>) {
     />
   );
 }
-// The uptime and version, which give way with an ellipsis in a narrow tile, and one link: to System status's limits
+// The uptime and version, the version dropping whole where the line does not fit, and one link: to System status's limits
 // card when features run limited, to the events with notices.
 export function StatusNote({status, t}: {status: Status; t: Translator}) {
   const target = status.limited ? href('overview', {card: 'limits'}) : status.notices ? href('events') : href('overview');
   return (
     <TileNote>
-      <TextTooltip>{`${status.uptime} ${status.version}`}</TextTooltip>
+      <TileNoteParts parts={[status.uptime, status.version]} />
       <Link appearance="link" href={target}>
         {status.limited ?? status.notices ?? t('act.viewDetails')}
       </Link>

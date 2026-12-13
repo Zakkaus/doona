@@ -568,11 +568,18 @@
   gap: var(--rp-space-2);
   white-space: nowrap;
 }
-/* Caption lines in a sparkline's place (TileNote), at the tile's end; a stacked tile starts them under its value. */
+/* Every tile's value text starts at one inset: a latency's dot takes a light's size (indicators-charts.css) and gap. */
+.rp-tile-val .ms:is(.ok, .warn, .err) {
+  gap: var(--rp-space-2);
+}
+/* Caption lines in a sparkline's place (TileNote), in the sparkline's box: they start at its column and centre in its
+   height as a sparkline fills it, so a note's tile lines up with a sparkline's. */
 .rp-tile-note {
   display: flex;
   flex-direction: column;
-  align-items: flex-end;
+  justify-content: center;
+  align-items: flex-start;
+  align-self: stretch;
   min-width: 0;
   font-size: var(--rp-text-xs);
   line-height: var(--rp-line-caption);
@@ -589,8 +596,19 @@
   min-height: 0;
   padding: 0;
 }
-[data-tile='stacked'] .rp-tile-note {
-  align-items: flex-start;
+/* A note line of parts (TileNoteParts) shows each later part whole or not at all: one that does not fit wraps onto a
+   second row the line's height hides, and every part after it with it. */
+.rp-tile-note-parts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--rp-space-1);
+  height: var(--rp-line-caption);
+}
+.rp-tile-note-parts > * {
+  flex: none;
+}
+.rp-tile-note-parts > :first-child {
+  flex: 0 1 auto;
 }
 /* A value that opens what it measures is a link only as tall as the value, so the tile keeps its height. */
 .rp-tile-val > .rp-link {
@@ -664,9 +682,13 @@
   color: transparent;
 }
 /* A sparkline starts at one column in every tile: after the room of the widest value and the gap, whatever the value
-   shown now, so tiles of one width draw sparklines of one start and width. It gives way to a wider value. */
-.rp-spark {
+   shown now, so tiles of one width draw sparklines of one start and width. It gives way to a wider value. A note in
+   its place takes the same box. */
+.rp-spark,
+.rp-tile-body > .rp-tile-note {
   flex: 0 1 calc(100% - var(--rp-tile-value) - var(--rp-space-3));
+}
+.rp-spark {
   min-width: 48px;
   max-width: 120px;
 }

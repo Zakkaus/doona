@@ -25,9 +25,10 @@
      the light lower than the text beside it. */
   align-self: baseline;
 }
-/* The status dot, shared by a light and a toned latency. */
+/* The status dot, shared by a light and a toned latency; a tile's value gives a latency a light's dot. */
 .rp-light::before,
-.ms:is(.ok, .warn, .err)::before {
+.ms:is(.ok, .warn, .err)::before,
+.rp-tile-val .ms:is(.ok, .warn, .err)::before {
   content: '';
   width: 10px;
   height: 10px;

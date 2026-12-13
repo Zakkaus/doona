@@ -229,7 +229,7 @@
   justify-items: start;
   gap: var(--rp-space-2);
 }
-.rp-dashboard-cell[data-tile='stacked'] .rp-tile-body > .rp-spark {
+.rp-dashboard-cell[data-tile='stacked'] .rp-tile-body > :is(.rp-spark, .rp-tile-note) {
   align-self: stretch;
   justify-self: stretch;
   width: 100%;
@@ -241,7 +241,7 @@
   display: flex;
   gap: var(--rp-space-2);
 }
-.rp-dashboard-cell[data-height='short'] .rp-tile-body > .rp-spark {
+.rp-dashboard-cell[data-height='short'] .rp-tile-body > :is(.rp-spark, .rp-tile-note) {
   flex: 0 1 calc(100% - var(--rp-tile-value) - var(--rp-space-2));
   min-width: var(--rp-space-8);
   width: auto;
