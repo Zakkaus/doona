@@ -1,8 +1,8 @@
-import {useMemo, useState} from 'react';
+import {useEffect, useMemo, useRef, useState} from 'react';
 import {useT, useLang, LOCALE} from '../../../i18n';
 import {formatBytes, localTime} from '../../../i18n/format';
 import {getApi} from '../../../api';
-import type {ExitIpResult} from '../../../api/embedv2';
+import type {ExitIpRequest, ExitIpResult} from '../../../api/embedv2';
 import {outboundLabel, outboundUsage} from '../../../api/selectors';
 import {useMode} from '../../../features/shared/useMode';
 import {activityGroupView, GlobalTarget, ModeSwitch, useActivityNode} from '../../../features/activity/widgets';
@@ -45,8 +45,12 @@ export const exit = body<Exit>({
     }, [outbounds.data, groups.data, nodes.data, t, locale]);
     const current = node.nodes?.find(entry => entry.id === node.id);
     return {
-      // The mode is a control drawn at once; the node and the rule groups wait for their reads.
-      state: readState([nodes, groups], {unavailable: nodes.state.unavailable && groups.state.unavailable}),
+      // The mode is a control drawn at once; the node and the rule groups wait for the reads the backend offers, and
+      // what one it does not offer would fill reads a dash.
+      state: readState(
+        [nodes, groups].filter(read => !read.state.unavailable),
+        {unavailable: nodes.state.unavailable && groups.state.unavailable}
+      ),
       data: {mode, node, facts: nodeHealthFacts(current, t), rules, exitIp}
     };
   },
@@ -79,7 +83,10 @@ function ExitView({item, data}: ViewProps<Exit>) {
           </span>
         </WidgetRow>
       )}
-      <ExitIpRow offered={data.exitIp} group={global ? node.options.find(option => option.label === mode.target)?.id : group?.id} nodeId={node.id} />
+      <ExitIpRow
+        offered={data.exitIp}
+        target={global ? lookup(mode.targetRef) : lookup(group ? {kind: 'group', id: group.id} : node.id ? {kind: 'node', id: node.id} : null)}
+      />
       {[0, 1].map(i => {
         const rule = data.rules[i];
         return (
@@ -95,25 +102,37 @@ function ExitView({item, data}: ViewProps<Exit>) {
   );
 }
 
+type Target = ExitIpRequest['target'];
+const lookup = (ref: {kind: 'group' | 'node'; id: string} | null): Target | null =>
+  ref && (ref.kind === 'group' ? {type: 'group', group_id: ref.id} : {type: 'node', node_id: ref.id});
+
 // The exit IP, read only when asked: before that a button in the address's place, then the address, which opens the
 // lookup sites, copying and a fresh query, and when it was read. Without the query, or without control access, a dash.
-function ExitIpRow({offered, group, nodeId}: {offered: boolean; group?: string; nodeId: string}) {
+// The address belongs to the target it was read for: another target clears it, and only the latest query's answer for
+// the target shown is kept.
+function ExitIpRow({offered, target}: {offered: boolean; target: Target | null}) {
   const t = useT();
   const locale = LOCALE[useLang()];
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<ExitIpResult | null>(null);
-  const target = group ? {type: 'group' as const, group_id: group} : nodeId ? {type: 'node' as const, node_id: nodeId} : null;
+  const key = JSON.stringify(target);
+  const [held, setHeld] = useState<{key: string; answer: ExitIpResult} | null>(null);
+  const [pending, setPending] = useState<string | null>(null);
+  const latest = useRef(0);
+  useEffect(() => setHeld(null), [key]);
   const query = async () => {
     if (!target) return;
-    setBusy(true);
+    const mine = ++latest.current;
+    setPending(key);
     try {
-      setResult(await getApi().exitIp({target}));
+      const answer = await getApi().exitIp({target});
+      if (mine === latest.current) setHeld({key, answer});
     } catch (error) {
-      toastFailure(error, t, t('widgets.exitIpFailed'));
+      if (mine === latest.current) toastFailure(error, t, t('widgets.exitIpFailed'));
     } finally {
-      setBusy(false);
+      if (mine === latest.current) setPending(null);
     }
   };
+  const result = held?.key === key ? held.answer : null;
+  const busy = pending === key;
   const ip = result?.ipv4?.ip ?? result?.ipv6?.ip ?? null;
   return (
     <WidgetRow label={t('widgets.exitIp')}>

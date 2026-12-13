@@ -1,6 +1,6 @@
 import {useMemo} from 'react';
 import {getApi} from '../../api';
-import {useCapabilities, useGroups, useRuntime, useVersion} from '../../store';
+import {useCapabilities, useGroups, useNodes, useRuntime, useVersion} from '../../store';
 import {useResource} from '../../store/resource';
 import {useConfig, useSourceComplete} from '../../store/config';
 import {useMainSourceEdit} from '../../store/mainSource';
@@ -10,15 +10,24 @@ import {toast, toastFailure} from '../../ui/ui';
 import {useAction} from '../../store/action';
 import {useModeDraft} from './useModeDraft';
 import {readMode, sameMode, type OutboundMode} from '../../dae/outboundMode';
-import {modeLabels, modeReasons, modeView} from './modeView';
+import {groupTargets, modeLabels, modeReasons, modeView, type ModeTarget} from './modeView';
 import {offered} from '../../api/capabilities';
-import type {HonkResources} from '../../api/model';
+import type {HonkResources, HonkRuntimeMode} from '../../api/model';
 import {LocalError} from '../../api/error';
 import {engineOf} from '../../api/engines';
 
+type TargetRef = NonNullable<HonkRuntimeMode['target']>;
+// honk's Global target in the menu: a group or a node, by its kind and ID.
+const targetKey = (target: Pick<TargetRef, 'kind' | 'id'>) => `${target.kind}:${target.id}`;
+function targetRef(key: string): Pick<TargetRef, 'kind' | 'id'> | null {
+  const colon = key.indexOf(':');
+  const kind = key.slice(0, colon);
+  return kind === 'group' || kind === 'node' ? {kind, id: key.slice(colon + 1)} : null;
+}
+
 // The outbound mode and Global target. honk publishes them at runtime: the runtime's every read carries the mode, and
-// its mode endpoint the pinned target and whether it takes a write, which sets both. dae keeps them in the
-// configuration text, which the card reads and writes back.
+// its mode endpoint the pinned target, a group or a node, and whether it takes a write, which sets both. dae keeps them
+// in the configuration text, which the card reads and writes back, and its target is a group by name.
 export function useMode() {
   const t = useT();
   const capabilities = useCapabilities().data;
@@ -26,6 +35,7 @@ export function useMode() {
   const owner = (capabilities?.extensions?.['x-honk'] as HonkResources | undefined)?.runtime_mode;
   const published = owner?.available === true;
   const groups = useGroups(offered(resources, 'groups', {whileLoading: false}));
+  const nodes = useNodes(published && offered(resources, 'nodes', {whileLoading: false}));
   const runtime = useRuntime(published);
   const runtimeMode = useResource({key: ['runtimeMode'], fetch: signal => getApi().runtimeMode(signal)}, {enabled: published});
   const config = useConfig(!published && offered(resources, 'config', {whileLoading: false}));
@@ -38,7 +48,19 @@ export function useMode() {
   const complete = useSourceComplete(module && source.writable ? source : null);
   const content = source?.content;
   const mode = runtime.data?.mode ?? runtimeMode.data?.mode;
-  const pin = runtimeMode.data?.target?.name ?? '';
+  const pinned = runtimeMode.data?.target;
+  const pin = pinned ? targetKey(pinned) : '';
+  const kept: ModeTarget | undefined = pinned ? {id: pin, label: pinned.name} : undefined;
+  const targets = useMemo(
+    () =>
+      published
+        ? [
+            ...(groups.data ?? []).map(group => ({id: targetKey({kind: 'group', id: group.id}), label: group.name})),
+            ...(nodes.data ?? []).map(node => ({id: targetKey({kind: 'node', id: node.id}), label: node.name}))
+          ]
+        : groupTargets(groups.data ?? []),
+    [published, groups.data, nodes.data]
+  );
   const current = useMemo<OutboundMode>(() => {
     if (published) return mode === 'global' ? {mode, target: pin} : {mode: mode ?? 'rule'};
     return content == null ? {mode: 'rule'} : readMode(content);
@@ -53,17 +75,28 @@ export function useMode() {
     ? owner.writable && runtimeMode.data?.writable === true
     : !!source && writable && (module ? source.writable && complete !== false : !!main || checking);
   const known = published ? !!mode : content != null;
-  const view = modeView(current, staged, groups.data ?? [], editable, configAvailable, t, known, published ? undefined : reason, routing?.acceptsTarget);
+  const view = modeView(
+    current,
+    staged,
+    targets,
+    editable,
+    configAvailable,
+    t,
+    known,
+    published ? undefined : reason,
+    published ? undefined : routing?.acceptsTarget,
+    kept
+  );
   const note =
     !published &&
     view.readOnly &&
     (reason && 'message' in reason ? reason.message : ((source && engine.sourceReadOnlyNote?.(source)) ?? routing?.readOnlyNote));
-  // A Global target is a group, sent by its ID.
+  // A Global target goes with the write only when the reader chose another one; without it honk keeps its pin.
   const publish = (submitted: OutboundMode) =>
     action.run('apply', async signal => {
-      const target = submitted.mode === 'global' ? groups.data?.find(group => group.name === submitted.target) : undefined;
+      const target = submitted.mode === 'global' && submitted.target !== pin ? targetRef(submitted.target) : null;
       try {
-        await getApi().setRuntimeMode({mode: submitted.mode, ...(target && {target: {kind: 'group' as const, id: target.id}})}, signal);
+        await getApi().setRuntimeMode({mode: submitted.mode, ...(target && {target})}, signal);
       } catch (error) {
         toastFailure(error, t, t('ui.operationFailed'));
         return;
@@ -89,8 +122,11 @@ export function useMode() {
       const problem = editProblem(result, config.data?.sources ?? [], t);
       if (problem) toast(...editToast(problem));
     });
+  const named = published ? undefined : groups.data?.find(group => group.name === view.target);
   return {
     ...view,
+    // The Global target shown, by kind and ID, as the exit IP query names it.
+    targetRef: view.mode !== 'global' ? null : published ? targetRef(view.target) : named ? {kind: 'group' as const, id: named.id} : null,
     ...(note && {readOnly: false}),
     reasons: note ? {mode: t(note), global: t(note)} : modeReasons(view, busy || !!action.busy, t),
     error: published ? (runtimeMode.error ?? null) : error,

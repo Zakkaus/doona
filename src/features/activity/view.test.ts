@@ -4,7 +4,7 @@ import {capabilities, connections, nodeFixtures, runtime, runtimeOutbounds, vers
 import {engineOf} from '../../api/engines';
 import {limitHint, reasonHint} from '../shared/limitHint';
 import {interestingNotice} from '../../api/selectors';
-import {modeReasons, modeView} from '../shared/modeView';
+import {groupTargets, modeReasons, modeView} from '../shared/modeView';
 import type {ApiEvent, GroupSummary, RuntimeOutbounds} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
 import {pickMenuKey} from '../../ui/ui';
@@ -149,20 +149,35 @@ it('tones the latency tile like the nodes table, by speed', () => {
 
 it('stages global targets without changing the current mode and detects an unchanged selection', () => {
   const {groups} = nodeFixtures(0);
-  const staged = modeView({mode: 'rule'}, {mode: 'global', target: 'auto'}, groups, true, true, t);
+  const staged = modeView({mode: 'rule'}, {mode: 'global', target: 'auto'}, groupTargets(groups), true, true, t);
   expect(staged).toMatchObject({mode: 'global', target: 'auto', dirty: true});
-  expect(modeView({mode: 'global', target: 'proxy'}, {mode: 'global', target: 'proxy'}, groups, true, true, t).dirty).toBe(false);
+  expect(modeView({mode: 'global', target: 'proxy'}, {mode: 'global', target: 'proxy'}, groupTargets(groups), true, true, t).dirty).toBe(false);
   expect(modeView({mode: 'rule'}, null, [], false, false, t).targetText).toBe('—');
-  expect(modeView({mode: 'global', target: 'proxy'}, {mode: 'direct'}, groups, false, true, t)).toMatchObject({mode: 'global', target: 'proxy', dirty: false});
+  expect(modeView({mode: 'global', target: 'proxy'}, {mode: 'direct'}, groupTargets(groups), false, true, t)).toMatchObject({
+    mode: 'global',
+    target: 'proxy',
+    dirty: false
+  });
   const targetless = modeView({mode: 'rule'}, {mode: 'global', target: ''}, [], true, true, t);
   expect(targetless).toMatchObject({dirty: true, incomplete: true});
   expect(staged.incomplete).toBe(false);
 });
 
+it("goes back to honk's pinned target, a node included, when switching to Global", () => {
+  const targets = [
+    {id: 'group:a', label: 'A'},
+    {id: 'node:n1', label: 'N1'}
+  ];
+  const kept = {id: 'node:n1', label: 'N1'};
+  expect(modeView({mode: 'rule'}, null, targets, true, true, t, true, undefined, undefined, kept)).toMatchObject({target: 'node:n1', targetText: 'N1'});
+  const gone = {id: 'group:gone', label: 'Gone'};
+  expect(modeView({mode: 'global', target: gone.id}, null, targets, true, true, t, true, undefined, undefined, gone).targetText).toBe('Gone');
+});
+
 it('excludes must_ groups from dae targets and its default choice only', () => {
   const groups = [{name: 'must_work'}, {name: 'work'}];
   const view = (name: string) =>
-    modeView({mode: 'rule'}, null, groups, true, true, t, true, undefined, engineOf({engine: {...version.engine, name}}).routing?.acceptsTarget);
+    modeView({mode: 'rule'}, null, groupTargets(groups), true, true, t, true, undefined, engineOf({engine: {...version.engine, name}}).routing?.acceptsTarget);
   expect(view('dae')).toMatchObject({target: 'work', targets: [{id: 'work', label: 'work'}]});
   expect(view('honk')).toMatchObject({target: 'must_work', targets: groups.map(({name}) => ({id: name, label: name}))});
 });
