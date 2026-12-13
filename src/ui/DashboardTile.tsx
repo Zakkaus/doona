@@ -5,12 +5,13 @@ import {isWide, tileAttributes, type TileProps} from './tile';
 
 export {isWide, tileAttributes, type TileProps};
 
-// A section packs as it mounts, before its first paint, and keeps packing until it unmounts.
-export function usePacking(ref: RefObject<HTMLElement | null>) {
+// A section packs as it mounts, before its first paint, and keeps packing until it unmounts; with `fill` its rows
+// close up to the section's end (packSection).
+export function usePacking(ref: RefObject<HTMLElement | null>, fill = false) {
   useLayoutEffect(() => {
     const section = ref.current;
-    return section ? packSection(section) : undefined;
-  }, [ref]);
+    return section ? packSection(section, fill) : undefined;
+  }, [ref, fill]);
 }
 
 // Whether the card's cell is wide (isWide), so its renderer draws the statistics its width has room for.
@@ -42,10 +43,10 @@ export function DashboardBody({wide, children}: {wide: boolean; children: ReactN
     </div>
   );
 }
-// The dashboard's grid, which packing stacks shorter cards in beside a tall one.
+// The dashboard's grid, whose rows packing fills to the section's end.
 export function DashboardSection({children}: {children: ReactNode}) {
   const ref = useRef<HTMLDivElement>(null);
-  usePacking(ref);
+  usePacking(ref, true);
   return (
     <div ref={ref} className="rp-dash-section">
       {children}

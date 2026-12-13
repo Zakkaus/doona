@@ -185,27 +185,6 @@
     --h: calc(var(--chart-card) + var(--rp-control) + var(--rp-space-3));
   }
 }
-/* Packed sections (see usePacking) run on 1px rows: a cell spans its content and the gap below it, so the vertical gap
-   is the cell's margin, and the section gives the last gap back. */
-.rp-dash-section[data-packed] {
-  grid-auto-rows: 1px;
-  row-gap: 0;
-  margin-block-end: calc(0px - var(--rp-dash-gap));
-}
-.rp-dash-section[data-packed] > .rp-dashboard-cell {
-  grid-row-end: span var(--rp-rows, 1);
-  margin-block-end: var(--rp-dash-gap);
-}
-.rp-dash-section[data-measure] > .rp-dashboard-cell {
-  align-self: start;
-}
-/* WebKit sizes a growing card against its old cell even when the cell is unstretched, so a card measures at its
-   content only with its growth turned off. */
-.rp-dash-section[data-measure] > .rp-dashboard-cell > :is(.rp-card, .rp-skeleton-cards, .rp-skeleton-cards > .rp-card),
-.rp-dash-section[data-measure] .rp-dashboard-body > .rp-card {
-  flex: none;
-}
-
 /* A value tile's sparkline is as tall as its height step and grows with the card when a taller card in its row
    stretches it; the value keeps its type. A chosen width gives the sparkline the rest of the line. Stacked (see
    packSection: a narrow tile or a tall one stacks its whole row), the value sits on top and the sparkline takes the

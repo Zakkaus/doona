@@ -42,21 +42,21 @@ const edit = async (page: Page) => {
 // Each preset's cards in reading order, as dashboardLayout.ts lays them out.
 const presets = {
   status: [
-    'exit',
-    'latency',
     'status',
+    'latency',
     'download',
     'upload',
-    'usageToday',
-    'history',
-    'usageDaily',
-    'outbounds',
+    'exit',
     'ranking',
-    'connections',
-    'notices',
-    'resources',
+    'usageToday',
+    'usageDaily',
+    'history',
     'usageHours',
+    'outbounds',
+    'notices',
+    'connections',
     'subscriptions',
+    'resources',
     'fastest'
   ],
   traffic: [
@@ -71,26 +71,26 @@ const presets = {
     'outbounds',
     'ranking',
     'exit',
-    'latency',
     'notices',
-    'resources',
+    'latency',
     'subscriptions',
+    'resources',
     'fastest'
   ],
   node: [
-    'exit',
+    'status',
     'latency',
-    'fastest',
     'download',
     'upload',
-    'connections',
-    'status',
-    'history',
+    'exit',
     'outbounds',
+    'fastest',
     'subscriptions',
-    'notices',
+    'resources',
+    'history',
     'usageToday',
-    'resources'
+    'notices',
+    'connections'
   ]
 };
 
@@ -99,11 +99,11 @@ test('a first visit lays the status preset on a 12-column grid, wider cards in t
   await page.goto('/#/activity');
   await expect(tile(page, 'resources').locator('.rp-card')).toBeVisible();
   expect(await order(page)).toEqual(presets.status);
-  expect(await widths(page)).toMatchObject({exit: '5', latency: '4', status: '3', usageToday: '6'});
-  // The first row holds the outbound card and the current node side by side, the first screen's status answer.
-  const [exit, latency] = [await box(tile(page, 'exit')), await box(tile(page, 'latency'))];
-  expect(latency.x).toBeGreaterThan(exit.x + exit.width - 1);
-  expect(Math.abs(latency.y - exit.y)).toBeLessThanOrEqual(2);
+  expect(await widths(page)).toMatchObject({status: '3', latency: '3', exit: '6', usageToday: '6'});
+  // The first row holds the status, the current node and both rates; every row ends at the section's end.
+  const [status, upload, ranking] = [await box(tile(page, 'status')), await box(tile(page, 'upload')), await box(tile(page, 'ranking'))];
+  expect(Math.abs(upload.y - status.y)).toBeLessThanOrEqual(2);
+  expect(Math.abs(upload.x + upload.width - (ranking.x + ranking.width))).toBeLessThanOrEqual(1);
 });
 
 test('the layout control swaps the preset in the draft; Cancel drops it and Done keeps it through a reload', async ({page}) => {

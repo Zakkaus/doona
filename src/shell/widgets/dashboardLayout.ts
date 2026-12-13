@@ -7,26 +7,27 @@ import {legacyRows} from './dashboardSizing';
 export const layoutPresets = ['status', 'traffic', 'node'] as const;
 export type LayoutPreset = (typeof layoutPresets)[number];
 export type DashboardLayout = {version: 4; preset: LayoutPreset; items: Widget[]};
-// Each preset's cards and widths in twelfths, in reading order: A answers the status first, B the traffic, C the nodes.
-// The first two rows are each preset's first screen at 1440 wide; the rest follow in the order they are needed.
+// Each preset's cards and widths in twelfths, in reading order, row by row: every row spans all twelve, and the cards
+// of a row are of like height, as the row is as tall as its tallest. A answers the status first, B the traffic, C the
+// nodes; the first two rows are each preset's first screen at 1440 wide.
 type Seat = readonly [WidgetId, DashboardWidth, Partial<Widget>?];
 const presets: Record<LayoutPreset, readonly Seat[]> = {
   status: [
-    ['exit', 5],
-    ['latency', 4],
     ['status', 3],
+    ['latency', 3],
     ['download', 3],
     ['upload', 3],
-    ['usageToday', 6],
-    ['history', 6],
-    ['usageDaily', 6],
-    ['outbounds', 6],
+    ['exit', 6],
     ['ranking', 6, {rows: 5}],
-    ['connections', 4],
-    ['notices', 4],
-    ['resources', 4],
+    ['usageToday', 6],
+    ['usageDaily', 6],
+    ['history', 6],
     ['usageHours', 6],
-    ['subscriptions', 6],
+    ['outbounds', 5],
+    ['notices', 4],
+    ['connections', 3],
+    ['subscriptions', 4],
+    ['resources', 4],
     ['fastest', 4]
   ],
   traffic: [
@@ -41,26 +42,26 @@ const presets: Record<LayoutPreset, readonly Seat[]> = {
     ['outbounds', 6],
     ['ranking', 6, {rows: 5}],
     ['exit', 4],
-    ['latency', 4],
     ['notices', 4],
-    ['resources', 4],
+    ['latency', 4],
     ['subscriptions', 4],
+    ['resources', 4],
     ['fastest', 4]
   ],
   node: [
-    ['exit', 4],
-    ['latency', 4],
-    ['fastest', 4],
+    ['status', 3],
+    ['latency', 3],
     ['download', 3],
     ['upload', 3],
-    ['connections', 3],
-    ['status', 3],
-    ['history', 6],
+    ['exit', 6],
     ['outbounds', 6],
-    ['subscriptions', 6],
-    ['notices', 6],
+    ['fastest', 4],
+    ['subscriptions', 4],
+    ['resources', 4],
+    ['history', 6],
     ['usageToday', 6],
-    ['resources', 6]
+    ['notices', 6],
+    ['connections', 6]
   ]
 };
 // A phone's first screen, which differs from the wide one's: these cards lead, in this order, and the rest keep the

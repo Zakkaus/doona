@@ -11,9 +11,15 @@ it.each(layoutPresets)('starts the %s preset with every card sized, and round tr
   expect(defaults.preset).toBe(preset);
   expect(defaults.items.every(item => item.width && widthsFor(item.id).includes(item.width))).toBe(true);
   expect(parseDashboard(JSON.parse(JSON.stringify(defaults)))).toEqual(defaults);
+  // Row by row, every row spans all twelve tracks at 1440 wide.
+  const rows = defaults.items.reduce(
+    (sums, item) => (sums.at(-1)! + item.width! > 12 ? [...sums, item.width!] : [...sums.slice(0, -1), sums.at(-1)! + item.width!]),
+    [0]
+  );
+  expect(rows.every(sum => sum === 12)).toBe(true);
 });
 it('opens on the status preset, and reads a layout that no longer parses as it', () => {
-  expect(ids(dashboardDefaults()).slice(0, 6)).toEqual(['exit', 'latency', 'status', 'download', 'upload', 'usageToday']);
+  expect(ids(dashboardDefaults()).slice(0, 6)).toEqual(['status', 'latency', 'download', 'upload', 'exit', 'ranking']);
   for (const stored of [null, {version: 3, sections: []}, {version: 4, preset: 'other', items: []}, {version: 4, preset: 'node'}])
     expect(parseDashboard(stored)).toEqual(dashboardDefaults());
 });
@@ -28,8 +34,8 @@ it.each([
 });
 it('steps a card and stops at the page ends, and resizing one card writes only that card', () => {
   const defaults = dashboardDefaults();
-  expect(ids(stepWidget(defaults, 'status', 1)).slice(2, 4)).toEqual(['download', 'status']);
-  expect(stepWidget(defaults, 'exit', -1)).toBe(defaults);
+  expect(ids(stepWidget(defaults, 'status', 1)).slice(0, 2)).toEqual(['latency', 'status']);
+  expect(stepWidget(defaults, 'status', -1)).toBe(defaults);
   const resized = {...defaults, items: defaults.items.map(item => (item.id === 'download' ? withWidth(item, 6) : item))};
   expect(
     parseDashboard(resized)
@@ -230,8 +236,8 @@ it('removes a card and puts it back at its place in the layout as it is by then,
   const layout = dashboardDefaults();
   const {layout: removed, restore} = removeWidget(layout, 'upload');
   expect(ids(removed)).not.toContain('upload');
-  const restored = restore(stepWidget(removed, 'usageToday', -1));
-  expect(ids(restored).slice(3, 6)).toEqual(['usageToday', 'upload', 'download']);
+  const restored = restore(stepWidget(removed, 'exit', -1));
+  expect(ids(restored).slice(2, 5)).toEqual(['exit', 'upload', 'download']);
   expect(restore(restored)).toBe(restored);
 });
 it('puts a removed card back only while its module is under its instance limit', () => {

@@ -3,7 +3,7 @@ const environment = (globalThis as {process?: {env: Record<string, string | unde
 const shots = environment?.DOONA_SHOT_DIR ?? 'shots';
 // Preset A, status first: the cards that answer the four first-screen questions on a wide screen, and on a phone the
 // status line, the outbound card, the rates side by side and today's usage, with the current node folded away.
-const wideFirst = ['exit', 'latency', 'status', 'download', 'upload', 'usageToday'];
+const wideFirst = ['status', 'latency', 'download', 'upload', 'exit', 'ranking'];
 const phoneFirst = ['status', 'exit', 'download', 'upload'];
 for (const lang of ['en', 'zh-TW'])
   test.describe(`default Activity ${lang}`, () => {
@@ -52,8 +52,9 @@ for (const lang of ['en', 'zh-TW'])
         await expect(page.getByRole('radiogroup', {name: lang === 'en' ? 'Layout' : '版面'}).getByRole('radio')).toHaveCount(3);
         const editing = page.locator('.rp-dash-section .rp-dashboard-body > .rp-card');
         await expect(editing).toHaveCount(16);
-        // The editor keeps every width of the wide page and stays within 8 px of each live height.
-        if (!phone)
+        // The editor keeps every width of the wide page and stays within 8 px of each live height. Below 1280 the page
+        // closes a row its snapped widths leave short, where the editor shows the free space to drop a card in instead.
+        if (width >= 1280)
           await expect
             .poll(async () =>
               (
