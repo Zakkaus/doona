@@ -1,14 +1,17 @@
 import type {Translator} from '../../i18n';
 import {contentLimit, heights, registry, rowChoices, widthsFor, type DashboardHeight, type DashboardWidth, type Widget} from './layout';
 
-// A dashboard card's size, apart from its section's default footprint. Width is a fraction of the section, the same
-// width in every section; no width (Auto) keeps the footprint the section's profile gives the card's legacy size.
-// Height sets the chart area of a charted card or the row count of a list, never the type.
+// A dashboard card's size. Width is its twelfths of the grid; height sets the chart area of a charted card or the row
+// count of a list, never the type.
 const heightLabels = {short: 'dashboard.height.short', standard: 'dashboard.height.standard', tall: 'dashboard.height.tall'} as const;
 // A chart's height at each step, as a multiple of its standard height.
 const heightScale = {short: 0.75, standard: 1, tall: 2} as const satisfies Record<DashboardHeight, number>;
 
-export const fraction = (width: DashboardWidth) => (width === 'full' ? 1 : Number(width[0]) / Number(width[2]));
+export const fraction = (width: DashboardWidth) => width / 12;
+const divisor = (a: number, b: number): number => (b ? divisor(b, a % b) : a);
+// A width's name: a fraction in lowest terms, as 1/4 or 5/12, or full width.
+export const widthLabel = (width: DashboardWidth, t: Translator) =>
+  width === 12 ? t('dashboard.wide') : `${width / divisor(width, 12)}/${12 / divisor(width, 12)}`;
 // What a card's height adjusts: a chart's height, a value tile's line included, or a list's row count.
 export function heightKind(item: Widget): 'chart' | 'rows' | undefined {
   // A dot chart without a row count, as DNS latency's, scales like an area chart.
@@ -21,26 +24,19 @@ export function legacyRows(item: Widget): number | undefined {
   if (item.id === 'nodeLatency') return contentLimit(item.size, [3, 6, 12]);
   return item.id === 'ranking' ? Math.min(5, contentLimit(item.size)) : contentLimit(item.size);
 }
-// A chosen width on a small card gives it a medium card's content: small means the narrow footprint's compact content.
-export const withWidth = (item: Widget, width: DashboardWidth | undefined): Widget => ({
-  ...item,
-  width,
-  ...(width && item.size === 'small' ? {size: 'medium' as const} : {})
-});
+// A chosen width on a small card gives it a medium card's content: small means the panel's compact content.
+export const withWidth = (item: Widget, width: DashboardWidth): Widget => ({...item, width, ...(item.size === 'small' ? {size: 'medium' as const} : {})});
 export const scaleOf = (item: Pick<Widget, 'height'>) => heightScale[item.height ?? 'standard'];
 
-// A card's width and height choices, for its settings and its edge handles alike. `fraction` is absent for Auto.
+// A card's width and height choices, for its settings and its edge handles alike. A width carries its fraction.
 export type SizeChoice = {value: string; label: string; fraction?: number};
 export type SizeAxis = {label: string; value: string; options: SizeChoice[]; set: (value: string) => Widget};
 export function sizeAxes(item: Widget, t: Translator): {width: SizeAxis; height?: SizeAxis} {
   const width: SizeAxis = {
     label: t('dashboard.width'),
-    value: item.width ?? 'auto',
-    options: [
-      {value: 'auto', label: t('dashboard.automaticWidth')},
-      ...widthsFor(item.id).map(value => ({value, label: value === 'full' ? t('dashboard.wide') : value, fraction: fraction(value)}))
-    ],
-    set: value => withWidth(item, value === 'auto' ? undefined : (value as DashboardWidth))
+    value: String(item.width ?? widthsFor(item.id)[0]),
+    options: widthsFor(item.id).map(value => ({value: String(value), label: widthLabel(value, t), fraction: fraction(value)})),
+    set: value => withWidth(item, Number(value) as DashboardWidth)
   };
   const kind = heightKind(item);
   if (kind === 'chart')
@@ -80,23 +76,22 @@ export const withPreset = (item: Widget, preset: Preset): Widget => ({
   ...(preset.height ? {height: preset.height} : {}),
   ...(preset.rows ? {rows: preset.rows} : {})
 });
-// The gallery's sizes for a card: its narrowest width of a quarter or more, a half and full width, then a half at its
-// tallest height, when it has one.
+// The gallery's sizes for a card: its narrowest width, a half and full width, then a half at its tallest height, when
+// it has one.
 export function presetsFor(item: Widget): Preset[] {
   const allowed = widthsFor(item.id);
-  const narrowest = allowed.find(width => width !== '1/5')!;
   // A value tile whose card is a chart, as memory's, offers its narrow sizes as the tile.
   const tiled = registry[item.id].tile && item.form !== 'tile';
-  const presets: Preset[] = [...new Set([narrowest, '1/2' as const, 'full' as const])]
+  const presets: Preset[] = [...new Set([allowed[0], 6 as const, 12 as const])]
     .filter(width => allowed.includes(width))
-    .map(width => (tiled && fraction(width) < 1 / 3 ? {width, form: 'tile'} : {width}));
+    .map(width => (tiled && width < 4 ? {width, form: 'tile'} : {width}));
   const kind = heightKind(item);
-  if (kind === 'chart') presets.push({width: '1/2', height: 'tall'});
-  if (kind === 'rows') presets.push({width: '1/2', rows: rowChoices.at(-1)});
+  if (kind === 'chart') presets.push({width: 6, height: 'tall'});
+  if (kind === 'rows') presets.push({width: 6, rows: rowChoices.at(-1)});
   return presets;
 }
 export const presetLabel = (preset: Preset, t: Translator) => {
-  const width = preset.width === 'full' ? t('dashboard.wide') : preset.width;
+  const width = widthLabel(preset.width, t);
   if (preset.height) return t('dashboard.preset', {width, height: t(heightLabels[preset.height])});
   return preset.rows ? t('dashboard.preset', {width, height: t('dashboard.rows', {n: preset.rows})}) : width;
 };

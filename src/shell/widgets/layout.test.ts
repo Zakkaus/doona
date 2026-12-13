@@ -102,7 +102,8 @@ it('moves only within bounds and preserves widget settings', () => {
 
 it.each(['panel', 'dashboard'] as const)('keeps only three stored instances of one widget on the %s', surface => {
   const items = [1, 2, 3, 4].map(n => ({id: 'speed', instance: `speed-${n}`, form: 'sparkline', size: 'medium'}));
-  expect(parseItems(items, surface)).toEqual(items.slice(0, 3));
+  // A dashboard card always has a width, its definition's when none is stored.
+  expect(parseItems(items, surface)).toEqual(items.slice(0, 3).map(item => (surface === 'dashboard' ? {...item, width: 4} : item)));
 });
 
 it.each([

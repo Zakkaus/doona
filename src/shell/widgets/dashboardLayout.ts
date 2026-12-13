@@ -1,74 +1,91 @@
 import type {TileProps} from '../../ui/DashboardTile';
-import {defaultWidget, instanceId, object, parseItems, registry, type Widget, type WidgetId} from './layout';
-// Each section keeps one layout profile for good: adding, moving or resizing a card never switches another card's rules.
-const profiles = ['quick', 'metrics', 'traffic', 'details', 'extensions'] as const;
-export type Profile = (typeof profiles)[number];
-type Section = {id: Profile; items: Widget[]};
-export type DashboardLayout = {version: 3; sections: Section[]};
-// The default Activity cards; the extensions section only adds cards after them.
-const mainSections: Record<Exclude<Profile, 'extensions'>, WidgetId[]> = {
-  quick: ['mode', 'global', 'status'],
-  metrics: ['download', 'upload', 'connections', 'latency', 'cpu'],
-  traffic: ['history', 'outbounds'],
-  details: ['ranking', 'memory', 'notices']
+import {defaultWidget, instanceId, object, parseItems, registry, type DashboardWidth, type Widget, type WidgetId} from './layout';
+import {legacyRows} from './dashboardSizing';
+
+// The Activity page's cards, in one list on one grid. The layout starts as one of three named presets; adding,
+// removing, moving and resizing cards then changes the list, and the preset it started from stays named.
+export const layoutPresets = ['status', 'traffic', 'node'] as const;
+export type LayoutPreset = (typeof layoutPresets)[number];
+export type DashboardLayout = {version: 4; preset: LayoutPreset; items: Widget[]};
+// Each preset's cards and widths in twelfths, in reading order: A answers the status first, B the traffic, C the nodes.
+type Seat = readonly [WidgetId, DashboardWidth, Partial<Widget>?];
+const presets: Record<LayoutPreset, readonly Seat[]> = {
+  status: [
+    ['outbounds', 5],
+    ['latency', 4],
+    ['status', 3],
+    ['download', 3],
+    ['upload', 3],
+    ['history', 6, {form: 'area'}],
+    ['mode', 4],
+    ['global', 4],
+    ['notices', 4],
+    ['connections', 3],
+    ['cpu', 3],
+    ['memory', 6, {form: 'area'}],
+    ['ranking', 6, {rows: 5}],
+    ['nodeLatency', 6, {size: 'wide'}],
+    ['connectionOutbounds', 4],
+    ['dnsAnswers', 4],
+    ['policyGroups', 4]
+  ],
+  traffic: [
+    ['download', 3],
+    ['upload', 3],
+    ['connections', 3],
+    ['status', 3],
+    ['history', 12, {form: 'area'}],
+    ['outbounds', 6],
+    ['ranking', 6, {rows: 5}]
+  ],
+  node: [
+    ['outbounds', 4],
+    ['latency', 4],
+    ['policyGroups', 4],
+    ['download', 3],
+    ['upload', 3],
+    ['connections', 3],
+    ['status', 3],
+    ['nodeLatency', 12, {size: 'wide'}]
+  ]
 };
-const mainForms: Partial<Record<WidgetId, Partial<Widget>>> = {history: {form: 'area'}, memory: {form: 'area'}, status: {form: 'facts'}, ranking: {rows: 5}};
-// The main cards whose footprint differs from their section's other cards: the mode card takes a full row at tablet
-// width, the last two metrics take three of six tracks between 1100 and 1279px and CPU a full row below, notices a full
-// row at 1024-1279px. A footprint belongs to the card's first instance, not to whichever card sits in that position.
-const footprints: Partial<Record<WidgetId, string>> = {mode: 'lead', latency: 'tail', cpu: 'end', notices: 'end'};
-export const footprint = (item: Widget) => (item.instance ? undefined : footprints[item.id]);
-// A card's cell attributes, the same on the page and in the editor.
+// A preset's card in its dashboard form: the registry's first, a value tile where it offers one.
+const seat = ([id, width, fields]: Seat): Widget => ({...defaultWidget(id), form: registry[id].forms[0], width, ...fields});
+// Parsed like a stored layout, so a reset draft equals the same layout saved and read back.
+export const dashboardDefaults = (preset: LayoutPreset = 'status'): DashboardLayout => ({
+  version: 4,
+  preset,
+  items: parseItems(presets[preset].map(seat), 'dashboard')
+});
+export const dashboardItems = (layout: DashboardLayout) => layout.items;
+// A stored layout that no longer parses starts again from the default preset.
+export function parseDashboard(value: unknown): DashboardLayout {
+  if (!object(value) || value.version !== 4 || !Array.isArray(value.items) || !layoutPresets.includes(value.preset as LayoutPreset)) return dashboardDefaults();
+  return {version: 4, preset: value.preset as LayoutPreset, items: parseItems(value.items, 'dashboard')};
+}
+export const mapWidgets = (layout: DashboardLayout, map: (item: Widget) => Widget | null): DashboardLayout => ({
+  ...layout,
+  items: layout.items.flatMap(item => map(item) ?? [])
+});
+
+// The height a card holds before it loads (dashboard.css), from its definition: a control line, two stacked charts, a
+// value tile, a chart, a donut, or a list of its row count; a card none of these is a box.
+export type Hold = 'control' | 'stacked' | 'tile' | 'chart' | 'donut' | 'rows' | 'box';
+export function holdOf(item: Widget): Hold {
+  const definition = registry[item.id];
+  if (definition.hold && item.form === definition.forms[0]) return definition.hold;
+  if (item.form === 'tile') return 'tile';
+  if (item.form === 'donut' || item.form === 'waffle') return 'donut';
+  if (definition.rows) return 'rows';
+  return item.form === 'area' || item.form === 'sparkline' || item.form === 'dots' ? 'chart' : 'box';
+}
+// A card's cell attributes, the same on the page, in the editor and in the Skeleton.
 export const tileOf = (item: Widget): TileProps => ({
   id: instanceId(item),
   module: item.id,
   size: item.size,
-  foot: footprint(item),
   width: item.width,
-  height: item.height
-});
-// A default card in its dashboard form: the registry's first, a value tile where it offers one.
-const mainWidget = (id: WidgetId): Widget => ({...defaultWidget(id), form: registry[id].forms[0], ...mainForms[id]});
-// Parsed like a stored layout, so a reset draft equals the same layout saved and read back.
-export const dashboardDefaults = (): DashboardLayout =>
-  sectioned([
-    ...Object.entries(mainSections).map(([id, ids]): [Profile, Widget[]] => [id as Profile, ids.map(mainWidget)]),
-    [
-      'extensions',
-      [{...defaultWidget('nodeLatency'), size: 'wide'}, defaultWidget('connectionOutbounds'), defaultWidget('dnsAnswers'), defaultWidget('policyGroups')]
-    ]
-  ]);
-export const dashboardItems = (layout: DashboardLayout) => layout.sections.flatMap(section => section.items);
-// Instance ids stay unique and capped across the whole page, so parse every section's cards as one list.
-function sectioned(groups: Array<[Profile, unknown[]]>): DashboardLayout {
-  const owner = new Map<string, Profile>();
-  for (const [id, values] of groups)
-    for (const value of values) if (object(value) && !owner.has(String(value.instance ?? value.id))) owner.set(String(value.instance ?? value.id), id);
-  const items = parseItems(
-    groups.flatMap(([, values]) => values),
-    'dashboard'
-  );
-  return {version: 3, sections: profiles.map(id => ({id, items: items.filter(item => owner.get(instanceId(item)) === id)}))};
-}
-// Version 1 kept one list. Main's untouched layout maps card for card into main's sections; a list the reader had
-// rearranged keeps its order in the extensions section, whose grid is the one that list used.
-function migrate(values: unknown[], original: boolean): DashboardLayout {
-  if (!original) return sectioned([['extensions', values]]);
-  const home = (value: unknown): Profile => {
-    if (!object(value) || value.instance !== undefined) return 'extensions';
-    return (Object.entries(mainSections).find(([, ids]) => ids.includes(value.id as WidgetId))?.[0] as Profile) ?? 'extensions';
-  };
-  return sectioned(profiles.map(id => [id, values.filter(value => home(value) === id)]));
-}
-export function parseDashboard(value: unknown): DashboardLayout {
-  if (!object(value)) return dashboardDefaults();
-  if (value.version === 1 && Array.isArray(value.items)) return migrate(value.items, value.original === true);
-  // Version 3 added width, height and rows to cards; a version 2 card has none of them, so it reads unchanged.
-  if ((value.version !== 2 && value.version !== 3) || !Array.isArray(value.sections)) return dashboardDefaults();
-  const sections = value.sections.filter(object);
-  return sectioned(profiles.map(id => [id, (sections.find(section => section.id === id && Array.isArray(section.items))?.items as unknown[]) ?? []]));
-}
-export const mapWidgets = (layout: DashboardLayout, map: (item: Widget) => Widget | null): DashboardLayout => ({
-  ...layout,
-  sections: layout.sections.map(section => ({...section, items: section.items.flatMap(item => map(item) ?? [])}))
+  height: item.height,
+  hold: holdOf(item),
+  rows: holdOf(item) === 'rows' ? (item.rows ?? legacyRows(item) ?? 8) : undefined
 });

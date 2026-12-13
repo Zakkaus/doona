@@ -21,8 +21,13 @@ type Definition = {
   // The panel's sizes for the key-value form when they are fewer than `sizes`, as a metric's large one draws no more
   // than its medium one.
   kvSizes?: WidgetSize[];
-  // Offers the value tile form: a fifth of a row wide at the narrowest, as five share a row.
+  // Offers the value tile form: a quarter of a row wide at the narrowest, as four share a row.
   tile?: true;
+  // The dashboard width a new card takes, when it is not its narrowest.
+  width?: DashboardWidth;
+  // The height the card holds before it loads in its first dashboard form, when its form does not tell it: a control
+  // line, or two stacked charts (see holdOf).
+  hold?: 'control' | 'stacked';
   // The narrowest dashboard width other than a value tile's, when it is not a third, as half for a table of nodes.
   narrowest?: DashboardWidth;
   // The widest dashboard width its content fills, when full width would leave it blank on the right.
@@ -68,39 +73,39 @@ export const historyRanges = ['live', 'm10', 'h1'] as const;
 export type HistoryRange = (typeof historyRanges)[number];
 const definitions = {
   speed: {...metric('widgets.speed', 'runtime'), rate: true},
-  traffic: {...list('widgets.traffic', 'runtime'), sizes: ['medium'], widest: '1/2'},
+  traffic: {...list('widgets.traffic', 'runtime'), sizes: ['medium'], widest: 6},
   connections: tile(metric('act.active', 'runtime'), {untitled: true}),
-  memory: {...metric('act.memory', 'runtime_memory'), forms: ['area', 'tile', 'sparkline', 'kv'], tile: true},
+  memory: {...metric('act.memory', 'runtime_memory'), forms: ['area', 'tile', 'sparkline', 'kv'], tile: true, width: 4},
   cpu: tile(metric('act.cpu', 'runtime'), {untitled: true}),
   ranking: {...share('widgets.ranking', 'connections'), forms: ['ranked', 'kv'], compact: ['ranked', 'kv']},
   outbounds: share('widgets.outbounds', 'runtime_outbounds'),
-  mode: {...list('act.mode', 'config'), sizes: ['medium']},
-  global: {...list('act.global', 'config'), sizes: ['medium'], untitled: true},
-  group: {...list('widgets.group', 'groups'), sizes: ['medium'], widest: '2/3'},
-  status: {...list('widgets.status', 'runtime'), sizes: ['medium'], forms: ['facts', 'kv'], compact: ['kv']},
+  mode: {...list('act.mode', 'config'), sizes: ['medium'], hold: 'control'},
+  global: {...list('act.global', 'config'), sizes: ['medium'], untitled: true, hold: 'control'},
+  group: {...list('widgets.group', 'groups'), sizes: ['medium'], widest: 8},
+  status: {...list('widgets.status', 'runtime'), sizes: ['medium'], forms: ['facts', 'kv'], compact: ['kv'], hold: 'control', narrowest: 3},
   notices: list('widgets.notices', 'events'),
   download: tile(metric('ui.download', 'runtime'), {rate: true}),
   upload: tile(metric('ui.upload', 'runtime'), {rate: true}),
   latency: tile(list('act.latency', 'nodes'), {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
-  history: {...metric('act.traffic', 'runtime'), rate: true},
+  history: {...metric('act.traffic', 'runtime'), rate: true, hold: 'stacked'},
   nodeLatency: {
     ...list('ui.nodeLatency', 'nodes'),
     forms: ['dots', 'ranked'],
     compact: ['dots', 'ranked'],
     rows: true,
-    narrowest: '1/2',
+    narrowest: 6,
     groupChoice: 'dashboard.allGroups'
   },
   sourceHealth: {...list('dashboard.sourceHealth', 'providers'), sizes: ['medium'], rows: true},
   providerBudget: {...list('dashboard.providerBudget', 'providers'), sizes: ['medium'], rows: true},
   connectionOutbounds: share('dashboard.connectionOutbounds', 'connections'),
-  connectionNetworks: {...split('dashboard.connectionNetworks', 'connections'), sizes: ['medium'], widest: '1/2'},
-  dnsAnswers: {...split('dashboard.dnsAnswers', 'dns_log'), widest: '1/2'},
+  connectionNetworks: {...split('dashboard.connectionNetworks', 'connections'), sizes: ['medium'], widest: 6},
+  dnsAnswers: {...split('dashboard.dnsAnswers', 'dns_log'), widest: 6},
   policyGroups: {...list('dashboard.policyGroups', 'groups'), rows: true, groupChoice: 'dashboard.allGroups'},
   outboundErrors: {...share('widgets.outboundErrors', 'runtime_outbounds'), forms: ['ranked', 'kv'], compact: ['ranked', 'kv'], sizes: ['medium', 'large']},
-  nodeAvailability: {...list('widgets.nodeAvailability', 'nodes'), sizes: ['small', 'medium'], narrowest: '1/5', widest: '1/3'},
+  nodeAvailability: {...list('widgets.nodeAvailability', 'nodes'), sizes: ['small', 'medium'], narrowest: 3, widest: 4},
   // Upstream rows from the panel's large size or the dashboard's tall height; key-value is the median and p95 alone.
-  dnsLatency: {...list('widgets.dnsLatency', 'dns_log'), forms: ['dots', 'kv'], compact: ['dots', 'kv'], kvSizes: ['small', 'medium'], widest: '2/3'},
+  dnsLatency: {...list('widgets.dnsLatency', 'dns_log'), forms: ['dots', 'kv'], compact: ['dots', 'kv'], kvSizes: ['small', 'medium'], widest: 8},
   divider: {...list('widgets.divider', null), sizes: ['medium'], panelOnly: true}
 } satisfies Record<string, Definition>;
 export type WidgetId = keyof typeof definitions;
@@ -116,21 +121,22 @@ export type Widget = {
   split?: true;
   // The traffic chart's window; absent for live.
   range?: HistoryRange;
-  // Dashboard only, see dashboardSizing.ts; absent means Auto width, standard height and the list's own row count.
+  // Dashboard only, see dashboardSizing.ts: a width in twelfths, always set there; absent height and rows are the
+  // standard height and the list's own row count.
   width?: DashboardWidth;
   height?: DashboardHeight;
   rows?: number;
 };
-// A dashboard card's size apart from its section's footprint (see dashboardSizing.ts): a width is a fraction of the
-// section, the same in every section, and a height a chart's step or a list's row count.
-export const widths = ['1/5', '1/4', '1/3', '1/2', '2/3', 'full'] as const;
+// A dashboard card's size (see dashboardSizing.ts): a width in twelfths of the grid, and a height a chart's step or a
+// list's row count.
+export const widths = [3, 4, 5, 6, 8, 12] as const;
 export type DashboardWidth = (typeof widths)[number];
 export const heights = ['short', 'standard', 'tall'] as const;
 export type DashboardHeight = (typeof heights)[number];
 export const rowChoices = [3, 5, 8] as const;
-// From the narrowest width a card's content still reads at, a value tile a fifth, a card with its own narrowest that one,
+// From the narrowest width a card's content still reads at, a value tile a quarter, a card with its own narrowest that one,
 // any other a third, to its widest, full width unless it has its own.
-const span = ({tile, narrowest, widest}: Definition) => [widths.indexOf(tile ? '1/5' : (narrowest ?? '1/3')), widths.indexOf(widest ?? 'full')];
+const span = ({tile, narrowest, widest}: Definition) => [widths.indexOf(tile ? 3 : (narrowest ?? 4)), widths.indexOf(widest ?? 12)];
 export const widthsFor = (id: WidgetId): readonly DashboardWidth[] => {
   const [from, to] = span(registry[id]);
   return widths.slice(from, to + 1);
@@ -226,7 +232,10 @@ export function parseItems(values: unknown[], surface: Surface, legacy = false):
     if (id === 'speed' && value.split === true) item.split = true;
     if (id === 'history' && value.range !== 'live' && historyRanges.includes(value.range as HistoryRange)) item.range = value.range as HistoryRange;
     if (surface === 'dashboard') {
-      if (widths.includes(value.width as DashboardWidth)) item.width = nearestWidth(id, value.width as DashboardWidth);
+      item.width = nearestWidth(
+        id,
+        widths.includes(value.width as DashboardWidth) ? (value.width as DashboardWidth) : (registry[id].width ?? widthsFor(id)[0])
+      );
       if (heights.includes(value.height as DashboardHeight)) item.height = value.height as DashboardHeight;
       // A row count on a card that has none, as a split of fixed categories, reads as its natural height.
       if (registry[id].rows && (rowChoices as readonly unknown[]).includes(value.rows)) item.rows = value.rows as number;

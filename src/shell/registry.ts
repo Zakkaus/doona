@@ -4,7 +4,7 @@ import {withCatalogue, type Key} from '../i18n';
 import type {ComponentType} from 'react';
 import {preloadable} from '../ui/preloadable';
 import type {PageShape} from '../ui/PageSkeleton';
-import {defaultDashboard} from './widgets/skeleton';
+import {dashboardDefaults, tileOf} from './widgets/dashboardLayout';
 import {policyCards} from '../features/policies/skeleton';
 import {trafficSkeleton} from '../features/connections/skeleton';
 import {configSkeleton} from '../features/config/skeleton';
@@ -72,9 +72,9 @@ const definitions = {
     shortcut: 'a',
     nav: {titleKey: 'nav.activity', Icon: SpeedFast},
     ...activity,
-    // The default layout's cards in their cells; the page draws the saved layout's own (DashboardSkeleton) once its code is in.
+    // The default preset's cards in their cells; the page draws the saved layout's own (DashboardSkeleton) once its code is in.
     early: true,
-    skeleton: [{sections: defaultDashboard}],
+    skeleton: [{dashboard: dashboardDefaults().items.map(tileOf)}],
     requires: {}
   },
   overview: {

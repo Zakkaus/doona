@@ -7,8 +7,8 @@ export type ResizeAxis = {label: string; value: string; options: ResizeOption[];
 
 // A dashboard card's edge handles in edit mode: the inline-end edge sets the width, the bottom edge the height step.
 // A drag snaps to the nearest step and applies it at once, so the card and its neighbours reflow under the pointer;
-// a focused handle steps with the arrow keys, mirrored for right-to-left. Phones have no width handle: their columns
-// follow the profile.
+// a focused handle steps with the arrow keys, mirrored for right-to-left. Phones have no width handle: their cards take
+// the full width, or half for a value tile.
 export function DashboardResize({width, height}: {width: ResizeAxis; height?: ResizeAxis}) {
   return (
     <>
@@ -18,34 +18,23 @@ export function DashboardResize({width, height}: {width: ResizeAxis; height?: Re
   );
 }
 
-// The geometry of a width step: a fraction of the section's visible width and one gap less, snapped to sixths below
-// the twelve-column width (see dashboard.css). Auto, which has no fraction, is the box the section's profile gives the
-// card: its own width while it is Auto, else its --rp-span tracks of 420 less its --rp-shift and --rp-trim gap shares.
-const ratio = (value: string) => {
-  const [a, b = 1] = value.split('/').map(Number);
-  return a / b || 0;
-};
+// The geometry of a width step: a fraction of the grid's visible width and one gap less, snapped to sixths below the
+// twelve-column width (see dashboard.css).
 function widthsOf(cell: HTMLElement, options: ResizeOption[]) {
   const section = cell.closest<HTMLElement>('.rp-dash-section')!;
   const style = getComputedStyle(section);
-  const own = getComputedStyle(cell);
   const snap = Number.parseFloat(style.getPropertyValue('--rp-dash-snap')) || 12;
   const gap = Number.parseFloat(style.getPropertyValue('--rp-dash-gap')) || 0;
   const visible = section.getBoundingClientRect().width + Math.min(0, Number.parseFloat(style.marginInlineStart) || 0);
-  const span = Number.parseFloat(own.getPropertyValue('--rp-span')) || 420;
-  const shares = ratio(own.getPropertyValue('--rp-shift')) - ratio(own.getPropertyValue('--rp-trim'));
   return options.map(option => {
-    if (option.fraction === undefined) return cell.dataset.width ? (span / 420) * (visible + gap) - gap + shares * gap : cell.getBoundingClientRect().width;
-    const share = snap >= 12 ? option.fraction : Math.ceil(option.fraction * snap - 1e-6) / snap;
+    const fraction = option.fraction ?? 1;
+    const share = snap >= 12 ? fraction : Math.ceil(fraction * snap - 1e-6) / snap;
     return share * (visible + gap) - gap;
   });
 }
-// The step whose width is nearest `target`; a fraction wins a tie with Auto, so every fraction stays reachable.
-const nearest = (options: ResizeOption[], sizes: number[], target: number) =>
-  sizes.reduce((best, size, at) => {
-    const d = Math.abs(size - target) - Math.abs(sizes[best] - target);
-    return d < -0.5 || (d <= 0.5 && options[best].fraction === undefined && options[at].fraction !== undefined) ? at : best;
-  }, 0);
+// The step whose width is nearest `target`; the narrower wins a tie, as two widths that snap to one do.
+const nearest = (sizes: number[], target: number) =>
+  sizes.reduce((best, size, at) => (Math.abs(size - target) < Math.abs(sizes[best] - target) - 0.5 ? at : best), 0);
 
 // One keydown listener serves every handle on the page. The card's grid row takes arrow keys before its children
 // do, so it listens ahead of the row, at the window in the capture phase, and hands a key to the focused handle.
@@ -60,7 +49,7 @@ function listen(node: HTMLElement, handler: (event: KeyboardEvent) => void) {
   };
 }
 
-// A handle is a slider over the axis's steps in their order, Auto first for a width. Its value text names the step.
+// A handle is a slider over the axis's steps in their order. Its value text names the step.
 function Handle({axis, edge}: {axis: ResizeAxis; edge: 'width' | 'height'}) {
   const ref = useRef<HTMLDivElement>(null);
   const drag = useRef<{start: number; size: number; travel: number; sizes: number[]; step: number; index: number} | null>(null);
@@ -71,18 +60,7 @@ function Handle({axis, edge}: {axis: ResizeAxis; edge: 'width' | 'height'}) {
     0,
     axis.options.findIndex(option => option.value === axis.value)
   );
-  // The next step from the current one. From Auto, which has no fraction, forward is the first width past the card's
-  // own, and back stays on Auto, the first step.
-  const next = (forward: boolean) => {
-    if (edge === 'width' && axis.options[current].fraction === undefined) {
-      if (!forward) return current;
-      const width = cell().getBoundingClientRect().width;
-      const sizes = widthsOf(cell(), axis.options);
-      const index = sizes.findIndex((size, at) => axis.options[at].fraction !== undefined && size > width + 1);
-      return index < 0 ? axis.options.length - 1 : index;
-    }
-    return Math.max(0, Math.min(axis.options.length - 1, current + (forward ? 1 : -1)));
-  };
+  const next = (forward: boolean) => Math.max(0, Math.min(axis.options.length - 1, current + (forward ? 1 : -1)));
   const choose = (index: number) => {
     if (drag.current) drag.current.index = index;
     if (axis.options[index].value !== axis.value) axis.onChange(axis.options[index]);
@@ -101,9 +79,7 @@ function Handle({axis, edge}: {axis: ResizeAxis; edge: 'width' | 'height'}) {
       if (!d || pointerType === 'keyboard') return;
       d.travel += edge === 'width' ? deltaX * (rtl() ? -1 : 1) : deltaY;
       const index =
-        edge === 'width'
-          ? nearest(axis.options, d.sizes, d.size + d.travel)
-          : Math.max(0, Math.min(axis.options.length - 1, d.start + Math.round(d.travel / d.step)));
+        edge === 'width' ? nearest(d.sizes, d.size + d.travel) : Math.max(0, Math.min(axis.options.length - 1, d.start + Math.round(d.travel / d.step)));
       if (index !== d.index) choose(index);
     },
     onMoveEnd: () => {

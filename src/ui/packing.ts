@@ -70,12 +70,6 @@ export function packSection(section: HTMLElement): () => void {
   const pack = () => {
     const list = cells();
     const gap = gapOf();
-    // A card two thirds of its row or wider by the box it has now, a phone's whole row among them, lists its chart's
-    // statistics (see dashboard.css), so an Auto card follows the footprint its profile gives it at this width. The line
-    // sits between a half and two thirds, where no gap can tip it.
-    const style = getComputedStyle(section);
-    const row = section.getBoundingClientRect().width + Math.min(0, Number.parseFloat(style.marginInlineStart) || 0);
-    list.map(cell => cell.getBoundingClientRect().width > (row * 7) / 12).forEach((wide, i) => list[i].toggleAttribute('data-wide', wide));
     // Columns depend on width alone, so whether a tile stacks is known before packing; its row is known after.
     const tiles = list.filter(cell => cell.querySelector(valueTile));
     const own = tiles.map(stacks);

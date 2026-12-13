@@ -45,11 +45,14 @@
   flex-direction: column;
   gap: var(--rp-space-4);
 }
-/* A section's profile is its whole layout: tracks per width, and spans from each card's own size and footprint. */
+/* One grid for every card: twelve columns, and each card spans the twelfths its width says (data-width, from the
+   module's definition or the reader's choice). Below 1280px a width snaps up to sixths; a phone gives every card the
+   full row and a value tile half of it. */
 .rp-dash-section {
   --rp-dash-gap: var(--rp-space-3);
+  --rp-dash-snap: none;
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(12, minmax(0, 1fr));
   gap: var(--rp-dash-gap);
   align-items: stretch;
 }
@@ -57,111 +60,47 @@
    (see packSection). */
 .rp-dash-section > * {
   container: rp-tile / inline-size;
+  grid-column: span 12;
 }
-.rp-dash-section[data-profile='metrics'],
-.rp-dash-section[data-profile='extensions'] {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.rp-dash-section > [data-hold='tile'] {
+  grid-column: span 6;
 }
-.rp-dash-section[data-profile='metrics'] > :is([data-foot='end'], [data-size='large']) {
-  grid-column: 1 / -1;
-}
-@media (max-width: 599.98px) {
-  .rp-dash-section[data-profile='extensions'] {
-    grid-template-columns: minmax(0, 1fr);
+@media (min-width: 768px) {
+  .rp-dash-section {
+    --rp-dash-snap: 6;
   }
-}
-@media (min-width: 600px) and (max-width: 1279.98px) {
-  .rp-dash-section[data-profile='extensions'] > [data-size='large'] {
-    grid-column: 1 / -1;
-  }
-}
-@media (min-width: 640px) {
-  .rp-dash-section[data-profile='quick'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .rp-dash-section[data-profile='quick'] > [data-foot='lead'] {
-    grid-column: 1 / -1;
-  }
-}
-@media (min-width: 1024px) {
-  .rp-dash-section[data-profile='traffic'] {
-    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
-  }
-  .rp-dash-section[data-profile='details'] {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .rp-dash-section[data-profile='details'] > :is([data-foot='end'], [data-size='large']) {
-    grid-column: 1 / -1;
-  }
-}
-@media (min-width: 1100px) {
-  /* The control cards take the thirds of the rows below; a card whose line does not fit its third puts its control
-     under its label, as every card of the row then does (see packSection). */
-  .rp-dash-section[data-profile='quick'] {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-  .rp-dash-section[data-profile='quick'] > [data-foot='lead'] {
-    grid-column: auto;
-  }
-  .rp-dash-section[data-profile='metrics'] {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-  }
-  .rp-dash-section[data-profile='metrics'] > * {
-    grid-column: span 2;
-  }
-  .rp-dash-section[data-profile='metrics'] > :is([data-foot='tail'], [data-foot='end']) {
-    grid-column: span 3;
-  }
-  .rp-dash-section[data-profile='metrics'] > [data-size='large'] {
+  .rp-dash-section > :is([data-width='3'], [data-width='4']) {
     grid-column: span 4;
+  }
+  .rp-dash-section > :is([data-width='5'], [data-width='6']) {
+    grid-column: span 6;
+  }
+  .rp-dash-section > [data-width='8'] {
+    grid-column: span 8;
   }
 }
 @media (min-width: 1280px) {
-  .rp-dash-section[data-profile='metrics'] {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  .rp-dash-section {
+    --rp-dash-snap: 12;
   }
-  .rp-dash-section[data-profile='metrics'] > :is(*, [data-foot]) {
-    grid-column: span 1;
+  .rp-dash-section > [data-width='3'] {
+    grid-column: span 3;
   }
-  .rp-dash-section[data-profile='metrics'] > [data-size='large'] {
-    grid-column: span 2;
+  .rp-dash-section > [data-width='5'] {
+    grid-column: span 5;
   }
-  /* Traffic, details and extensions share twelve tracks, so a card lines up with the cards in the sections above and
-     below it: a third is four tracks, and the traffic pair is eight and four. */
-  .rp-dash-section:is([data-profile='traffic'], [data-profile='details'], [data-profile='extensions']) {
-    grid-template-columns: repeat(12, minmax(0, 1fr));
-  }
-  .rp-dash-section:is([data-profile='traffic'], [data-profile='details'], [data-profile='extensions']) > * {
-    grid-column: span 4;
-  }
-  .rp-dash-section[data-profile='details'] > [data-foot='end'] {
-    grid-column: span 4;
-  }
-  .rp-dash-section[data-profile='traffic'] > :nth-child(odd of .rp-dashboard-cell),
-  .rp-dash-section:is([data-profile='details'], [data-profile='extensions']) > [data-size='large'] {
-    grid-column: span 8;
-  }
-  .rp-dash-section[data-profile='extensions'] > [data-size='small'] {
-    grid-column: span 2;
-  }
-}
-/* Full row wins over every profile's spans, at every width. */
-.rp-dash-section[data-profile] > .rp-dashboard-cell[data-size='wide'] {
-  grid-column: 1 / -1;
 }
 
-/* A Skeleton card, named for its module, at the height its loaded card takes, and the preview of a card not yet on
-   screen at least as tall (DashboardTile's `card`), so neither moves the cards below when the loaded card replaces it.
-   The height follows the width of the card's cell, which the cell's tile container (above) tells as the cards' own
-   container queries do, and the columns its section has at the viewport's width. A card holding a control, which every
-   titled card's title line is, is taller by what the control takes over 32px, which is its height on a phone (--x). A
-   module not named here is 260px. */
+/* The height a card holds before it loads, as a Skeleton and as the preview of a card not yet on screen: its hold
+   (data-card, from the module's definition in dashboardLayout.ts) and, for a list, its row count. A card holding a
+   control, which every titled card's title line is, is taller by what the control takes over 32px, its height on a
+   phone (--x). A charted card's height step multiplies the chart, whose standard height (--chart) is the chart token
+   the loaded card draws at scale 1. */
 [data-card] {
   --x: calc(var(--rp-control) - 32px);
+  --chart-card: calc(2px + 2 * var(--rp-space-4) + 32px + 2 * var(--rp-space-3) + var(--rp-line-body) + var(--chart, 0px));
+  --h: 260px;
 }
-/* A charted card's height step multiplies the chart (dashboardSizing.ts), whose standard height (--chart) is the chart
-   token the loaded card draws at scale 1; the rest of the card stays. The saved-height cases in page-skeletons.spec.ts
-   catch the two drifting apart. */
 .rp-dashboard-cell[data-height='short'] {
   --rp-chart-scale: 0.75;
 }
@@ -169,7 +108,7 @@
   --rp-chart-scale: 2;
 }
 :is(.rp-skeleton-cards, .rp-dashboard-cell[data-visible='false']) > .rp-card[data-card] {
-  --held: calc(var(--h, 260px) + var(--x) + var(--chart, 0px) * (var(--rp-chart-scale, 1) - 1));
+  --held: calc(var(--h) + var(--x) + var(--chart, 0px) * (var(--rp-chart-scale, 1) - 1));
 }
 .rp-skeleton-cards > .rp-card[data-card] {
   height: var(--held);
@@ -177,232 +116,40 @@
 .rp-dashboard-cell[data-visible='false'] > .rp-card[data-card] {
   min-block-size: var(--held);
 }
-/* An area chart card: its border and padding, a phone's title line (32px; --x adds a taller control), the body's gap,
-   the legend's line and the gap under it, and the chart. */
-:is([data-card='history'], [data-card='outbounds']) {
-  --chart-card: calc(2px + 2 * var(--rp-space-4) + 32px + 2 * var(--rp-space-3) + var(--rp-line-body) + var(--chart, 0px));
-}
-[data-card='history'] {
-  --h: var(--chart-card);
-}
-[data-card='history'] {
-  --chart: var(--rp-chart-stacked-h);
-}
-[data-card='memory'] {
-  --chart: var(--rp-chart-h);
-}
-:is([data-card='mode'], [data-card='global'], [data-card='status']) {
+[data-card='control'] {
   --h: 66px;
 }
 /* A value tile stacks its sparkline under its value below 174px of content (cards-dashboard.css), which is a cell of
    less than 208px, for the card's padding and border. */
-:is([data-card='download'], [data-card='upload'], [data-card='connections'], [data-card='latency'], [data-card='cpu']) {
+[data-card='tile'] {
   --h: 110px;
 }
 @container rp-tile (width < 208px) {
-  :is([data-card='download'], [data-card='upload'], [data-card='connections'], [data-card='latency'], [data-card='cpu']) {
+  [data-card='tile'] {
     --h: 146px;
   }
 }
-[data-card='outbounds'] {
-  --h: 98px;
+[data-card='chart'] {
+  --chart: var(--rp-chart-h);
+  --h: calc(var(--chart-card) + var(--rp-line-body));
 }
-/* From tablet width, a card two thirds of its row or wider lists its statistics beside its chart (data-wide, see
-   packSection), which makes the CPU and outbounds cards taller. */
-@container rp-tile (width >= 688px) {
-  [data-card='cpu'] {
-    --h: 118px;
-  }
-  [data-card='outbounds'] {
-    --h: 214px;
-  }
+[data-card='stacked'] {
+  --chart: var(--rp-chart-stacked-h);
+  --h: var(--chart-card);
 }
-/* The traffic pair side by side is as tall as the taller of the two: the traffic card, whose height the outbounds list
-   then takes as a chart card's, or the outbounds list, which takes more lines the narrower it is. */
-@media (min-width: 1024px) {
-  [data-card='outbounds'] {
-    --chart: var(--rp-chart-stacked-h);
-    --h: var(--chart-card);
-  }
-  @container rp-tile (width < 656px) {
-    [data-card='history'] {
-      --h: 342px;
-    }
-  }
-  @container rp-tile (width < 524px) {
-    [data-card='history'] {
-      --h: 370px;
-    }
-  }
-  @container rp-tile (width < 322px) {
-    [data-card='outbounds'] {
-      --h: 342px;
-    }
-  }
-  @container rp-tile (width < 262px) {
-    [data-card='outbounds'] {
-      --h: 370px;
-    }
-  }
-}
-[data-card='ranking'] {
-  --h: 214px;
-}
-@media (min-width: 1024px) {
-  [data-card='ranking'] {
-    --h: 260px;
-  }
-}
-/* Memory's chart card takes the height of the notices list beside it. */
-:is([data-card='memory'], [data-card='notices']) {
-  --h: 260px;
-}
-[data-card='memorySparkline'] {
-  --h: 118px;
-}
-[data-card='nodeLatency'] {
-  --h: 534px;
-}
-[data-card='policyGroups'] {
+[data-card='donut'] {
   --h: 154px;
 }
-:is([data-card='connectionOutbounds'], [data-card='dnsAnswers']) {
-  --h: 146px;
+/* A list: its title line, then each row (--rp-list-rows, set on the cell) a line and its gap. */
+[data-card='rows'] {
+  --h: calc(2px + 2 * var(--rp-space-4) + 32px + var(--rp-space-3) + var(--rp-list-rows, 5) * (var(--rp-line-body) + var(--rp-space-3)));
 }
-@media (min-width: 1280px) {
-  :is([data-card='connectionOutbounds'], [data-card='dnsAnswers']) {
-    --h: 154px;
-  }
-}
-/* On a phone the traffic card's range control takes a line under its title. */
+/* On a phone a charted card's control takes a line under its title. */
 @media (max-width: 599.98px) {
-  [data-card='history'] {
+  [data-card='stacked'] {
     --h: calc(var(--chart-card) + var(--rp-control) + var(--rp-space-3));
   }
-  [data-card='nodeLatency'] {
-    --h: 602px;
-  }
 }
-
-/* A section holding a card with a chosen width uses the fraction grid from tablet width up; phones keep the profile's
-   columns. 420 tracks hold fifths, quarters, thirds, halves, sixths and sevenths exactly. The column gap is each cell's
-   inline-start margin, and the section reaches one gap before its start, so a card's width depends on its fraction
-   alone: the same fraction is the same width in every section, and a profile's equal tracks give the same widths. A
-   chosen width (--rp-chosen) snaps to sixths below 1280px. An Auto card (--rp-span) keeps the box its profile gives it
-   at every width, so choosing one card's width never moves or resizes another. A profile of unequal tracks (traffic's
-   2:1) shares its gaps among its tracks in proportion, so there an Auto card gives back a share of its
-   start gap (--rp-shift) and leaves a share of its end (--rp-trim), each a ratio of the gap. The resize handles read --rp-span, --rp-shift
-   and --rp-trim as Auto's width. */
-.rp-dash-section {
-  --rp-dash-snap: none;
-}
-@media (min-width: 768px) {
-  .rp-dash-section {
-    --rp-dash-snap: 6;
-  }
-  .rp-dash-section[data-grid] {
-    grid-template-columns: repeat(420, minmax(0, 1fr));
-    column-gap: 0;
-    margin-inline-start: calc(0px - var(--rp-dash-gap));
-  }
-  .rp-dash-section[data-grid][data-profile] > .rp-dashboard-cell {
-    grid-column: span var(--rp-chosen, var(--rp-span));
-    margin-inline-start: var(--rp-dash-gap);
-  }
-  .rp-dash-section[data-grid][data-profile] > .rp-dashboard-cell:not([data-width], [data-size='wide']) {
-    margin-inline-start: calc(var(--rp-dash-gap) * (1 - var(--rp-shift, 0)));
-    margin-inline-end: calc(var(--rp-dash-gap) * var(--rp-trim, 0));
-  }
-  .rp-dash-section > * {
-    --rp-span: 210;
-  }
-  .rp-dash-section:is([data-profile='traffic'], [data-profile='details']) > *,
-  .rp-dash-section[data-profile='quick'] > [data-foot='lead'],
-  .rp-dash-section[data-profile='metrics'] > :is([data-foot='end'], [data-size='large']),
-  .rp-dash-section[data-profile='extensions'] > [data-size='large'] {
-    --rp-span: 420;
-  }
-  .rp-dash-section > :is([data-width='1/5'], [data-width='1/4'], [data-width='1/3']) {
-    --rp-chosen: 140;
-  }
-  .rp-dash-section > [data-width='1/2'] {
-    --rp-chosen: 210;
-  }
-  .rp-dash-section > [data-width='2/3'] {
-    --rp-chosen: 280;
-  }
-  .rp-dash-section > [data-width='full'] {
-    --rp-chosen: 420;
-  }
-}
-@media (min-width: 1024px) {
-  .rp-dash-section[data-profile='traffic'] > * {
-    --rp-span: 140;
-  }
-  .rp-dash-section[data-profile='traffic'] > :nth-child(odd of .rp-dashboard-cell) {
-    --rp-span: 280;
-  }
-  .rp-dash-section[data-profile='details'] > * {
-    --rp-span: 210;
-  }
-  .rp-dash-section[data-profile='details'] > :is([data-foot='end'], [data-size='large']) {
-    --rp-span: 420;
-  }
-}
-@media (min-width: 1024px) and (max-width: 1279.98px) {
-  .rp-dash-section[data-profile='traffic'] > :nth-child(odd of .rp-dashboard-cell) {
-    --rp-trim: 1 / 3;
-  }
-  .rp-dash-section[data-profile='traffic'] > :nth-child(even of .rp-dashboard-cell) {
-    --rp-shift: 1 / 3;
-  }
-}
-@media (min-width: 1100px) {
-  .rp-dash-section[data-profile='quick'] > * {
-    --rp-span: 140;
-  }
-  .rp-dash-section[data-profile='metrics'] > * {
-    --rp-span: 140;
-  }
-  .rp-dash-section[data-profile='metrics'] > :is([data-foot='tail'], [data-foot='end']) {
-    --rp-span: 210;
-  }
-  .rp-dash-section[data-profile='metrics'] > [data-size='large'] {
-    --rp-span: 280;
-  }
-}
-@media (min-width: 1280px) {
-  .rp-dash-section {
-    --rp-dash-snap: 12;
-  }
-  .rp-dash-section[data-profile='metrics'] > :is(*, [data-foot]) {
-    --rp-span: 84;
-  }
-  .rp-dash-section[data-profile='metrics'] > [data-size='large'] {
-    --rp-span: 168;
-  }
-  .rp-dash-section:is([data-profile='traffic'], [data-profile='details'], [data-profile='extensions']) > :is(*, [data-foot]) {
-    --rp-span: 140;
-  }
-  .rp-dash-section[data-profile='traffic'] > :nth-child(odd of .rp-dashboard-cell),
-  .rp-dash-section:is([data-profile='details'], [data-profile='extensions']) > [data-size='large'] {
-    --rp-span: 280;
-  }
-  .rp-dash-section[data-profile='extensions'] > [data-size='small'] {
-    --rp-span: 70;
-  }
-  .rp-dash-section > [data-width='1/5'] {
-    --rp-chosen: 84;
-  }
-  .rp-dash-section > [data-width='1/4'] {
-    --rp-chosen: 105;
-  }
-}
-/* A full row wins over every profile's footprint, as it does on the profile grids. */
-.rp-dash-section[data-profile] > .rp-dashboard-cell[data-size='wide'] {
-  --rp-span: 420;
-}
-
 /* Packed sections (see usePacking) run on 1px rows: a cell spans its content and the gap below it, so the vertical gap
    is the cell's margin, and the section gives the last gap back. */
 .rp-dash-section[data-packed] {
@@ -476,8 +223,7 @@
 }
 
 /* A value tile's, a key-value card's or a compact chart's statistics, each series' peak and average, show only on a card
-   two thirds of its row or wider by the box packing measured (data-wide, see packSection), whatever width was chosen,
-   which takes in a phone's whole row. Elsewhere the wrapper adds no box. Each figure drops the tile's box.
+   two thirds of the grid or wider by its width (data-wide, see tileOf). Elsewhere the wrapper adds no box. Each figure drops the tile's box.
    From tablet width they take a column (--rp-chart-facts) beside the readings or chart, each one compact line, its
    label at the start and its value at the card's end, never wrapping, so four figures stay within a short chart's
    height (90px). An area chart marks them on its plot and says them in its tip instead. */

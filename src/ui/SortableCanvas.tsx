@@ -3,7 +3,7 @@ import {Button as RButton, DropIndicator, GridList, GridListItem, type DragAndDr
 import {cardType, useDragAndDrop} from './dragAndDrop';
 import {buttonClass} from './Button';
 import {cellSize} from './WidgetGrid';
-import {DashboardBody, sectionGrid, tileAttributes, usePacking, type TileProps} from './DashboardTile';
+import {DashboardBody, isWide, tileAttributes, usePacking, type TileProps} from './DashboardTile';
 import DragHandle from './icons/DragHandle';
 import {DashboardGaps, dragStarted} from './DashboardGaps';
 import './styles/dashboard.css';
@@ -55,7 +55,7 @@ export function reorderKeys(ids: string[], moved: Set<string>, target: string, p
 // Panel tools use the caption's end; dashboard tools have a reserved row above the live content.
 export function SortableCanvas<T extends TileProps>({
   label,
-  profile,
+  dashboard = false,
   items,
   textValue,
   dragLabel,
@@ -69,7 +69,7 @@ export function SortableCanvas<T extends TileProps>({
   ...props
 }: Pick<GridListProps<T>, 'selectionMode' | 'selectedKeys' | 'onSelectionChange'> & {
   label: string;
-  profile?: string;
+  dashboard?: boolean;
   items: T[];
   textValue: (item: T) => string;
   dragLabel: (item: T) => string;
@@ -82,7 +82,7 @@ export function SortableCanvas<T extends TileProps>({
   onPlace: (id: string, place: CanvasPlace) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  usePacking(profile ? ref : unpacked);
+  usePacking(dashboard ? ref : unpacked);
   // After a removal the canvas hides its card tools (data-rearm) until its owner clears it, and focus moves to the card
   // that took the removed one's place, unless focus is already somewhere.
   useEffect(() => {
@@ -121,9 +121,7 @@ export function SortableCanvas<T extends TileProps>({
       ref={ref}
       aria-label={label}
       layout="grid"
-      className={profile ? 'rp-dash-section' : 'rp-widget-grid rp-sortable-grid'}
-      data-profile={profile}
-      data-grid={profile ? sectionGrid(items) : undefined}
+      className={dashboard ? 'rp-dash-section' : 'rp-widget-grid rp-sortable-grid'}
       items={items}
       dragAndDropHooks={dragAndDropHooks}
       dependencies={[children, tools, resize]}
@@ -132,23 +130,23 @@ export function SortableCanvas<T extends TileProps>({
         <GridListItem
           id={item.id}
           textValue={textValue(item)}
-          className={profile ? 'rp-dashboard-cell' : 'rp-widget-cell rp-sortable-row'}
-          {...(profile ? tileAttributes(item) : {'data-size': cellSize(item.size), 'data-module': item.module})}
+          className={dashboard ? 'rp-dashboard-cell' : 'rp-widget-cell rp-sortable-row'}
+          {...(dashboard ? tileAttributes(item) : {'data-size': cellSize(item.size), 'data-module': item.module})}
         >
           <div className="rp-dashboard-tools">
-            <RButton slot="drag" className={buttonClass({quiet: true, icon: true, small: !profile})} aria-label={dragLabel(item)}>
+            <RButton slot="drag" className={buttonClass({quiet: true, icon: true, small: !dashboard})} aria-label={dragLabel(item)}>
               <DragHandle />
             </RButton>
             {tools?.(item)}
           </div>
-          <DashboardBody>{children(item)}</DashboardBody>
+          <DashboardBody wide={dashboard && isWide(item)}>{children(item)}</DashboardBody>
           {resize?.(item)}
         </GridListItem>
       )}
     </GridList>
   );
   // A dashboard section's row hints are an overlay beside its grid, in a frame of the section's visible box.
-  return profile ? (
+  return dashboard ? (
     <div className="rp-dashboard-canvas" data-rearm={rearm ? '' : undefined}>
       {grid}
       {gapLabel && <DashboardGaps section={ref} label={gapLabel} refusal={refusal} onPlace={onPlace} />}

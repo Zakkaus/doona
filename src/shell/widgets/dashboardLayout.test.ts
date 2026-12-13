@@ -1,74 +1,42 @@
 import {expect, it} from 'vitest';
-import {dashboardDefaults, dashboardItems, footprint, parseDashboard} from './dashboardLayout';
+import {dashboardDefaults, dashboardItems, holdOf, layoutPresets, parseDashboard, tileOf} from './dashboardLayout';
 import {placeWidget, removeWidget, stepWidget} from './dashboardEdit';
 import {defaultWidget, instanceId, parseItems, registry, formsFor, widthsFor} from './layout';
 import {addInstance, moveWidget} from './instances';
 import {heightKind, legacyRows, presetsFor, sizeAxes, withPreset, withWidth} from './dashboardSizing';
-const ids = (layout: ReturnType<typeof dashboardDefaults>) => layout.sections.map(section => section.items.map(instanceId));
-const main = [
-  ['mode', 'global', 'status'],
-  ['download', 'upload', 'connections', 'latency', 'cpu'],
-  ['history', 'outbounds'],
-  ['ranking', 'memory', 'notices']
-];
-it("defaults to origin/main's sections card for card, then the extensions, and round trips", () => {
-  const defaults = dashboardDefaults();
-  expect(ids(defaults).slice(0, 4)).toEqual(main);
-  expect(ids(defaults)[4]).toEqual(['nodeLatency', 'connectionOutbounds', 'dnsAnswers', 'policyGroups']);
+const ids = (layout: ReturnType<typeof dashboardDefaults>) => layout.items.map(instanceId);
+it.each(layoutPresets)('starts the %s preset with every card sized, and round trips it', preset => {
+  const defaults = dashboardDefaults(preset);
+  expect(defaults.preset).toBe(preset);
+  expect(defaults.items.every(item => item.width && widthsFor(item.id).includes(item.width))).toBe(true);
   expect(parseDashboard(JSON.parse(JSON.stringify(defaults)))).toEqual(defaults);
-  expect(parseDashboard({version: 2, sections: []}).sections.every(section => !section.items.length)).toBe(true);
-  expect(parseDashboard({version: 9})).toEqual(defaults);
+});
+it('opens on the status preset, and reads a layout that no longer parses as it', () => {
+  expect(ids(dashboardDefaults()).slice(0, 6)).toEqual(['outbounds', 'latency', 'status', 'download', 'upload', 'history']);
+  for (const stored of [null, {version: 3, sections: []}, {version: 4, preset: 'other', items: []}, {version: 4, preset: 'node'}])
+    expect(parseDashboard(stored)).toEqual(dashboardDefaults());
 });
 it.each([
-  ['an untouched list into main sections', true, main],
-  ['a rearranged list in its order into extensions', false, [[], [], [], [], main.flat().reverse()]]
-] as const)('migrates version 1: %s', (_name, original, expected) => {
-  const items = dashboardItems(dashboardDefaults()).slice(0, 13);
-  const parsed = parseDashboard({version: 1, original, items: original ? items : [...items].reverse()});
-  expect(ids(parsed).slice(0, expected.length)).toEqual(expected);
-});
-it('keeps footprints on the first instance', () => {
-  expect(footprint(defaultWidget('cpu'))).toBe('end');
-  expect(footprint({...defaultWidget('cpu'), instance: 'b'})).toBeUndefined();
-});
-it.each([
-  [
-    'within a section, after a target',
-    'download',
-    {section: 'metrics', target: 'connections', after: true},
-    ['upload', 'connections', 'download', 'latency', 'cpu']
-  ],
-  [
-    'into another section, before a target',
-    'memory',
-    {section: 'metrics', target: 'upload'},
-    ['download', 'memory', 'upload', 'connections', 'latency', 'cpu']
-  ],
-  ['onto itself as a no-op', 'cpu', {section: 'metrics', target: 'cpu'}, main[1]]
-] as const)('places a card %s', (_name, id, place, metrics) => {
+  ['after a target', 'download', {target: 'history', after: true}, ['upload', 'history', 'download']],
+  ['before a target', 'history', {target: 'download'}, ['history', 'download', 'upload']],
+  ['onto itself as a no-op', 'upload', {target: 'upload'}, ['download', 'upload', 'history']]
+] as const)('places a card %s', (_name, id, place, order) => {
   const placed = placeWidget(dashboardDefaults(), id, place);
-  expect(ids(placed)[1]).toEqual(metrics);
-  expect(dashboardItems(placed)).toHaveLength(17);
+  expect(ids(placed).filter(id => ['download', 'upload', 'history'].includes(id))).toEqual(order);
+  expect(dashboardItems(placed)).toHaveLength(dashboardItems(dashboardDefaults()).length);
 });
-it('steps across section edges and stops at the page ends', () => {
+it('steps a card and stops at the page ends, and resizing one card writes only that card', () => {
   const defaults = dashboardDefaults();
-  expect(ids(stepWidget(defaults, 'status', 1)).slice(0, 2)).toEqual([
-    ['mode', 'global'],
-    ['status', ...main[1]]
-  ]);
-  expect(ids(stepWidget(defaults, 'mode', -1))).toEqual(ids(defaults));
-  // Resizing one card writes only that card.
-  const resized = {
-    ...defaults,
-    sections: defaults.sections.map(s => ({...s, items: s.items.map(i => (i.id === 'download' ? {...i, size: 'large' as const} : i))}))
-  };
+  expect(ids(stepWidget(defaults, 'status', 1)).slice(2, 4)).toEqual(['download', 'status']);
+  expect(stepWidget(defaults, 'outbounds', -1)).toBe(defaults);
+  const resized = {...defaults, items: defaults.items.map(item => (item.id === 'download' ? withWidth(item, 6) : item))};
   expect(
-    dashboardItems(parseDashboard(resized))
-      .filter(item => item.size !== 'medium')
+    parseDashboard(resized)
+      .items.filter((item, i) => item.width !== defaults.items[i].width)
       .map(instanceId)
-  ).toEqual(['download', 'nodeLatency']);
+  ).toEqual(['download']);
 });
-it('keeps three independent instances across sections and rejects duplicate ids and invalid forms', () => {
+it('keeps three independent instances and rejects duplicate ids and invalid forms', () => {
   const items = ['a', 'b', 'c', 'd'].map((instance, index) => ({
     ...defaultWidget('nodeLatency'),
     instance,
@@ -84,14 +52,6 @@ it('keeps three independent instances across sections and rejects duplicate ids 
   expect(addInstance(parsed, 'nodeLatency')).toBe(null);
   expect(moveWidget(parsed, 'c', -1).map(instanceId)).toEqual(['a', 'c', 'b']);
   expect(parseItems(items, 'panel').every(item => item.size !== 'wide')).toBe(true);
-  const split = parseDashboard({
-    version: 2,
-    sections: [
-      {id: 'quick', items: [items[0]]},
-      {id: 'details', items: [items[0], items[1]]}
-    ]
-  });
-  expect(ids(split)).toEqual([['a'], [], [], ['b'], []]);
 });
 it('declares compatible compact forms and sources for every module', () => {
   for (const id of Object.keys(registry) as Array<keyof typeof registry>)
@@ -99,41 +59,17 @@ it('declares compatible compact forms and sources for every module', () => {
   expect(formsFor('nodeLatency', 'dashboard')).toEqual(['dots', 'ranked']);
 });
 
-it('reads a version 2 layout unchanged, so every card stays Auto with its own rows', () => {
-  const v2 = {...dashboardDefaults(), version: 2};
-  const read = parseDashboard(JSON.parse(JSON.stringify(v2)));
-  expect(read).toEqual(dashboardDefaults());
-  expect(read.version).toBe(3);
-  expect(dashboardItems(read).some(item => item.width || item.height)).toBe(false);
-});
-it('keeps chosen widths, heights and rows when moved and read back', () => {
-  const layout = parseDashboard({
-    version: 3,
-    sections: [
-      {
-        id: 'details',
-        items: [
-          {...defaultWidget('memory'), width: '1/2', height: 'tall'},
-          {...defaultWidget('nodeLatency'), width: 'full', rows: 8}
-        ]
-      }
-    ]
-  });
-  const moved = parseDashboard(JSON.parse(JSON.stringify(placeWidget(layout, 'memory', {section: 'metrics'}))));
-  expect(dashboardItems(moved).find(item => item.id === 'memory')).toMatchObject({width: '1/2', height: 'tall'});
-  expect(dashboardItems(moved).find(item => item.id === 'nodeLatency')).toMatchObject({width: 'full', rows: 8});
-});
 it.each([
-  [{width: '1/4'}, 'history', {width: '1/3'}],
-  [{width: '1/5'}, 'memory', {width: '1/5'}],
-  [{width: '1/3'}, 'nodeLatency', {width: '1/2'}],
-  [{width: '1/4'}, 'cpu', {width: '1/4'}],
-  [{width: '3/5'}, 'cpu', {width: undefined}],
+  [{width: 3}, 'history', {width: 4}],
+  [{width: 3}, 'memory', {width: 3}],
+  [{width: 4}, 'nodeLatency', {width: 6}],
+  [{width: 7}, 'cpu', {width: 3}],
+  [{}, 'memory', {width: 4}],
   [{height: 'huge'}, 'memory', {height: undefined}],
   [{rows: 12}, 'nodeLatency', {rows: undefined}],
   [{rows: 5}, 'nodeLatency', {rows: 5}]
 ] as const)('reads %o on %s as %o', (fields, id, expected) => {
-  const [item] = dashboardItems(parseDashboard({version: 3, sections: [{id: 'extensions', items: [{...defaultWidget(id), ...fields}]}]}));
+  const [item] = parseItems([{...defaultWidget(id), ...fields}], 'dashboard');
   for (const [key, value] of Object.entries(expected)) expect(item[key as keyof typeof item]).toBe(value);
 });
 it.each([
@@ -167,14 +103,30 @@ it.each([
 ] as const)('%s at %s keeps its earlier %s rows', (id, size, rows) => {
   expect(legacyRows({...defaultWidget(id), size})).toBe(rows);
 });
-const every = ['1/5', '1/4', '1/3', '1/2', '2/3', 'full'];
-const third = every.slice(2);
+it.each([
+  ['mode', 'kv', 'control'],
+  ['status', 'facts', 'control'],
+  ['status', 'kv', 'box'],
+  ['history', 'area', 'stacked'],
+  ['cpu', 'tile', 'tile'],
+  ['memory', 'area', 'chart'],
+  ['outbounds', 'donut', 'donut'],
+  ['ranking', 'ranked', 'rows']
+] as const)('%s as %s holds a %s height before it loads', (id, form, hold) => {
+  expect(holdOf({...defaultWidget(id), form})).toBe(hold);
+});
+it("gives a list's held height its row count", () => {
+  expect(tileOf({...defaultWidget('ranking'), form: 'ranked', rows: 8})).toMatchObject({hold: 'rows', rows: 8});
+  expect(tileOf({...defaultWidget('cpu'), form: 'tile'}).rows).toBeUndefined();
+});
+const every = ['3', '4', '5', '6', '8', '12'];
+const third = every.slice(1);
 const chart = ['short', 'standard', 'tall'];
 const steps = ['3', '5', '8'];
 // Each card's widths, and its heights in its first dashboard form: only those its content fills.
 it.each([
   ['speed', third, chart],
-  ['traffic', ['1/3', '1/2'], []],
+  ['traffic', ['4', '5', '6'], []],
   ['connections', every, chart],
   ['memory', every, chart],
   ['cpu', every, chart],
@@ -182,54 +134,58 @@ it.each([
   ['outbounds', third, []],
   ['mode', third, []],
   ['global', third, []],
-  ['group', ['1/3', '1/2', '2/3'], []],
-  ['status', third, []],
+  ['group', ['4', '5', '6', '8'], []],
+  ['status', every, []],
   ['notices', third, []],
   ['download', every, chart],
   ['upload', every, chart],
   ['latency', every, chart],
   ['history', third, chart],
-  ['nodeLatency', ['1/2', '2/3', 'full'], ['3', '5', 'auto', '8']],
+  ['nodeLatency', ['6', '8', '12'], ['3', '5', 'auto', '8']],
   ['sourceHealth', third, [...steps, 'auto']],
   ['providerBudget', third, [...steps, 'auto']],
   ['connectionOutbounds', third, []],
-  ['connectionNetworks', ['1/3', '1/2'], []],
-  ['dnsAnswers', ['1/3', '1/2'], []],
+  ['connectionNetworks', ['4', '5', '6'], []],
+  ['dnsAnswers', ['4', '5', '6'], []],
   ['policyGroups', third, steps],
   ['outboundErrors', third, steps],
-  ['nodeAvailability', ['1/5', '1/4', '1/3'], []],
-  ['dnsLatency', ['1/3', '1/2', '2/3'], chart]
+  ['nodeAvailability', ['3', '4'], []],
+  ['dnsLatency', ['4', '5', '6', '8'], chart]
 ] as const)('offers %s the widths %j and the heights %j', (id, widths, heights) => {
   const axes = sizeAxes({id, form: formsFor(id, 'dashboard')[0], size: 'medium'}, (key: string) => key);
-  expect(axes.width.options.map(option => option.value)).toEqual(['auto', ...widths]);
+  expect(axes.width.options.map(option => option.value)).toEqual(widths);
   expect(axes.height?.options.map(option => option.value) ?? []).toEqual(heights);
 });
 it('reads a stored width or row count a card no longer offers as the nearest one, and keeps the card', () => {
   const parsed = parseItems(
     [
-      {id: 'traffic', form: 'kv', size: 'medium', width: 'full'},
-      {id: 'group', form: 'kv', size: 'medium', width: 'full'},
-      {id: 'dnsAnswers', form: 'ranked', size: 'medium', width: '2/3', rows: 8},
-      {id: 'nodeLatency', form: 'ranked', size: 'medium', width: '1/4', rows: 8},
+      {id: 'traffic', form: 'kv', size: 'medium', width: 12},
+      {id: 'group', form: 'kv', size: 'medium', width: 12},
+      {id: 'dnsAnswers', form: 'ranked', size: 'medium', width: 8, rows: 8},
+      {id: 'nodeLatency', form: 'ranked', size: 'medium', width: 3, rows: 8},
       {id: 'notices', form: 'kv', size: 'medium', rows: 5}
     ],
     'dashboard'
   );
   expect(parsed.map(({id, width, rows}) => [id, width, rows])).toEqual([
-    ['traffic', '1/2', undefined],
-    ['group', '2/3', undefined],
-    ['dnsAnswers', '1/2', undefined],
-    ['nodeLatency', '1/2', 8],
-    ['notices', undefined, undefined]
+    ['traffic', 6, undefined],
+    ['group', 8, undefined],
+    ['dnsAnswers', 6, undefined],
+    ['nodeLatency', 6, 8],
+    ['notices', 4, undefined]
   ]);
 });
-it("offers widths from the card's narrowest, Auto first, and its earlier row count beside the three steps", () => {
+it("offers widths from the card's narrowest, and its earlier row count beside the three steps", () => {
   const t = (key: string, params?: Record<string, unknown>) => (params ? `${key}:${JSON.stringify(params)}` : key);
-  expect(widthsFor('nodeLatency')).toEqual(['1/2', '2/3', 'full']);
-  expect(widthsFor('cpu')).toEqual(['1/5', '1/4', '1/3', '1/2', '2/3', 'full']);
-  expect(widthsFor('history')).toEqual(['1/3', '1/2', '2/3', 'full']);
+  expect(widthsFor('nodeLatency')).toEqual([6, 8, 12]);
+  expect(widthsFor('cpu')).toEqual([3, 4, 5, 6, 8, 12]);
+  expect(widthsFor('history')).toEqual([4, 5, 6, 8, 12]);
   const axes = sizeAxes({...defaultWidget('nodeLatency'), size: 'wide'}, t as never);
-  expect(axes.width.options.map(option => option.value)).toEqual(['auto', '1/2', '2/3', 'full']);
+  expect(axes.width.options.map(option => [option.value, option.label])).toEqual([
+    ['6', '1/2'],
+    ['8', '2/3'],
+    ['12', 'dashboard.wide']
+  ]);
   expect(axes.height?.options.map(option => [option.value, option.label])).toEqual([
     ['3', 'dashboard.rows:{"n":3}'],
     ['5', 'dashboard.rows:{"n":5}'],
@@ -251,42 +207,33 @@ it("offers widths from the card's narrowest, Auto first, and its earlier row cou
     value: '5',
     options: [{value: '3'}, {value: '5'}, {value: '8'}]
   });
-  expect(withWidth({...defaultWidget('cpu'), size: 'small'}, '1/2')).toMatchObject({width: '1/2', size: 'medium'});
-  expect(withWidth({...defaultWidget('cpu'), size: 'large', width: '1/2'}, undefined)).toMatchObject({width: undefined, size: 'large'});
+  expect(withWidth({...defaultWidget('cpu'), size: 'small'}, 6)).toMatchObject({width: 6, size: 'medium'});
+  expect(withWidth({...defaultWidget('cpu'), size: 'large'}, 5)).toMatchObject({width: 5, size: 'large'});
 });
 
-it('offers gallery presets from the narrowest width of a quarter or more, with a tall half where a card has a height', () => {
+it('offers gallery presets from the narrowest width, with a tall half where a card has a height', () => {
   const t = defaultWidget;
-  expect(presetsFor({...t('cpu'), form: 'tile'})).toEqual([{width: '1/4'}, {width: '1/2'}, {width: 'full'}, {width: '1/2', height: 'tall'}]);
-  expect(presetsFor({...t('history'), form: 'area'})).toEqual([{width: '1/3'}, {width: '1/2'}, {width: 'full'}, {width: '1/2', height: 'tall'}]);
-  expect(presetsFor({...t('memory'), form: 'area'})).toEqual([{width: '1/4', form: 'tile'}, {width: '1/2'}, {width: 'full'}, {width: '1/2', height: 'tall'}]);
-  expect(presetsFor({...t('nodeLatency'), form: 'ranked'})).toEqual([{width: '1/2'}, {width: 'full'}, {width: '1/2', rows: 8}]);
-  expect(withPreset({...t('cpu'), size: 'small'}, {width: '1/2', height: 'tall'})).toMatchObject({width: '1/2', height: 'tall', size: 'medium'});
+  expect(presetsFor({...t('cpu'), form: 'tile'})).toEqual([{width: 3}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
+  expect(presetsFor({...t('history'), form: 'area'})).toEqual([{width: 4}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
+  expect(presetsFor({...t('memory'), form: 'area'})).toEqual([{width: 3, form: 'tile'}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
+  expect(presetsFor({...t('nodeLatency'), form: 'ranked'})).toEqual([{width: 6}, {width: 12}, {width: 6, rows: 8}]);
+  expect(withPreset({...t('cpu'), size: 'small'}, {width: 6, height: 'tall'})).toMatchObject({width: 6, height: 'tall', size: 'medium'});
 });
 
 it('removes a card and puts it back at its place in the layout as it is by then, once', () => {
   const layout = dashboardDefaults();
   const {layout: removed, restore} = removeWidget(layout, 'upload');
-  expect(dashboardItems(removed).some(item => item.id === 'upload')).toBe(false);
-  const moved = stepWidget(removed, 'cpu', -1);
-  const restored = restore(moved);
-  expect(restored.sections.find(section => section.id === 'metrics')!.items.map(instanceId)).toEqual(['download', 'upload', 'connections', 'cpu', 'latency']);
+  expect(ids(removed)).not.toContain('upload');
+  const restored = restore(stepWidget(removed, 'history', -1));
+  expect(ids(restored).slice(3, 6)).toEqual(['history', 'upload', 'download']);
   expect(restore(restored)).toBe(restored);
 });
 it('puts a removed card back only while its module is under its instance limit', () => {
-  const cpu = (instance?: string) => ({...defaultWidget('cpu'), ...(instance ? {instance} : {})});
-  const layout = {
-    ...dashboardDefaults(),
-    sections: dashboardDefaults().sections.map(section => (section.id === 'extensions' ? {...section, items: [cpu('b'), cpu('c')]} : section))
-  };
+  const cpu = (instance?: string) => ({...defaultWidget('cpu'), width: 3 as const, ...(instance ? {instance} : {})});
+  const layout = {...dashboardDefaults(), items: [cpu('b'), cpu('c')]};
   const {layout: removed, restore, restorable} = removeWidget(layout, 'b');
   expect(restorable(removed)).toBe(true);
-  const added = addInstance(dashboardItems(removed), 'cpu')!;
-  const full = {
-    ...removed,
-    sections: removed.sections.map(section => (section.id === 'extensions' ? {...section, items: [...section.items, added]} : section))
-  };
+  const full = {...removed, items: [...removed.items, addInstance(removed.items, 'cpu')!, addInstance([...removed.items, cpu('x')], 'cpu')!]};
   expect(restorable(full)).toBe(false);
   expect(restore(full)).toBe(full);
-  expect(dashboardItems(full).filter(item => item.id === 'cpu')).toHaveLength(3);
 });
