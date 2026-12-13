@@ -712,7 +712,19 @@ export interface paths {
         get: operations["getGroup"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Remove a group from the configuration
+         * @description Requires resources.groups.can_delete; otherwise returns 404
+         *     capability_not_supported.
+         *     Removes the group's declaration from the configuration source that
+         *     declares it, advances the configuration revision and emits
+         *     generation.changed. Idempotent: an unknown id returns deleted 0.
+         *     Returns 200 once the change is active, or 202 with a group_delete
+         *     operation whose result is the same deletion count. A failed
+         *     activation reports its outcome as defined under activation outcomes in
+         *     the error contract.
+         */
+        delete: operations["deleteGroup"];
         options?: never;
         head?: never;
         patch?: never;
@@ -1555,6 +1567,8 @@ export interface components {
                     config_patch?: boolean;
                     selection?: boolean;
                     max_patch_operations?: number;
+                    /** @description DELETE /groups/{group_id} is implemented. A delete is a configuration write, so true requires resources.config.writable. Absent means false. */
+                    can_delete?: boolean;
                 };
                 probes?: {
                     available: boolean;
@@ -2201,6 +2215,15 @@ export interface components {
         NodeDeleteSucceededOperation: components["schemas"]["OperationCommon"] & {
             /** @constant */
             kind?: "node_delete";
+            /** @constant */
+            status?: "succeeded";
+            finished_at?: components["schemas"]["Timestamp"];
+            result?: components["schemas"]["DeleteCount"];
+            error?: null;
+        };
+        GroupDeleteSucceededOperation: components["schemas"]["OperationCommon"] & {
+            /** @constant */
+            kind?: "group_delete";
             /** @constant */
             status?: "succeeded";
             finished_at?: components["schemas"]["Timestamp"];
@@ -3314,7 +3337,7 @@ export interface components {
             deleted: number;
         };
         /** @enum {string} */
-        OperationKind: "probe" | "reload" | "suspend" | "resume" | "group_update" | "provider_refresh" | "geodata_update" | "node_create" | "node_delete" | "provider_create" | "provider_delete";
+        OperationKind: "probe" | "reload" | "suspend" | "resume" | "group_update" | "group_delete" | "provider_refresh" | "geodata_update" | "node_create" | "node_delete" | "provider_create" | "provider_delete";
         /** @description A replayed Idempotency-Key returns this original body unchanged, including status queued, whatever the operation's current status. */
         OperationAccepted: {
             operation_id: string;
@@ -3323,7 +3346,7 @@ export interface components {
             status: "queued";
             href: string;
         };
-        Operation: components["schemas"]["QueuedOperation"] | components["schemas"]["RunningOperation"] | components["schemas"]["FailedOperation"] | components["schemas"]["ProbeSucceededOperation"] | components["schemas"]["ReloadSucceededOperation"] | components["schemas"]["SuspendSucceededOperation"] | components["schemas"]["ResumeSucceededOperation"] | components["schemas"]["GroupUpdateSucceededOperation"] | components["schemas"]["ProviderRefreshSucceededOperation"] | components["schemas"]["GeoDataUpdateSucceededOperation"] | components["schemas"]["NodeCreateSucceededOperation"] | components["schemas"]["NodeDeleteSucceededOperation"] | components["schemas"]["ProviderCreateSucceededOperation"] | components["schemas"]["ProviderDeleteSucceededOperation"];
+        Operation: components["schemas"]["QueuedOperation"] | components["schemas"]["RunningOperation"] | components["schemas"]["FailedOperation"] | components["schemas"]["ProbeSucceededOperation"] | components["schemas"]["ReloadSucceededOperation"] | components["schemas"]["SuspendSucceededOperation"] | components["schemas"]["ResumeSucceededOperation"] | components["schemas"]["GroupUpdateSucceededOperation"] | components["schemas"]["ProviderRefreshSucceededOperation"] | components["schemas"]["GeoDataUpdateSucceededOperation"] | components["schemas"]["NodeCreateSucceededOperation"] | components["schemas"]["NodeDeleteSucceededOperation"] | components["schemas"]["GroupDeleteSucceededOperation"] | components["schemas"]["ProviderCreateSucceededOperation"] | components["schemas"]["ProviderDeleteSucceededOperation"];
         QueuedOperation: components["schemas"]["OperationCommon"] & {
             /** @constant */
             status?: "queued";
@@ -5257,6 +5280,55 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             413: components["responses"]["TooLarge"];
+        };
+    };
+    deleteGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example group-proxy */
+                group_id: components["parameters"]["GroupId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Idempotent deletion result */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DeleteCount"];
+                };
+            };
+            /** @description Group deletion accepted as a group_delete operation */
+            202: {
+                headers: {
+                    /** @description Operation status URL; equal to body href. */
+                    Location: string;
+                    /** @description Positive polling floor in seconds. */
+                    "Retry-After": number;
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OperationAccepted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            /** @description No writable source declares the group (permission_denied, details.reason not_source_owned); nothing is removed. */
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description A routing rule, the routing fallback, a DNS routing rule, another group, a download route or a provider's download detour still names the group; the group is declared more than once (details.reason declared_more_than_once, details.sources lists the source paths); or the configuration changed while the delete was being admitted (state_conflict). Nothing is removed. For a reference, details may hold the optional, informative keys routing_rules (1-based ordinals into routing.rules), routing_fallback (boolean, always present), dns_upstreams, groups, download_routes (assets.route, assets.geodata.route) and providers (ids whose download_detour names the group); empty lists are omitted. After a concurrent change, read the group back and retry. */
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            503: components["responses"]["Unavailable"];
         };
     };
     getGroupConfig: {

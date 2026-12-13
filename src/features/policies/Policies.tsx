@@ -23,6 +23,7 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   HelpRow,
   Disclosure,
   ErrorMessage,
@@ -223,9 +224,21 @@ function PolicyDetail(props: PolicyGroupInput) {
                   ...(m.check.available ? [{id: 'check', label: t('policy.checkEdit'), isDisabled: m.check.busy, onAction: m.check.show}] : []),
                   {id: 'probe', label: m.probeText, isPending: m.probing, isDisabled: m.probeDisabled, reason: m.probeTip, onAction: m.probe},
                   ...(m.canProbeOptions ? [{id: 'probe-options', label: t('probe.options'), isDisabled: m.probeDisabled, onAction: m.openProbeOptions}] : []),
-                  ...(g.pinned ? [{id: 'release', label: t('policy.releaseOverride'), isPending: m.releasing, isDisabled: m.busy, onAction: m.release}] : [])
+                  ...(g.pinned ? [{id: 'release', label: t('policy.releaseOverride'), isPending: m.releasing, isDisabled: m.busy, onAction: m.release}] : []),
+                  ...(m.remove.available ? [{id: 'delete', label: t('policy.delete'), negative: true, isDisabled: m.busy, onAction: m.remove.show}] : [])
                 ]}
               />
+              <ConfirmDialog
+                title={t('policy.deleteTitle', {name: g.name})}
+                isOpen={m.remove.open}
+                onCancel={m.remove.cancel}
+                confirmLabel={t('policy.delete')}
+                isPending={m.remove.pending}
+                error={m.remove.problem}
+                onConfirm={m.remove.confirm}
+              >
+                <p className="rp-label">{t('policy.deleteHelp')}</p>
+              </ConfirmDialog>
             </div>
           </ActionHelp>
           {/* Members and what the group includes fold under a one-line summary of the current one; a pinned member shows
@@ -357,6 +370,7 @@ export function Policies(props: PageProps) {
               focused={m.focus === card.id}
               nodes={m.nodes}
               providers={m.providers}
+              groups={m.groups}
               memberSources={m.memberSources}
               editRequested={m.focus === card.id && m.editRequested}
               seedNode={m.seedNode}

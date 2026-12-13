@@ -9,12 +9,12 @@ import {groupConflict, useGroupControl} from '../../store';
 import type {GroupSummary, HealthObservation, Node, Provider} from '../../api/model';
 import type {MainSourceEdit} from '../../store/mainSource';
 import {memberHealth} from './health';
-import {actionErrorText, groupActionsReason, memberViews, policyCardView, selectionSummary, probeSummary, untestedHelp} from './view';
+import {actionErrorText, groupActionsReason, groupReferenceLines, memberViews, policyCardView, selectionSummary, probeSummary, untestedHelp} from './view';
 import {useGroupDialog, type PolicyDeclaration} from './group/useGroupDialog';
 import {routeValue, type OutboundCatalogue} from '../shared/groupText';
 import {useCheckEdit} from './useCheckEdit';
-import {toast} from '../../ui/ui';
-import {failureNotice, requestIdOf} from '../../api/error';
+import {toast, type Problem} from '../../ui/ui';
+import {errorText, failureNotice, requestIdOf} from '../../api/error';
 import {foldFamilies, measured} from '../../api/selectors';
 import {selectMember} from '../shared/selectMember';
 import {featureLink} from '../shared/limitHint';
@@ -22,6 +22,8 @@ import {readFold, saveFold} from './folds';
 export type PolicyGroupInput = {
   nodes?: Node[];
   providers?: Provider[];
+  // Every group the page lists, for the names a refused delete gives by id.
+  groups?: ReadonlyArray<{id: string; name: string}>;
   // The subscription each node comes from, by node id.
   memberSources?: ReadonlyMap<string, string>;
   editRequested?: boolean;
@@ -54,6 +56,8 @@ export function usePolicyGroup(input: PolicyGroupInput) {
   const t = useT();
   const lang = useLang();
   const [probeOptionsOpen, setProbeOptionsOpen] = useState(false);
+  const [removeOpen, setRemoveOpen] = useState(false);
+  const [removeProblem, setRemoveProblem] = useState<Problem | null>(null);
   const control = useGroupControl(id, refreshGroups, refreshNodes, paused && !focused, {nodes: input.nodes});
   // A language switch does not repeat the toast. The notice decides its kind, so an unknown outcome stays neutral; the
   // group's own summary already carries the error and adds no detail.
@@ -175,6 +179,36 @@ export function usePolicyGroup(input: PolicyGroupInput) {
       if (saved && g) toast('positive', t('policy.updated', {name: g.name}));
     });
   };
+  // The confirmation stays open with the backend's refusal (a rule or group still names it, or its file is read-only),
+  // listing what still names the group; once the delete goes through, the lists drop the card and the toast names it.
+  const remove = {
+    available: control.canDelete,
+    open: removeOpen,
+    pending: control.removing,
+    problem: removeProblem,
+    show: () => {
+      setRemoveProblem(null);
+      setRemoveOpen(true);
+    },
+    cancel: () => {
+      control.cancelRemove();
+      setRemoveOpen(false);
+    },
+    confirm: () =>
+      void control.remove().then(
+        done => {
+          if (!done) return;
+          setRemoveOpen(false);
+          toast('positive', t('policy.deleted', {name: g?.name ?? input.name}));
+        },
+        (error: unknown) =>
+          setRemoveProblem(prev => ({
+            id: (prev?.id ?? 0) + 1,
+            text: errorText(error, t),
+            lines: groupReferenceLines(error, input.groups ?? [], input.providers ?? [], t)
+          }))
+      )
+  };
   const select =
     card && (card.selectable || card.overridable)
       ? (memberId: string) => selectMember(control.select, memberId, card.selected, g?.name, memberName, t)
@@ -250,6 +284,7 @@ export function usePolicyGroup(input: PolicyGroupInput) {
       : null,
     release,
     releasing: control.busy === 'selection',
+    remove,
     interrupt,
     select,
     network: control.network,

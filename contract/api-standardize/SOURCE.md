@@ -1,6 +1,6 @@
 Pin: api-standardize e6b0dbab5599689d965bc18a71be67c809d99d0f + honk 3ae980fed extension
 
-SHA-256: 250c514b10a19068dfaf9635c9b52aa0b99353943cd9d7d7cb9cac854b6995a6
+SHA-256: f38a3cb8e0eefa338a62b536be325dbb198f702162b6709ce614d8e67566ba59
 
 openapi.yaml combines api-standardize `source/openapi.yaml` at commit
 e6b0dbab5599689d965bc18a71be67c809d99d0f with the unchanged
@@ -23,5 +23,8 @@ connections ahead of the matching honk change for daeuniverse/honk issue 446:
 src_mac is always present, the source MAC address in lower case or null when
 unknown, and `mac`
 matches it case-insensitively, combined with `src` by AND.
+The bundle adds DELETE /groups/{group_id} (deleteGroup), the group_delete
+operation kind and resources.groups.can_delete from daeuniverse/api-standardize
+pull request 70, ahead of its merge.
 
 Regenerate src/api/types.ts with `pnpm gen:api`.

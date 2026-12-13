@@ -79,6 +79,7 @@ export type Operation =
   | SucceededOperation<'resume', NonNullable<Schema['ResumeSucceededOperation']['result']>>
   | SucceededOperation<'node_create', Schema['Node']>
   | SucceededOperation<'node_delete', Schema['DeleteCount']>
+  | SucceededOperation<'group_delete', Schema['DeleteCount']>
   | SucceededOperation<'provider_create', Schema['Provider']>
   | SucceededOperation<'provider_delete', Schema['DeleteCount']>;
 export type OperationState = Operation & {retryAfter?: number};

@@ -117,6 +117,7 @@ export function createMockApi(options: MockOptions = {}): MockApi {
     lifecycle,
     configuration.advance,
     configuration.editSource,
+    configuration,
     network.interrupt,
     geodata,
     faults,
