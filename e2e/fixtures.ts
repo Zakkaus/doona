@@ -353,6 +353,7 @@ export async function mockBackend(page: Page, options: {faults?: boolean; includ
     'runtime/memory': () => api.runtimeMemory(),
     'runtime/memory/history': request => api.memoryHistory(query(request)),
     'runtime/traffic/history': request => api.trafficHistory(query(request)),
+    'x-honk/runtime/usage': request => api.usage(query(request) as Parameters<typeof api.usage>[0]),
     'runtime/outbounds': () => api.runtimeOutbounds()
   };
   await page.route('**/api{,/**}', async route => {
@@ -369,6 +370,8 @@ export async function mockBackend(page: Page, options: {faults?: boolean; includ
       else if (method === 'GET' && reads[path]) result = await reads[path](request);
       else if (method === 'GET' && parts[0] === 'flows') result = await api.flow(parts[1]);
       else if (method === 'GET' && parts[0] === 'groups') result = await api.group(parts[1]);
+      else if (method === 'GET' && parts[0] === 'nodes' && parts[1]) result = await api.node(parts[1]);
+      else if (method === 'POST' && path === 'x-honk/exit-ip') result = await api.exitIp(request.postDataJSON());
       else if (method === 'GET' && parts[0] === 'operations') result = await api.operation(parts[1]);
       else if (method === 'GET' && parts[0] === 'config' && parts[1] === 'sources') {
         result = (await api.config()).sources.find(source => source.id === parts[2]);

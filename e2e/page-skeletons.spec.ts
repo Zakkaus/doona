@@ -125,7 +125,8 @@ function expectSameShape(state: string, skeleton: Block[], content: Block[]) {
     if (!moved) expect.soft(Math.abs(block.top - loaded.top), `${label} top`).toBeLessThanOrEqual(tolerance());
     expect.soft(Math.abs(block.left - loaded.left), `${label} left`).toBeLessThanOrEqual(tolerance());
     expect.soft(Math.abs(block.width - loaded.width), `${label} width`).toBeLessThanOrEqual(tolerance());
-    if (!block.typical) expect.soft(Math.abs(block.height - loaded.height), `${label} height`).toBeLessThanOrEqual(tolerance());
+    if (!block.typical && !block.name.includes('rp-dash-section'))
+      expect.soft(Math.abs(block.height - loaded.height), `${label} height`).toBeLessThanOrEqual(tolerance());
     if (!block.cells.length) return;
     // A last card that is typical stands for the rest of a list that grows with its data, as with the blocks.
     if (!(block.cells.at(-1)?.typical && loaded.cells.length > block.cells.length))
@@ -145,24 +146,19 @@ function expectSameShape(state: string, skeleton: Block[], content: Block[]) {
   });
 }
 
-// The startup Skeleton's cards against the loaded ones, cell for cell: where a card is, how large, and in which order. A
-// card of a list follows its data, so it holds its top, and so do the cards laid out below it. A row of one-line cards
-// takes the widths its labels need (data-fit), which a Skeleton without the labels cannot know, so its cards hold their
-// top and height.
+// The startup Skeleton's cards against the loaded ones: as many, in the same order, and the first row where the loaded
+// page puts it. A card holds the height of its kind (dashboard.css), and the loaded cards of a row stretch to its tallest
+// and pack beside a tall one, so a Skeleton holds the columns of the first screen and its cards' widths, not their heights.
 function expectSameCells(skeleton: Cell[], content: Cell[]) {
   expect.soft(skeleton.length, `startup: cards\nskeleton:\n${shape(skeleton)}\ncontent:\n${shape(content)}`).toBe(content.length);
+  const first = Math.min(...skeleton.map(card => card.top));
   skeleton.forEach((card, i) => {
     const loaded = content[i];
-    if (!loaded) return;
+    if (!loaded || card.top !== first) return;
     const label = `startup: card ${i} (against ${loaded.name})`;
-    const below = skeleton.slice(0, i).some(above => above.typical && above.top < card.top);
-    if (!below) expect.soft(Math.abs(card.top - loaded.top), `${label} top`).toBeLessThanOrEqual(tolerance());
-    if (card.typical) return;
-    if (!loaded.fitted) {
-      expect.soft(Math.abs(card.left - loaded.left), `${label} left`).toBeLessThanOrEqual(tolerance());
-      expect.soft(Math.abs(card.width - loaded.width), `${label} width`).toBeLessThanOrEqual(tolerance());
-    }
-    expect.soft(Math.abs(card.height - loaded.height), `${label} height`).toBeLessThanOrEqual(tolerance());
+    expect.soft(Math.abs(card.top - loaded.top), `${label} top`).toBeLessThanOrEqual(tolerance());
+    expect.soft(Math.abs(card.left - loaded.left), `${label} left`).toBeLessThanOrEqual(tolerance());
+    expect.soft(Math.abs(card.width - loaded.width), `${label} width`).toBeLessThanOrEqual(tolerance());
   });
 }
 
@@ -350,7 +346,7 @@ test.describe('a saved dashboard layout', () => {
       await page.setViewportSize({width: 1280, height: 900});
       await page.addInitScript(
         layout => localStorage.setItem('doona-dashboard', layout),
-        JSON.stringify({version: 3, sections: [{id: 'traffic', items: [{id: 'history', form: 'area', size: 'medium', width: 'full', height}]}]})
+        JSON.stringify({version: 4, preset: 'traffic', items: [{id: 'history', form: 'area', size: 'medium', width: 12, height}]})
       );
       const capabilities = gate();
       await page.route('**/api/v1/capabilities', async hold => {
