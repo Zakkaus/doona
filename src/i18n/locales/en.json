@@ -2488,7 +2488,7 @@
   "widgets.size": "Size",
   "widgets.small": "Small",
   "widgets.speed": "Speed",
-  "widgets.stale": "Last known values; refresh failed",
+  "widgets.staleBadge": "Out of date",
   "widgets.status": "System status",
   "widgets.title": "Activity widgets",
   "widgets.traffic": "Traffic totals",

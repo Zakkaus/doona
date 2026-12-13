@@ -2266,7 +2266,7 @@
   "widgets.size": "大小",
   "widgets.small": "小",
   "widgets.speed": "实时速率",
-  "widgets.stale": "刷新失败，显示上次读取的数值。",
+  "widgets.staleBadge": "旧数据",
   "widgets.status": "系统状态",
   "widgets.title": "活动小工具",
   "widgets.traffic": "累计流量",

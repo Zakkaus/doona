@@ -10,7 +10,7 @@ import {ranked} from '../../features/shared/ranked';
 import {Beeswarm, Donut, Waffle, usePalette} from '../../ui/charts';
 import {Bar, columns, Empty, Kv} from '../../ui/ui';
 import {contentLimit, registry, WidgetSurface, type Widget} from './layout';
-import {Reading} from './Reading';
+import {ModuleState, readState} from '../../ui/ModuleState';
 
 // One share chart for every module that splits a total: donut, waffle, ranked bars or key-value rows, by form. A share
 // whose name can repeat, such as a device's, brings an id that does not.
@@ -62,10 +62,10 @@ export function RankingWidget({item}: {item: Widget}) {
     [list.data, item.by, item.rows, aliases]
   );
   return (
-    <Reading state={list}>
+    <ModuleState state={readState(list)}>
       <Shares item={item} rows={rows} bytes empty={t('ui.empty')} />
       {list.data?.truncated && <span className="rp-label">{t('widgets.sampled')}</span>}
-    </Reading>
+    </ModuleState>
   );
 }
 export function OutboundWidget({item}: {item: Widget}) {
@@ -79,12 +79,12 @@ export function OutboundWidget({item}: {item: Widget}) {
   const rows = usage.rows.map((row, i) => ({name: row.name, count: Number((errors ? row.errors : row.bytes) ?? 0n), color: outboundColor(row, i, p)}));
   if (errors) rows.sort((a, b) => b.count - a.count);
   return (
-    <Reading state={resource}>
+    <ModuleState state={readState(resource)}>
       <Shares item={item} rows={rows} bytes={!errors} empty={t(errors ? 'widgets.noFailures' : 'ui.empty')} />
       {item.size !== 'small' && (
         <span className="rp-label rp-counter-since">{t('act.since', {time: localTime(resource.data?.counter_since ?? null, locale)})}</span>
       )}
-    </Reading>
+    </ModuleState>
   );
 }
 export function Connections({item}: {item: Widget}) {
@@ -110,10 +110,10 @@ export function Connections({item}: {item: Widget}) {
     ];
   }, [resource.data, usage.data, palette, item.id, t]);
   return (
-    <Reading state={resource}>
+    <ModuleState state={readState(resource)}>
       <Shares item={item} rows={rows} empty={t('dashboard.noConnections')} />
       {resource.data?.truncated && <span className="rp-label">{t('widgets.sampled')}</span>}
-    </Reading>
+    </ModuleState>
   );
 }
 // Lookups that reached an upstream: their median and p95, a swarm of them and, tall, one strip per upstream.
@@ -132,12 +132,12 @@ export function DnsLatency({item}: {item: Widget}) {
   const tall = surface === 'panel' ? item.size === 'large' : item.height === 'tall';
   if (analysis.samples.length < 5)
     return (
-      <Reading state={resource}>
+      <ModuleState state={readState(resource)}>
         <span className="rp-label">{t('dashboard.dnsSample', {n: analysis.total})}</span>
-      </Reading>
+      </ModuleState>
     );
   return (
-    <Reading state={resource}>
+    <ModuleState state={readState(resource)}>
       <Kv compact row={item.size !== 'small'} items={facts.slice(0, item.size === 'small' ? 1 : 2)} />
       {item.form === 'dots' && item.size !== 'small' && (
         <Beeswarm
@@ -158,7 +158,7 @@ export function DnsLatency({item}: {item: Widget}) {
           maxHeight={surface === 'panel' ? 96 : item.height === 'short' ? 120 : undefined}
         />
       )}
-    </Reading>
+    </ModuleState>
   );
 }
 export function Dns({item}: {item: Widget}) {
@@ -167,13 +167,13 @@ export function Dns({item}: {item: Widget}) {
   const resource = useDnsLog({});
   const analysis = useMemo(() => dnsAnalysis(resource.data?.records ?? [], locale), [resource.data, locale]);
   return (
-    <Reading state={resource}>
+    <ModuleState state={readState(resource)}>
       <Shares
         item={item}
         rows={dnsOutcomes.map(outcome => ({name: t(`dns.outcome.${outcome}`), count: analysis.counts[outcome]}))}
         empty={t('dashboard.noQueries')}
       />
       {analysis.total > 0 && <span className="rp-label">{t('dashboard.dnsSample', {n: analysis.total})}</span>}
-    </Reading>
+    </ModuleState>
   );
 }

@@ -17,7 +17,7 @@ import {RuntimeWidget, MemoryWidget} from './ContentRuntime';
 import {RankingWidget, OutboundWidget, Connections, Dns, DnsLatency} from './ContentShares';
 import {ModeWidget, GroupWidget} from './ContentPolicies';
 import {CurrentLatency, Latency, NodeAvailability, Sources, Groups} from './ContentNodes';
-import {Reading} from './Reading';
+import {ModuleState, readState} from '../../ui/ModuleState';
 
 // The rates widget's reading for a collapsed header: upload above download, each in its chart colour.
 export function SpeedSummary({reserveWidth = false}: {reserveWidth?: boolean}) {
@@ -97,11 +97,11 @@ function StatusWidget({item}: {item: Widget}) {
   const path = useDatapath(useCapabilities().data?.resources.datapath?.available === true);
   const status = engineStatus(runtime.data?.lifecycle.state, path.data?.state, '—', t);
   return (
-    <Reading state={runtime}>
+    <ModuleState state={readState(runtime)}>
       <ErrorMessage error={path.error} onRetry={path.refetch} />
       <Light tone={status.tone}>{status.text}</Light>
       <Kv compact row={item.size !== 'small'} items={[[t('ov.uptime'), formatDuration(runtime.data?.lifecycle.uptime_seconds ?? null, locale)]]} />
-    </Reading>
+    </ModuleState>
   );
 }
 function NoticesWidget({item}: {item: Widget}) {

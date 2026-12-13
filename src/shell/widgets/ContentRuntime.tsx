@@ -15,7 +15,7 @@ import {Badge, ErrorMessage, Kv, Meter} from '../../ui/ui';
 import {sampleCpu} from './samples';
 import {WideCell} from '../../ui/DashboardTile';
 import {registry, WidgetSurface, type ModuleForm, type Widget} from './layout';
-import {Reading} from './Reading';
+import {ModuleState, readState} from '../../ui/ModuleState';
 import {scaleOf} from './dashboardSizing';
 
 // A chart's legend carries the live value beside its colour, so a charted widget lists the rates once, there.
@@ -86,7 +86,7 @@ export function RuntimeWidget({item, form}: {item: Widget; form: ModuleForm}) {
     />
   );
   return (
-    <Reading state={runtime} rows={item.size === 'small' ? 1 : 2} chart={form !== 'kv' && item.size !== 'small' ? 48 : undefined}>
+    <ModuleState state={readState(runtime)} lines={item.size === 'small' ? 1 : 2} chart={form !== 'kv' && item.size !== 'small' ? 48 : undefined}>
       {listed ? (
         <div className="rp-chart-stats">
           {readings}
@@ -99,7 +99,7 @@ export function RuntimeWidget({item, form}: {item: Widget; form: ModuleForm}) {
         <span className="rp-label rp-counter-since">{t('act.since', {time: localTime(r?.traffic.counter_since ?? null, locale)})}</span>
       )}
       {item.id !== 'traffic' && form !== 'kv' && item.size !== 'small' && chart(false)}
-    </Reading>
+    </ModuleState>
   );
 }
 // The last minute of a ring, as a compact sparkline or a full area chart.
@@ -242,7 +242,7 @@ export function MemoryWidget({item, form}: {item: Widget; form: ModuleForm}) {
     />
   );
   return (
-    <Reading state={memory} chart={charted ? 48 : undefined}>
+    <ModuleState state={readState(memory)} chart={charted ? 48 : undefined}>
       {form === 'kv' && wide ? (
         <div className="rp-chart-stats">
           <div className="rp-col">{readings}</div>
@@ -252,7 +252,7 @@ export function MemoryWidget({item, form}: {item: Widget; form: ModuleForm}) {
         readings
       )}
       {charted && chart(false)}
-    </Reading>
+    </ModuleState>
   );
 }
 function MemoryChart({memory, rss, cgroup, ...props}: ChartProps & {memory: RuntimeMemory | undefined; rss: boolean; cgroup: boolean}) {

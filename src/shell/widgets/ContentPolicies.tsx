@@ -7,7 +7,7 @@ import {Button, ChoiceMenu, Empty, ErrorMessage, Kv, Link, Segmented, WidestLabe
 import {WidgetRow} from '../../ui/WidgetPanel';
 import {href} from '../route';
 import type {Widget} from './layout';
-import {Reading} from './Reading';
+import {ModuleState, readState} from '../../ui/ModuleState';
 
 // In the panel the choice fills the width and Apply takes its own row below it, on every host.
 export function ModeWidget({targetOnly, fill = false}: {targetOnly: boolean; fill?: boolean}) {
@@ -47,7 +47,7 @@ export function GroupWidget({item, onChange}: {item: Widget; onChange?: (item: W
   const groups = useGroups();
   const selected = cardGroup(groups.data, item.group);
   return (
-    <Reading state={groups}>
+    <ModuleState state={readState(groups)}>
       {selected ? (
         <>
           <ChoiceMenu
@@ -70,7 +70,7 @@ export function GroupWidget({item, onChange}: {item: Widget; onChange?: (item: W
           </Link>
         </Empty>
       )}
-    </Reading>
+    </ModuleState>
   );
 }
 function GroupControl({id, refresh}: {id: string; refresh: () => unknown}) {
@@ -85,7 +85,7 @@ function GroupControl({id, refresh}: {id: string; refresh: () => unknown}) {
   const overridden = network === 'both' ? [selection?.tcp, selection?.udp].some(s => s?.source === 'override') : selection?.[network]?.source === 'override';
   const name = (member: string | undefined) => g?.members.find(m => m.id === member)?.name ?? '—';
   return (
-    <Reading state={control}>
+    <ModuleState state={readState(control)}>
       <ErrorMessage error={control.actionError} />
       <Segmented
         label={t('widgets.network')}
@@ -128,6 +128,6 @@ function GroupControl({id, refresh}: {id: string; refresh: () => unknown}) {
         </Button>
       )}
       {!canSelect && <span className="rp-label">{t('widgets.readOnly')}</span>}
-    </Reading>
+    </ModuleState>
   );
 }

@@ -2266,7 +2266,7 @@
   "widgets.size": "大小",
   "widgets.small": "小",
   "widgets.speed": "即時速率",
-  "widgets.stale": "重新整理失敗，顯示上次讀取的數值。",
+  "widgets.staleBadge": "舊資料",
   "widgets.status": "系統狀態",
   "widgets.title": "活動小工具",
   "widgets.traffic": "累計流量",

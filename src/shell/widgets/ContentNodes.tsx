@@ -8,7 +8,7 @@ import {latencyAverages, latencyGroups, latencyMax, latencyPlotRow, latencySumma
 import {MarkerPlot} from '../../ui/charts';
 import {columns, ContextualHelp, Empty, ErrorMessage, Kv, Light, Meter} from '../../ui/ui';
 import {contentLimit, WidgetSurface, type Widget} from './layout';
-import {Reading} from './Reading';
+import {ModuleState, readState} from '../../ui/ModuleState';
 
 // Only the inert previews render it without `onChange`, so their choice goes nowhere.
 export function CurrentLatency({item, onChange}: {item: Widget; onChange?: (item: Widget) => void}) {
@@ -43,7 +43,7 @@ export function Latency({item}: {item: Widget}) {
   // shows the rows the card will.
   const limit = useContext(ResourceSamples) && surface === 'panel' ? 3 : (item.rows ?? contentLimit(item.size, [3, 6, 12]));
   return (
-    <Reading state={{...nodes, error: nodes.error ?? groups.error, refetch: () => (nodes.refetch(), groups.refetch())}} rows={limit}>
+    <ModuleState state={readState([nodes, groups])} lines={limit}>
       {!view.length ? (
         <Empty>{t('dashboard.noNodes')}</Empty>
       ) : item.form === 'dots' && item.size !== 'small' ? (
@@ -91,7 +91,7 @@ export function Latency({item}: {item: Widget}) {
           ))}
         </div>
       )}
-    </Reading>
+    </ModuleState>
   );
 }
 // Every node once, by its preferred health: available, unavailable or not yet measured.
@@ -103,7 +103,7 @@ export function NodeAvailability({item}: {item: Widget}) {
   const available = t('ui.fraction', {part: measured.length, whole: measured.length + missing.length});
   const count = (n: number, tone: 'err' | 'neutral') => <Light tone={n ? tone : 'muted'}>{formatNumber(n, locale)}</Light>;
   return (
-    <Reading state={nodes}>
+    <ModuleState state={readState(nodes)}>
       {!nodes.data?.length ? (
         <Empty>{t('dashboard.noNodes')}</Empty>
       ) : item.size === 'small' ? (
@@ -119,7 +119,7 @@ export function NodeAvailability({item}: {item: Widget}) {
           ]}
         />
       )}
-    </Reading>
+    </ModuleState>
   );
 }
 // Source health lists every source with its status, and its quota under it when the provider reports one; the quota
@@ -131,7 +131,7 @@ export function Sources({item}: {item: Widget}) {
   const quota = item.id === 'providerBudget';
   const providers = (resource.data?.providers ?? []).filter(provider => !quota || provider.kind === 'subscription').slice(0, item.rows);
   return (
-    <Reading state={resource}>
+    <ModuleState state={readState(resource)}>
       {!providers.length ? (
         <Empty>{t(quota ? 'act.noSubscriptions' : 'dashboard.noSources')}</Empty>
       ) : (
@@ -158,7 +158,7 @@ export function Sources({item}: {item: Widget}) {
           })}
         </div>
       )}
-    </Reading>
+    </ModuleState>
   );
 }
 export function Groups({item}: {item: Widget}) {
@@ -170,7 +170,7 @@ export function Groups({item}: {item: Widget}) {
     .options.filter(group => !item.group || group.id === item.group)
     .slice(0, item.rows ?? contentLimit(item.size));
   return (
-    <Reading state={{...groups, error: groups.error ?? nodes.error, refetch: () => (groups.refetch(), nodes.refetch())}}>
+    <ModuleState state={readState([groups, nodes])}>
       {!rows.length ? (
         <Empty>{t('dashboard.noGroups')}</Empty>
       ) : (
@@ -188,6 +188,6 @@ export function Groups({item}: {item: Widget}) {
           })}
         </div>
       )}
-    </Reading>
+    </ModuleState>
   );
 }
