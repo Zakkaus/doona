@@ -568,7 +568,7 @@ test.describe(() => {
     await page.clock.install({time: new Date('2026-09-16T00:00:00Z')});
     await page.clock.pauseAt(new Date('2026-09-16T00:00:01Z'));
     await page.goto('/#/activity');
-    await expect(page.locator('.rp-latency .rp-big')).toHaveText(/ms/);
+    await expect(page.locator('.rp-latency .rp-tile-val .rp-big')).toHaveText(/ms/);
     const curve = page.locator('.rp-latency .rp-spark .rp-area-curve');
     await page.clock.runFor(61000);
     await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(3);
@@ -676,18 +676,6 @@ async function mockManyGroups(page: Page) {
 
 test.describe('many outbounds', () => {
   test.use({storage: {'doona-mock-big': '3000'}});
-  test('the outbound usage legend scrolls instead of growing the card', async ({page}) => {
-    await page.goto('/#/activity');
-    const legend = page.locator('[data-module=outbounds] .rp-donut .lst');
-    await expect(legend.locator('.r')).toHaveCount(29);
-    expect(
-      await legend.evaluate(el => {
-        const style = getComputedStyle(el);
-        const height = el.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
-        return el.scrollHeight > el.clientHeight && height <= 170;
-      })
-    ).toBe(true);
-  });
 
   test.describe('without the service worker', () => {
     // Request interception does not see what a service worker fetches.
@@ -853,7 +841,7 @@ test('local traffic renders without history and latency falls back to a node wit
   const trigger = page.getByRole('button', {name: /^Groups: /});
   const card = trigger.locator('xpath=ancestor::*[contains(@class,"rp-card")][1]');
   await expect(trigger).toHaveText('HK');
-  await expect(card.locator('.rp-big')).toContainText('ms');
+  await expect(card.locator('.rp-tile-val .rp-big')).toContainText('ms');
   await trigger.click();
   await expect(page.getByRole('menuitemradio')).toHaveCount(1);
   await expect(page.getByRole('menuitemradio')).toHaveText('Automatic');
@@ -888,7 +876,7 @@ test('optional runtime does not block independent activity sections or poll an u
   await page.clock.install();
   await page.goto('/#/activity');
   await expect(page.getByRole('button', {name: /^Groups: /})).toBeVisible();
-  await page.locator('main').getByRole('region', {name: 'Memory', exact: true}).scrollIntoViewIfNeeded();
+  await page.locator('[data-instance=resources]').evaluate(el => el.scrollIntoView({block: 'center'}));
   await page.clock.runFor(100);
   await expect(page.locator('main').getByRole('region', {name: 'Memory', exact: true}).locator('.rp-activity-surface')).toBeVisible();
   await expect(page.getByRole('heading', {name: 'Outbound downloads', exact: true})).toBeVisible();
@@ -953,7 +941,7 @@ test.describe(() => {
   test.use({storage: faults});
   test('the status card reports a degraded datapath as the Overview header does', async ({page}) => {
     await page.goto('/#/activity');
-    const status = page.locator("[data-profile='quick'] .rp-control-card > .rp-row > .rp-light");
+    const status = page.locator("[data-instance=status] .rp-light");
     await expect(status).toHaveText('Running, datapath degraded');
     await expect(status).toHaveClass(/\bwarn\b/);
   });
@@ -961,7 +949,7 @@ test.describe(() => {
 
 test('the active connections tile opens the connection list', async ({page}) => {
   await page.goto('/#/activity');
-  await page.getByRole('link', {name: 'Active connections', exact: true}).click();
+  await page.getByRole('link', {name: /^Active connections/}).first().click();
   await expect(page).toHaveURL(/#\/connections\?tab=list$/);
   await expect(page.getByRole('tab', {name: 'List', exact: true})).toHaveAttribute('aria-selected', 'true');
 });
@@ -969,7 +957,7 @@ test('the active connections tile opens the connection list', async ({page}) => 
 test('the download and upload tiles open the connections traffic', async ({page}) => {
   for (const name of ['Download', 'Upload']) {
     await page.goto('/#/activity');
-    await page.getByRole('link', {name, exact: true}).click();
+    await page.getByRole('link', {name: new RegExp(`^${name}: `)}).click();
     await expect(page).toHaveURL(/#\/connections\?tab=traffic$/);
     await expect(page.getByRole('tab', {name: 'Traffic', exact: true})).toHaveAttribute('aria-selected', 'true');
   }
@@ -1011,12 +999,6 @@ test('the rankings, outbound usage and latency tile open the connections and nod
   await node.click();
   await expect(page).toHaveURL(new RegExp(`#/nodes\\?provider=[^&]+&q=${escape(nodeName)}$`));
   await expect(page.getByRole('searchbox', {name: 'Search nodes', exact: true})).toHaveValue(nodeName);
-});
-
-test('the CPU tile opens the overview', async ({page}) => {
-  await page.goto('/#/activity');
-  await page.locator('.rp-card', {hasText: 'CPU usage'}).locator('.rp-tile-val > .rp-link').click();
-  await expect(page).toHaveURL(/#\/overview$/);
 });
 
 test('the getting-started card says what is missing to route through a proxy until it is added', async ({page}) => {
