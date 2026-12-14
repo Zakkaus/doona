@@ -1,4 +1,4 @@
-import {test, expect, query} from './fixtures';
+import {test, expect, query, grantClipboard} from './fixtures';
 import {mockBackend} from './flag-fixtures';
 
 test('country flags are a default-on display preference in the table and group picker', async ({page}) => {
@@ -54,8 +54,8 @@ test('country flags are a default-on display preference in the table and group p
   await expect(name.locator('.rp-node-flag')).toHaveCount(0);
 });
 
-test('decorations leave selected and copied names, accessible names and overflow tooltips unchanged', async ({page, context}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('decorations leave selected and copied names, accessible names and overflow tooltips unchanged', async ({page}) => {
+  await grantClipboard(page);
   await page.addInitScript(() => localStorage.setItem('doona-country-flags', 'on'));
   const {api, handlers} = await mockBackend(page);
   handlers['GET nodes'] = async request => {

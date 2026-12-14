@@ -1,4 +1,4 @@
-import {expect, expectLoadFailures, loadCatalogues, mockBackend, test} from './fixtures';
+import {expect, expectLoadFailures, loadCatalogues, mockBackend, test, grantClipboard} from './fixtures';
 import {ApiError} from '../src/api/error';
 import type {Page} from '@playwright/test';
 import {geodataPreset} from '../src/dae/geodata';
@@ -91,7 +91,7 @@ test('a failed update keeps the old files and shows the reason in the status row
   await expect(page.locator('.rp-toast.negative', {hasText: t('ui.backend.assetValidationFailed')})).toBeVisible();
   expect(sent).toEqual(['patch', 'update']);
   // The failure toast copies its error for a bug report, and Settings copies the same entry later.
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await grantClipboard(page);
   const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
   await page
     .locator('.rp-toast.negative')

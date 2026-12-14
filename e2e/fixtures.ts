@@ -195,8 +195,32 @@ export async function moreItem(scope: Locator, name: string | RegExp, menu = 'Mo
 }
 // Opens a panel's More menu and chooses an item.
 export const moreAction = async (scope: Locator, name: string | RegExp, menu?: string) => (await moreItem(scope, name, menu)).click();
+// Grants the page a clipboard it can write and read back. Chromium takes the permissions and keeps its real clipboard.
+// Other engines reject those permission names, so they get an in-page clipboard instead: `writeText` and `readText`
+// share one value, and a copy the page performs fills it from the data the page set on the event, or else the selection.
+export async function grantClipboard(page: Page) {
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    return;
+  }
+  const install = () => {
+    let held = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => void (held = text),
+        readText: async () => held
+      }
+    });
+    document.addEventListener('copy', event => {
+      held = event.clipboardData?.getData('text/plain') || window.getSelection()?.toString() || '';
+    });
+  };
+  await page.addInitScript(install);
+  if (page.url() !== 'about:blank') await page.evaluate(install);
+}
 export async function editorText(page: Page) {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await grantClipboard(page);
   await page.locator('.cm-content').click();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('ControlOrMeta+C');

@@ -1,7 +1,7 @@
 import type {Page, Route} from '@playwright/test';
 import {ApiError} from '../src/api/error';
 import type {createMockApi} from '../mock';
-import {downloadText, expect, expectLoadFailures, faults, test, fulfillAccepted, mockBackend, box} from './fixtures';
+import {downloadText, expect, expectLoadFailures, faults, test, fulfillAccepted, mockBackend, box, grantClipboard} from './fixtures';
 import {sha256} from '../src/api/hash';
 import {honkConfig} from '../src/api/engines/honkConfig';
 import {readSubscriptionEntries} from '../src/dae/subscriptions';
@@ -223,8 +223,8 @@ test('a read-only source explains itself once per visit when typed into, and kee
   await expect(readOnlyNotice(page)).toHaveCount(1);
 });
 
-test('paste into a read-only source is refused with the read-only notice', async ({page, context}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('paste into a read-only source is refused with the read-only notice', async ({page}) => {
+  await grantClipboard(page);
   await page.goto('/#/config?tab=source&source=src-generated');
   const editor = page.locator('.cm-content[aria-label="/var/lib/honk/generated/backup.dae"]');
   await expect(editor).toContainText('backup');
@@ -1396,8 +1396,8 @@ test('restore confirms, shows 422 diagnostics, then creates a new revision', asy
   expect(list.revisions[0]).toMatchObject({revision: 3, parent: 2, origin: 'activate'});
 });
 
-test('a committed restore failure retains inline diagnostics and copies its original error from both surfaces', async ({page, context}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('a committed restore failure retains inline diagnostics and copies its original error from both surfaces', async ({page}) => {
+  await grantClipboard(page);
   const {api, handlers} = await revisionBackend(page);
   await api.pollOperation(await api.importConfig(honkConfig, true));
   let operationId = '';
