@@ -54,7 +54,7 @@ type MenuButtonProps = {
   // How many of the menu's choices are in force, as S2 badges an ActionButton; zero shows none. The label must say
   // it too, since the badge is hidden from assistive technology.
   count?: number;
-  // Runs when the trigger is hovered or focused, ahead of a press, such as to load what the menu will need.
+  // Runs when the trigger is hovered, focused or, on touch, pressed, such as to load what the menu will need.
   onIntent?: () => void;
 };
 export function MenuButton({
@@ -91,6 +91,7 @@ export function MenuButton({
       isDisabled={isDisabled}
       onHoverStart={onIntent}
       onFocus={onIntent}
+      onPressStart={onIntent}
     >
       {children}
       {badge}
@@ -134,6 +135,8 @@ export type ChoiceSection = {
   items: Item[];
   value: string;
   selectionMode?: 'single' | 'none';
+  // Its rows act rather than set a choice, so Space closes the menu as Enter and a press do.
+  closeOnSelect?: boolean;
   onChange?: (key: string) => void;
 };
 // A row that opens its own menu of choices, showing the current one, after S2's ActionMenu with submenus.
@@ -185,6 +188,7 @@ function SectionMenu({
           key={section.title}
           aria-label={headers && !section.hideHeader ? undefined : section.title}
           selectionMode={section.selectionMode ?? 'single'}
+          shouldCloseOnSelect={section.closeOnSelect}
           selectedKeys={[`/choice-${section.value}`]}
           onSelectionChange={section.onChange && pickMenuKey(key => section.onChange!(key.slice(8)))}
         >

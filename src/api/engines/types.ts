@@ -3,7 +3,16 @@ import type {ProbePolicy} from '../../dae/probes';
 import type {Key} from '../../i18n';
 import type {SettingsSection} from '../../dae/settings';
 import type {TextBlock} from '../../dae/text';
-import type {Capabilities, ConfigRevisionList, ConfigSource, EffectiveConfig, OperationAccepted, RuntimeSettings} from '../model';
+import type {
+  Capabilities,
+  ConfigRevision,
+  ConfigRevisionDetail,
+  ConfigRevisionList,
+  ConfigSource,
+  EffectiveConfig,
+  OperationAccepted,
+  RuntimeSettings
+} from '../model';
 
 // What the engine can be asked about: a capabilities resource, or an action that can be off while its resource is on,
 // named after the contract field that flags it: `manage` (nodes and providers `can_manage`), `subscriptions`
@@ -87,6 +96,10 @@ export type ConfigPaths = {
   [path: ConfigRoute<'export'>]: {get: {responses: {200: {content: {'text/plain': string}}}}};
   [path: ConfigRoute<'import'>]: {post: Reply<OperationAccepted, 202> & {requestBody: {content: {'application/json': {replace: boolean}}}}};
   [path: ConfigRoute<'revisions'>]: {get: Reply<ConfigRevisionList>};
+  [path: ConfigRoute<'revisions/{revision}'>]: {
+    get: Reply<ConfigRevisionDetail> & {parameters: {path: {revision: number}}};
+    patch: Reply<ConfigRevision> & {parameters: {path: {revision: number}}; requestBody: {content: {'application/json': {name: string | null}}}};
+  };
   [path: ConfigRoute<'revisions/{revision}/activate'>]: {post: Reply<OperationAccepted, 202> & {parameters: {path: {revision: number}}}};
 };
 // The engine extension that exports, imports and keeps revisions of the configuration.
@@ -98,6 +111,7 @@ export type EngineConfig = {
     export: ConfigRoute<'export'>;
     import: ConfigRoute<'import'>;
     revisions: ConfigRoute<'revisions'>;
+    revision: ConfigRoute<'revisions/{revision}'>;
     activate: ConfigRoute<'revisions/{revision}/activate'>;
   };
   // The export's file name, from its Content-Disposition.

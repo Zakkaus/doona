@@ -8,6 +8,7 @@ import Color from '../ui/icons/Color';
 import Contrast from '../ui/icons/Contrast';
 import MoreVertical from '../ui/icons/MoreVertical';
 import Data from '../ui/icons/Data';
+import History from '../ui/icons/History';
 import DataRefresh from '../ui/icons/DataRefresh';
 import Refresh from '../ui/icons/Refresh';
 import Search from '../ui/icons/Search';
@@ -17,10 +18,12 @@ import {useT, type Lang} from '../i18n';
 import {Button, ChoiceMenu, Divider, Link} from '../ui/ui';
 import {issuesUrl} from '../api/problemReport';
 import {ReloadConfirm} from '../features/shared/ReloadConfirm';
+import {RevisionConfirm} from '../features/shared/RevisionConfirm';
 import type {SettingsContext} from './preferences';
 import type {Scheme} from './preferences';
 import type {AppearanceMenu, BackendView, PaletteSection, TopBarCommands} from './view';
 import {languageItems} from './view';
+import {useRevisionMenu} from './useRevisionMenu';
 import {preloadSearch} from './search/load';
 import {href} from './route';
 import {LanguageMenu, PaletteMenu, SchemeToggle, usePaletteChoices} from './AppearanceControls';
@@ -73,6 +76,7 @@ export const TopBar = memo(function TopBar({
   const [backendOpen, setBackendOpen] = useState(false);
   const [confirmReload, setConfirmReload] = useState(false);
   const askReload = () => setConfirmReload(true);
+  const revisions = useRevisionMenu();
   const appearance = {label: t('ui.appearanceSettings'), onAction: () => location.assign(href('settings', {tab: 'appearance'}))};
   return (
     <header className="rp-top">
@@ -137,6 +141,11 @@ export const TopBar = memo(function TopBar({
               <Refresh className="rp-spin-on-press" />
             </Button>
           )}
+          {revisions && (
+            <ChoiceMenu quiet chevron={false} onIntent={revisions.arm} {...revisions.menu}>
+              <History />
+            </ChoiceMenu>
+          )}
           <Divider />
           <LanguageMenu lang={lang} pickLang={pickLang} />
           <PaletteMenu ap={ap} paletteSections={paletteSections} more={appearance} />
@@ -147,6 +156,7 @@ export const TopBar = memo(function TopBar({
             quiet
             chevron={false}
             label={t('ui.moreOptions')}
+            onIntent={revisions?.arm}
             submenus={[
               {
                 label: t('ui.lang'),
@@ -158,7 +168,8 @@ export const TopBar = memo(function TopBar({
                 icon: <Contrast />,
                 sections: [{title: t('ui.theme'), items: menu.schemes, value: ap.scheme, onChange: k => ap.pickScheme(k as Scheme)}]
               },
-              {label: t('ui.palette'), icon: <Color />, sections: palettes, actions: [appearance]}
+              {label: t('ui.palette'), icon: <Color />, sections: palettes, actions: [appearance]},
+              ...(revisions ? [{...revisions.menu, icon: <History />}] : [])
             ]}
             actions={[
               ...(commands.reload ? [{label: commands.reload.label, icon: <Refresh />, onAction: askReload}] : []),
@@ -170,6 +181,7 @@ export const TopBar = memo(function TopBar({
           <BackendMenuPopover backend={backend} honk={honk} anchor={narrowMenu} isOpen={backendOpen} onOpenChange={setBackendOpen} />
         </span>
       </div>
+      {revisions && <RevisionConfirm h={revisions.restore} />}
       <ReloadConfirm
         isOpen={confirmReload && !!commands.reload}
         onCancel={() => setConfirmReload(false)}

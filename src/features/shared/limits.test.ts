@@ -330,7 +330,7 @@ describe('the features each cause turns off', () => {
     const startFlag = group(limits(file), 'startFlag');
     expect(startFlag).toMatchObject({
       headline: '2 features need a start-up option',
-      features: 'Import, Revision history',
+      features: 'Import, Configuration backups',
       help: {
         ...howTo('ov.lim.startFlag', ['enabled: true', 'config_write: true'], [req('req-revisions', 'ov.lim.import')]),
         text: t('ov.lim.startFlag', {flag: '--store db', credential: 'password_auth: true or secret'})

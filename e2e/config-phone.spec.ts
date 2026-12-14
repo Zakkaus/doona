@@ -302,10 +302,10 @@ test.describe('phone configuration history', () => {
   test.use({viewport: {width: 390, height: 900}});
   test('the revision list and details do not overflow the viewport', async ({page}) => {
     await page.goto('/#/config?tab=history');
-    await expect(page.getByRole('grid', {name: 'Backups and revisions'})).toBeVisible();
+    await expect(page.getByRole('grid', {name: 'Backups'})).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-    await page.getByRole('row').filter({hasText: 'Latest database revision'}).click();
-    const dialog = page.getByRole('dialog', {name: 'Revision details'});
+    await page.getByRole('row').filter({hasText: 'Current'}).click();
+    const dialog = page.getByRole('dialog', {name: 'Backup details'});
     await expect(dialog).toContainText('SHA-256');
     const bounds = await box(dialog);
     expect(bounds.x).toBeGreaterThanOrEqual(0);

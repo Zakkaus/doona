@@ -22,6 +22,8 @@ type ConfigurationApi = Pick<
   | 'exportConfig'
   | 'importConfig'
   | 'configRevisions'
+  | 'configRevision'
+  | 'renameConfigRevision'
   | 'activateConfigRevision'
   | 'rules'
   | 'dnsRules'

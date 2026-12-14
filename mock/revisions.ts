@@ -25,6 +25,7 @@ export function createRevisions(
       const metadata: ConfigRevision = {
         revision: ++sequence,
         parent: entries[0]?.metadata.revision ?? null,
+        name: null,
         created_at: new Date().toISOString(),
         principal: 'demo',
         origin,
@@ -38,7 +39,12 @@ export function createRevisions(
   const requireCapability = (available: boolean) => {
     if (!available) throw new ApiError(404, 'capability_not_supported', 'Configuration management is unavailable');
   };
-  const api: Pick<Api, 'exportConfig' | 'importConfig' | 'configRevisions' | 'activateConfigRevision'> = {
+  const find = (revision: number) => {
+    const entry = entries.find(entry => entry.metadata.revision === revision);
+    if (!entry) throw new ApiError(404, 'resource_not_found', 'Revision not found');
+    return entry;
+  };
+  const api: Pick<Api, 'exportConfig' | 'importConfig' | 'configRevisions' | 'configRevision' | 'renameConfigRevision' | 'activateConfigRevision'> = {
     exportConfig: async (_config, signal) => {
       signal?.throwIfAborted();
       requireCapability(management.export);
@@ -57,6 +63,33 @@ export function createRevisions(
       await load();
       return structuredClone({active: entries[0]?.metadata.revision ?? null, max_revisions: max, revisions: entries.map(entry => entry.metadata)});
     },
+    configRevision: async (_config, revision, signal) => {
+      signal?.throwIfAborted();
+      requireCapability(management.revisions);
+      await load();
+      const {metadata, sources} = find(revision);
+      const main = sources.findIndex(source => source.kind === 'main');
+      return structuredClone({
+        ...metadata,
+        files: sources.map((source, index) => ({
+          path: source.path,
+          parent: index === main ? null : main,
+          sha256: source.content_sha256,
+          content: source.content ?? ''
+        }))
+      });
+    },
+    renameConfigRevision: async (_config, revision, name, signal) => {
+      signal?.throwIfAborted();
+      requireCapability(management.revisions);
+      if (!management.canActivate) throw new ApiError(403, 'permission_denied', 'Configuration is not writable');
+      if (name !== null && !/^\P{Cc}{1,128}$/u.test(name))
+        throw new ApiError(422, 'unsupported_value', 'Revision names require 1 to 128 characters without control characters');
+      await load();
+      const {metadata} = find(revision);
+      metadata.name = name;
+      return structuredClone(metadata);
+    },
     importConfig: async (_config, replace, signal) => {
       signal?.throwIfAborted();
       requireCapability(management.import);
@@ -73,8 +106,7 @@ export function createRevisions(
       signal?.throwIfAborted();
       requireCapability(management.canActivate);
       await load();
-      const entry = entries.find(entry => entry.metadata.revision === revision);
-      if (!entry) throw new ApiError(404, 'resource_not_found', 'Revision not found');
+      const entry = find(revision);
       const record = await prepare(entry.sources, 'activate');
       return enqueue('reload', () => {
         if (entries[0]?.metadata.revision === revision) return {active_generation_id: null, datapath_generation_id: null};
