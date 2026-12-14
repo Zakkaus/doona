@@ -147,11 +147,13 @@ test('a dash says why its value is missing, and a card title says when its data 
   (backend.capabilities.extensions!['x-honk'] as {runtime_usage: {available: boolean}}).runtime_usage.available = false;
   await page.goto('/#/activity');
   const usage = tile(page, 'usageToday');
-  await usage.scrollIntoViewIfNeeded();
+  await expect(usage.locator('.rp-card')).toBeVisible();
   const dash = usage.locator('.rp-card [data-tip]').filter({hasText: /^—$/});
   await expect(dash).toHaveCount(1);
+  // A pointer move first puts react-aria in pointer modality, where hovering opens a tip.
+  await page.mouse.move(0, 0);
   await dash.hover();
-  await expect(page.getByRole('tooltip')).toHaveText(translate('en', 'widgets.missing.unsupported'));
+  await expect(page.getByRole('tooltip')).toHaveText('Not provided by the backend');
   await page.mouse.move(0, 0);
   await expect(page.getByRole('tooltip')).toHaveCount(0);
   // The outbound usage card has read, so its title names when and how often; the words are worked out as it opens.
@@ -159,7 +161,8 @@ test('a dash says why its value is missing, and a card title says when its data 
   await outbounds.scrollIntoViewIfNeeded();
   await expect(outbounds.locator('.rp-skeleton-group')).toHaveCount(0);
   const title = outbounds.locator('.rp-card .rp-h3 [data-tip]');
-  await expect(title).toHaveText(translate('en', 'widgets.outbounds'));
+  await expect(title).toHaveText('Outbound usage');
+  await page.mouse.move(0, 0);
   await title.hover();
   await expect(page.getByRole('tooltip')).toHaveText(/^Updated (now|\d+ seconds? ago), every \d+ (sec|min)$/);
 });
