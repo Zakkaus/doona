@@ -78,7 +78,7 @@ export const Donut = memo(
     legendLimit
   }: {
     label: string;
-    rows: Array<{id?: string; name: string; value: number | null; text: string; color: string; href?: string}>;
+    rows: Array<{id?: string; name: string; value: number | null; text: string; color: string; href?: string; note?: string}>;
     total: string;
     legendLimit?: number;
   }) {
@@ -106,6 +106,7 @@ export const Donut = memo(
                 ) : (
                   r.name
                 )}
+                {r.note && <span className="s">{r.note}</span>}
               </span>
               <span className="v">{r.text}</span>
               <span className="p">{r.percent}</span>
@@ -123,6 +124,13 @@ export const Donut = memo(
       (previous.rows.length === next.rows.length &&
         previous.rows.every((row, index) => {
           const other = next.rows[index];
-          return row.name === other.name && row.value === other.value && row.text === other.text && row.color === other.color && row.href === other.href;
+          return (
+            row.name === other.name &&
+            row.value === other.value &&
+            row.text === other.text &&
+            row.color === other.color &&
+            row.href === other.href &&
+            row.note === other.note
+          );
         })))
 );

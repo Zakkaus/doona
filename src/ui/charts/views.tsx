@@ -171,7 +171,18 @@ export function SeriesTable(data: SeriesData) {
 // Shares of a total, each with its percentage of the known total and its colour. A null count is one the backend did
 // not report. A share with `link` opens where it is listed; `share` is a percentage the share brings as text. `limit`
 // is the rows a list shows, every one without it; `note` a fact under any view, as the time the counters started.
-export type ShareRow = {id: string; name: string; count: number | null; pct: number; color: string; text: string; link?: string; share?: string};
+export type ShareRow = {
+  id: string;
+  name: string;
+  count: number | null;
+  pct: number;
+  color: string;
+  text: string;
+  link?: string;
+  share?: string;
+  value?: string;
+  note?: string;
+};
 export type ShareData = {label: string; rows: ShareRow[]; total: string; limit?: number; note?: string | null; small?: boolean};
 const shareName = (row: ShareRow) =>
   row.link ? (
@@ -191,7 +202,7 @@ export function ShareDonut(data: ShareData) {
         label={data.label}
         legendLimit={data.limit}
         total={data.rows.some(row => row.count !== null) ? data.total : '—'}
-        rows={data.rows.map(row => ({...row, value: row.count === null ? null : Math.round(row.pct), href: row.link}))}
+        rows={data.rows.map(row => ({...row, text: row.value ?? row.text, value: row.count === null ? null : Math.round(row.pct), href: row.link}))}
       />
       <ShareNote data={data} />
     </>

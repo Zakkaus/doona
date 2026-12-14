@@ -3,7 +3,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import type {ReactNode} from 'react';
 import {preloadEditor, SourceCard} from './SourceCard';
 import type {SourceCardProps} from './useConfigPage';
-import type {DiagnosticRow} from './view';
+import type {DiagnosticRow} from '../shared/diagnosticRows';
 
 const names = vi.hoisted(() => () => ({groups: [], upstreams: []}));
 const state = vi.hoisted(() => ({diagnostics: {} as Record<string, unknown>, restart: [] as unknown[]}));

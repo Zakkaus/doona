@@ -141,22 +141,18 @@
   .rp-module-content .rp-donut .lst {
     max-height: none;
   }
-  .rp-module-content .rp-donut .r {
-    flex-wrap: wrap;
-    gap: var(--rp-space-1);
-  }
+  /* An entry's value and share take a line under its name, so the name stays whole. */
   .rp-module-content .rp-donut .r .n {
-    flex-basis: calc(100% - var(--rp-space-3));
+    grid-column: 2 / -1;
   }
-  /* The value and the share each stay on one line; the share drops under the value, at the end, when both do not fit. */
-  .rp-module-content .rp-donut .r > span:not([class]) {
-    flex-grow: 1;
-    margin-inline-start: var(--rp-space-3);
-    white-space: nowrap;
+  .rp-module-content .rp-donut .r .v {
+    grid-column: 2 / 4;
+    grid-row: 2;
+    text-align: start;
   }
   .rp-module-content .rp-donut .r .p {
-    margin-inline-start: auto;
-    white-space: nowrap;
+    grid-column: 4;
+    grid-row: 2;
   }
 }
 /* A narrow card puts the legend under the ring, each entry still on one line. */
@@ -166,9 +162,6 @@
   }
 }
 
-.rp-module-content .rp-donut .r {
-  flex-shrink: 0;
-}
 .rp-module-content .rp-markerplot .note {
   overflow-wrap: normal;
 }

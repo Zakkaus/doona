@@ -20,7 +20,7 @@ import {isBuiltinOutbound} from '../../dae/vocab';
 import {formatList, formatNumber, LOCALE, type Lang, type Translator} from '../../i18n';
 import type {Key} from '../../i18n';
 import {isFragment, scanConfig, unquote} from '../../dae/text';
-import {localTime, formatLatency} from '../../i18n/format';
+import {localTime, formatBytes, formatLatency} from '../../i18n/format';
 import {outboundLabel, preferredHealth, simulatedAddress} from '../../api/selectors';
 import {conditionKinds, type RuleConditionKind} from '../../dae/groups';
 import {fileName} from '../../dae/sources';
@@ -81,6 +81,8 @@ type DictionaryRow = {
   must: boolean;
   position: string;
   hits: string;
+  // Bytes the rule carried in this generation; null when the engine does not count them (dae, older honk).
+  traffic?: RuleTraffic | null;
   removable: boolean;
   modeManaged?: boolean;
   // Why the rule's target cannot be edited here, or null when it can.
@@ -136,6 +138,12 @@ export function traceReason(
   return modeOffered ? null : t('rule.resolveUnavailable');
 }
 
+type RuleTraffic = {upload: string; download: string};
+function ruleTraffic(rule: Partial<Pick<RoutingRule, 'upload_bytes' | 'download_bytes'>>, locale: string): RuleTraffic | null {
+  const {upload_bytes: up, download_bytes: down} = rule;
+  if (up == null || down == null) return null;
+  return {upload: formatBytes(up, locale), download: formatBytes(down, locale)};
+}
 // A rule of either list as the dictionary shows it: GET /rules and GET /dns/rules entries share these fields.
 type Listed = {rule_id: string; index: number; kind: 'rule' | 'fallback'; expression: string; source: RuleSource | null};
 // The rows and insertion points of a rule list; `anchor` locates a rule in its source, and only a rule doona can
@@ -146,7 +154,7 @@ function listedRows<R extends Listed>(
   config: ConfigSource[],
   anchor: (source: ConfigSource, rule: R, scan: ReturnType<typeof scanConfig>) => RuleAnchor | null,
   // The target, hits and, when it differs from the listed text, the expression a row shows.
-  fields: (rule: R) => {outbound: string; must: boolean; hits: string; expression?: string; modeManaged?: boolean},
+  fields: (rule: R) => {outbound: string; must: boolean; hits: string; traffic?: RuleTraffic | null; expression?: string; modeManaged?: boolean},
   t: Translator,
   lang: Lang,
   // The end position of a list whose fallback is not written, when it has one.
@@ -229,7 +237,8 @@ export function dictionaryView(
         outbound: rule.outbound ?? '',
         must: rule.must,
         modeManaged: !!rule.source && managed.get(rule.source.source_id)?.has(rule.source.line) === true,
-        hits: hits.has(rule.rule_id) ? formatNumber(hits.get(rule.rule_id)!, locale) : '—'
+        hits: hits.has(rule.rule_id) ? formatNumber(hits.get(rule.rule_id)!, locale) : '—',
+        traffic: ruleTraffic(rule, locale)
       }),
       t,
       lang
