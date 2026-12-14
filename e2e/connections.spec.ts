@@ -871,7 +871,7 @@ test('only public destination addresses open the IP site picker without backgrou
   for (const [dst, address, ip] of [
     ['192.0.2.1:443', '192.0.2.1:443', '192.0.2.1'],
     ['[2001:0DB8:0:0::1]:443', '[2001:0DB8:0:0::1]:443', '2001:db8::1'],
-    ['10.0.0.1:443', null, null],
+    ['10.0.0.1:443', '10.0.0.1:443', '10.0.0.1'],
     [undefined, null, null]
   ]) {
     handlers['GET connections'] = async () => ({...list, tcp: [{...row, dst: dst ?? undefined}], udp: [], truncated: false});
@@ -886,8 +886,15 @@ test('only public destination addresses open the IP site picker without backgrou
     expect(external).toEqual([]);
     if (address && ip) {
       await destination.getByRole('button', {name: address, exact: true}).click();
-      const menu = page.getByRole('menu').filter({hasText: `Look up ${ip}`});
+      // Every address opens its menu; only a public one offers the lookup sites.
+      const menu = page.getByRole('menu').filter({has: page.getByRole('menuitem', {name: 'Copy address'})});
       await expect(menu).toBeVisible();
+      if (ip === '10.0.0.1') {
+        await expect(menu.getByRole('menuitem', {name: 'ipinfo.io', exact: true})).toHaveCount(0);
+        await expect(menu).not.toContainText('Look up');
+        await page.keyboard.press('Escape');
+        continue;
+      }
       for (const [name, href] of [
         ['ipinfo.io', `https://ipinfo.io/${ip}`],
         ['ipapi.is', `https://ipapi.is/?q=${ip}`],
