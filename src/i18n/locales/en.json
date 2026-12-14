@@ -1241,6 +1241,8 @@
   "nodes.xhttp.postBytes": "Max bytes per POST (scMaxEachPostBytes)",
   "nodes.xhttp.postInterval": "Min POST interval ms (scMinPostsIntervalMs)",
   "nodes.xhttp.title": "XHTTP options",
+  "obs.connections": "Total connections",
+  "obs.failures": "Failures",
   "ov.attachments": "Attachments",
   "ov.available": "Available",
   "ov.cgroupHelp.service": "This cgroup holds only this service. Its used memory counts toward this service, and usage is the used memory against the limit.",

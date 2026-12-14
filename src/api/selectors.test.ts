@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import type {ApiEvent, Connection, ConnectionList, GroupSummary} from './model';
+import type {ApiEvent, Connection, ConnectionList, GroupSummary, RuntimeOutbounds} from './model';
 import {
   addressPort,
   connectionRows,
@@ -10,6 +10,7 @@ import {
   logLevels,
   macLiteral,
   memoryTone,
+  outboundTraffic,
   noNodeSources,
   nodeOwner,
   preferredObservation,
@@ -173,4 +174,26 @@ it('takes the latest result per family of the preferred measurement, whatever it
   expect(preferredObservation([warm, probed, {...failed, ip_version: 'ipv6'}])).toBe(probed);
   // A later bare connect to the server endpoint does not replace a measurement through the node.
   expect(preferredObservation([failed, {...probed, measurement: 'tcp_connect', observed_at: at(4)}])).toBe(failed);
+});
+
+it('reads an outbound counters by kind and name, and none for a name listed twice', () => {
+  const row = (name: string, kind: 'group' | 'node' | 'builtin', download: string) => ({
+    name,
+    kind,
+    active_connections: 1,
+    total_connections: '3',
+    upload_bytes: '10',
+    download_bytes: download,
+    errors: '0'
+  });
+  const snapshot: RuntimeOutbounds = {
+    observed_at: '2026-01-01T00:00:00Z',
+    counter_since: '2026-01-01T00:00:00Z',
+    outbounds: [row('proxy', 'group', '100'), row('proxy', 'node', '200'), row('hk', 'node', '1'), row('hk', 'node', '2')]
+  };
+  expect(outboundTraffic(snapshot, 'group', 'proxy')?.download_bytes).toBe('100');
+  expect(outboundTraffic(snapshot, 'node', 'proxy')?.download_bytes).toBe('200');
+  expect(outboundTraffic(snapshot, 'node', 'hk')).toBeNull();
+  expect(outboundTraffic(snapshot, 'group', 'gone')).toBeNull();
+  expect(outboundTraffic(undefined, 'group', 'proxy')).toBeNull();
 });

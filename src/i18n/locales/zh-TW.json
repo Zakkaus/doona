@@ -1082,6 +1082,8 @@
   "nodes.xhttp.postBytes": "單次 POST 最大位元組（scMaxEachPostBytes）",
   "nodes.xhttp.postInterval": "POST 最小間隔毫秒（scMinPostsIntervalMs）",
   "nodes.xhttp.title": "XHTTP 選項",
+  "obs.connections": "累計連線",
+  "obs.failures": "失敗",
   "ov.attachments": "掛載點",
   "ov.available": "可用",
   "ov.cgroupHelp.service": "此 cgroup 只含本服務；已用記憶體計入本服務，使用率依已用量與上限計算。",
