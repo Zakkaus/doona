@@ -1,7 +1,7 @@
 import {expect, routes, test, box, loadingState} from './fixtures';
 import type {Locator, Page} from '@playwright/test';
 
-const ranges = ['实时', '10 分钟', '1 小时', '6 小时', '24 小时', '7 天'];
+const ranges = ['实时', '10 分钟', '1 小时'];
 
 // Scrollbars and anything drawn past the card's edge, which the card clips. The picker's native select is hidden.
 const spill = (card: Locator) =>
@@ -24,7 +24,9 @@ test.describe('360px', () => {
 
   test('a range control too wide for the traffic card becomes a picker', async ({page}) => {
     await page.goto('/#/activity');
-    const card = page.getByRole('region', {name: '流量'});
+    const card = page.locator('[data-instance=history] .rp-card');
+    // Three ranges fit even the narrowest phone's card, so the card is held narrower than they are.
+    await card.evaluate(el => (el.style.width = '200px'));
     const picker = card.getByRole('button', {name: /历史范围/});
     await expect(picker).toBeVisible();
     await expect(picker).toContainText('实时');
@@ -34,16 +36,16 @@ test.describe('360px', () => {
     await picker.click();
     const options = page.getByRole('listbox').getByRole('option');
     await expect(options).toHaveText(ranges);
-    await page.getByRole('option', {name: '24 小时'}).click();
-    await expect(picker).toContainText('24 小时');
+    await page.getByRole('option', {name: '10 分钟'}).click();
+    await expect(picker).toContainText('10 分钟');
     // Let the list finish closing, or the key that reopens it can land while it is still on its way out.
     await expect(page.getByRole('listbox')).toHaveCount(0);
     await picker.focus();
     await page.keyboard.press('ArrowDown');
-    await expect(page.getByRole('option', {name: '24 小时'})).toBeFocused();
+    await expect(page.getByRole('option', {name: '10 分钟'})).toBeFocused();
     await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Enter');
-    await expect(picker).toContainText('7 天');
+    await expect(picker).toContainText('1 小时');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   });
 });
@@ -101,7 +103,7 @@ test.describe('1440px', () => {
 
   test('the range control follows its own width, not the viewport, and keeps its height', async ({page}) => {
     await page.goto('/#/activity');
-    const card = page.getByRole('region', {name: '流量'});
+    const card = page.locator('[data-instance=history] .rp-card');
     const group = card.getByRole('radiogroup', {name: '历史范围'});
     const picker = card.getByRole('button', {name: /历史范围/});
     await expect(group).toBeVisible();
@@ -122,7 +124,7 @@ test.describe('1440px', () => {
       }).observe(el);
     });
 
-    await card.evaluate(el => (el.style.width = '300px'));
+    await card.evaluate(el => (el.style.width = '200px'));
     await expect(picker).toBeVisible();
     await expect(group).toHaveCount(0);
     expect((await box(control)).height).toBe(height);
@@ -136,18 +138,18 @@ test.describe('1440px', () => {
 
   test('focus inside the control moves with it when it collapses into a picker and back', async ({page}) => {
     await page.goto('/#/activity');
-    const card = page.getByRole('region', {name: '流量'});
+    const card = page.locator('[data-instance=history] .rp-card');
     const group = card.getByRole('radiogroup', {name: '历史范围'});
     const picker = card.getByRole('button', {name: /历史范围/});
     const selected = group.getByRole('radio', {checked: true});
     await selected.focus();
-    await card.evaluate(el => (el.style.width = '300px'));
+    await card.evaluate(el => (el.style.width = '200px'));
     await expect(picker).toBeFocused();
     await card.evaluate(el => (el.style.width = ''));
     await expect(selected).toBeFocused();
     // Focus elsewhere stays where it is.
     await selected.blur();
-    await card.evaluate(el => (el.style.width = '300px'));
+    await card.evaluate(el => (el.style.width = '200px'));
     await expect(picker).toBeVisible();
     await expect(picker).not.toBeFocused();
   });
