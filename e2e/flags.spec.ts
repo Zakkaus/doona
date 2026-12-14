@@ -130,9 +130,9 @@ test('Flows records, tree nodes and latency chart tooltips use the same decorati
   const card = page.getByRole('region', {name: 'Node latency', exact: true});
   await expect(card.locator('.rp-swarm circle').first()).toBeVisible();
   await card.locator('.rp-swarm circle').first().hover();
-  const tip = card.locator('.rp-charttip');
+  const tip = page.locator('.rp-charttip-bounded');
   await expect(tip.locator('.rp-node-flag')).toBeVisible();
-  expect(await tip.locator('b').textContent()).not.toMatch(/[\u{1F1E6}-\u{1F1FF}]/u);
+  expect(await tip.locator('p').textContent()).not.toMatch(/[\u{1F1E6}-\u{1F1FF}]/u);
   handlers['GET nodes'] = async request => {
     const list = await api.nodes(query(request));
     return {...list, nodes: list.nodes.map(node => (node.id === 'jp-01' ? {...node, health: []} : node))};
@@ -146,7 +146,7 @@ test('Flows records, tree nodes and latency chart tooltips use the same decorati
   await expect(unmeasured.locator('.rp-node-flag')).toHaveAttribute('data-flag', '🇯🇵');
   await expect(row.getByRole('link', {name: 'hk-01', exact: true})).toHaveAccessibleName('hk-01');
   await row.hover();
-  await expect(page.locator('.rp-charttip:visible .rp-node-flag')).toHaveAttribute('data-flag', '🇭🇰');
+  await expect(page.locator('.rp-charttip-bounded:visible .rp-node-flag')).toHaveAttribute('data-flag', '🇭🇰');
 });
 
 test('edits node flags from the existing menu and updates the table, picker and Flows', async ({page}) => {

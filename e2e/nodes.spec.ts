@@ -857,6 +857,10 @@ test('a long unavailable node name wraps inside the latency card', async ({page}
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/#/nodes?tab=latency');
   // The node sits in more than one group, and each group lists it.
+  // The notes share the rows' limit, so a group holding many nodes lists the unmeasured ones after Show all.
+  const more = page.locator('.rp-markerplot').getByRole('button', {name: /^Show all/});
+  await expect(more.first()).toBeVisible();
+  while ((await more.count()) > 0) await more.first().click();
   const notes = page.locator('.rp-markerplot .note', {hasText: long});
   await expect(notes.first()).toBeVisible();
   expect(await notes.evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth))).toBe(true);

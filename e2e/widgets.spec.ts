@@ -106,13 +106,13 @@ test('edits a draft, cancels changes, saves sizes and order, and restores defaul
   await expect(editor(page).locator('.rp-widget-gallery-tile[data-module="subscriptions"]').getByRole('heading', {name: 'Subscriptions'})).toBeVisible();
   await expectPanelPreview(page);
   await pickWidget(page);
-  await editor(page).getByRole('radio', {name: 'Key-value list', exact: true}).click();
+  await editor(page).locator('.rp-widget-inspector').getByRole('radio', {name: 'Key-value list', exact: true}).click();
   await editor(page).getByRole('button', {name: 'Cancel', exact: true}).click();
   await page.getByRole('alertdialog').getByRole('button', {name: 'Discard changes', exact: true}).click();
   await expect(floating(page).locator('figure').first()).toBeVisible();
   await openEditor(page);
   await pickWidget(page);
-  await editor(page).getByRole('radio', {name: 'Large', exact: true}).click();
+  await editor(page).locator('.rp-widget-inspector').getByRole('radio', {name: 'Large', exact: true}).click();
   await editor(page).locator('.rp-widget-inspector').getByRole('button', {name: 'Move down', exact: true}).click();
   await editor(page).locator('.rp-widget-gallery').getByRole('button', {name: 'Add Recent notices', exact: true}).focus();
   await page.keyboard.press('Enter');
