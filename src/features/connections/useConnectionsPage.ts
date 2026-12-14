@@ -321,6 +321,7 @@ export function useConnectionsPage({go, query}: PageProps) {
     // A row's menu: its own close, target and trace, whichever connection is open in the detail.
     rowMenu: {
       label: t('ui.actions'),
+      button: true,
       actions: (id: string) => {
         const row = rows.find(c => c.id === id);
         if (!row) return [];

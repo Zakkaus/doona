@@ -1,5 +1,6 @@
 import {useT} from '../../i18n';
 import {Button, Kv, Link, LinkButton, PopoverDialog} from '../../ui/ui';
+import InfoCircle from '../../ui/icons/InfoCircle';
 import type {QuickRuleSeed} from '../shared/useQuickRule';
 import type {ConnectionRowRule} from './useConnectionRule';
 import type {ConnectionRowView} from './tableRows';
@@ -12,7 +13,15 @@ export function RuleHit({row, action}: {row: Pick<ConnectionRowView, 'rule' | 'p
   if (!expression) return <>—</>;
   const seed: QuickRuleSeed = row.seed;
   return (
-    <PopoverDialog title={t('conn.ruleHit')} trigger={<LinkButton className="rp-rule-hit">{expression}</LinkButton>}>
+    <PopoverDialog
+      title={t('conn.ruleHit')}
+      trigger={
+        <LinkButton className="rp-rule-hit">
+          <span className="text">{expression}</span>
+          <InfoCircle />
+        </LinkButton>
+      }
+    >
       {close => (
         <>
           <Kv row items={[[t('ui.rule'), expression], ...(row.path ? [[t('conn.chain'), row.path] as [string, string]] : []), [t('ui.outbound'), row.node]]} />

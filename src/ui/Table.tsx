@@ -292,7 +292,7 @@ export function DataTable<T extends {id: string}>({
     () => rowMenu && (detail ? {...rowMenu, actions: (id: string) => rowMenu.actions(id, () => onSelect?.(id))} : rowMenu),
     [rowMenu, detail, onSelect]
   );
-  const {host: rowMenuHost, menu} = useRowMenu(tableMenu);
+  const {host: rowMenuHost, menu, trigger: rowMenuTrigger} = useRowMenu(tableMenu);
   const [restoreKey, setRestoreKey] = useState<string | null>(null);
   const [layout] = useState(() => new TableLayout());
   useTableReveal(
@@ -372,7 +372,16 @@ export function DataTable<T extends {id: string}>({
           )}
           {shown.map(column => (
             <Cell key={column.id} className={cx(column.actions && 'rp-cell-actions', column.text === 'wrap' && 'rp-cell-wrap')}>
-              {column.text === 'wrap' ? column.render(row) : content(column.render(row))}
+              {column.actions && rowMenuTrigger
+                ? content(
+                    <span className="rp-chain">
+                      {column.render(row)}
+                      {rowMenuTrigger(row.id)}
+                    </span>
+                  )
+                : column.text === 'wrap'
+                  ? column.render(row)
+                  : content(column.render(row))}
             </Cell>
           ))}
         </Row>
@@ -478,6 +487,7 @@ export function DataTable<T extends {id: string}>({
     loading,
     skeletonRows,
     empty,
+    rowMenuTrigger,
     t
   ]);
   const layoutOptions = useMemo(

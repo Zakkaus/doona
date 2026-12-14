@@ -41,7 +41,7 @@ export function TableCards<T extends {id: string}>({
 }) {
   const t = useT();
   const keys: Selection = useMemo(() => (selected ? new Set([selected]) : new Set()), [selected]);
-  const {host, menu} = useRowMenu(rowMenu);
+  const {host, menu, trigger} = useRowMenu(rowMenu);
   if (loading && !rows.length) return <SkeletonBody shape="cards" count={2} height={cardHeight} />;
   return (
     <Virtualizer layout={ListLayout} layoutOptions={{estimatedRowSize: cardHeight, gap: 8}}>
@@ -59,18 +59,31 @@ export function TableCards<T extends {id: string}>({
         onSelectionChange={keys => onSelect?.(selectedRow(keys))}
         renderEmptyState={() => <Empty>{empty ?? t('ui.empty')}</Empty>}
       >
-        {row => <TableCard row={row} cols={cols} title={getTextValue(row)} />}
+        {row => <TableCard row={row} cols={cols} title={getTextValue(row)} more={trigger?.(row.id)} />}
       </GridList>
     </Virtualizer>
   );
 }
 
-export function TableCard<T extends {id: string}>({row, cols, title}: {row: T; cols: TableColumn<T>[]; title: string}) {
+export function TableCard<T extends {id: string}>({row, cols, title, more}: {row: T; cols: TableColumn<T>[]; title: string; more?: ReactNode}) {
   const header = cols.find(column => column.isRowHeader) ?? cols[0];
   const actions = cols.find(column => column.actions);
   const facts = cols.filter(column => column !== header && column !== actions);
   return (
-    <CardViewItem id={row.id} title={title} actions={actions?.render(row)}>
+    <CardViewItem
+      id={row.id}
+      title={title}
+      actions={
+        more ? (
+          <span className="rp-chain">
+            {actions?.render(row)}
+            {more}
+          </span>
+        ) : (
+          actions?.render(row)
+        )
+      }
+    >
       <Kv items={facts.map(column => ({label: column.label, value: column.render(row) as ReactNode, wide: column.wide}))} />
     </CardViewItem>
   );

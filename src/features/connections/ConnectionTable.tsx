@@ -46,7 +46,7 @@ export function ConnectionTable({collection, view, collapse, onToggleGroup, load
         id: 'actions',
         actions: true,
         label: t('ui.actions'),
-        minWidth: 88,
+        minWidth: 120,
         grow: 0,
         render: c => {
           const action = latest.current;

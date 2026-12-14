@@ -1,11 +1,15 @@
 import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {Menu} from 'react-aria-components';
+import {useT} from '../i18n';
 import {Popover} from './Popover';
 import {ActionItem, type ChoiceAction} from './Menu';
+import {Button} from './Button';
+import MoreHorizontal from './icons/MoreHorizontal';
 
 // What a row's menu offers: its name, and the actions for one row, by the row's id. A table whose row press opens a
-// detail passes `open`, which opens that row's.
-export type RowMenuActions = {label: string; actions: (id: string, open?: () => void) => ChoiceAction[]};
+// detail passes `open`, which opens that row's. With `button` every row also shows the menu's own button, at the end of
+// its actions column or its phone card, so the menu is found without knowing the right-click or the long press.
+export type RowMenuActions = {label: string; actions: (id: string, open?: () => void) => ChoiceAction[]; button?: boolean};
 
 const holdMs = 500;
 const rowOf = (target: EventTarget | null) => (target as Element | null)?.closest?.<HTMLElement>('[role="row"][data-key]') ?? null;
@@ -16,7 +20,11 @@ const rowOf = (target: EventTarget | null) => (target as Element | null)?.closes
 // menu once per touch and cancels the row's own press, as React Aria's useLongPress does, so it opens no detail. Once
 // the menu has gone, focus returns to the row while it is in view, otherwise to the list. `host` takes the element
 // holding the rows; the menu is rendered beside it.
-export function useRowMenu(menu: RowMenuActions | undefined): {host: (element: HTMLElement | null) => void; menu: ReactNode} {
+export function useRowMenu(menu: RowMenuActions | undefined): {
+  host: (element: HTMLElement | null) => void;
+  menu: ReactNode;
+  trigger: ((id: string) => ReactNode) | null;
+} {
   const [el, setEl] = useState<HTMLElement | null>(null);
   // A ref callback runs again with every render that recreates it; keeping the last element ends that loop.
   const host = useCallback((element: HTMLElement | null) => {
@@ -28,6 +36,18 @@ export function useRowMenu(menu: RowMenuActions | undefined): {host: (element: H
     latest.current = menu;
   });
   const on = !!menu;
+  // The row's ⋯ button: it opens the same menu beside itself.
+  const trigger = useCallback(
+    (id: string) => (
+      <RowMenuButton
+        onOpen={at => {
+          const items = latest.current?.actions(id) ?? [];
+          if (items.length) setOpen({id, at, items});
+        }}
+      />
+    ),
+    []
+  );
   useEffect(() => {
     if (!el || !on) return;
     const show = (target: EventTarget | null, keyboard?: boolean) => {
@@ -109,13 +129,15 @@ export function useRowMenu(menu: RowMenuActions | undefined): {host: (element: H
     const box = (list ?? el).getBoundingClientRect();
     (at && at.bottom > box.top && at.top < box.bottom ? row : list)?.focus({preventScroll: true});
   }, [open, el]);
-  if (!open || !menu) return {host, menu: null};
+  const button = menu?.button ? trigger : null;
+  if (!open || !menu) return {host, menu: null, trigger: button};
   const close = () => {
     closed.current = open.id;
     setOpen(null);
   };
   return {
     host,
+    trigger: button,
     menu: (
       <Popover className="rp-list-popover" triggerRef={{current: open.at}} isOpen onOpenChange={isOpen => !isOpen && close()}>
         {/* eslint-disable-next-line jsx-a11y/no-autofocus -- the menu takes focus; opened from the keyboard, on its first action */}
@@ -127,4 +149,17 @@ export function useRowMenu(menu: RowMenuActions | undefined): {host: (element: H
       </Popover>
     )
   };
+}
+
+// A row's ⋯ button, with its name as its tip; the menu opens beside it.
+function RowMenuButton({onOpen}: {onOpen: (at: Element) => void}) {
+  const t = useT();
+  const ref = useRef<HTMLSpanElement>(null);
+  return (
+    <span ref={ref} className="rp-row-menu">
+      <Button small quiet icon label={t('ui.moreActions')} onPress={() => ref.current && onOpen(ref.current.querySelector('button') ?? ref.current)}>
+        <MoreHorizontal />
+      </Button>
+    </span>
+  );
 }
