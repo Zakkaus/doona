@@ -382,7 +382,9 @@ test('the editor opens with nothing selected and its preview edge sets the panel
   };
   expect(await width()).toBe(320);
   await drag(40);
-  await expect.poll(width).toBe(360);
+  // The pointer's distance is scaled by the preview's zoom, which WebKit rounds to a device pixel: one CSS pixel either way.
+  await expect.poll(width).toBeGreaterThanOrEqual(359);
+  expect(await width()).toBeLessThanOrEqual(361);
   // Cancel discards the width with the rest of the draft.
   await editor(page).getByRole('button', {name: 'Cancel', exact: true}).click();
   await page.getByRole('alertdialog').getByRole('button', {name: 'Discard changes', exact: true}).click();
@@ -446,7 +448,11 @@ for (const mode of ['floating', 'docked'] as const) {
     const scale = await preview.evaluate(el => Number(getComputedStyle(el).zoom));
     await dragBy(page, handle, 40 * scale);
     // From a sidebar narrower than a floating panel, the edge starts at the floating panel's least width.
-    if (mode === 'floating') await expect.poll(width).toBe(360);
+    if (mode === 'floating') {
+      // The scaled drag lands within one CSS pixel of 360 in WebKit.
+      await expect.poll(width).toBeGreaterThanOrEqual(359);
+      expect(await width()).toBeLessThanOrEqual(361);
+    }
     else await expect.poll(width).toBeGreaterThan(Math.max(200, opened));
     const target = await width();
     await editor(page).getByRole('button', {name: 'Cancel', exact: true}).click();
@@ -814,7 +820,10 @@ test('a pinned panel keeps its place and size; unpinned, it moves and resizes ag
   // Pinned, the panel has no move or resize handle to drag or focus, and the header and corner stay put.
   await expect(panel.locator('.rp-panel-move, .rp-panel-resize')).toHaveCount(0);
   await drag(grip, -60, -40);
-  await drag({x: start.x + 1, y: start.y + 1}, -40, -40);
+  // Inside the panel's rounded corner, where it takes the press: a point on the very corner belongs to what lies behind.
+  const inset = {x: start.x + 12, y: start.y + 12};
+  expect(await page.evaluate(({x, y}) => !!document.elementFromPoint(x, y)?.closest('.rp-floating-panel'), inset)).toBe(true);
+  await drag(inset, -40, -40);
   await panel.getByRole('button', {name: 'Unpin panel', exact: true}).focus();
   for (const key of ['ArrowLeft', 'ArrowUp']) await page.keyboard.press(key);
   await settleFrames(page);
