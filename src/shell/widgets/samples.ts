@@ -1,7 +1,5 @@
-import type {CpuSample} from '../../features/shared/widgetSeries';
 import type {ApiEvent} from '../../api/model';
 const now = Date.now();
-export const sampleCpu: CpuSample[] = [12, 18, 15, 27, 22, 19, 24].map((value, i) => ({time: now - (6 - i) * 10000, value}));
 const sampleNotices: ApiEvent[] = [{id: 'sample-ready', event: 'stream.ready', data: {instance_id: 'sample-engine', observed_at: new Date(now).toISOString()}}];
 
 async function createSamples() {
