@@ -5,6 +5,7 @@ import Download from '../../ui/icons/Download';
 import Refresh from '../../ui/icons/Refresh';
 import {IpLookup, type IpAction} from '../../ui/IpLookup';
 import {copyAddressAction, ipLookupSites} from '../shared/ipLookup';
+import {AddressMenu} from '../shared/AddressMenu';
 import {
   ActionGroup,
   ActionHelp,
@@ -309,7 +310,7 @@ function DnsLog({
       {id: 'q', label: t('ui.domain'), minWidth: 200, grow: 2, isRowHeader: true, render: record => <TextTooltip>{record.name}</TextTooltip>},
       // Wide enough for a six-letter type, DNSKEY (about 52px), with the cell's padding.
       {id: 'ty', label: t('ui.type'), minWidth: 88, grow: 0, drop: 3, render: record => record.type},
-      {id: 's', label: t('ui.device'), minWidth: 128, drop: 2, render: record => <TextTooltip className="rp-code">{record.source}</TextTooltip>},
+      {id: 's', label: t('ui.device'), minWidth: 128, drop: 2, render: record => <AddressMenu address={record.source} code />},
       {
         id: 'r',
         label: t('dns.result'),
@@ -321,7 +322,7 @@ function DnsLog({
               {record.result}
             </Light>
           ) : (
-            <TextTooltip className="rp-code">{record.result}</TextTooltip>
+            <AddressMenu address={record.result} code />
           )
       },
       {

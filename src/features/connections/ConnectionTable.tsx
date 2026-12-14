@@ -4,6 +4,7 @@ import {Badge, DataTable, TextTooltip, TimeCell, useFillHeight, type TableColumn
 import {columns, connectionId, groupRowId, connectionKey, isCollapsed, type ConnectionView, type GroupCollapse} from './viewState';
 import type {ConnectionRowView, ConnectionTableRow} from './tableRows';
 import {RuleHit} from './RuleHit';
+import {AddressMenu} from '../shared/AddressMenu';
 import {NodePath} from '../shared/NodePath';
 import {QuickRuleButton} from '../shared/RuleDialog';
 import type {ConnectionRowRule} from './useConnectionRule';
@@ -26,8 +27,9 @@ export function ConnectionTable({collection, view, collapse, onToggleGroup, load
   });
   const definitions = useMemo((): TableColumn<ConnectionRowView>[] => {
     const renderers: Record<string, (c: ConnectionRowView) => ReactNode> = {
+      // The target names the row, so a press on it opens the row's detail; its address menu is in the detail.
       dst: c => <TextTooltip>{c.target}</TextTooltip>,
-      src: c => <TextTooltip className="rp-code">{c.source}</TextTooltip>,
+      src: c => <AddressMenu address={c.source} code />,
       node: c => <NodePath row={c} />,
       rule: c => (
         <span className="rp-rule">

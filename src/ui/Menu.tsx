@@ -11,9 +11,11 @@ import {
   useLocale,
   TooltipTrigger,
   Focusable,
+  Text,
   type Key
 } from 'react-aria-components';
 import ChevronDown from './icons/ChevronDown';
+import LinkOut from './icons/LinkOut';
 import {Tip, TextTooltip, useTapTip} from './Tooltip';
 import {buttonClass, useActionReason} from './Button';
 import {Check} from './Check';
@@ -222,6 +224,17 @@ export const ActionItem = ({label, icon, onAction, href}: ChoiceAction) => (
   <MenuItem className="rp-item rp-subitem" textValue={label} onAction={onAction} href={href} shouldCloseOnSelect>
     <span className="ic">{icon}</span>
     <TextTooltip>{label}</TextTooltip>
+  </MenuItem>
+);
+
+// A menu item of its label alone. With `href` it is a link to another site, which opens in a new tab and ends in the
+// mark that says so.
+export const PlainItem = ({id, label, href}: {id: string; label: string; href?: string}) => (
+  <MenuItem id={id} className="rp-item plain" textValue={label} {...(href && {href, target: '_blank', rel: 'noreferrer'})}>
+    <span className="rp-item-text">
+      <Text slot="label">{label}</Text>
+    </span>
+    {href && <LinkOut />}
   </MenuItem>
 );
 

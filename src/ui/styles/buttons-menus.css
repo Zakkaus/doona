@@ -352,6 +352,12 @@ section:not(:first-child) > .rp-sec-h {
   grid-template-columns: minmax(0, 1fr) auto;
   padding-inline-start: var(--rp-space-3);
 }
+.rp-item.plain[href] {
+  text-decoration: none;
+}
+.rp-item.plain > .rp-link-out {
+  color: var(--rp-subtle);
+}
 /* Descriptions take a second row, as in S2 menu items. */
 .rp-item-text {
   display: flex;

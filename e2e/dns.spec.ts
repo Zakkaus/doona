@@ -10,7 +10,8 @@ test('a resolution record opens beside the log with its answers', async ({page})
   await expect(rows.first()).toBeVisible();
   const first = rows.first();
   const name = (await first.getByRole('rowheader').innerText()).trim();
-  await first.click();
+  // The row's addresses open their own menu, so the press lands on the name.
+  await first.getByRole('rowheader').click();
   const panel = page.locator('.rp-panel');
   await expect(panel.getByRole('heading', {name})).toBeVisible();
   await expect(panel.locator('.rp-kv')).toContainText('Route source');
