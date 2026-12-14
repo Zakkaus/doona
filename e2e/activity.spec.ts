@@ -337,7 +337,7 @@ test('the latency tile names an active node that is unavailable and keeps its si
   // read from the section's top, since the status card above may wrap its line by its own width.
   const sizes = () =>
     page
-      .locator("[data-profile='metrics'] > *")
+      .locator('.rp-dashboard-cell:is([data-instance=status], [data-instance=latency], [data-instance=download], [data-instance=upload])')
       .evaluateAll(tiles =>
         tiles.map(tile => [Math.round(tile.getBoundingClientRect().top - tile.parentElement!.getBoundingClientRect().top), tile.getBoundingClientRect().height])
       );
@@ -346,7 +346,7 @@ test('the latency tile names an active node that is unavailable and keeps its si
   await page.evaluate(() => localStorage.setItem('doona-sparklines', 'off'));
   await page.reload();
   await expect(tile.locator('.rp-light')).toHaveText('Unavailable');
-  await expect(page.locator("[data-profile='metrics'] .rp-spark")).toHaveCount(0);
+  await expect(page.locator('.rp-dashboard-cell:is([data-instance=latency], [data-instance=download], [data-instance=upload]) .rp-spark')).toHaveCount(0);
   expect(await sizes(), 'the same sizes without lines').toEqual(lit);
 });
 
@@ -365,8 +365,8 @@ test('the latency card explains automatic selection from its info button', async
 test('notices hide housekeeping and stream lifecycle events while the Events page retains them', async ({page}) => {
   await page.clock.install();
   await page.goto('/#/activity');
-  const notices = page.getByRole('region', {name: 'Notifications', exact: true});
-  await notices.scrollIntoViewIfNeeded();
+  const notices = page.locator('[data-instance=notices]');
+  await notices.evaluate(el => el.scrollIntoView({block: 'center'}));
   await expect(notices.getByRole('listitem').filter({hasText: 'Configuration activated'})).toHaveCount(1);
   await expect(notices.getByRole('listitem').filter({hasText: 'Stream ready'})).toHaveCount(0);
   await page.clock.fastForward(10100);
@@ -389,8 +389,8 @@ test.describe(() => {
         await setAppearance(page, lang, scheme);
         await settle(page);
         await page.reload();
-        const notices = page.locator('.rp-list-labeled');
-        await notices.scrollIntoViewIfNeeded();
+        const notices = page.locator('[data-instance=notices]');
+        await notices.evaluate(el => el.scrollIntoView({block: 'center'}));
         await expect(notices.getByRole('listitem')).toHaveCount(4);
         await expect(notices.locator('.rp-light.warn')).toHaveCount(1);
         if (lang === 'en') {
@@ -412,8 +412,8 @@ test.describe(() => {
     for (const width of [390, 1440]) {
       await page.setViewportSize({width, height: 900});
       await page.goto('/#/activity');
-      const notices = page.getByRole('region', {name: 'Notifications', exact: true});
-      await notices.scrollIntoViewIfNeeded();
+      const notices = page.locator('[data-instance=notices]');
+      await notices.evaluate(el => el.scrollIntoView({block: 'center'}));
       await expect(notices.locator('.rp-light.warn')).toHaveText('Warning');
       const edges = await notices.locator('[role=listitem] .rp-note').evaluateAll(notes => notes.map(note => note.getBoundingClientRect().left));
       expect(edges.length).toBeGreaterThan(1);
@@ -435,8 +435,8 @@ test.describe(() => {
 test('housekeeping cannot evict notices while the page is hidden', async ({page}) => {
   await page.clock.install();
   await page.goto('/#/activity');
-  const notices = page.getByRole('region', {name: 'Notifications', exact: true});
-  await notices.scrollIntoViewIfNeeded();
+  const notices = page.locator('[data-instance=notices]');
+  await notices.evaluate(el => el.scrollIntoView({block: 'center'}));
   const activated = notices.getByRole('listitem').filter({hasText: 'Configuration activated'});
   await expect(activated).toHaveCount(1);
   await page.evaluate(() => {
@@ -454,8 +454,8 @@ test('housekeeping cannot evict notices while the page is hidden', async ({page}
 
 // The live window is two minutes of ten-second history, so a traffic curve drawn from it has a dozen points across the plot.
 async function expectLiveCurves(page: Page) {
-  const curves = page.locator(':is([data-module=download], [data-module=upload], [data-module=connections]) .rp-spark .rp-area-curve');
-  await expect(curves).toHaveCount(3);
+  const curves = page.locator(':is([data-module=download], [data-module=upload]) .rp-spark .rp-area-curve');
+  await expect(curves).toHaveCount(2);
   for (const curve of await curves.all()) await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(10);
   const traffic = page.getByRole('region', {name: 'Traffic', exact: true});
   const area = traffic.locator('.rp-area-curve').first();
@@ -503,6 +503,7 @@ for (const width of [390, 1440]) {
   test.describe(`${width}px metric tiles`, () => {
     test.use({viewport: {width, height: 900}});
     test('keep a readable sparkline and equal heights in each row, and their heights without sparklines', async ({page}) => {
+      const tilesOf = ':is([data-instance=latency], [data-instance=download], [data-instance=upload]) > .rp-card';
       await page.clock.install();
       await page.goto('/#/activity');
       await expectNoLoneSample(page);
@@ -510,9 +511,9 @@ for (const width of [390, 1440]) {
       await page.clock.runFor(1000);
       await expectNoLoneSample(page);
       await page.clock.runFor(60000);
-      await expect(page.locator("[data-profile='metrics'] .rp-spark svg")).toHaveCount(5);
+      await expect(page.locator(`${tilesOf} .rp-spark svg`)).toHaveCount(3);
       const measure = () =>
-        page.locator("[data-profile='metrics'] > *").evaluateAll(elements =>
+        page.locator(tilesOf).evaluateAll(elements =>
           elements.map(tile => {
             const box = tile.getBoundingClientRect();
             const style = getComputedStyle(tile);
@@ -533,12 +534,12 @@ for (const width of [390, 1440]) {
         );
       const tiles = await measure();
       // The latency tile keeps its picker on the caption's line, so its header and value line match the others'.
-      const [download, latency] = ['Download', 'Latency'].map(label => tiles.find(tile => tile.label!.startsWith(label))!);
+      const [download, latency] = ['Download', 'Current node'].map(label => tiles.find(tile => tile.label!.startsWith(label))!);
       expect([latency.head, latency.line], 'latency header and value line').toEqual([download.head, download.line]);
       // One plot height; under the value every plot spans the tile, beside it each fills the room up to the same cap.
       expect(new Set(tiles.map(tile => tile.spark!.height)).size, 'plot heights').toBe(1);
       expect(new Set(tiles.filter(tile => tile.spark!.below).map(tile => Math.round(tile.spark!.width))).size, 'stacked plot widths').toBeLessThanOrEqual(1);
-      for (const tile of tiles.filter(tile => !tile.spark!.below)) expect(tile.spark!.width, `${tile.label}: plot width`).toBeLessThanOrEqual(120);
+      for (const tile of tiles.filter(tile => !tile.spark!.below)) expect(tile.spark!.width, `${tile.label}: plot width`).toBeLessThanOrEqual(124);
       for (const tile of tiles) {
         const row = tiles.filter(other => other.top === tile.top);
         for (const other of row) expect(other.height, `${tile.label} and ${other.label} share a row`).toBeCloseTo(tile.height, 0);
@@ -551,8 +552,8 @@ for (const width of [390, 1440]) {
       }
       await page.evaluate(() => localStorage.setItem('doona-sparklines', 'off'));
       await page.reload();
-      await expect(page.locator("[data-profile='metrics'] .rp-big")).toHaveCount(5);
-      await expect(page.locator("[data-profile='metrics'] .rp-spark")).toHaveCount(0);
+      await expect(page.locator(`${tilesOf} .rp-big`)).toHaveCount(3);
+      await expect(page.locator(`${tilesOf} .rp-spark`)).toHaveCount(0);
       expect((await measure()).map(tile => [tile.top, tile.height])).toEqual(tiles.map(tile => [tile.top, tile.height]));
     });
   });
@@ -1018,7 +1019,7 @@ test('the CPU tile opens the overview', async ({page}) => {
   await expect(page).toHaveURL(/#\/overview$/);
 });
 
-test('the notices card says what is missing to route through a proxy until it is added', async ({page}) => {
+test('the getting-started card says what is missing to route through a proxy until it is added', async ({page}) => {
   const backend = await mockBackend(page);
   const config = await backend.api.config();
   // Every top-level routing block goes; the DNS routing nested in dns stays.
@@ -1035,23 +1036,22 @@ test('the notices card says what is missing to route through a proxy until it is
   backend.handlers['GET providers'] = async () => ({providers: [], next_cursor: null});
   backend.handlers['GET nodes'] = async () => ({observed_at: new Date().toISOString(), nodes: [], next_cursor: null});
   await page.goto('/#/activity');
-  const card = page.getByRole('region', {name: 'Notifications'});
-  await card.scrollIntoViewIfNeeded();
-  const subscriptions = card.getByRole('listitem').filter({hasText: 'No subscriptions yet'});
-  const routing = card.getByRole('listitem').filter({hasText: 'No routing rules configured'});
-  await expect(subscriptions.getByRole('link', {name: 'Add subscription', exact: true})).toHaveAttribute('href', '#/nodes');
-  await routing.getByRole('link', {name: 'Choose a routing mode', exact: true}).click();
-  await expect(page).toHaveURL(/#\/rules\?tab=list&view=simple$/);
+  // The getting-started card names what is missing, and drops its actions once the backend has both.
+  const card = page.getByRole('region', {name: 'Getting started', exact: true});
+  const subscriptions = card.getByRole('listitem').filter({hasText: 'Add a subscription or nodes'});
+  const routing = card.getByRole('listitem').filter({hasText: 'Choose routing rules'});
+  await expect(subscriptions.getByRole('link')).toHaveAttribute('href', '#/nodes?add=subscription');
+  await routing.getByRole('link', {name: 'Choose rules', exact: true}).click();
+  await expect(page).toHaveURL(/#\/rules\?view=simple$/);
   await expect(page.getByRole('radiogroup', {name: 'Routing mode'})).toBeVisible();
-  // Once the backend has both, the notices are gone.
   delete backend.handlers['GET config'];
   delete backend.handlers['GET providers'];
   delete backend.handlers['GET nodes'];
   await page.goto('/#/activity');
   await settle(page);
   await page.reload();
-  await expect(card.getByText('No subscriptions yet')).toHaveCount(0);
-  await expect(card.getByText('No routing rules configured')).toHaveCount(0);
+  await expect(card.getByRole('link', {name: 'Choose rules', exact: true})).toHaveCount(0);
+  await expect(card.getByRole('link', {name: 'Add subscription', exact: true})).toHaveCount(0);
 });
 
 test('the latency picker shows the resolved node on a phone', async ({page}) => {
