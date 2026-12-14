@@ -652,8 +652,12 @@ test('the latency sparkline restarts when the tile picks another group', async (
   // Hold time between reads: a menu can pause and resume the tile, and events can bring a read forward.
   await expect(async () => page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 50))).toPass();
   const curve = page.locator('.rp-latency .rp-spark .rp-area-curve');
-  await page.clock.runFor(61000);
-  await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(3);
+  // A read answers after the clock has moved on, so a slow machine needs further steps of time, each a read, to draw the line.
+  const advanceToPoints = async () => {
+    await page.clock.runFor(31000);
+    return (await curve.count()) ? curve.evaluate(pointCount) : 0;
+  };
+  await expect.poll(advanceToPoints, {timeout: 20000}).toBeGreaterThanOrEqual(3);
   await page.locator('.rp-latency .rp-select').click();
   const group = page.getByRole('menuitemradio', {name: 'proxy', exact: true});
   // The virtual menu restores pointer events on a timer after scrolling; let it run while picking.
@@ -666,8 +670,7 @@ test('the latency sparkline restarts when the tile picks another group', async (
   await expect(curve).toHaveCount(0);
   await expectNoLoneSample(page);
   await expect(page.locator('.rp-latency .rp-spark')).toBeVisible();
-  await page.clock.runFor(31000);
-  await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(2);
+  await expect.poll(advanceToPoints, {timeout: 20000}).toBeGreaterThanOrEqual(2);
 });
 
 // The picker stays inside the tile; phones keep two tiles per row and truncate long node names.
