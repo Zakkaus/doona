@@ -18,7 +18,7 @@ export type ViewProps<D> = {item: Widget; form: ModuleForm; data: D; surface: Su
 // of the view's props. `lines` and `chart` size the body's
 // first-load Skeleton.
 export type Body<D> = {
-  use: (item: Widget, change: (item: Widget) => void) => {state: ReadState; data: D};
+  use: (item: Widget, change: (item: Widget) => void, surface: Surface) => {state: ReadState; data: D};
   views: Partial<Record<ModuleForm, ComponentType<ViewProps<D>>>>;
   head?: (props: ViewProps<D> & {t: Translator}) => Head;
   lines?: number;

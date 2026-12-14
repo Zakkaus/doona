@@ -17,7 +17,7 @@ const ignore = () => {};
 function useModule(item: Widget, surface: Surface, onChange: ((item: Widget) => void) | undefined, wide: boolean) {
   const body = modules[item.id];
   const change = onChange ?? ignore;
-  const read = body.use(item, change);
+  const read = body.use(item, change, surface);
   const form = canonicalForm(item, surface);
   return {body, state: read.state, View: body.views[form], props: {item: {...item, form}, form, data: read.data, surface, wide, change}};
 }

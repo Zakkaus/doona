@@ -21,7 +21,7 @@ import Download from '../../../ui/icons/Download';
 import Home from '../../../ui/icons/Home';
 import LinkIcon from '../../../ui/icons/Link';
 import Upload from '../../../ui/icons/Upload';
-import {canonicalForm, historyRanges, registry, WidgetSurface, type ModuleForm, type Widget} from '../layout';
+import {canonicalForm, historyRanges, registry, type ModuleForm, type Surface, type Widget} from '../layout';
 import {scaleOf} from '../dashboardSizing';
 import {body, view, type ViewProps} from '../module';
 import {useMemoryRead, useRuntimeRead, useTrafficRead} from '../reads';
@@ -54,18 +54,21 @@ const rateText =
 
 // A chart's legend carries the live value beside its colour, so a charted widget lists the rates once, there.
 export const chartedRates = (item: Pick<Widget, 'id' | 'size'>, form: ModuleForm) => registry[item.id].rate === true && form !== 'kv' && item.size !== 'small';
+// Whether a form draws a chart, so whether it needs the backend's history: the key-value list and a small sparkline draw readings only.
+const drawsChart = (size: Widget['size'], form: ModuleForm) => form !== 'kv' && !(form === 'sparkline' && size === 'small');
 const large = (item: Widget) => item.size === 'large' || item.size === 'wide';
 
 // The traffic modules' read: the live window's rates or connections, by `pick`.
 function useTraffic(
   item: Widget,
+  surface: Surface,
   pick: (t: Translator, locale: string, colors: string[]) => {lines: (series: ReturnType<typeof useTrafficRead>['series']) => Line[]; count?: true}
 ) {
   const t = useT();
   const locale = LOCALE[useLang()];
   const p = usePalette();
   // Only a form that draws a line reads the backend's history; the key-value list keeps the session's samples for its statistics.
-  const read = useTrafficRead(live, {history: canonicalForm(item, useContext(WidgetSurface)) !== 'kv'});
+  const read = useTrafficRead(live, {history: drawsChart(item.size, canonicalForm(item, surface))});
   const {lines, count} = pick(t, locale, p.cat);
   // The tile's line is thinned from the same rings as the chart.
   const thinned = useMemo(() => trafficWindow(read.rings, read.samples, live, undefined, sparkPoints), [read.rings, read.samples]);
@@ -74,8 +77,8 @@ function useTraffic(
 }
 const rateModule = (direction: 'download' | 'upload') =>
   body<Figures>({
-    use: item => {
-      const {read, lines, spark, fmt, locale} = useTraffic(item, (t, _locale, colors) => ({
+    use: (item, _change, surface) => {
+      const {read, lines, spark, fmt, locale} = useTraffic(item, surface, (t, _locale, colors) => ({
         lines: series => [
           direction === 'download'
             ? {label: t('ui.download'), color: colors[0], values: series.down}
@@ -107,8 +110,8 @@ const rateModule = (direction: 'download' | 'upload') =>
 export const download = rateModule('download');
 export const upload = rateModule('upload');
 export const connections = body<Figures>({
-  use: item => {
-    const {read, lines, spark, fmt, locale} = useTraffic(item, (t, _locale, colors) => ({
+  use: (item, _change, surface) => {
+    const {read, lines, spark, fmt, locale} = useTraffic(item, surface, (t, _locale, colors) => ({
       lines: series => [{label: t('act.active'), color: colors[2], values: series.connections}],
       count: true
     }));
@@ -138,8 +141,8 @@ export const connections = body<Figures>({
   chart: 48
 });
 export const speed = body<Figures>({
-  use: item => {
-    const {read, lines, spark, fmt, locale} = useTraffic(item, (t, _locale, colors) => ({
+  use: (item, _change, surface) => {
+    const {read, lines, spark, fmt, locale} = useTraffic(item, surface, (t, _locale, colors) => ({
       lines: series => [
         {label: t('ui.download'), color: colors[0], values: series.down},
         {label: t('ui.upload'), color: colors[3], values: series.up}
@@ -279,7 +282,7 @@ function FigureChart({item, form, data, wide}: ViewProps<Figures>) {
   return (
     <>
       {!chartedRates(item, form) && <Kv compact row={!small} items={small ? data.readings.slice(0, 1) : data.readings} />}
-      {!small && (
+      {drawsChart(item.size, form) && (
         <div className="rp-chart-stats">
           <WidgetAreaChart
             size={large(item) ? 'widget' : 'compact'}
