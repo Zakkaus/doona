@@ -28,8 +28,8 @@ function connection(
   const seed: ConnectionSeed = {
     id,
     flow_id: ['1', '2', '5'].includes(id) ? 'flow-' + id : null,
-    // A named process runs as the demo user; a flow with no process has no owner.
-    owner_uid: pname ? 1000 : null,
+    // A named process runs as the demo user, curl as root; a flow with no process has no owner.
+    owner_uid: pname === 'curl' ? 0 : pname ? 1000 : null,
     pname,
     state: outbound === 'block' ? 'blocked' : 'active',
     src,

@@ -22,7 +22,7 @@ import {useT, useLang, LOCALE} from '../../i18n';
 import {compareNames} from '../../i18n/format';
 import type {PageProps} from '../../shell/routes';
 import {columns, readView, viewKey, collapseAll, expandGroup, revealTarget, toggleGroup, type ConnectionView, type GroupCollapse} from './viewState';
-import {closableState, closeSelection, connectionsExport, connectionDetail, connectionTrace, filterMenu, type CloseSelection} from './view';
+import {closableState, closeSelection, connectionsExport, connectionDetail, connectionsSummary, connectionTrace, filterMenu, type CloseSelection} from './view';
 import {copyText} from '../shared/copy';
 import {connectionsView, connectionTableView} from './tableRows';
 import {offered} from '../../api/capabilities';
@@ -155,6 +155,7 @@ export function useConnectionsPage({go, query}: PageProps) {
       ),
     [rows, network, out, rule, needle, names, subscriptions, t, aliases]
   );
+  const summary = useMemo(() => connectionsSummary(shown, listData, locale, t), [shown, listData, locale, t]);
   const cur = sel ? rows.find(c => c.id === sel) : undefined;
   // A connection opened by its id shows its row: its group unfolds once, when the id arrives or the connection moves
   // to another group, so folding that group again holds.
@@ -250,6 +251,7 @@ export function useConnectionsPage({go, query}: PageProps) {
     sel,
     select,
     collection,
+    summary,
     // Every connection in the snapshot for the traffic chart, which has no filters of its own, and every outbound for
     // its colours.
     rows: trafficRows,

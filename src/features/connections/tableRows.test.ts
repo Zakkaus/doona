@@ -124,6 +124,8 @@ it('sorts every column as comparing the displayed values pairwise would', () => 
     state: states[i % states.length],
     download_bytes: i % 7 === 0 ? null : String((i * 7919) % 23),
     download_bytes_per_second: i % 6 === 0 ? null : String((i * 104729) % 100003),
+    upload_bytes: i % 5 === 0 ? null : String((i * 6151) % 31),
+    upload_bytes_per_second: i % 4 === 0 ? null : String((i * 7727) % 50021),
     started_at: i % 8 === 0 ? null : i % 13 === 0 ? 'not a time' : new Date(Date.UTC(2026, 0, 1, 0, (i * 17) % 29)).toISOString()
   }));
   const shown = (row: (typeof list)[number], column: string) =>
@@ -137,9 +139,13 @@ it('sorts every column as comparing the displayed values pairwise would', () => 
             ? parseU64(row.download_bytes)
             : column === 'downRate'
               ? parseU64(row.download_bytes_per_second)
-              : row.started_at
-                ? Date.parse(row.started_at)
-                : null;
+              : column === 'up'
+                ? parseU64(row.upload_bytes)
+                : column === 'upRate'
+                  ? parseU64(row.upload_bytes_per_second)
+                  : row.started_at
+                    ? Date.parse(row.started_at)
+                    : null;
   for (const column of columns.filter(column => column.sortable).map(column => column.id))
     for (const direction of ['ascending', 'descending'] as const) {
       const expected = [...list].sort((a, b) => {
@@ -174,6 +180,7 @@ it('prepares grouped cells and rule-link availability without losing unknown cou
   if (!('children' in group)) throw new Error('Expected client group');
   expect(group.children[0]).toMatchObject({target: '—', source: '—', download: '—', rule: {href: undefined}});
   expect(group.totals.down).toBe('—');
+  expect(group.totals.up).toBe('84 KB');
   expect(connectionDetails(row, 'en-US').connection.some(([key]) => key === 'ui.device')).toBe(false);
 });
 

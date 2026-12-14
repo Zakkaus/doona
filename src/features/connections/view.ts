@@ -1,9 +1,10 @@
-import type {BulkCloseQuery, Connection} from '../../api/model';
+import type {BulkCloseQuery, Connection, ConnectionList} from '../../api/model';
 import {tagId} from '../shared/taggedId';
 import {enumLabel} from '../../i18n/enum';
 import {chainLabel, chainNames, connectionStates, nodeSubscription, sourceIp, addressPort, type MessageRef, type OutboundNames} from '../../api/selectors';
 import {localTime, formatBytes, formatRate} from '../../i18n/format';
-import type {Key, Translator as LabelFn} from '../../i18n';
+import {addU64, parseU64} from '../../api/u64';
+import {formatNumber, type Key, type Translator as LabelFn} from '../../i18n';
 import {word} from '../../api/labels';
 import type {Help} from '../../ui/ui';
 import {csvLine} from '../../ui/ui';
@@ -43,6 +44,8 @@ export function connectionDetails(c: Connection, locale: string) {
       ['ui.device', c.src || null],
       ['conn.f.mac', c.src_mac ? {mac: c.src_mac} : null],
       ['ui.process', c.pname || null],
+      // A local process's owner; forwarded traffic has none. A UID is an identifier, so it takes no digit grouping.
+      ['conn.f.ownerUid', c.owner_uid == null ? null : String(c.owner_uid)],
       ['conn.f.ingress', c.ingress ? word(c.ingress) : null],
       ['conn.f.started', c.started_at ? localTime(c.started_at, locale) : null]
     ]),
@@ -205,4 +208,47 @@ export function closeSelection(
   return scope.narrowed || scope.truncated || overLimit
     ? {ids}
     : {ids, query: {type: scope.network as 'all' | 'tcp' | 'udp', src: scope.src, mac: scope.mac, all: true}};
+}
+
+type SummaryFact = {id: 'listed' | 'total' | 'up' | 'down'; label: string; value: string; caption?: string};
+// The list's summary: the connections listed after every filter, with the traffic they moved, beside the backend's
+// count. That count honours only the source and MAC filters, so it is labelled apart. A truncated list holds only some
+// connections, so it shows the counts alone: its traffic would be a partial sum. A connection with no rate adds none.
+// Before the first snapshot each tile reads "—" and keeps its caption, so the Skeleton holds the loaded height.
+export function connectionsSummary(shown: Connection[], data: ConnectionList | undefined, locale: string, t: LabelFn): SummaryFact[] {
+  const count = (n: number | undefined) => (n === undefined ? '—' : formatNumber(n, locale));
+  const facts: SummaryFact[] = [
+    {id: 'listed', label: t('conn.summary.listed'), value: count(data && shown.length)},
+    {
+      id: 'total',
+      label: t('conn.summary.total'),
+      value: count(data && data.total_tcp + data.total_udp),
+      // By protocol, whose names stay untranslated.
+      caption: data ? ['TCP ' + count(data.total_tcp), 'UDP ' + count(data.total_udp)].join(t('ui.separator')) : '—'
+    }
+  ];
+  if (!data) return [...facts, {id: 'up', label: t('ui.upload'), value: '—', caption: '—'}, {id: 'down', label: t('ui.download'), value: '—', caption: '—'}];
+  if (data.truncated) return facts;
+  const rate = (values: Array<string | null>) => {
+    const known = values.flatMap(value => {
+      const parsed = parseU64(value);
+      return parsed === null ? [] : [parsed];
+    });
+    return known.length ? formatRate(addU64(...known), locale) : '—';
+  };
+  return [
+    ...facts,
+    {
+      id: 'up',
+      label: t('ui.upload'),
+      value: formatBytes(addU64(...shown.map(c => c.upload_bytes)), locale),
+      caption: rate(shown.map(c => c.upload_bytes_per_second))
+    },
+    {
+      id: 'down',
+      label: t('ui.download'),
+      value: formatBytes(addU64(...shown.map(c => c.download_bytes)), locale),
+      caption: rate(shown.map(c => c.download_bytes_per_second))
+    }
+  ];
 }

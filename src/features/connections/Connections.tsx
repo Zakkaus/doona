@@ -25,6 +25,8 @@ import {
   Toolbar
 } from '../../ui/ui';
 import Download from '../../ui/icons/Download';
+import Upload from '../../ui/icons/Upload';
+import {FactStrip, type ChartFact} from '../../ui/charts';
 import {SearchSelect} from '../../ui/SearchSelect';
 import {Traffic} from './Traffic';
 import {ConnectionTable} from './ConnectionTable';
@@ -35,6 +37,9 @@ import {useConnectionsPage} from './useConnectionsPage';
 import {connectionsTabs} from './nav';
 import type {ConnectionView} from './viewState';
 import {useId, type ReactNode} from 'react';
+
+// The summary's traffic tiles take the traffic tab's icons and tints.
+const summaryIcons: Record<string, Pick<ChartFact, 'icon' | 'tint'>> = {up: {icon: <Upload />, tint: 'c4'}, down: {icon: <Download />, tint: 'c1'}};
 
 export function Connections(props: PageProps) {
   const t = useT();
@@ -105,6 +110,7 @@ export function Connections(props: PageProps) {
           {t('conn.export')}
         </Button>
       </Toolbar>
+      <FactStrip loading={vm.loading} facts={vm.summary.map(fact => ({...fact, ...summaryIcons[fact.id]}))} />
       <div className="rp-with-panel" data-open={cur ? '' : undefined}>
         <ConnectionTable
           collection={vm.collection}

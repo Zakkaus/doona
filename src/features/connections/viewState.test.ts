@@ -29,7 +29,10 @@ it('folds groups by a default and its exceptions, so later groups take the defau
 });
 
 it('rejects corrupt saved preferences and prevents hiding every column', () => {
-  expect(readView('{')).toEqual({hidden: [], sort: null, group: 'source'});
+  // The upload columns are optional: hidden until picked.
+  expect(readView('{')).toEqual({hidden: ['up', 'upRate'], sort: null, group: 'source'});
+  expect(readView(JSON.stringify({group: 'none'})).hidden).toEqual(['up', 'upRate']);
+  expect(readView(JSON.stringify({hidden: []})).hidden).toEqual([]);
   expect(readView(JSON.stringify({hidden: columns.map(column => column.id), sort: {column: 'bogus', direction: 'ascending'}}))).toMatchObject({
     hidden: [],
     sort: null

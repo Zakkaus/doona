@@ -913,3 +913,57 @@ test('only public destination addresses open the IP site picker without backgrou
   }
   expect(external).toEqual([]);
 });
+
+test.describe('the list summary, upload columns and owner', () => {
+  test.use({storage: {'doona-connections-view': JSON.stringify({sort: null, group: 'none'})}});
+  const tile = (page: import('@playwright/test').Page, label: string) =>
+    page.locator('.rp-facts > div').filter({has: page.locator('dt', {hasText: new RegExp(`^${label}$`)})});
+
+  test('the summary counts and sums the listed connections beside the backend total', async ({page}) => {
+    const {api} = await mockBackend(page);
+    const list = await api.connections({detail: 'full', limit: 1000});
+    const total = list.total_tcp + list.total_udp;
+    await page.goto('/#/connections?tab=list');
+    await expect(tile(page, 'Listed').locator('.rp-big')).toHaveText(String(total));
+    await expect(tile(page, 'Backend total').locator('.rp-big')).toHaveText(String(total));
+    await expect(tile(page, 'Backend total')).toContainText(`TCP ${list.total_tcp}, UDP ${list.total_udp}`);
+    await expect(tile(page, 'Upload').locator('.rp-big')).toHaveText(/^[\d.]+ [KMG]?B$/);
+    await expect(tile(page, 'Download').locator('.rp-fact-caption')).toHaveText(/^[\d.]+ [KMG]?B\/s$/);
+    // A page filter narrows what is listed; the backend's count does not follow it.
+    await page.getByRole('searchbox', {name: 'Filter'}).fill('netflix');
+    await expect(tile(page, 'Listed').locator('.rp-big')).toHaveText('1');
+    await expect(tile(page, 'Backend total').locator('.rp-big')).toHaveText(String(total));
+  });
+
+  test('a truncated list shows the counts without partial sums', async ({page}) => {
+    const {api, handlers} = await mockBackend(page);
+    handlers['GET connections'] = async () => ({...(await api.connections({detail: 'full', limit: 1000})), truncated: true, total_tcp: 900, total_udp: 300});
+    await page.goto('/#/connections?tab=list');
+    await expect(tile(page, 'Backend total').locator('.rp-big')).toHaveText('1,200');
+    await expect(page.locator('.rp-facts > div')).toHaveCount(2);
+    await expect(tile(page, 'Upload')).toHaveCount(0);
+  });
+
+  test('the upload columns are picked from the column menu, and the detail names a local owner', async ({page}) => {
+    const {api} = await mockBackend(page);
+    const list = await api.connections({detail: 'full', limit: 1000});
+    const owned = list.tcp.find(row => row.owner_uid === 0)!;
+    await page.goto('/#/connections?tab=list');
+    const grid = page.getByRole('grid', {name: 'Connections'});
+    await expect(grid.locator('[role=columnheader] .rp-th', {hasText: /^Upload$/})).toHaveCount(0);
+    await page.getByRole('button', {name: 'Columns', exact: true}).click();
+    await page.getByRole('menuitemcheckbox', {name: 'Upload', exact: true}).click();
+    await page.getByRole('menuitemcheckbox', {name: 'Upload rate', exact: true}).click();
+    await expect(page.getByRole('menuitemcheckbox', {name: 'Upload rate', exact: true})).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+    // At this width the rates give way first, as the download rate does.
+    await expect(grid.locator('[role=columnheader] .rp-th', {hasText: /^Upload$/})).toBeVisible();
+    await page.goto(`/#/connections?tab=list&id=${owned.id}`);
+    const panel = page.locator('.rp-panel:visible');
+    await expect(panel.locator('dt', {hasText: /^Owner UID$/})).toBeVisible();
+    await expect(panel.locator('dt', {hasText: /^Owner UID$/}).locator('+ dd')).toHaveText('0');
+    await page.goto('/#/connections?tab=list&id=1');
+    await expect(panel.getByRole('heading', {name: 'api.telegram.org'})).toBeVisible();
+    await expect(panel.locator('dt', {hasText: /^Owner UID$/})).toHaveCount(0);
+  });
+});
