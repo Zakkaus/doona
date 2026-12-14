@@ -62,6 +62,7 @@ it("lays ranking bars out as a wide card's list only when asked", () => {
 const progressCircleWaits = {
   'src/shell/Shell.tsx': 'the sign-in page chunk',
   'src/shell/Login.tsx': 'sign-in discovery',
+  'src/shell/widgets/ModuleControls.tsx': 'the widget gallery samples',
   'src/shell/search/SearchDialog.tsx': 'results while typing'
 };
 it('keeps the progress circle to the waits on its list', () => {

@@ -1,6 +1,7 @@
 import {test, expect, box, fulfillStream, loadCatalogues, mockBackend, settleFrames} from './fixtures';
 import type {Page} from '@playwright/test';
 import {translate} from '../src/i18n';
+import {expectStableGallery} from './widget-helpers';
 const open = (page: Page) => page.getByRole('button', {name: 'Edit dashboard', exact: true}).click();
 const tile = (page: Page, id: string) => page.locator(`.rp-dashboard-cell[data-instance="${id}"]`);
 const order = (page: Page) => page.locator('.rp-dashboard-cell').evaluateAll(cells => cells.map(cell => (cell as HTMLElement).dataset.instance));
@@ -254,30 +255,14 @@ test('the gallery adds a card and a removal says so and undoes it in place', asy
   await expect.poll(async () => (await stored(page))?.items.map(item => item.id)).toContain('group');
 });
 
-test('the gallery draws every preview with its tile, so no Add button moves as the list is scrolled', async ({page}) => {
-  await edit(page);
-  // A phone stacks each preview above its Add button, which a late preview then pushes down.
-  await page.setViewportSize({width: 393, height: 852});
-  await page.getByRole('button', {name: 'Widget gallery', exact: true}).click();
-  const gallery = page.getByRole('dialog', {name: 'Widget gallery'});
-  const tiles = gallery.locator('.rp-widget-gallery-tile');
-  await expect(tiles.first()).toBeVisible();
-  // Each Add button's distance from its tile's top: it grows by the preview's height if the preview arrives later.
-  const offsets = () =>
-    tiles.evaluateAll(nodes =>
-      nodes.map(tileNode =>
-        Math.round(tileNode.querySelector('.rp-widget-gallery-options .rp-cluster button')!.getBoundingClientRect().top - tileNode.getBoundingClientRect().top)
-      )
+for (const width of [393, 1440])
+  test(`the gallery waits for its samples and then holds every Add button still at ${width}`, async ({page}) => {
+    await edit(page);
+    await page.setViewportSize({width, height: width === 393 ? 852 : 900});
+    await expectStableGallery(page, page.getByRole('dialog', {name: 'Widget gallery'}), () =>
+      page.getByRole('button', {name: 'Widget gallery', exact: true}).click()
     );
-  const before = await offsets();
-  expect(before.length).toBeGreaterThan(3);
-  await tiles.last().scrollIntoViewIfNeeded();
-  await settleFrames(page, 3);
-  expect(await offsets()).toEqual(before);
-  await tiles.first().scrollIntoViewIfNeeded();
-  await settleFrames(page, 3);
-  expect(await offsets()).toEqual(before);
-});
+  });
 
 // A phone keeps each preset's order: its first row's value tiles two to a row, status first, then the rows after it.
 for (const preset of ['overview', 'status', 'traffic', 'node', 'compact', 'usage'] as const)

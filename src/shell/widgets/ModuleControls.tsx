@@ -1,4 +1,4 @@
-import {useState} from 'react';
+import {useEffect, useState} from 'react';
 import {useT, type Key} from '../../i18n';
 import {useCapabilities, useGroups} from '../../store';
 import {Button, ChoiceMenu, Segmented, Switch} from '../../ui/ui';
@@ -6,7 +6,9 @@ import {WidgetGalleryTile} from '../../ui/WidgetGalleryTile';
 import {WideCell, isWide, tileAttributes} from '../../ui/DashboardTile';
 import {EditorOption} from '../../ui/EditorOption';
 import {ResourcePreview} from '../../store/preview';
+import {Loading} from '../../ui/Empty';
 import {SamplePreview} from './SamplePreview';
+import {loadedSamples, loadSamples} from './samples';
 import {dashboardDefaults, galleryCard, tileOf} from './dashboardLayout';
 import {PanelWidget, WidgetCard} from './WidgetCard';
 import {presetLabel, presetsFor, sizeAxes, withPreset, type Preset, type SizeAxis} from './dashboardSizing';
@@ -28,8 +30,23 @@ import {
   type WidgetId
 } from './layout';
 
-// The gallery offers each module once, as its view and size choices make it; `add` takes the card so chosen.
+// The gallery offers each module once, as its view and size choices make it; `add` takes the card so chosen. The
+// previews draw from the samples, whose code arrives late, so the gallery waits for them (one loading state for the
+// whole list, not one per tile) and then draws every tile at its final height. A load that fails shows the tiles with
+// their previews empty.
 export function ModuleGallery({items, add, surface = 'panel'}: {items: Widget[]; add: (item: Widget) => void; surface?: Surface}) {
+  const [settled, setSettled] = useState(() => loadedSamples() !== undefined);
+  useEffect(() => {
+    let active = true;
+    const done = () => {
+      if (active) setSettled(true);
+    };
+    loadSamples().then(done, done);
+    return () => {
+      active = false;
+    };
+  }, []);
+  if (!settled) return <Loading />;
   const cards = surface === 'dashboard' ? dashboardDefaults().items : [];
   return (Object.keys(registry) as WidgetId[])
     .filter(id => surface === 'panel' || !onlyPanel(id))

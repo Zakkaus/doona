@@ -61,4 +61,7 @@ async function createSamples() {
 }
 export type PreviewSamples = Awaited<ReturnType<typeof createSamples>>;
 let pending: Promise<PreviewSamples> | undefined;
-export const loadSamples = () => (pending ??= createSamples());
+// What the load settled with, so a preview mounted after it draws with its samples at once.
+let loaded: PreviewSamples | undefined;
+export const loadedSamples = () => loaded;
+export const loadSamples = () => (pending ??= createSamples().then(value => (loaded = value)));
