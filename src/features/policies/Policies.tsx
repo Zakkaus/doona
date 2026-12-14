@@ -46,6 +46,7 @@ import Lock from '../../ui/icons/Lock';
 import {NodeName} from '../../ui/NodeName';
 import {NodeText} from './group/NodeText';
 import {NodeGrid} from './Nodes';
+import {GroupTraffic, ScoreFacts} from './GroupFacts';
 import {GroupDialog} from './group/GroupDialog';
 import {CheckEdit} from './CheckEdit';
 import type {PageProps} from '../../shell/routes';
@@ -241,6 +242,16 @@ function PolicyDetail(props: PolicyGroupInput) {
               </ConfirmDialog>
             </div>
           </ActionHelp>
+          <GroupTraffic name={g.name} paused={paused} />
+          {m.switched && (
+            <div className="rp-cluster">
+              {m.switched.map(line => (
+                <Light key={line} small tone="info">
+                  {line}
+                </Light>
+              ))}
+            </div>
+          )}
           {/* Members and what the group includes fold under a one-line summary of the current one; a pinned member shows
               its light with the health lights on the title row, so the summary keeps its line to itself. */}
           <Disclosure
@@ -277,6 +288,7 @@ function PolicyDetail(props: PolicyGroupInput) {
             {m.includes.filters && <FilterSummary filters={m.includes.filters} />}
             {network && <Toolbar>{network}</Toolbar>}
             {grid}
+            {m.group?.runtime.score && <ScoreFacts score={m.group.runtime.score} />}
           </Disclosure>
         </>
       )}

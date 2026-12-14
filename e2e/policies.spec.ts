@@ -213,6 +213,40 @@ test('a group card mounted on screen shows its members in the first frame', asyn
   await expect(page.locator('html')).not.toHaveAttribute('data-waited');
 });
 
+test('a Score group shows its counters, last switch, trials and coverage', async ({page}) => {
+  await mockBackend(page);
+  await page.setViewportSize({width: 1440, height: 1000});
+  await page.goto('/#/policies');
+  const auto = page.getByRole('region', {name: 'auto', exact: true});
+  await auto.scrollIntoViewIfNeeded();
+  // The counters sit on the card itself, read from the outbounds the dashboard polls.
+  const fact = (label: string) => auto.locator('.rp-kv > div').filter({has: page.getByText(label, {exact: true})});
+  for (const label of ['Upload', 'Download', 'Total connections', 'Failures']) await expect(fact(label)).toHaveCount(1);
+  await auto.getByRole('button', {name: /^Current/}).click();
+  await expect(fact('Last switch')).toContainText(/Slow escape, .+ ago/);
+  await expect(fact('Canary rollbacks')).toHaveText(/\d+$/);
+  await expect(auto.getByRole('meter', {name: 'Trials'})).toBeVisible();
+  await expect(fact('Evaluation coverage')).toContainText(/\d+ of \d+ evaluated/);
+});
+
+test('a speed test that moves a Score group lists the members before and after on the card', async ({page}) => {
+  const {api} = await mockBackend(page);
+  // The mock keeps its best member in place, so the probe reports the group was on hk-01 before it.
+  await page.route('**/api/v1/operations/*', async route => {
+    const operation = await api.operation(decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!));
+    if (operation.status === 'succeeded' && operation.kind === 'probe') operation.result.selection_before = {tcp: 'hk-01', udp: 'hk-01'};
+    await route.fulfill({json: operation, headers: {'Cache-Control': 'no-store'}});
+  });
+  await page.goto('/#/policies');
+  const auto = page.getByRole('region', {name: 'auto', exact: true});
+  await auto.scrollIntoViewIfNeeded();
+  await moreAction(auto, 'Test all');
+  await expect(auto.locator('.rp-cluster').getByText(/^Switched from hk-01 to .+$/)).toBeVisible();
+  // The next test clears the line until its own result.
+  await moreAction(auto, 'Test all');
+  await expect(auto.locator('.rp-cluster').getByText(/^Switched from hk-01 to .+$/)).toHaveCount(1);
+});
+
 test('a group whose networks use different members marks each with its network', async ({page}) => {
   await mockBackend(page);
   await page.goto('/#/policies');

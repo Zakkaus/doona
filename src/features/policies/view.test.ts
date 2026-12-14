@@ -5,6 +5,8 @@ import {translate, type Translator} from '../../i18n';
 import {ApiError, LocalError} from '../../api/error';
 import type {ConfigSource, Group, Node, Provider} from '../../api/model';
 import {readSubscriptionEntries} from '../../dae/subscriptions';
+import {trafficFacts} from '../shared/outboundTraffic';
+import {probeSwitch, scoreFacts} from './runtimeFacts';
 import {
   actionErrorText,
   checkDraft,
@@ -660,4 +662,47 @@ it('keeps the card being edited after the list drops its group, until the editor
   // Closing the editor lets the card go.
   expect(editedCard([other], null, office)).toEqual({kept: null, gone: null});
   expect(editedCard([other], 'other', office)).toEqual({kept: other, gone: null});
+});
+
+const locale = 'en-US';
+
+it('reads an outbound counters as facts, and dashes without them', () => {
+  const facts = trafficFacts({upload_bytes: '2048', download_bytes: '3145728', active_connections: 3, total_connections: '1200', errors: '4'}, locale, t);
+  expect(facts.map(([, value]) => value)).toEqual(['2 KB', '3.1 MB', '3', '1,200', '4']);
+  expect(trafficFacts(null, locale, t).every(([, value]) => value === '—')).toBe(true);
+});
+
+it('reads a Score group switch, trials and coverage', () => {
+  const score: NonNullable<Group['runtime']['score']> = {
+    connections_started: '1000',
+    trials_succeeded: '80',
+    trials_failed: '15',
+    trials_cancelled: '5',
+    last_switch_reason: 'slow_escape',
+    last_switch_at: '2026-12-01T00:00:00Z',
+    canary_rollbacks: '2',
+    coverage: {candidates: 12, evaluated: 9, unevaluated: 2, pending: 1}
+  };
+  const facts = scoreFacts(score, locale, t);
+  expect(facts).toMatchObject({reason: 'Slow escape', rollbacks: '2', started: '1,000', switchedAt: '2026-12-01T00:00:00Z'});
+  expect(facts.trials).toEqual({value: 80, label: 'Succeeded 80.0%, failed 15.0%, cancelled 5.0%', tone: 'ok'});
+  expect(facts.coverage).toBe('9 of 12 evaluated, 2 not evaluated, 1 pending');
+  const idle = scoreFacts(
+    {...score, trials_succeeded: '0', trials_failed: '0', trials_cancelled: '0', last_switch_reason: null, last_switch_at: null},
+    locale,
+    t
+  );
+  expect(idle).toMatchObject({trials: null, reason: '—', switchedAt: null});
+  expect(scoreFacts({...score, trials_failed: '30'}, locale, t).trials?.tone).toBe('warn');
+});
+
+it('lists what a speed test switched from the selections it captured', () => {
+  const name = (id: string) => id.toUpperCase();
+  expect(probeSwitch({selection_before: {tcp: 'a', udp: 'a'}, selection_after: {tcp: 'a', udp: 'a'}}, name, t)).toBeNull();
+  expect(probeSwitch({selection_before: {tcp: 'a', udp: 'a'}, selection_after: {tcp: 'b', udp: 'b'}}, name, t)).toEqual(['Switched from A to B']);
+  expect(probeSwitch({selection_before: {tcp: 'a', udp: 'c'}, selection_after: {tcp: 'b', udp: 'c'}}, name, t)).toEqual(['TCP switched from A to B']);
+  expect(probeSwitch({selection_before: {tcp: null, udp: 'c'}, selection_after: {tcp: 'b', udp: 'd'}}, name, t)).toEqual([
+    'TCP switched from no member selected yet to B',
+    'UDP switched from C to D'
+  ]);
 });
