@@ -599,8 +599,9 @@ test('About doona lists its links in full-width rows on a phone and keeps its fo
   );
   expect(rows).toHaveLength(3);
   for (const row of rows) expect(row).toEqual(rows[0]);
-  const modal = await dialog.locator('xpath=ancestor::*[contains(@class,"rp-modal")]').boundingBox();
-  expect(844 - (modal!.y + modal!.height)).toBeGreaterThanOrEqual(24);
+  // The dialog is a bottom sheet on a phone, flush with the edge; its footer's padding keeps Close clear of it.
+  const close = await dialog.getByRole('button', {name: 'Close', exact: true}).boundingBox();
+  expect(844 - (close!.y + close!.height)).toBeGreaterThanOrEqual(24);
 });
 
 test('appearance uses labeled pickers with balanced insets and matching type', async ({page}) => {

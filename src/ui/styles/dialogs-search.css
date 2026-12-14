@@ -240,3 +240,58 @@
     border-radius: 0;
   }
 }
+/* On a phone a narrow dialog (every ConfirmDialog) and a long menu with search are bottom sheets: flush with the bottom
+   edge and the sides, the top corners rounded, the content scrolling when it is taller than the room above. The footer's
+   actions share its width, in thumb reach. The sheet rises with the dialog's 250/130ms but without its 160ms delay, and
+   there is no drag to dismiss; reduced motion stills it with every other animation (interaction-states.css). */
+@media (max-width: 599.98px) {
+  .rp-underlay[data-sheet] {
+    align-items: flex-end;
+  }
+  .rp-underlay[data-sheet] > .rp-modal {
+    width: 100%;
+    max-height: calc(100dvh - var(--rp-modal-top));
+    border-radius: var(--rp-r-xl) var(--rp-r-xl) 0 0;
+    padding-bottom: calc(var(--rp-sheet-inset, 0px) + env(safe-area-inset-bottom, 0px));
+  }
+  .rp-underlay[data-sheet] .rp-dialog .foot > * {
+    flex: 1 1 0;
+  }
+  .rp-underlay[data-sheet][data-entering] > .rp-modal {
+    animation: rp-sheet-in var(--rp-duration-modal-in) var(--rp-ease-out) both;
+  }
+  .rp-underlay[data-sheet][data-exiting] > .rp-modal {
+    animation: rp-sheet-out var(--rp-duration-modal-out) var(--rp-ease-in) both;
+  }
+}
+/* A menu in a sheet: the search stays on top and the list takes the rest of the sheet's height. */
+.rp-menu-sheet {
+  --rp-sheet-inset: var(--rp-space-2);
+  flex-direction: column;
+  padding: var(--rp-space-2);
+}
+.rp-menu-sheet .rp-drill {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+.rp-menu-sheet :is(.rp-menu-search, .rp-drill-back) {
+  flex: none;
+  width: auto;
+}
+.rp-menu-sheet .rp-menu-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: none;
+}
+@keyframes rp-sheet-in {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes rp-sheet-out {
+  to {
+    translate: 0 100%;
+  }
+}

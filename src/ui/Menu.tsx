@@ -7,6 +7,8 @@ import {
   MenuItem,
   MenuSection,
   MenuTrigger,
+  Modal,
+  ModalOverlay,
   SubmenuTrigger,
   useLocale,
   TooltipTrigger,
@@ -19,7 +21,7 @@ import LinkOut from './icons/LinkOut';
 import {Tip, TextTooltip, useTapTip} from './Tooltip';
 import {buttonClass, useActionReason} from './Button';
 import {Check} from './Check';
-import {smallQuery, useMediaQuery} from './hooks';
+import {phoneQuery, smallQuery, useMediaQuery} from './hooks';
 import {Popover} from './Popover';
 import {LazySearchList, preloadSearchList} from './LazySearchList';
 import {longList} from './longList';
@@ -58,6 +60,9 @@ type MenuButtonProps = {
   count?: number;
   // Runs when the trigger is hovered, focused or, on touch, pressed, such as to load what the menu will need.
   onIntent?: () => void;
+  // Asked as the menu opens on a phone: whether it is a long list with search, which rises as a bottom sheet instead
+  // of hanging from its trigger.
+  sheet?: () => boolean;
 };
 export function MenuButton({
   children,
@@ -71,7 +76,8 @@ export function MenuButton({
   appearance,
   placement = 'bottom end',
   count,
-  onIntent
+  onIntent,
+  sheet
 }: MenuButtonProps) {
   const badge = count ? (
     <span className="rp-count" aria-hidden="true">
@@ -84,6 +90,9 @@ export function MenuButton({
   const tap = useTapTip(wrap, setTipOpen);
   const controlSize = useControlSize(size);
   const triggerRef = useRef<HTMLButtonElement>(null);
+  const phone = useMediaQuery(phoneQuery);
+  // Chosen as it opens and kept until it closes, so the container never changes under an open menu.
+  const [asSheet, setAsSheet] = useState(false);
   const trigger = (
     <RButton
       ref={triggerRef}
@@ -102,7 +111,11 @@ export function MenuButton({
     </RButton>
   );
   return (
-    <MenuTrigger>
+    <MenuTrigger
+      onOpenChange={open => {
+        if (open) setAsSheet(phone && !!sheet?.());
+      }}
+    >
       {chevron && !reason ? (
         trigger
       ) : (
@@ -124,9 +137,15 @@ export function MenuButton({
           <Tip triggerRef={triggerRef}>{reason?.text ?? label}</Tip>
         </TooltipTrigger>
       )}
-      <Popover className="rp-list-popover" placement={placement}>
-        {content}
-      </Popover>
+      {asSheet ? (
+        <ModalOverlay className="rp-underlay" data-sheet="" isDismissable>
+          <Modal className="rp-modal rp-menu-sheet">{content}</Modal>
+        </ModalOverlay>
+      ) : (
+        <Popover className="rp-list-popover" placement={placement}>
+          {content}
+        </Popover>
+      )}
     </MenuTrigger>
   );
 }
@@ -454,10 +473,20 @@ export function ChoiceMenu({
     : submenus
       ? Array.isArray(submenus) && submenus.some(submenu => 'sections' in submenu && !!submenu.searchLabel && longList(itemCount(submenu.sections)))
       : Array.isArray(items) && longList(items.length);
+  // Whether the menu opening now lists enough to get its search, read as it opens since a lazy list is not counted ahead.
+  const sheet = () => {
+    if (submenus)
+      return (typeof submenus === 'function' ? submenus() : submenus).some(
+        submenu => 'sections' in submenu && !!submenu.searchLabel && longList(itemCount(submenu.sections))
+      );
+    if (sections) return !!searchLabel && longList(itemCount(typeof sections === 'function' ? sections() : sections));
+    return !!searchLabel && longList((typeof items === 'function' ? items() : (items ?? [])).length);
+  };
   return (
     <MenuButton
       {...props}
       label={triggerLabel ?? props.label}
+      sheet={props.sheet ?? sheet}
       onIntent={props.onIntent ?? (searchLabel && long ? preloadSearchList : undefined)}
       content={
         submenus ? (
