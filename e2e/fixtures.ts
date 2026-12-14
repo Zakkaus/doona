@@ -64,6 +64,16 @@ export const test = base.extend<{storage: Record<string, string>; signedIn: stri
         } else await route.continue();
       });
     }
+    // WebKit words a blocked module import without its URL, so the rejection is expected only once a failed load of a
+    // registered URL has been seen on this page.
+    let expectedFailureSeen = false;
+    const seeFailure = (url: string) => {
+      if (expectedLoadFailures.get(page)?.test(url)) expectedFailureSeen = true;
+    };
+    page.on('response', response => {
+      if (response.status() >= 400) seeFailure(response.url());
+    });
+    page.on('requestfailed', request => seeFailure(request.url()));
     page.on('console', message => {
       // The first-visit discovery request is expected to 404 on a static host.
       const discovery = /\/api$/.test(message.location().url) && message.text().includes('404');
@@ -71,7 +81,9 @@ export const test = base.extend<{storage: Record<string, string>; signedIn: stri
       const expectedHttp =
         failedLoad && (expectedHttpErrors.get(page)?.has(message.location().url) || expectedLoadFailures.get(page)?.test(message.location().url));
       // React logs the rejection of a blocked lazy chunk that a load boundary caught.
-      const rejectedImport = /dynamically imported module/.test(message.text()) && expectedLoadFailures.get(page)?.test(message.text());
+      const rejectedImport =
+        (/dynamically imported module/.test(message.text()) && expectedLoadFailures.get(page)?.test(message.text())) ||
+        (/^TypeError: Importing a module script failed\.$/.test(message.text()) && expectedFailureSeen);
       // Firefox reports a font request that a reload cancels as a failed download (NS_BINDING_ABORTED); the page did nothing wrong.
       const abortedFont = /downloadable font: download failed .* status=2152398850 /.test(message.text());
       if (message.type() === 'error' && !discovery && !expectedHttp && !rejectedImport && !abortedFont) errors.push(`console: ${message.text()}`);

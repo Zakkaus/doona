@@ -121,7 +121,7 @@ for (const chunk of ['Policies', 'AreaChart', 'Sparkline', 'Donut']) {
       sessionStorage.setItem('doona-stale-reload', String(Date.now()));
     }, demoSession('legacy'));
     let reject = true;
-    await page.route(`**/assets/${chunk}-*.js`, route => (reject ? route.abort() : route.continue()));
+    await page.route(`**/assets/${chunk}-*.js`, route => (reject ? route.fulfill({status: 503, headers: {'cache-control': 'no-store'}}) : route.continue()));
     try {
       await page.goto(chunk === 'Policies' ? '/#/policies' : '/#/activity');
       const alert = page.locator('.rp-content .rp-alert').first();
@@ -407,7 +407,7 @@ for (const [where, picker] of Object.entries(palettePickers)) {
 test('a frame chunk that fails to load says so with Reload, and the reload recovers once it loads', async ({page}) => {
   expectLoadFailures(page, /\/assets\/activity-[\w-]{8}\.js$/);
   const frame = '**/assets/activity-*.js';
-  await page.route(frame, route => route.abort());
+  await page.route(frame, route => route.fulfill({status: 503, headers: {'cache-control': 'no-store'}}));
   await page.goto('/#/activity');
   // The first failure reloads the page once by itself; the second stays up with its Reload control.
   const reload = page.getByRole('button', {name: 'Reload', exact: true});

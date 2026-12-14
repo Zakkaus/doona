@@ -204,7 +204,7 @@ test('a failed editor chunk keeps the application shell available', async ({page
   expectLoadFailures(page, failed);
   await page.addInitScript(() => sessionStorage.setItem('doona-stale-reload', String(Date.now())));
   let missing = true;
-  await page.route(failed, route => (missing ? route.abort() : route.continue()));
+  await page.route(failed, route => (missing ? route.fulfill({status: 503, headers: {'cache-control': 'no-store'}}) : route.continue()));
   await page.goto('/#/settings');
   await panel(page).getByRole('button', {name: 'Expand widgets', exact: true}).click();
   await editPanel(page);
