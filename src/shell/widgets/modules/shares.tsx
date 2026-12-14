@@ -243,7 +243,7 @@ export const dnsLatency = body<DnsLatency>({
     const analysis = useMemo(() => dnsAnalysis(resource.data?.records ?? [], locale), [resource.data, locale]);
     return {
       state: readState(resource, {
-        unavailable: resource.state.unavailable,
+        missing: resource.state.missing === 'unsupported' ? 'unsupported' : null,
         empty: resource.data && analysis.samples.length < 5 ? t('dashboard.dnsSample', {n: analysis.total}) : null
       }),
       data: analysis

@@ -11,7 +11,7 @@ import {copyAddressAction, ipLookupSites} from '../../../features/shared/ipLooku
 import {Button, Light, TextTooltip, toastFailure} from '../../../ui/ui';
 import {IpLookup} from '../../../ui/IpLookup';
 import {WidgetRow} from '../../../ui/WidgetPanel';
-import {readState} from '../../../ui/ModuleState';
+import {MissingDash, missingFrom, readState, type MissingReason} from '../../../ui/ModuleState';
 import {body, type ViewProps} from '../module';
 import {useExitIpOffered, useGroupsRead, useNodesRead, useOutboundsRead} from '../reads';
 import {nodeHealthFacts} from './nodes';
@@ -24,6 +24,8 @@ type Exit = {
   node: ReturnType<typeof useActivityNode>;
   facts: ReturnType<typeof nodeHealthFacts>;
   rules: Array<{id: string; name: string; node: string; bytes: string}>;
+  // Why the rule groups are not known, if they are not: no traffic yet is no reason.
+  rulesMissing: MissingReason | null;
   exitIp: boolean;
 };
 export const exit = body<Exit>({
@@ -44,15 +46,16 @@ export const exit = body<Exit>({
         .map(row => ({id: row.name, name: outboundLabel(row.name, t), node: routes.get(row.name) ?? '—', bytes: formatBytes(row.bytes, locale)}));
     }, [outbounds.data, groups.data, nodes.data, t, locale]);
     const current = node.nodes?.find(entry => entry.id === node.id);
+    const rulesMissing = outbounds.state.missing ?? missingFrom(outbounds.error) ?? (outbounds.data === undefined ? 'notQueried' : null);
     return {
       // The mode is a control drawn at once; the node and the rule groups wait for the reads the backend offers, and
       // what one it does not offer would fill reads a dash.
       // A configuration that cannot be read fails the mode row with its own retry, whatever the card's reads show.
       state: readState(
-        [nodes, groups].filter(read => !read.state.unavailable),
-        {unavailable: nodes.state.unavailable && groups.state.unavailable && !mode.error}
+        [nodes, groups].filter(read => read.state.missing !== 'unsupported'),
+        {missing: nodes.state.missing === 'unsupported' && groups.state.missing === 'unsupported' && !mode.error ? 'unsupported' : null}
       ),
-      data: {mode, node, facts: nodeHealthFacts(current, t), rules, exitIp}
+      data: {mode, node, facts: nodeHealthFacts(current, t), rules, rulesMissing, exitIp}
     };
   },
   views: {kv: ExitView},
@@ -102,7 +105,7 @@ function ExitView({item, data}: ViewProps<Exit>) {
         return (
           <WidgetRow key={i} label={rule?.name ?? '—'}>
             <span className="rp-exit-value">
-              <span className="rp-exit-name">{rule?.node ?? '—'}</span>
+              <span className="rp-exit-name">{rule?.node ?? (data.rulesMissing ? <MissingDash reason={data.rulesMissing} /> : '—')}</span>
               <span className="rp-label">{rule?.bytes ?? '—'}</span>
             </span>
           </WidgetRow>
@@ -117,7 +120,8 @@ const lookup = (ref: {kind: 'group' | 'node'; id: string} | null): Target | null
   ref && (ref.kind === 'group' ? {type: 'group', group_id: ref.id} : {type: 'node', node_id: ref.id});
 
 // The exit IP, read only when asked: before that a button in the address's place, then the address, which opens the
-// lookup sites, copying and a fresh query, and when it was read. Without the query, or without control access, a dash.
+// lookup sites, copying and a fresh query, and when it was read. A backend without the query, or a card with no node or
+// group to ask about yet, reads a dash that says which.
 // The address belongs to the target it was read for: another target clears it, and only the latest query's answer for
 // the target shown is kept.
 function ExitIpRow({offered, target}: {offered: boolean; target: Target | null}) {
@@ -148,7 +152,7 @@ function ExitIpRow({offered, target}: {offered: boolean; target: Target | null})
     <WidgetRow label={t('widgets.exitIp')}>
       {!offered || !target ? (
         <span className="rp-label">
-          <TextTooltip text={t('widgets.unavailable')}>—</TextTooltip>
+          <MissingDash reason={offered ? 'notQueried' : 'unsupported'} />
         </span>
       ) : ip ? (
         <span className="rp-exit-value">

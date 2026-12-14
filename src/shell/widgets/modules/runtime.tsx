@@ -347,7 +347,7 @@ export const history = body<History>({
     const kept = offered(resources, 'traffic_history', {whileLoading: false});
     return {
       state: readState(kept ? [read.runtime, read.history] : read.runtime, {
-        unavailable: read.runtime.state.unavailable,
+        missing: read.runtime.state.missing === 'unsupported' ? 'unsupported' : null,
         empty: recorded ? null : t(kept || resources?.runtime.available ? 'act.emptyHistory' : 'act.noHistory')
       }),
       data: {
@@ -470,9 +470,9 @@ export const resources = body<Memory>({
       // The history's failure is the chart's, over the polls it still draws. Without the runtime read, CPU is the only
       // figure lost, so it is not waited for.
       state: readState(
-        [read, ...(runtime.state.unavailable ? [] : [runtime]), {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}],
+        [read, ...(runtime.state.missing === 'unsupported' ? [] : [runtime]), {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}],
         {
-          unavailable: read.state.unavailable
+          missing: read.state.missing === 'unsupported' ? 'unsupported' : null
         }
       ),
       data: {
