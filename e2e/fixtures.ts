@@ -606,3 +606,7 @@ export async function tableGeometry(page: Page) {
       return {header: header.top - table.getBoundingClientRect().top, top: header.top + scrollY, height: table.getBoundingClientRect().height, row: row.height};
     });
 }
+
+// Headers for a deliberately failed chunk: WebKit keeps a failed module URL in its memory cache across a reload unless the
+// response varies on everything, and `no-store` alone does not stop it.
+export const uncachedFailure = {'cache-control': 'no-store', vary: '*'};

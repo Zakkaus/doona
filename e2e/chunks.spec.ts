@@ -1,5 +1,5 @@
 import type {Page} from '@playwright/test';
-import {demoSession, expect, expectLoadFailures, paletteBoxes, routes, test} from './fixtures';
+import {demoSession, expect, expectLoadFailures, paletteBoxes, routes, test, uncachedFailure} from './fixtures';
 
 // Keep install-time precaching out of the navigation request log.
 test.use({serviceWorkers: 'block', storage: {'doona-api': 'mock'}, signedIn: 'legacy'});
@@ -112,7 +112,10 @@ for (const chunk of ['Policies', 'AreaChart', 'Sparkline', 'Donut']) {
     const context = await browser.newContext({serviceWorkers: 'block', viewport: {width: 1440, height: 1100}});
     const page = await context.newPage();
     const uncaught: string[] = [];
-    page.on('pageerror', error => uncaught.push(error.message));
+    // A ResizeObserver loop notice is the engine deferring notifications, which WebKit reports as an error event too.
+    page.on('pageerror', error => {
+      if (!/^ResizeObserver loop/.test(error.message)) uncaught.push(error.message);
+    });
     await page.addInitScript(session => {
       localStorage.setItem('doona-api', 'mock');
       localStorage.setItem('doona-lang', 'en');
@@ -121,7 +124,7 @@ for (const chunk of ['Policies', 'AreaChart', 'Sparkline', 'Donut']) {
       sessionStorage.setItem('doona-stale-reload', String(Date.now()));
     }, demoSession('legacy'));
     let reject = true;
-    await page.route(`**/assets/${chunk}-*.js`, route => (reject ? route.fulfill({status: 503, headers: {'cache-control': 'no-store'}}) : route.continue()));
+    await page.route(`**/assets/${chunk}-*.js`, route => (reject ? route.fulfill({status: 503, headers: uncachedFailure}) : route.continue()));
     try {
       await page.goto(chunk === 'Policies' ? '/#/policies' : '/#/activity');
       const alert = page.locator('.rp-content .rp-alert').first();
@@ -407,7 +410,7 @@ for (const [where, picker] of Object.entries(palettePickers)) {
 test('a frame chunk that fails to load says so with Reload, and the reload recovers once it loads', async ({page}) => {
   expectLoadFailures(page, /\/assets\/activity-[\w-]{8}\.js$/);
   const frame = '**/assets/activity-*.js';
-  await page.route(frame, route => route.fulfill({status: 503, headers: {'cache-control': 'no-store'}}));
+  await page.route(frame, route => route.fulfill({status: 503, headers: uncachedFailure}));
   await page.goto('/#/activity');
   // The first failure reloads the page once by itself; the second stays up with its Reload control.
   const reload = page.getByRole('button', {name: 'Reload', exact: true});
