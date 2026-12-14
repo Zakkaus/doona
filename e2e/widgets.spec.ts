@@ -29,7 +29,8 @@ const openEditor = async (page: Page) => {
 };
 const expectSelectionClearance = async (page: Page) => {
   const selected = page.locator('.rp-widget-preview .rp-sortable-row[data-selected]');
-  await selected.scrollIntoViewIfNeeded();
+  // Centred, so a scroll the library's controls left at the dialog's end does not put the row's frame on its edge.
+  await selected.evaluate(el => el.scrollIntoView({block: 'center'}));
   const geometry = await selected.evaluate(el => {
     const row = el.getBoundingClientRect();
     const frame = getComputedStyle(el, '::before');
@@ -149,7 +150,7 @@ test.describe('medium-width widget editor', () => {
     await pickWidget(page);
     const liveWidth = (await box(floating(page))).width;
     const sectionHeight = (await box(floating(page).locator('.rp-widget').first())).height;
-    const labels = dialog.locator('.rp-widget-gallery-tile > h3, .rp-widget-inspector h3, .rp-widget-inspector .rp-module-option > .rp-label');
+    const labels = dialog.locator('.rp-widget-gallery-item > h3, .rp-widget-inspector h3, .rp-widget-inspector .rp-module-option > .rp-label');
     for (const label of await labels.all()) {
       const geometry = await label.evaluate(el => {
         const range = document.createRange();

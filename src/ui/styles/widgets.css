@@ -162,11 +162,6 @@
   flex: 0 0 min(100%, 320px);
   min-inline-size: min(100%, 320px);
 }
-.rp-widget-gallery-list .rp-widget-gallery-frame {
-  block-size: auto;
-  max-block-size: 200px;
-  mask-image: none;
-}
 
 .rp-widget-panel[data-more] > .rp-widget-body {
   mask-image: linear-gradient(to bottom, #000 calc(100% - var(--rp-space-4)), transparent);

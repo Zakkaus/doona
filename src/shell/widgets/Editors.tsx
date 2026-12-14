@@ -10,23 +10,11 @@ import {readLayout, saveLayout} from './settings';
 import Settings from '../../ui/icons/Settings';
 import Delete from '../../ui/icons/Delete';
 import {ModuleGallery, ModuleInspector} from './ModuleControls';
-import {dashboardDefaults, dashboardItems, galleryCard, layoutPresets, mapWidgets, tileOf, type DashboardLayout, type LayoutPreset} from './dashboardLayout';
+import {dashboardDefaults, dashboardItems, layoutPresets, mapWidgets, tileOf, type DashboardLayout, type LayoutPreset} from './dashboardLayout';
 import {placeWidget, removeWidget, stepWidget} from './dashboardEdit';
-import {sizeAxes, withPreset, type Preset, type SizeAxis} from './dashboardSizing';
+import {sizeAxes, type SizeAxis} from './dashboardSizing';
 import {DashboardResize, type ResizeAxis} from '../../ui/DashboardResize';
-import {
-  instanceId,
-  defaults,
-  parseItems,
-  registry,
-  replaceWidget,
-  restoredPanel,
-  changesPanel,
-  canonicalForm,
-  sizesFor,
-  type Widget,
-  type WidgetId
-} from './layout';
+import {instanceId, defaults, parseItems, registry, replaceWidget, restoredPanel, changesPanel, canonicalForm, sizesFor, type Widget} from './layout';
 import {addInstance, moveWidget} from './instances';
 import {defaultPanelHeight, defaultPanelWidth} from '../../ui/panelSize';
 import type {BackendView} from '../view';
@@ -166,14 +154,11 @@ export function DashboardEditor({draft, setDraft, render}: Draft & {render: (ite
     </>
   );
 }
-// New cards join the end of the page, at the size the gallery chose.
-function extend(draft: DashboardLayout, id: WidgetId, preset?: Preset): DashboardLayout {
-  const added = addInstance(dashboardItems(draft), id);
+// New cards join the end of the page, as the gallery chose them; parsed as the page reads them.
+function extend(draft: DashboardLayout, item: Widget): DashboardLayout {
+  const added = addInstance(dashboardItems(draft), item.id);
   if (!added) return draft;
-  // The card the gallery previewed, in its form; parsed as the page reads it, so one added without a size takes its
-  // definition's width.
-  const card: Widget = {...galleryCard(id), width: undefined, ...(added.instance && {instance: added.instance})};
-  return {...draft, items: [...draft.items, ...parseItems([preset ? withPreset(card, preset) : card], 'dashboard')]};
+  return {...draft, items: [...draft.items, ...parseItems([{...item, ...(added.instance && {instance: added.instance})}], 'dashboard')]};
 }
 const presetLabels = {
   overview: 'dashboard.layout.overview',
@@ -202,7 +187,7 @@ export function DashboardActions({draft, saved, base, setDraft, onClose}: Draft 
         footer={close => <Button onPress={close}>{t('ui.close')}</Button>}
       >
         <div className="rp-widget-gallery-grid">
-          <ModuleGallery items={dashboardItems(draft)} add={(id, preset) => setDraft(extend(draft, id, preset))} surface="dashboard" />
+          <ModuleGallery items={dashboardItems(draft)} add={item => setDraft(extend(draft, item))} surface="dashboard" />
         </div>
       </ModalDialog>
       {/* Every preset on view, so the layouts are one press apart; too many for the row, it folds into a picker. */}
@@ -272,12 +257,13 @@ export function WidgetEditor({onClose, backend}: {onClose: () => void; backend: 
   useDraftGuard(dirty, onClose);
   const cancel = () => (dirty ? setConfirm(true) : onClose());
   const update = (item: Widget) => setItems(previous => previous.map(replaceWidget(item)));
-  const add = (id: WidgetId) => {
-    const item = addInstance(items, id);
-    if (!item) return;
+  const add = (chosen: Widget) => {
+    const added = addInstance(items, chosen.id);
+    if (!added) return;
+    const item = {...chosen, ...(added.instance && {instance: added.instance})};
     setItems([...items, item]);
     select(instanceId(item));
-    announce(t('widgets.addedName', {name: t(registry[id].label)}));
+    announce(t('widgets.addedName', {name: t(registry[item.id].label)}));
   };
   const active = items.find(item => instanceId(item) === selected);
   const remove = (item: Widget) => {

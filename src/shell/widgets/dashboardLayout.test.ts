@@ -232,6 +232,7 @@ it("offers widths from the card's narrowest, and its earlier row count beside th
 it('offers gallery presets from the narrowest width, with a tall half where a card has a height', () => {
   const t = defaultWidget;
   expect(presetsFor({...t('connections'), form: 'tile'})).toEqual([{width: 3}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
+  expect(presetsFor({...t('connections'), form: 'area'})).toEqual([{width: 4}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
   expect(presetsFor({...t('history'), form: 'area'})).toEqual([{width: 4}, {width: 6}, {width: 12}, {width: 6, height: 'tall'}]);
   expect(presetsFor({...t('nodeLatency'), form: 'list'})).toEqual([{width: 6}, {width: 12}, {width: 6, rows: 8}]);
   expect(withPreset({...t('connections'), size: 'small'}, {width: 6, height: 'tall'})).toMatchObject({width: 6, height: 'tall', size: 'medium'});

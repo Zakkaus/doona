@@ -2214,7 +2214,6 @@
   "unit.terabyte": "{n} TB",
   "unit.terabytePerSecond": "{n} TB/s",
   "widgets.add": "新增",
-  "widgets.addPreset": "新增{name}（{size}）",
   "widgets.addedName": "已新增{name}",
   "widgets.addressCopied": "已複製位址",
   "widgets.average": "{series}平均",

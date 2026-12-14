@@ -78,22 +78,15 @@ export function sizeAxes(item: Widget, t: Translator): {width: SizeAxis; height?
 }
 
 // A size the gallery offers a new card: a width, and for a card with a height its tall step.
-export type Preset = {width: DashboardWidth; height?: DashboardHeight; rows?: number; form?: Widget['form']};
-export const withPreset = (item: Widget, preset: Preset): Widget => ({
-  ...withWidth(item, preset.width),
-  ...(preset.form ? {form: preset.form} : {}),
-  ...(preset.height ? {height: preset.height} : {}),
-  ...(preset.rows ? {rows: preset.rows} : {})
-});
-// The gallery's sizes for a card: its narrowest width, a half and full width, then a half at its tallest height, when
-// it has one.
+export type Preset = {width: DashboardWidth; height?: DashboardHeight; rows?: number};
+// A preset sets the card's whole size, so one without a height or row count gives the standard one.
+export const withPreset = (item: Widget, preset: Preset): Widget => ({...withWidth(item, preset.width), height: preset.height, rows: preset.rows});
+// The gallery's sizes for a card in its form: its narrowest width, a half and full width, then a half at its tallest
+// height, when it has one. A quarter of a row is a value tile's alone, so a value tile card in another form starts at a
+// third.
 export function presetsFor(item: Widget): Preset[] {
-  const allowed = widthsFor(item.id);
-  // A value tile whose card is a chart, as memory's, offers its narrow sizes as the tile.
-  const tiled = registry[item.id].tile && item.form !== 'tile';
-  const presets: Preset[] = [...new Set([allowed[0], 6 as const, 12 as const])]
-    .filter(width => allowed.includes(width))
-    .map(width => (tiled && width < 4 ? {width, form: 'tile'} : {width}));
+  const allowed = widthsFor(item.id).filter(width => width > 3 || item.form === 'tile' || !registry[item.id].tile);
+  const presets: Preset[] = [...new Set([allowed[0], 6 as const, 12 as const])].filter(width => allowed.includes(width)).map(width => ({width}));
   const kind = heightKind(item);
   if (kind === 'chart') presets.push({width: 6, height: 'tall'});
   if (kind === 'rows') presets.push({width: 6, rows: rowChoices.at(-1)});

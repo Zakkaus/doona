@@ -2439,7 +2439,6 @@
   "unit.terabyte": "{n} TB",
   "unit.terabytePerSecond": "{n} TB/s",
   "widgets.add": "Add",
-  "widgets.addPreset": "Add {name} at {size}",
   "widgets.addedName": "Added {name}",
   "widgets.addressCopied": "Address copied",
   "widgets.average": "{series} average",

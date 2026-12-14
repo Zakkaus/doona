@@ -2,14 +2,14 @@ import {useState} from 'react';
 import {useT, type Key} from '../../i18n';
 import {useCapabilities, useGroups} from '../../store';
 import {Button, ChoiceMenu, Segmented, Switch} from '../../ui/ui';
-import {WidgetGalleryTile, type GalleryRow} from '../../ui/WidgetGalleryTile';
-import {tileAttributes} from '../../ui/DashboardTile';
+import {WidgetGalleryTile} from '../../ui/WidgetGalleryTile';
+import {WideCell, isWide, tileAttributes} from '../../ui/DashboardTile';
 import {EditorOption} from '../../ui/EditorOption';
 import {ResourcePreview} from '../../store/preview';
 import {SamplePreview} from './SamplePreview';
 import {dashboardDefaults, galleryCard, tileOf} from './dashboardLayout';
 import {PanelWidget, WidgetCard} from './WidgetCard';
-import {fraction, presetLabel, presetsFor, sizeAxes, withPreset, type Preset, type SizeAxis} from './dashboardSizing';
+import {presetLabel, presetsFor, sizeAxes, withPreset, type Preset, type SizeAxis} from './dashboardSizing';
 import {
   canonicalForm,
   defaultWidget,
@@ -26,70 +26,91 @@ import {
   type WidgetId
 } from './layout';
 
-// The dashboard's row a gallery thumbnail stands for: the editor's widest section, with its gap and the snap of
-// chosen widths at this viewport (see dashboard.css).
-function pageRow(): GalleryRow & {snap: number} {
-  const canvas = document.querySelector<HTMLElement>('.rp-dashboard-canvas');
-  const style = canvas && getComputedStyle(canvas.querySelector('.rp-dash-section') ?? canvas);
-  return {
-    width: canvas?.getBoundingClientRect().width || 1152,
-    gap: Number.parseFloat(style?.getPropertyValue('--rp-dash-gap') ?? '') || 12,
-    snap: Number.parseFloat(style?.getPropertyValue('--rp-dash-snap') ?? '') || 12
-  };
-}
-export function ModuleGallery({items, add, surface = 'panel'}: {items: Widget[]; add: (id: WidgetId, preset?: Preset) => void; surface?: Surface}) {
-  const t = useT();
-  const [row] = useState(pageRow);
+// The gallery offers each module once, as its view and size choices make it; `add` takes the card so chosen.
+export function ModuleGallery({items, add, surface = 'panel'}: {items: Widget[]; add: (item: Widget) => void; surface?: Surface}) {
   const cards = surface === 'dashboard' ? dashboardDefaults().items : [];
   return (Object.keys(registry) as WidgetId[])
     .filter(id => surface === 'panel' || !onlyPanel(id))
-    .map(id => {
-      const n = items.filter(item => item.id === id).length;
-      const card = surface === 'dashboard' ? galleryCard(id, cards) : defaultWidget(id);
-      // A preset's share snaps as a chosen width does on the page.
-      const share = (preset: Preset) => {
-        const f = fraction(preset.width);
-        return row.snap >= 12 ? f : Math.ceil(f * row.snap - 1e-6) / row.snap;
-      };
-      return (
-        <WidgetGalleryTile
-          key={id}
-          id={id}
-          label={t(registry[id].label)}
-          added={n >= maxInstances}
-          addLabel={t('widgets.add')}
-          count={t('widgets.placedCount', {n, max: maxInstances})}
-          onAdd={() => add(id)}
-          row={row}
-          presets={
-            surface === 'dashboard'
-              ? presetsFor(card).map(preset => {
-                  const item = withPreset(card, preset);
-                  const size = presetLabel(preset, t);
-                  return {
-                    key: size,
-                    label: size,
-                    addLabel: t('widgets.addPreset', {name: t(registry[id].label), size}),
-                    share: share(preset),
-                    onAdd: () => add(id, preset),
-                    preview: (
-                      <SamplePreview id={id}>
-                        <ResourcePreview value>
-                          <div className="rp-dashboard-cell" {...tileAttributes(tileOf(item))} data-tile={item.height === 'tall' ? 'stacked' : undefined}>
-                            <WidgetCard item={item} />
-                          </div>
-                        </ResourcePreview>
-                      </SamplePreview>
-                    )
-                  };
-                })
-              : undefined
-          }
-        >
-          {surface === 'panel' && <PanelWidget item={defaultWidget(id)} preview sample />}
-        </WidgetGalleryTile>
-      );
-    });
+    .map(id => (
+      <GalleryEntry
+        key={id}
+        card={surface === 'dashboard' ? galleryCard(id, cards) : defaultWidget(id)}
+        placed={items.filter(item => item.id === id).length}
+        surface={surface}
+        add={add}
+      />
+    ));
+}
+const presetKey = (preset: Preset) => [preset.width, preset.height, preset.rows].join(':');
+// An entry starts at the card as a new one is added: the default layout's, else its definition's. Its view and size are
+// separate choices; a size the chosen view does not offer falls back to the view's first.
+function GalleryEntry({card, placed, surface, add}: {card: Widget; placed: number; surface: Surface; add: (item: Widget) => void}) {
+  const t = useT();
+  const id = card.id;
+  const forms = formsFor(id, surface);
+  const [form, setForm] = useState(() => canonicalForm(card, surface));
+  const [size, setSize] = useState<string>();
+  const shaped: Widget = {...card, form};
+  let item: Widget;
+  let sizes: Array<[string, string]>;
+  let chosen: string;
+  if (surface === 'dashboard') {
+    const presets = presetsFor(shaped);
+    const preset =
+      presets.find(preset => presetKey(preset) === size) ?? presets.find(preset => preset.width === card.width && !preset.height && !preset.rows) ?? presets[0];
+    item = withPreset(shaped, preset);
+    sizes = presets.map(preset => [presetKey(preset), presetLabel(preset, t)]);
+    chosen = presetKey(preset);
+  } else {
+    const offered = sizesFor(id, form, surface);
+    chosen = offered.find(value => value === size) ?? (offered.includes('medium') ? 'medium' : offered[0]);
+    item = {...shaped, size: chosen as ModuleSize};
+    sizes = offered.map(value => [value, t(sizeLabels[value])]);
+  }
+  const label = t(registry[id].label);
+  return (
+    <WidgetGalleryTile
+      id={id}
+      label={label}
+      added={placed >= maxInstances}
+      addLabel={t('widgets.add')}
+      count={t('widgets.placedCount', {n: placed, max: maxInstances})}
+      onAdd={() => add(item)}
+      options={
+        <>
+          {forms.length > 1 && (
+            <EditorOption label={t('widgets.form')}>
+              <Segmented
+                label={`${label} ${t('widgets.form')}`}
+                value={form}
+                onChange={value => setForm(value as ModuleForm)}
+                items={forms.map(value => [value, t(formLabels[value])])}
+              />
+            </EditorOption>
+          )}
+          {sizes.length > 1 && (
+            <EditorOption label={t('widgets.size')}>
+              <Segmented label={`${label} ${t('widgets.size')}`} value={chosen} onChange={setSize} items={sizes} />
+            </EditorOption>
+          )}
+        </>
+      }
+    >
+      {surface === 'dashboard' ? (
+        <SamplePreview id={id}>
+          <ResourcePreview value>
+            <div className="rp-dashboard-cell" {...tileAttributes(tileOf(item))} data-tile={item.height === 'tall' ? 'stacked' : undefined}>
+              <WideCell value={isWide(tileOf(item))}>
+                <WidgetCard item={item} />
+              </WideCell>
+            </div>
+          </ResourcePreview>
+        </SamplePreview>
+      ) : (
+        <PanelWidget item={item} preview sample />
+      )}
+    </WidgetGalleryTile>
+  );
 }
 const formLabels = {
   tile: 'dashboard.form.tile',
