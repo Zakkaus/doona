@@ -417,12 +417,21 @@
   block-size: calc(var(--part) * 100%);
   background: var(--tone);
 }
+.rp-bars {
+  container-type: inline-size;
+}
 .rp-bars .marks {
   display: flex;
   justify-content: space-between;
   font-size: var(--rp-text-xs);
   color: var(--rp-subtle);
   white-space: nowrap;
+}
+/* A narrow plot, as a 200px panel's, keeps the first and last mark, whose times would otherwise run together. */
+@container (max-inline-size: 220px) {
+  .rp-bars .marks > :nth-child(2):not(:last-child) {
+    display: none;
+  }
 }
 
 /* A phone gives the track the whole width: name and value above it, three axis marks. */
