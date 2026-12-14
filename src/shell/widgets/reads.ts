@@ -42,10 +42,10 @@ export function useMemoryRead() {
   return {...shared(memory, off), series};
 }
 // The runtime's rates and connections over `seconds`, from the backend's history and the session's own polls.
-export function useTrafficRead(seconds: number) {
+export function useTrafficRead(seconds: number, {drawn = true}: {drawn?: boolean} = {}) {
   const runtime = useRuntimeRead();
   const anchored = !!useContext(ResourceSamples);
-  const traffic = useTrafficSeries(useCapabilities().data, runtime.data, seconds, {anchored});
+  const traffic = useTrafficSeries(useCapabilities().data, runtime.data, seconds, {anchored, enabled: drawn});
   return {runtime, ...traffic};
 }
 export function useOutboundsRead() {
