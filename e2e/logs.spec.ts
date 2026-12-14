@@ -266,3 +266,20 @@ for (const width of [1280, 390]) {
     }
   });
 }
+
+test("the activity card notes this page's buffer and, apart from it, the backend replay capacity", async ({page}) => {
+  const {api} = await mockBackend(page);
+  const runtime = await api.runtime();
+  const replay = (await api.runtimeSettings()).log!.buffered_records!;
+  await page.route('**/api/v1/logs?*', route =>
+    fulfillStream(route, [
+      {id: 'ready:0', event: 'stream.ready', data: {instance_id: runtime.instance_id, observed_at: runtime.observed_at}},
+      {id: 'log:1', event: 'log', data: {ts: runtime.observed_at, level: 'warn', target: 'honk::dns', message: 'DNS slow', fields: null}}
+    ])
+  );
+  await page.goto('/#/logs');
+  const card = page.getByRole('region', {name: 'Log activity over time', exact: true});
+  await expect(card).toContainText(
+    `From the latest 1 record; this page keeps up to 1,000. The backend keeps up to ${replay.toLocaleString('en-US')} for replay.`
+  );
+});

@@ -19,13 +19,18 @@ export function LogActivity({
   offered,
   minimum,
   setMinimum,
-  waiting
+  waiting,
+  limit,
+  replay
 }: {
   records: LogRecord[];
   offered: LogLevel[];
   minimum: string;
   setMinimum: (level: string) => void;
   waiting: boolean;
+  // What this page keeps, and the backend's replay buffer, which is a separate one and so not a share of the first.
+  limit: number;
+  replay?: number;
 }) {
   const t = useT();
   const locale = LOCALE[useLang()];
@@ -77,7 +82,8 @@ export function LogActivity({
       })
     };
   }, [map, span, clock, heads, p, t]);
-  if (!records.length) return waiting ? <ActivityHold heads={heads} levels={map.rows.map(row => row.level)} time={clock.format(0)} /> : null;
+  const note = (n: number) => (replay === undefined ? t('log.chart.sample', {n, limit}) : t('log.chart.sampleReplay', {n, limit, replay}));
+  if (!records.length) return waiting ? <ActivityHold heads={heads} levels={map.rows.map(row => row.level)} time={clock.format(0)} note={note(0)} /> : null;
   const busiest = map.busiest;
   const facts: ChartFact[] = !busiest
     ? []
@@ -93,7 +99,7 @@ export function LogActivity({
   return (
     <div className="rp-chart-page">
       <FactStrip facts={facts} />
-      <Card title={t('log.chart.title')} note={t('log.chart.sample', {n: records.length})}>
+      <Card title={t('log.chart.title')} note={note(records.length)}>
         <Heatmap label={t('log.chart.title')} columns={heat.columns} rows={heat.rows} />
       </Card>
     </div>
@@ -102,7 +108,7 @@ export function LogActivity({
 
 // The strip and the card laid out as loaded, hidden, each with a skeleton block over it: it takes the loaded chart's
 // height exactly, with a row per level and the time marks below them.
-function ActivityHold({heads, levels, time}: {heads: Map<LogLevel, {text: string; label: ReactNode}>; levels: LogLevel[]; time: string}) {
+function ActivityHold({heads, levels, time, note}: {heads: Map<LogLevel, {text: string; label: ReactNode}>; levels: LogLevel[]; time: string; note: string}) {
   const t = useT();
   const facts: ChartFact[] = [
     {label: t('log.chart.errors'), value: t('log.chart.count', {n: 0}), icon: <AlertTriangle />, tint: 'c5'},
@@ -116,7 +122,7 @@ function ActivityHold({heads, levels, time}: {heads: Map<LogLevel, {text: string
         <SkeletonCover />
       </div>
       <div className="rp-chart-hold">
-        <Card title={t('log.chart.title')} note={t('log.chart.sample', {n: 0})}>
+        <Card title={t('log.chart.title')} note={note}>
           <Heatmap label={t('log.chart.title')} columns={[time]} rows={rows} />
         </Card>
         <SkeletonCover />

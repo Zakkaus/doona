@@ -931,8 +931,12 @@
   "log.chart.peak": "Busiest period",
   "log.chart.peakErrors": "Most errors",
   "log.chart.sample": {
-    "one": "From the latest {n} record",
-    "other": "From the latest {n} records"
+    "one": "From the latest {n} record; this page keeps up to {limit}",
+    "other": "From the latest {n} records; this page keeps up to {limit}"
+  },
+  "log.chart.sampleReplay": {
+    "one": "From the latest {n} record; this page keeps up to {limit}. The backend keeps up to {replay} for replay.",
+    "other": "From the latest {n} records; this page keeps up to {limit}. The backend keeps up to {replay} for replay."
   },
   "log.chart.title": "Log activity over time",
   "log.clear": "Clear",
