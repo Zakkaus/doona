@@ -276,6 +276,12 @@
 /* A form row in a dialog: a field with no fixed width grows to fill the row, so its edges meet those of the full-width
    fields around it. Two such fields share a row while each keeps 11rem, then the row wraps and each takes a row of its
    own; a field with a fixed width keeps it. A wrapped row is spaced as the dialog's other fields are. */
+/* The Trace form's text fields take a stated basis instead of the input's intrinsic width, which WebKit sizes wider than
+   Chromium: the row's wrap check then fits the capped content width in both, and a field still shrinks before the
+   submit button drops to its own row. A phone still wraps, as each basis exceeds a third of its width. */
+.rp-toolbar.rp-trace-bar > .rp-field:not([data-fixed]) {
+  flex: 0 1 11rem;
+}
 .rp-dialog .rp-toolbar.top {
   row-gap: var(--rp-space-2);
 }
