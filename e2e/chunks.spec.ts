@@ -13,7 +13,8 @@ for (const route of routes) {
       if (/\/assets\/[^/]+\.js$/.test(new URL(request.url()).pathname)) scripts.add(request.url());
     });
     page.on('response', response => {
-      if (!response.ok()) failedResponses.push(`${response.status()} ${response.url()}`);
+      // A revalidated entry module answers 304 in WebKit: the cache confirmed it, so it is not a failed load.
+      if (!response.ok() && response.status() !== 304) failedResponses.push(`${response.status()} ${response.url()}`);
     });
     page.on('requestfailed', request => failedRequests.push(request.url()));
 
@@ -219,9 +220,13 @@ test('a signed-in start requests the frame before the shell can render', async (
     await route.continue();
   });
   const requested = page.waitForRequest(/\/assets\/activity-[\w-]{8}\.js$/);
-  await page.goto('/#/activity');
-  await requested;
-  release();
+  try {
+    // The load event waits for the held catalogue, so the navigation resolves at its commit.
+    await page.goto('/#/activity', {waitUntil: 'commit'});
+    await requested;
+  } finally {
+    release();
+  }
   await expect(page.locator("[data-instance='status']")).toBeVisible();
 });
 
