@@ -19,12 +19,12 @@ const switchReasons: Record<NonNullable<Score['last_switch_reason']>, Key> = {
 // share of its trials that succeeded, failed or were cancelled, and how many candidates it has evaluated.
 export function scoreFacts(score: Score, locale: string, t: Translator) {
   const pct = (part: bigint, whole: bigint) => Number((part * 1000n) / whole) / 10;
-  const succeeded = parseU64(score.trials_succeeded) ?? 0n,
-    failed = parseU64(score.trials_failed) ?? 0n,
-    cancelled = parseU64(score.trials_cancelled) ?? 0n;
-  const trials = succeeded + failed + cancelled;
+  // The shares need all three counts: one missing leaves them unknown rather than reading it as zero.
+  const counts = [score.trials_succeeded, score.trials_failed, score.trials_cancelled].map(parseU64);
+  const [succeeded, failed, cancelled] = counts.map(n => n ?? 0n);
+  const trials = counts.includes(null) ? 0n : succeeded + failed + cancelled;
   const share = (part: bigint) => formatNumber(pct(part, trials), locale, 1);
-  const {candidates, evaluated, unevaluated, pending} = score.coverage;
+  const coverage = score.coverage ?? null;
   return {
     switchedAt: score.last_switch_at ?? null,
     reason: score.last_switch_reason ? t(switchReasons[score.last_switch_reason]) : '—',
@@ -37,12 +37,15 @@ export function scoreFacts(score: Score, locale: string, t: Translator) {
           tone: failed * 5n > trials ? ('warn' as const) : ('ok' as const)
         }
       : null,
-    coverage: t('obs.coverage.value', {
-      evaluated: formatNumber(evaluated, locale),
-      candidates: formatNumber(candidates, locale),
-      unevaluated: formatNumber(unevaluated, locale),
-      pending: formatNumber(pending, locale)
-    })
+    coverage:
+      coverage && [coverage.evaluated, coverage.candidates, coverage.unevaluated, coverage.pending].every(n => n != null)
+        ? t('obs.coverage.value', {
+            evaluated: count(coverage.evaluated, locale),
+            candidates: count(coverage.candidates, locale),
+            unevaluated: count(coverage.unevaluated, locale),
+            pending: count(coverage.pending, locale)
+          })
+        : '—'
   };
 }
 

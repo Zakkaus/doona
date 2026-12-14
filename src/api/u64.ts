@@ -1,8 +1,9 @@
-type U64 = string | bigint | null;
+// A counter as the API sends it; a field left out reads as unknown, as null does.
+type U64 = string | bigint | null | undefined;
 const MAX = (1n << 64n) - 1n;
 
-export function parseU64(s: string | null): bigint | null {
-  if (s === null) return null;
+export function parseU64(s: string | null | undefined): bigint | null {
+  if (s == null) return null;
   if (s.length > 20 || !/^(0|[1-9][0-9]*)$/.test(s)) return null;
   const value = BigInt(s);
   if (value > MAX) return null;

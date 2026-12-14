@@ -671,6 +671,8 @@ it('reads an outbound counters as facts, and dashes without them', () => {
   const facts = trafficFacts({upload_bytes: '2048', download_bytes: '3145728', active_connections: 3, total_connections: '1200', errors: '4'}, locale, t);
   expect(facts.map(([, value]) => value)).toEqual(['2 KB', '3.1 MB', '3', '1,200', '4']);
   expect(trafficFacts(null, locale, t).every(([, value]) => value === '—')).toBe(true);
+  const partial = {upload_bytes: '0', active_connections: 0} as unknown as Parameters<typeof trafficFacts>[0];
+  expect(trafficFacts(partial, locale, t).map(([, value]) => value)).toEqual(['0 B', '—', '0', '—', '—']);
 });
 
 it('reads a Score group switch, trials and coverage', () => {
@@ -695,6 +697,9 @@ it('reads a Score group switch, trials and coverage', () => {
   );
   expect(idle).toMatchObject({trials: null, reason: '—', switchedAt: null});
   expect(scoreFacts({...score, trials_failed: '30'}, locale, t).trials?.tone).toBe('warn');
+  // A missing count leaves the share unknown instead of reading as zero.
+  const missing = {...score, trials_failed: null, canary_rollbacks: undefined} as unknown as typeof score;
+  expect(scoreFacts(missing, locale, t)).toMatchObject({trials: null, rollbacks: '—'});
 });
 
 it('lists what a speed test switched from the selections it captured', () => {
