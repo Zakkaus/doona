@@ -166,6 +166,25 @@
 [data-card='donut'] {
   --h: calc(2px + 2 * var(--rp-space-4) + 32px + 2 * var(--rp-space-3) + var(--rp-ring, 112px) + var(--rp-line-caption));
 }
+/* Its placeholder is the ring alone, in the middle of the room under the title that a taller card in its row stretches,
+   where the loaded ring sits, and not a block over all of it. */
+.rp-skeleton-cards > .rp-card[data-card='donut']::after {
+  inset: auto;
+  inset-block-start: calc(50% + (32px + var(--rp-space-3)) / 2);
+  inset-inline-start: 50%;
+  width: var(--rp-ring, 112px);
+  height: var(--rp-ring, 112px);
+  translate: -50% -50%;
+  border-radius: 50%;
+}
+[data-card='donut'] .rp-skeleton-bar.fill {
+  flex: none;
+  align-self: center;
+  margin-block: auto;
+  width: var(--rp-ring, 112px);
+  height: var(--rp-ring, 112px);
+  border-radius: 50%;
+}
 /* Bars under two readings a card gap apart (the readings' Kv, below), with their axis marks (charts.css). */
 [data-card='bars'] {
   --chart: var(--rp-chart-h);
