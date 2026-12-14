@@ -6,7 +6,17 @@ import type {Capabilities} from '../api/model';
 import {ApiError} from '../api/error';
 import {normalizeResourceKey} from '../api/inflight';
 import {subscribeEvents} from './events';
-import {freshness, initialState, refetchResource, retainInactive, snapshot, watchResource, type EventFeed, type Resource, type ResourceState} from './resourceCore';
+import {
+  freshness,
+  initialState,
+  refetchResource,
+  retainInactive,
+  snapshot,
+  watchResource,
+  type EventFeed,
+  type Resource,
+  type ResourceState
+} from './resourceCore';
 
 // A resource follows the event stream unless it says otherwise.
 type WatchedResource<T> = Omit<Resource<T>, 'events'> & {followEvents?: boolean};

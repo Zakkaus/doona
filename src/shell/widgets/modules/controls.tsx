@@ -118,7 +118,15 @@ export const notices = body<Notices>({
     const vm = useNotices();
     return {
       // The notices follow the event stream, so their data time is live.
-      state: {loading: vm.loading, error: vm.error, retry: vm.retry, stale: false, missing: null, empty: vm.rows.length ? null : vm.empty, fresh: () => 'live' as const},
+      state: {
+        loading: vm.loading,
+        error: vm.error,
+        retry: vm.retry,
+        stale: false,
+        missing: null,
+        empty: vm.rows.length ? null : vm.empty,
+        fresh: () => 'live' as const
+      },
       data: vm
     };
   },

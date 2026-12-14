@@ -177,7 +177,10 @@ export const nodeLatency = body<Latencies>({
       [nodes.data, groups.data, item.group, locale]
     );
     return {
-      state: readState([nodes, groups], {missing: nodes.state.missing === 'unsupported' ? 'unsupported' : null, empty: nodes.data && !view.length ? t('dashboard.noNodes') : null}),
+      state: readState([nodes, groups], {
+        missing: nodes.state.missing === 'unsupported' ? 'unsupported' : null,
+        empty: nodes.data && !view.length ? t('dashboard.noNodes') : null
+      }),
       data: {view, preview}
     };
   },
@@ -373,7 +376,10 @@ export const policyGroups = body<GroupRows>({
     const nodes = useNodesRead();
     const rows = activityGroupView(groups.data ?? [], nodes.data ?? [], '', t).options.filter(group => !item.group || group.id === item.group);
     return {
-      state: readState([groups, nodes], {missing: groups.state.missing === 'unsupported' ? 'unsupported' : null, empty: groups.data && !rows.length ? t('dashboard.noGroups') : null}),
+      state: readState([groups, nodes], {
+        missing: groups.state.missing === 'unsupported' ? 'unsupported' : null,
+        empty: groups.data && !rows.length ? t('dashboard.noGroups') : null
+      }),
       data: rows
     };
   },

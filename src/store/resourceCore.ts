@@ -64,7 +64,8 @@ export function snapshot<T>(api: Api, name: string): ResourceState<T> {
 
 function ensureStore(api: Api) {
   let store = stores.get(api);
-  if (!store) stores.set(api, (store = {active: new Map(), inactive: new Map(), expiry: new Map(), parameterised: new Set(), retained: new Map(), fetched: new Map()}));
+  if (!store)
+    stores.set(api, (store = {active: new Map(), inactive: new Map(), expiry: new Map(), parameterised: new Set(), retained: new Map(), fetched: new Map()}));
   return store;
 }
 
