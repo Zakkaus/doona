@@ -281,7 +281,9 @@ for (const [name, size, folded] of [
   ['default', undefined, true],
   ['widened', {width: 600, height: 640}, false]
 ] as const)
-  test(`at its ${name} width the floating outbound widget ${folded ? 'folds the choice into its menu' : 'shows the choice whole'} beside Apply`, async ({page}) => {
+  test(`at its ${name} width the floating outbound widget ${folded ? 'folds the choice into its menu' : 'shows the choice whole'} beside Apply`, async ({
+    page
+  }) => {
     await save(page, {...open(), ...(size && {size})});
     await page.goto('/#/settings');
     const widget = floating(page).locator('[data-widget-id="exit"]');
@@ -1417,7 +1419,10 @@ test.describe('sidebar scrollbars at 1280x640', () => {
         inline,
         links: clear(links, [...links.querySelectorAll('.rp-nav')]),
         // A folded choice keeps its segments hidden and clipped; what shows is what must clear the scrollbar.
-        panel: clear(body, [...body.querySelectorAll('.rp-widget-body-content, .rp-seg, .rp-btn')].filter(item => getComputedStyle(item).visibility !== 'hidden'))
+        panel: clear(
+          body,
+          [...body.querySelectorAll('.rp-widget-body-content, .rp-seg, .rp-btn')].filter(item => getComputedStyle(item).visibility !== 'hidden')
+        )
       };
     });
     expect(gap.inline).toBeGreaterThan(0);

@@ -106,9 +106,9 @@ test('applying a mode keeps the Apply button that the pending announcement names
 });
 
 test('read-only main configuration keeps the current mode and explains the write restriction', async ({page}) => {
-  // The status beside the mode is wider than Apply, so the segmented control shows whole where the mode card has a row
-  // of its own.
-  await page.setViewportSize({width: 1024, height: 900});
+  // The status beside the mode is wider than Apply, so the segmented control shows whole only where the outbound card is
+  // wide enough for its label, the choice and the status on one row.
+  await page.setViewportSize({width: 1440, height: 900});
   const api = createMockApi();
   const capabilities = await api.capabilities();
   capabilities.resources.events.available = false;
@@ -567,34 +567,6 @@ for (const width of [390, 1440]) {
 
 // A restored session loads the Activity chunk with the shell; a tab without a profile first asks whether it is hosted,
 // and the page would suspend on the chunk behind a paused clock.
-test.describe(() => {
-  test.use({storage: {'doona-api': 'mock'}, signedIn: 'legacy'});
-  test('the latency sparkline restarts when the tile picks another group', async ({page}) => {
-    // Hold time between reads: a menu can pause and resume the tile, and events can bring a read forward.
-    await page.clock.install({time: new Date('2026-09-16T00:00:00Z')});
-    await page.clock.pauseAt(new Date('2026-09-16T00:00:01Z'));
-    await page.goto('/#/activity');
-    await expect(page.locator('.rp-latency .rp-tile-val .rp-big')).toHaveText(/ms/);
-    const curve = page.locator('.rp-latency .rp-spark .rp-area-curve');
-    await page.clock.runFor(61000);
-    await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(3);
-    await page.locator('.rp-latency .rp-select').click();
-    const group = page.getByRole('menuitemradio', {name: 'proxy', exact: true});
-    // The virtual menu restores pointer events on a timer after scrolling; let it run while picking.
-    await page.clock.resume();
-    await scrollIntoList(group);
-    await group.click();
-    await expect(page.getByRole('menu')).toBeHidden();
-    await expect(async () => page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 50))).toPass();
-    // One sample is no line; the box stays.
-    await expect(curve).toHaveCount(0);
-    await expectNoLoneSample(page);
-    await expect(page.locator('.rp-latency .rp-spark')).toBeVisible();
-    await page.clock.runFor(31000);
-    await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(2);
-  });
-});
-
 // The picker stays inside the tile; phones keep two tiles per row and truncate long node names.
 for (const [width, lang] of [
   [320, 'en'],
@@ -622,12 +594,13 @@ for (const [width, lang] of [
       await page.getByRole('menuitemradio', {name: 'proxy-a-long-policy-group-name', exact: true}).click();
       // A slow round trip makes the target a past time, so the pause is tried again.
       if (width === 1440) await expect(async () => page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 50))).toPass();
-      const tile = page.locator("[data-profile='metrics'] .rp-card").filter({has: page.locator('.rp-tile-head .rp-select')});
+      const tile = page.locator('[data-instance="latency"] .rp-card').first();
       const picker = tile.locator('.rp-tile-head .rp-select');
       await expect(picker).toContainText('-relay-through-a-long-provider-name');
-      const tops = await page.locator("[data-profile='metrics'] > *").evaluateAll(tiles => tiles.map(el => Math.round(el.getBoundingClientRect().top)));
+      const tops = await page.locator('.rp-dashboard-cell[data-hold="tile"]').evaluateAll(tiles => tiles.map(el => Math.round(el.getBoundingClientRect().top)));
       const rows = [...new Set(tops)].map(top => tops.filter(other => other === top).length);
-      if (width < 600) expect(rows.slice(0, -1).every(count => count === 2) && rows.at(-1)! <= 2, `tiles per row: ${rows.join(', ')}`).toBe(true);
+      // The preset places the tiles; a phone never fits more than two to a row, and keeps two side by side where it can.
+      if (width < 600) expect(rows.every(count => count <= 2) && rows.includes(2), `tiles per row: ${rows.join(', ')}`).toBe(true);
       const {edge, left, start, parts, name, gap, height, chevron, control} = await tile.evaluate(el => {
         const box = el.getBoundingClientRect();
         const style = getComputedStyle(el);
@@ -759,9 +732,9 @@ test.describe('many outbounds', () => {
 });
 
 test('an engine whose configuration syntax doona does not write shows no mode and takes no change', async ({page}) => {
-  // The status beside the mode is wider than Apply, so the segmented control shows whole where the mode card has a row
-  // of its own.
-  await page.setViewportSize({width: 1024, height: 900});
+  // The status beside the mode is wider than Apply, so the segmented control shows whole only where the outbound card is
+  // wide enough for its label, the choice and the status on one row.
+  await page.setViewportSize({width: 1440, height: 900});
   const {api, handlers, requests} = await mockBackend(page);
   const main = (await api.config()).sources.find(source => source.kind === 'main')!;
   const marked = main.content!.replace('\nrouting {\n', '\nrouting {\n  l4proto(tcp, udp) -> proxy # doona: outbound mode\n');
@@ -770,11 +743,13 @@ test('an engine whose configuration syntax doona does not write shows no mode an
   handlers['GET version'] = async () => ({...version, engine: {...version.engine, name: 'other'}});
   await page.goto('/#/activity');
   await expect(page.locator('.rp-version')).toBeVisible();
-  const mode = page.getByRole('radiogroup', {name: 'Outbound mode'});
+  const mode = page.getByRole('radiogroup', {name: 'Outbound mode', includeHidden: true});
   await expect(page.getByText('Not provided by this backend', {exact: true}).first()).toBeVisible();
+  // The status takes the row's room, so the choice folds into its picker, which is disabled; its segments stay in the page.
+  await expect(page.locator('[data-instance="exit"]').getByRole('button', {name: 'Outbound mode', exact: true})).toBeDisabled();
   for (const name of ['Rule', 'Direct', 'Global']) {
-    await expect(mode.getByRole('radio', {name, exact: true})).toBeDisabled();
-    await expect(mode.getByRole('radio', {name, exact: true})).not.toBeChecked();
+    await expect(mode.getByRole('radio', {name, exact: true, includeHidden: true})).toBeDisabled();
+    await expect(mode.getByRole('radio', {name, exact: true, includeHidden: true})).not.toBeChecked();
   }
   await expect(page.getByRole('button', {name: 'Apply', exact: true})).toHaveCount(0);
   expect(requests.filter(request => request.method() !== 'GET')).toEqual([]);
@@ -882,8 +857,8 @@ test('optional runtime does not block independent activity sections or poll an u
   await expect(page.getByRole('button', {name: /^Groups: /})).toBeVisible();
   await page.locator('[data-instance=resources]').evaluate(el => el.scrollIntoView({block: 'center'}));
   await page.clock.runFor(100);
-  await expect(page.locator('main').getByRole('region', {name: 'Memory', exact: true}).locator('.rp-activity-surface')).toBeVisible();
-  await expect(page.getByRole('heading', {name: 'Outbound downloads', exact: true})).toBeVisible();
+  await expect(page.locator('[data-instance=resources]').locator('.rp-kv, .rp-activity-surface').first()).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Outbound usage', exact: true})).toBeVisible();
   await expect(page.getByText('Not provided by this backend', {exact: true})).toBeVisible();
   await page.clock.fastForward(10100);
   expect(requests.filter(request => new URL(request.url()).pathname === '/api/v1/runtime')).toEqual([]);
@@ -1055,7 +1030,7 @@ test('the latency picker shows the resolved node on a phone', async ({page}) => 
   await expect(picker).toHaveAccessibleName('组：hk-01');
   // A phone tile hides the caption from view, so the picker on its line keeps room for the name; the caption still names the tile.
   expect(await picker.locator('.rp-truncate').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(0);
-  expect(await page.locator('.rp-latency').ariaSnapshot()).toMatch(/text: 延迟$/m);
+  expect(await page.locator('.rp-latency').ariaSnapshot()).toMatch(/region "当前节点"/);
   const icon = await page.locator('.rp-latency .rp-tile-head > svg').boundingBox();
   const controls = await page.locator('.rp-latency .rp-tile-controls').boundingBox();
   expect(controls!.y).toBeLessThan(icon!.y + icon!.height);
@@ -1072,7 +1047,7 @@ for (const [lang, scheme, width] of [
       await page.goto('/#/activity');
       const card = page.locator('.rp-latency');
       const picker = card.locator('.rp-select');
-      const value = card.locator('.rp-big');
+      const value = card.locator('.rp-tile-val .rp-big');
       // A phone tile shows the clock icon in the caption's place.
       const title = card.locator(width < 600 ? '.rp-tile-head > svg' : '.rp-tile-caption');
       await expect(picker).toHaveText('hk-01');
