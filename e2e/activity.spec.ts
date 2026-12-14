@@ -1352,7 +1352,10 @@ for (const [width, scheme] of [
       // Keyboard focus still draws the ring.
       // Tab into the plot from the control before it: WebKit starts a Tab after a click from the clicked path, so
       // a reverse Tab from the plot itself would not land back on it.
-      await card.getByRole('button', {name: 'More actions', exact: true}).first().focus();
+      await card
+        .getByRole('button', {name: /更多操作|More actions/})
+        .first()
+        .focus();
       await page.keyboard.press('Tab');
       await expect(plot).toBeFocused();
       await expect(plot).not.toHaveCSS('outline-style', 'none');
