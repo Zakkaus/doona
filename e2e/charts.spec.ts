@@ -429,9 +429,14 @@ test('activity draws all six charts without loading a chart vendor', async ({pag
   await expect(overlay).toHaveCSS('transition-duration', '0.4s');
   await page.emulateMedia({reducedMotion: 'reduce'});
   await expect(overlay).toHaveCSS('transition-duration', '0s');
+  // Enter pins the sample; the next one's tip compares the two, and Escape unpins first, leaving the tip open.
   await page.keyboard.press('Enter');
-  await expect(overlay.getByRole('status')).toBeHidden();
-  await page.keyboard.press('Enter');
+  // A vertical line has no width, so Playwright reads it as hidden; its presence is what counts.
+  await expect(chart.locator('.rp-area-pin')).not.toHaveCount(0);
+  await page.keyboard.press('ArrowRight');
+  await expect(overlay.locator('thead th').last()).toHaveText('Change');
+  await page.keyboard.press('Escape');
+  await expect(chart.locator('.rp-area-pin')).toHaveCount(0);
   await expect(overlay.getByRole('status')).toBeVisible();
   // The keys and the pointer share one tip: Escape closes what either opened, and with nothing shown it passes on, as
   // to a dialog around the chart.

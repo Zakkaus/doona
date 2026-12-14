@@ -617,3 +617,8 @@
 .rp-numtable tbody th {
   font-weight: 400;
 }
+/* The pinned column, compared with the others until it is unpinned. */
+.rp-bars .column[data-pinned] {
+  outline: var(--rp-space-half) solid var(--rp-text);
+  outline-offset: calc(-1 * var(--rp-space-half));
+}

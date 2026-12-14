@@ -7,6 +7,7 @@ import {Bar} from '../Meter';
 import {Link} from '../Link';
 import {AreaChart, Donut, Legend, type Series} from './Charts';
 import {Bars, type BarColumn} from './Bars';
+import {changeText} from './interaction';
 import {MarkerPlot, type MarkerLegend} from './MarkerPlot';
 import {NumberTable} from './NumberTable';
 import {Waffle} from './Waffle';
@@ -105,7 +106,22 @@ export function SeriesBars(data: SeriesData) {
   return (
     <>
       {data.readings ? <Kv compact row items={data.readings} /> : <SeriesLegend data={data} />}
-      <Bars label={data.label} columns={columns} colors={data.series.map(s => s.color)} marks={marks} />
+      <Bars
+        label={data.label}
+        columns={columns}
+        colors={data.series.map(s => s.color)}
+        marks={marks}
+        compare={(pinned, other) => [
+          t('ui.compareHead', {from: periods[pinned].label, to: periods[other].label}),
+          ...data.series.map((s, k) => {
+            const [from, to] = [periods[pinned].values[k], periods[other].values[k]];
+            return t('ui.valuePair', {
+              label: s.label,
+              value: t('ui.compareValue', {from: data.fmt(from), to: data.fmt(to), change: changeText(from, to, data.fmt)})
+            });
+          })
+        ]}
+      />
     </>
   );
 }
