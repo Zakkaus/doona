@@ -1,24 +1,12 @@
-import type {ApiEvent, ConnectionList, Datapath, GroupSummary, Node, Runtime, RuntimeOutbounds} from '../../api/model';
+import type {ApiEvent, GroupSummary, Node, RuntimeOutbounds} from '../../api/model';
 import {eventKey} from '../../api/eventKey';
 import {latencyTone} from '../../ui/ui';
 import {enumLabel} from '../../i18n/enum';
 import {backendCode} from '../../i18n/backend';
 import {isBuiltinOutbound} from '../../dae/vocab';
-import {
-  connectionRows,
-  eventKindLabels,
-  eventSummary,
-  healthMillis,
-  outboundLabel,
-  outboundUsage,
-  preferredHealth,
-  resolveSelectedLeaf,
-  shortId
-} from '../../api/selectors';
-import {localTime, formatBytes, formatRate, formatLatency, formatCpu} from '../../i18n/format';
-import {formatNumber, type Key, type Translator as LabelFn} from '../../i18n';
-import {connectionRanking} from '../shared/ranking';
-import {engineStatus} from '../shared/engineStatus';
+import {eventKindLabels, eventSummary, healthMillis, preferredHealth, resolveSelectedLeaf, shortId} from '../../api/selectors';
+import {formatLatency} from '../../i18n/format';
+import type {Key, Translator as LabelFn} from '../../i18n';
 import {href} from '../../shell/route';
 
 export type NoticeRow = {id: string; tone: 'err' | 'warn' | 'info'; kindText: string; summaryText: string; action?: {label: string; href: string}};
@@ -47,7 +35,7 @@ const noticeTone = (event: ApiEvent): NoticeRow['tone'] =>
 function noticeDetail(event: ApiEvent, t: LabelFn) {
   const summary = eventSummary(event, t);
   const params = Object.fromEntries(Object.entries(summary.params ?? {}).map(([key, value]) => [key, typeof value === 'string' ? shortId(value) : value]));
-  if (summary.key === 'event.gapUnscopedNoCount') return String(params.reason);
+  if (summary.key === 'event.gapUnscopedNoCount') return backendCode(String(params.reason), t);
   return t(summary.key === 'event.gapUnscoped' ? 'act.noticeGap' : summary.key, params);
 }
 // Identical notices (same level, kind and text) fold into one row with a count wherever they fall in the feed, so a
@@ -73,12 +61,6 @@ export function noticeRows(events: ApiEvent[], t: LabelFn): {rows: NoticeRow[]; 
     .map(({row, count}) => (count > 1 ? {...row, summaryText: t('ui.aside', {text: row.summaryText, note: t('act.noticeRepeat', {n: count})})} : row));
   return {rows, total: groups.size};
 }
-export function trafficState(series: {down: Array<number | null>; up: Array<number | null>}, available: boolean | undefined, loaded: boolean, live = false) {
-  if (series.down.some(value => value !== null) || series.up.some(value => value !== null)) return 'ready';
-  if (available === false) return live ? 'loading' : 'unavailable';
-  return !loaded ? 'loading' : 'empty';
-}
-
 export function nodeView(nodes: Node[], chosen: string, t: LabelFn) {
   const node =
     nodes.find(n => n.id === chosen) ??
@@ -101,7 +83,7 @@ export function nodeView(nodes: Node[], chosen: string, t: LabelFn) {
     healthError: health?.error ? backendCode(health.error, t) : undefined
   };
 }
-export function activityGroupView(groups: GroupSummary[], nodes: Node[], chosen: string, t: LabelFn, connections?: ConnectionList) {
+export function activityGroupView(groups: GroupSummary[], nodes: Node[], chosen: string, t: LabelFn, outbounds?: RuntimeOutbounds) {
   const byName = new Map(groups.map(group => [group.name, group]));
   const byId = new Map(groups.map(group => [group.id, group]));
   const nodesById = new Map(nodes.map(node => [node.id, node]));
@@ -115,11 +97,8 @@ export function activityGroupView(groups: GroupSummary[], nodes: Node[], chosen:
       node
     };
   });
-  const active = new Map<string, number>();
-  for (const connection of connectionRows(connections)) {
-    // Outbound grouping keys on the backend's outbound name, not the leaf in its chain.
-    if (connection.state === 'active' && connection.outbound) active.set(connection.outbound, (active.get(connection.outbound) ?? 0) + 1);
-  }
+  // The runtime counts each group's active connections by its outbound name, so the busiest needs no connection list.
+  const active = new Map(outbounds?.outbounds.filter(outbound => outbound.kind === 'group').map(outbound => [outbound.name, outbound.active_connections]));
   let busiest: (typeof options)[number] | undefined;
   for (const option of options) {
     if ((active.get(option.label) ?? 0) > (active.get(busiest?.label ?? '') ?? 0)) busiest = option;
@@ -135,54 +114,5 @@ export function activityGroupView(groups: GroupSummary[], nodes: Node[], chosen:
 }
 export type ActivityGroupMenu = Pick<ReturnType<typeof activityGroupView>, 'options' | 'name' | 'chosen'>;
 
-export function activityView(runtime: Runtime | undefined, t: LabelFn, runtimeAvailable?: boolean, locale = 'en', datapath?: Datapath['state']) {
-  // The status the System status page shows; the card's own link already leads there, so the status carries no link of its own.
-  const {tone, text} = engineStatus(runtime?.lifecycle.state, datapath, t(runtimeAvailable === false ? 'act.modeUnavailable' : 'ui.loading'), t);
-  return {
-    status: {tone, text},
-    download: formatRate(runtime?.traffic.rates?.download_bytes_per_second ?? null, locale),
-    upload: formatRate(runtime?.traffic.rates?.upload_bytes_per_second ?? null, locale),
-    connections: runtime?.traffic.connections.total == null ? '—' : formatNumber(runtime.traffic.connections.total, locale),
-    cpu: formatCpu(runtime?.process.cpu_percent, t),
-    cpuHelp: {title: t('act.cpu'), text: t('act.cpuHelp')}
-  };
-}
-
 export const outboundColor = (row: {name: string; kind: string}, index: number, colors: {cat: string[]; love: string}) =>
   row.kind === 'builtin' && row.name === 'block' ? colors.love : colors.cat[index % colors.cat.length];
-
-export function activityOutbounds(outbounds: RuntimeOutbounds | undefined, locale: string, colors: {cat: string[]; love: string}, t: LabelFn) {
-  const usage = outboundUsage(outbounds);
-  return {
-    since: outbounds ? t('act.since', {time: localTime(outbounds.counter_since, locale)}) : '',
-    total: formatBytes(usage.total, locale),
-    rows: usage.rows.map((row, i) => ({
-      name: outboundLabel(row.name, t),
-      value: row.percent === null ? null : Math.round(row.percent),
-      text: formatBytes(row.bytes, locale),
-      // The connections through this outbound now; the usage counts since the counters started.
-      href: href('connections', {out: row.name}),
-      color: outboundColor(row, i, colors)
-    }))
-  };
-}
-
-export function activityRanking(
-  connections: ConnectionList | undefined,
-  by: string,
-  colors: {cat: string[]},
-  locale: string,
-  t: LabelFn,
-  limit = 5,
-  aliases: Readonly<Record<string, string>> = {}
-) {
-  return connectionRanking(connections, by, limit, aliases).map((row, i) => ({
-    id: row.name,
-    name: row.label,
-    value: formatBytes(row.download, locale),
-    share: row.percent === null ? undefined : t('ui.percent', {n: row.percent}),
-    pct: row.percent ?? 0,
-    color: colors.cat[i % colors.cat.length],
-    href: href('connections', by !== 'dev' ? {q: row.name} : row.mac ? {mac: row.name} : {src: row.name})
-  }));
-}

@@ -171,7 +171,7 @@ for (const width of [1440, 390]) {
             const right = box(card).right - parseFloat(css.paddingRight) - parseFloat(css.borderRightWidth);
             for (const action of [
               ...card.querySelectorAll(
-                ':is(.rp-row, .rp-row > .rp-cluster:last-child, .rp-limit, .rp-control-tail) > :is(.rp-link:not([data-layout=inline]), .rp-btn.quiet:not(.icon)):last-child'
+                ':is(.rp-row, .rp-row > .rp-cluster:last-child, .rp-limit) > :is(.rp-link:not([data-layout=inline]), .rp-btn.quiet:not(.icon)):last-child'
               )
             ].filter(shown)) {
               if (action.closest('.rp-card') !== card || right - box(action).right > 24) continue;
@@ -244,7 +244,7 @@ for (const width of [1440, 390]) {
       for (const lang of ['zh-TW', 'en']) {
         await page.addInitScript(value => localStorage.setItem('doona-lang', value), lang);
         await page.goto('/#/activity');
-        await expect(page.locator("[data-profile='details'] > .rp-dashboard-cell")).toHaveCount(3);
+        await expect(page.locator('[data-instance="fastest"] .rp-card')).toBeVisible();
         await expect(page.locator(`.rp-content ${loadingState}`)).toHaveCount(0);
         await expect(page.locator('[data-instance="history"] .rp-area-y-ticks text').first()).toBeVisible();
         await page.evaluate(() => document.fonts.ready);
@@ -279,44 +279,49 @@ for (const width of [1440, 390]) {
       }
     });
 
-    test('the Activity rows share their column lines', async ({page}) => {
+    test('the Activity cards keep to the twelve column lines, each row of like height', async ({page}) => {
       await page.goto('/#/activity');
-      await expect(page.locator("[data-profile='details'] > .rp-dashboard-cell")).toHaveCount(3);
+      await expect(page.locator('[data-instance="fastest"] .rp-card')).toBeVisible();
+      await expect(page.locator(`.rp-content ${loadingState}`)).toHaveCount(0);
       await page.evaluate(() => document.fonts.ready);
-      const rows = await page.evaluate(() =>
-        ['quick', 'details'].map(profile =>
-          [...document.querySelectorAll(`[data-profile='${profile}'] > .rp-dashboard-cell`)].map(cell => {
-            const box = cell.getBoundingClientRect();
-            return [box.left, box.right];
-          })
-        )
-      );
-      // On a phone every card fills the one column; from 1100px the control cards take the details row's thirds.
-      rows[0].forEach(([left, right], i) => {
-        const [otherLeft, otherRight] = width === 390 ? rows[1][0] : rows[1][i];
-        expect(Math.abs(left - otherLeft), `card ${i} start`).toBeLessThanOrEqual(1);
-        expect(Math.abs(right - otherRight), `card ${i} end`).toBeLessThanOrEqual(1);
-      });
-      // The control cards keep one line each, and the words of their labels and of the status light share a title line
-      // across the row.
-      const lines = await page.locator("[data-profile='quick'] .rp-control-card > .rp-row").evaluateAll(rows =>
-        rows.map(row => {
-          const middles = [...row.children].map(part => part.getBoundingClientRect()).map(box => box.top + box.height / 2);
-          const words = row.querySelector(":scope:not([data-step='icon']) > .rp-qlabel > .rp-truncate, :scope > .rp-light > span");
-          const range = document.createRange();
-          if (words) range.selectNodeContents(words);
-          return {
-            spread: Math.max(...middles) - Math.min(...middles),
-            card: row.parentElement!.getBoundingClientRect().top,
-            title: words && range.getBoundingClientRect().top
-          };
+      const sections = await page.locator('.rp-dash-section').evaluateAll(sections =>
+        sections.map(section => {
+          const style = getComputedStyle(section);
+          const start = section.getBoundingClientRect().left + parseFloat(style.paddingLeft);
+          const gap = parseFloat(style.columnGap) || 0;
+          const tracks = style.gridTemplateColumns.split(' ').map(parseFloat);
+          const starts: number[] = [];
+          const ends: number[] = [];
+          let x = start;
+          for (const track of tracks) {
+            starts.push(x);
+            ends.push(x + track);
+            x += track + gap;
+          }
+          const cells = [...section.children]
+            .filter(child => child.classList.contains('rp-dashboard-cell') && child.checkVisibility())
+            .map(cell => {
+              const box = cell.getBoundingClientRect();
+              return {id: (cell as HTMLElement).dataset.instance, left: box.left, right: box.right, top: box.top, height: box.height};
+            });
+          return {starts, ends, cells};
         })
       );
-      for (const line of lines) {
-        expect(line.spread, 'one line').toBeLessThanOrEqual(1);
-        for (const other of lines)
-          if (Math.abs(other.card - line.card) <= 1 && line.title !== null && other.title !== null)
-            expect(Math.abs(other.title - line.title), 'title line').toBeLessThanOrEqual(1);
+      const near = (lines: number[], value: number) => lines.some(line => Math.abs(line - value) <= 1);
+      for (const {starts, ends, cells} of sections) {
+        expect(cells.length).toBeGreaterThan(0);
+        for (const cell of cells) {
+          // Every card starts and ends on the grid's column lines.
+          expect(near(starts, cell.left), `${cell.id} start`).toBe(true);
+          expect(near(ends, cell.right), `${cell.id} end`).toBe(true);
+          // The cards of a row are as tall as one another.
+          for (const other of cells)
+            if (Math.abs(other.top - cell.top) <= 1) expect(Math.abs(other.height - cell.height), `${cell.id} and ${other.id}`).toBeLessThanOrEqual(1);
+        }
+        // A row ends on the grid's last line: no row leaves room at its end.
+        const rows = new Map<number, number>();
+        for (const cell of cells) rows.set(Math.round(cell.top), Math.max(rows.get(Math.round(cell.top)) ?? 0, cell.right));
+        for (const right of rows.values()) expect(Math.abs(right - ends.at(-1)!)).toBeLessThanOrEqual(1);
       }
     });
   });

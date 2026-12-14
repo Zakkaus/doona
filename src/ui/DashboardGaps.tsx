@@ -16,7 +16,7 @@ export const dragStarted = (card: string | undefined) => {
 const cellOf = (id: string | undefined) => [...document.querySelectorAll<HTMLElement>('.rp-dashboard-cell')].find(cell => cell.dataset.instance === id);
 // A card's width once dropped after `after` in `section`, by the section's own rules: a stand-in with the card's layout
 // attributes takes that place for one measurement, while the card itself, when it is in this section, steps out of its
-// rules. Its chosen width puts the section on the fraction grid, as the drop would.
+// rules.
 function widthAfterDrop(section: HTMLElement, id: string, after: string): number | undefined {
   const card = cellOf(id);
   const anchor = cellOf(after);
@@ -24,20 +24,16 @@ function widthAfterDrop(section: HTMLElement, id: string, after: string): number
   const probe = document.createElement('div');
   probe.className = 'rp-dashboard-cell';
   probe.style.visibility = 'hidden';
-  for (const name of ['data-module', 'data-size', 'data-foot', 'data-width', 'data-height']) {
+  for (const name of ['data-module', 'data-size', 'data-hold', 'data-width', 'data-height']) {
     const value = card.getAttribute(name);
     if (value !== null) probe.setAttribute(name, value);
   }
-  const grid = section.dataset.grid;
-  if (probe.dataset.width) section.dataset.grid = 'fraction';
   const home = card.parentElement === section;
   if (home) card.classList.remove('rp-dashboard-cell');
   anchor.after(probe);
   const width = probe.getBoundingClientRect().width;
   probe.remove();
   if (home) card.classList.add('rp-dashboard-cell');
-  if (grid === undefined) delete section.dataset.grid;
-  else section.dataset.grid = grid;
   return width;
 }
 type Gap = {after: string; left: number; top: number; width: number; height: number; share: string};

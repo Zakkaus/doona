@@ -25,9 +25,10 @@
      the light lower than the text beside it. */
   align-self: baseline;
 }
-/* The status dot, shared by a light and a toned latency. */
+/* The status dot, shared by a light and a toned latency; a tile's value gives a latency a light's dot. */
 .rp-light::before,
-.ms:is(.ok, .warn, .err)::before {
+.ms:is(.ok, .warn, .err)::before,
+.rp-tile-val .ms:is(.ok, .warn, .err)::before {
   content: '';
   width: 10px;
   height: 10px;
@@ -268,12 +269,15 @@
   line-height: var(--rp-line-caption);
   color: var(--rp-subtle);
 }
-/* An entry, the swatch, the name and the live value, never breaks; a legend too wide for its line wraps between entries,
-   each line from the legend's start. */
+/* An entry, the swatch, the name and the live value, keeps to one line; a legend too wide for its line wraps between
+   entries, each line from the legend's start. An entry wider than the whole line, as in a narrow panel's small widget,
+   wraps its value under its name, so it never overflows the legend. */
 .rp-legend .it {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--rp-space-2);
+  min-inline-size: 0;
   white-space: nowrap;
 }
 /* An area chart under its legend (AreaChart's legend), which only dashboard cards draw, takes one legend line, the gap
@@ -357,9 +361,12 @@
   min-width: 0;
   /* Past a readable width a legend's values drift away from their names. */
   max-width: min(calc(100% + 2 * var(--rp-space-1h)), 360px);
-  display: flex;
-  flex-direction: column;
-  gap: var(--rp-space-1);
+  /* One grid for every row, so the names, values and shares line up in columns whatever a row holds. */
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) max-content 36px;
+  align-content: center;
+  column-gap: var(--rp-space-2);
+  row-gap: var(--rp-space-1);
   /* Six rows; a longer legend scrolls rather than growing the card. */
   max-height: calc(164px + 2 * var(--rp-space-1h));
   padding: var(--rp-space-1h);
@@ -367,13 +374,18 @@
   overflow-y: auto;
 }
 .rp-donut .r {
-  display: flex;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-column: 1 / -1;
   align-items: center;
-  gap: var(--rp-space-2);
   min-height: 24px;
   font-size: var(--rp-text-md);
   line-height: var(--rp-line-body);
   color: var(--rp-subtle);
+}
+/* A legend with notes gives every row the room of two lines, so its rows stay one height. */
+.rp-donut .lst:has(.s) .r {
+  min-height: 36px;
 }
 .rp-donut .r .dot {
   width: 8px;
@@ -381,13 +393,20 @@
   border-radius: 50%;
   flex-shrink: 0;
 }
+/* A note on the row, as the failures of an outbound, is a second line under the name. */
 .rp-donut .r .n {
-  flex: 1;
   min-width: 0;
-  overflow: visible;
-  text-overflow: ellipsis;
-  white-space: nowrap;
   color: var(--rp-text);
+}
+.rp-donut .r .n > .s {
+  display: block;
+  font-size: var(--rp-text-xs);
+  line-height: var(--rp-line-caption);
+  color: var(--rp-subtle);
+}
+.rp-donut .r .v {
+  white-space: nowrap;
+  text-align: end;
 }
 .rp-donut .r .p {
   width: 36px;

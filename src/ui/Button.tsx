@@ -4,7 +4,7 @@ import {VisuallyHidden} from 'react-aria';
 import {cx} from './cx';
 import {motionEase, motionMs} from './motion';
 import {useControlSize, type ControlSize} from './controlSize';
-import {Tip} from './Tooltip';
+import {Tip, useTapTip} from './Tooltip';
 import {ProgressCircle} from './ProgressCircle';
 import {useT} from '../i18n';
 
@@ -73,6 +73,7 @@ export function Button({
   className,
   isSelected,
   expanded,
+  describedBy,
   size,
   ...style
 }: {
@@ -91,6 +92,8 @@ export function Button({
   className?: string;
   isSelected?: boolean;
   expanded?: boolean;
+  // The id of text that describes the button, as the result its press changes; a disabled button's reason comes first.
+  describedBy?: string;
 } & ButtonStyle) {
   // The tip is positioned from the button's own box: its wrapper has none while the button is enabled.
   const ref = useRef<HTMLButtonElement>(null);
@@ -98,6 +101,8 @@ export function Button({
   const disabled = isDisabled && !isPending;
   const reason = useActionReason(disabled);
   const [tipOpen, setTipOpen] = useState(false);
+  const wrap = useRef<HTMLSpanElement>(null);
+  const tap = useTapTip(wrap, setTipOpen);
   const controlSize = useControlSize(size);
   const t = useT();
   const progress = useProgressVisible(isPending);
@@ -155,7 +160,7 @@ export function Button({
       data-progress={progress || undefined}
       aria-pressed={isSelected}
       aria-expanded={expanded}
-      aria-describedby={reason?.id ?? (tipReason ? tipId : undefined)}
+      aria-describedby={reason?.id ?? (tipReason ? tipId : describedBy)}
       isDisabled={disabled}
       isPending={isPending}
       type={type}
@@ -184,8 +189,9 @@ export function Button({
           // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the wrapper is the disabled button's only focus stop
           tabIndex={disabled ? 0 : -1}
           data-passive={disabled ? undefined : ''}
+          ref={wrap}
           onPointerDown={event => {
-            if (disabled && event.pointerType === 'touch') setTipOpen(open => !open);
+            if (disabled && event.pointerType === 'touch') tap(!tipOpen);
           }}
         >
           {btn}

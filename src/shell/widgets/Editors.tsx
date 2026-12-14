@@ -1,20 +1,20 @@
 import {useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from 'react';
 import {useT} from '../../i18n';
-import {Button, ConfirmDialog, ModalDialog, PopoverDialog, PrimaryActions, VisuallyHidden, closeToast, toast} from '../../ui/ui';
+import {Button, ConfirmDialog, ModalDialog, PopoverDialog, PrimaryActions, Segmented, VisuallyHidden, closeToast, toast} from '../../ui/ui';
 import {useDraftGuard} from '../draft';
 import {saveDashboard} from './dashboardSettings';
 import {SortableCanvas, reorderKeys} from '../../ui/SortableCanvas';
 import {WidgetEditorLayout} from '../../ui/WidgetPanel';
-import {WidgetContent} from './WidgetContent';
+import {PanelWidget} from './WidgetCard';
 import {readLayout, saveLayout} from './settings';
 import Settings from '../../ui/icons/Settings';
 import Delete from '../../ui/icons/Delete';
 import {ModuleGallery, ModuleInspector} from './ModuleControls';
-import {dashboardDefaults, dashboardItems, mainCard, mapWidgets, tileOf, type DashboardLayout} from './dashboardLayout';
+import {dashboardDefaults, dashboardItems, layoutPresets, mapWidgets, tileOf, type DashboardLayout, type LayoutPreset} from './dashboardLayout';
 import {placeWidget, removeWidget, stepWidget} from './dashboardEdit';
-import {sizeAxes, withPreset, type Preset, type SizeAxis} from './dashboardSizing';
+import {sizeAxes, type SizeAxis} from './dashboardSizing';
 import {DashboardResize, type ResizeAxis} from '../../ui/DashboardResize';
-import {instanceId, defaults, registry, replaceWidget, restoredPanel, changesPanel, canonicalForm, sizesFor, type Widget, type WidgetId} from './layout';
+import {instanceId, defaults, parseItems, registry, replaceWidget, restoredPanel, changesPanel, canonicalForm, sizesFor, type Widget} from './layout';
 import {addInstance, moveWidget} from './instances';
 import {defaultPanelHeight, defaultPanelWidth} from '../../ui/panelSize';
 import type {BackendView} from '../view';
@@ -22,7 +22,7 @@ import {PanelHeader} from './Widgets';
 
 type Draft = {draft: DashboardLayout; setDraft: Dispatch<SetStateAction<DashboardLayout | null>>};
 
-// The page in edit mode: the same sections and cells, as sortable canvases. Every tool sits in a card's corner or in
+// The page in edit mode: the same grid and cells, as a sortable canvas. Every tool sits in a card's corner or in
 // a dialog, so nothing enters the page's flow.
 export function DashboardEditor({draft, setDraft, render}: Draft & {render: (item: Widget) => ReactNode}) {
   const t = useT();
@@ -84,71 +84,68 @@ export function DashboardEditor({draft, setDraft, render}: Draft & {render: (ite
   };
   return (
     <>
-      {draft.sections.map(section => (
-        <SortableCanvas
-          key={section.id}
-          label={t('widgets.order')}
-          profile={section.id}
-          items={section.items.map(item => ({...tileOf(item), item}))}
-          textValue={({item}) => t(registry[item.id].label)}
-          dragLabel={({item}) => t('widgets.drag', {name: t(registry[item.id].label)})}
-          gapLabel={space => t('dashboard.remaining', {space})}
-          refusal={t('dashboard.noRoom')}
-          rearm={rearm}
-          resize={({item}) => {
-            const axes = sizeAxes(item, mainCard(item), t);
-            const handle = (axis: SizeAxis | undefined, label: string): ResizeAxis | undefined =>
-              axis && {
-                label,
-                value: axis.value,
-                options: axis.options,
-                onChange: option => {
-                  setDraft(mapWidgets(draft, replaceWidget(axis.set(option.value))));
-                  announce(`${axis.label}: ${option.label}`);
-                }
-              };
-            return <DashboardResize width={handle(axes.width, t('dashboard.resizeWidth'))!} height={handle(axes.height, t('dashboard.resizeHeight'))} />;
-          }}
-          onPlace={(id, place) => {
-            setDraft(placeWidget(draft, id, {section: section.id, ...place}));
-            announce(t('widgets.reordered'));
-          }}
-          tools={({item}) => (
-            <>
-              <PopoverDialog
-                title={t(registry[item.id].label)}
-                placement="bottom end"
-                trigger={
-                  <Button quiet icon label={t('widgets.inspector')}>
-                    <Settings />
-                  </Button>
-                }
-              >
-                {() => (
-                  <div className="rp-module-inspector">
-                    <ModuleInspector
-                      active={item}
-                      items={items}
-                      surface="dashboard"
-                      update={next => setDraft(mapWidgets(draft, replaceWidget(next)))}
-                      move={delta => {
-                        setDraft(stepWidget(draft, instanceId(item), delta));
-                        announce(t('widgets.reordered'));
-                      }}
-                      remove={() => remove(item)}
-                    />
-                  </div>
-                )}
-              </PopoverDialog>
-              <Button quiet icon label={t('widgets.removeName', {name: t(registry[item.id].label)})} onPress={() => remove(item)}>
-                <Delete />
-              </Button>
-            </>
-          )}
-        >
-          {({item}) => render(item)}
-        </SortableCanvas>
-      ))}
+      <SortableCanvas
+        label={t('widgets.order')}
+        dashboard
+        items={items.map(item => ({...tileOf(item), item}))}
+        textValue={({item}) => t(registry[item.id].label)}
+        dragLabel={({item}) => t('widgets.drag', {name: t(registry[item.id].label)})}
+        gapLabel={space => t('dashboard.remaining', {space})}
+        refusal={t('dashboard.noRoom')}
+        rearm={rearm}
+        resize={({item}) => {
+          const axes = sizeAxes(item, t);
+          const handle = (axis: SizeAxis | undefined, label: string): ResizeAxis | undefined =>
+            axis && {
+              label,
+              value: axis.value,
+              options: axis.options,
+              onChange: option => {
+                setDraft(mapWidgets(draft, replaceWidget(axis.set(option.value))));
+                announce(`${axis.label}: ${option.label}`);
+              }
+            };
+          return <DashboardResize width={handle(axes.width, t('dashboard.resizeWidth'))!} height={handle(axes.height, t('dashboard.resizeHeight'))} />;
+        }}
+        onPlace={(id, place) => {
+          setDraft(placeWidget(draft, id, place));
+          announce(t('widgets.reordered'));
+        }}
+        tools={({item}) => (
+          <>
+            <PopoverDialog
+              title={t(registry[item.id].label)}
+              placement="bottom end"
+              trigger={
+                <Button quiet icon label={t('widgets.inspector')}>
+                  <Settings />
+                </Button>
+              }
+            >
+              {() => (
+                <div className="rp-module-inspector">
+                  <ModuleInspector
+                    active={item}
+                    items={items}
+                    surface="dashboard"
+                    update={next => setDraft(mapWidgets(draft, replaceWidget(next)))}
+                    move={delta => {
+                      setDraft(stepWidget(draft, instanceId(item), delta));
+                      announce(t('widgets.reordered'));
+                    }}
+                    remove={() => remove(item)}
+                  />
+                </div>
+              )}
+            </PopoverDialog>
+            <Button quiet icon label={t('widgets.removeName', {name: t(registry[item.id].label)})} onPress={() => remove(item)}>
+              <Delete />
+            </Button>
+          </>
+        )}
+      >
+        {({item}) => render(item)}
+      </SortableCanvas>
       <VisuallyHidden>
         <span role="status">
           <span key={announcement.serial}>{announcement.text}</span>
@@ -157,15 +154,24 @@ export function DashboardEditor({draft, setDraft, render}: Draft & {render: (ite
     </>
   );
 }
-// New cards join the extensions section, whose grid takes any kind and size, at the preset the gallery chose.
-function extend(draft: DashboardLayout, id: WidgetId, preset?: Preset): DashboardLayout {
-  const added = addInstance(dashboardItems(draft), id);
+// New cards join the end of the page, as the gallery chose them; parsed as the page reads them.
+function extend(draft: DashboardLayout, item: Widget): DashboardLayout {
+  const added = addInstance(dashboardItems(draft), item.id);
   if (!added) return draft;
-  const item = preset ? withPreset(added, preset) : added;
-  return {...draft, sections: draft.sections.map(section => (section.id === 'extensions' ? {...section, items: [...section.items, item]} : section))};
+  return {...draft, items: [...draft.items, ...parseItems([{...item, ...(added.instance && {instance: added.instance})}], 'dashboard')]};
 }
-// The editing page's actions own the draft's lifecycle: the unsaved-draft guard, Cancel's confirmation, Reset and Done.
-export function DashboardActions({draft, saved, setDraft, onClose}: Draft & {saved: DashboardLayout; onClose: () => void}) {
+const presetLabels = {
+  overview: 'dashboard.layout.overview',
+  status: 'dashboard.layout.status',
+  traffic: 'dashboard.layout.traffic',
+  node: 'dashboard.layout.node',
+  compact: 'dashboard.layout.compact',
+  usage: 'dashboard.layout.usage'
+} as const;
+// The editing page's actions own the draft's lifecycle: the unsaved-draft guard, Cancel's confirmation, the layout
+// preset, Reset and Done. Done keeps the editor open when the layout could not be written or another tab changed it
+// since editing began (`base`); the toast then offers to write this one over it.
+export function DashboardActions({draft, saved, base, setDraft, onClose}: Draft & {saved: DashboardLayout; base: DashboardLayout; onClose: () => void}) {
   const t = useT();
   const [confirm, setConfirm] = useState(false);
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
@@ -181,16 +187,35 @@ export function DashboardActions({draft, saved, setDraft, onClose}: Draft & {sav
         footer={close => <Button onPress={close}>{t('ui.close')}</Button>}
       >
         <div className="rp-widget-gallery-grid">
-          <ModuleGallery items={dashboardItems(draft)} add={(id, preset) => setDraft(extend(draft, id, preset))} surface="dashboard" />
+          <ModuleGallery items={dashboardItems(draft)} add={item => setDraft(extend(draft, item))} surface="dashboard" />
         </div>
       </ModalDialog>
-      <Button onPress={() => setDraft(dashboardDefaults())}>{t('widgets.reset')}</Button>
+      {/* Every preset on view, so the layouts are one press apart; too many for the row, it folds into a picker. */}
+      <Segmented
+        label={t('dashboard.layoutPreset')}
+        value={draft.preset}
+        onChange={preset => setDraft(dashboardDefaults(preset as LayoutPreset))}
+        items={layoutPresets.map((preset): [string, string] => [preset, t(presetLabels[preset])])}
+      />
+      <Button onPress={() => setDraft(dashboardDefaults(draft.preset))}>{t('widgets.reset')}</Button>
       <Button onPress={() => (dirty ? setConfirm(true) : onClose())}>{t('ui.cancel')}</Button>
       <Button
         accent
         onPress={() => {
-          saveDashboard(draft);
-          onClose();
+          const saved = saveDashboard(draft, base);
+          if (saved === 'failed') toast('warning', t('dashboard.saveFailed'));
+          if (saved === 'conflict')
+            toast('warning', t('dashboard.saveConflict'), {
+              action: {
+                label: t('dashboard.saveAnyway'),
+                onAction: () => {
+                  if (saveDashboard(draft) === 'failed') toast('warning', t('dashboard.saveFailed'));
+                  else onClose();
+                },
+                closeOnAction: true
+              }
+            });
+          if (saved === 'saved' || saved === 'unchanged') onClose();
         }}
       >
         {t('ui.done')}
@@ -232,12 +257,12 @@ export function WidgetEditor({onClose, backend}: {onClose: () => void; backend: 
   useDraftGuard(dirty, onClose);
   const cancel = () => (dirty ? setConfirm(true) : onClose());
   const update = (item: Widget) => setItems(previous => previous.map(replaceWidget(item)));
-  const add = (id: WidgetId) => {
-    const item = addInstance(items, id);
-    if (!item) return;
+  const add = (chosen: Widget) => {
+    const added = addInstance(items, chosen.id);
+    if (!added) return;
+    const item = {...chosen, ...(added.instance && {instance: added.instance})};
     setItems([...items, item]);
     select(instanceId(item));
-    announce(t('widgets.addedName', {name: t(registry[id].label)}));
   };
   const active = items.find(item => instanceId(item) === selected);
   const remove = (item: Widget) => {
@@ -319,7 +344,7 @@ export function WidgetEditor({onClose, backend}: {onClose: () => void; backend: 
                 announce(t('widgets.reordered'));
               }}
             >
-              {({item}) => <WidgetContent item={item} preview />}
+              {({item}) => <PanelWidget item={item} preview />}
             </SortableCanvas>
           }
           inspector={

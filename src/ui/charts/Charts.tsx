@@ -14,11 +14,22 @@ export function seriesTipLines(series: Series[], index: number, fmt: (v: number)
     .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
     .map(s => t('ui.valuePair', {label: s.label, value: fmt(s.values[index]!)}));
 }
-export function Legend({series, fmt, widest}: {series: Series[]; fmt: (v: number | null | undefined) => string; widest?: string}) {
+// Each entry's value is its series' latest, unless `value` picks another, as a period's total.
+export function Legend({
+  series,
+  fmt,
+  widest,
+  value = s => s.values[s.values.length - 1]
+}: {
+  series: Series[];
+  fmt: (v: number | null | undefined) => string;
+  widest?: string;
+  value?: (s: Series) => number | null | undefined;
+}) {
   return (
     <div className="rp-legend">
       {series.map(s => (
-        <LegendItem key={s.label} swatch={s.color} label={s.label} value={fmt(s.values[s.values.length - 1])} widest={widest} />
+        <LegendItem key={s.label} swatch={s.color} label={s.label} value={fmt(value(s))} widest={widest} />
       ))}
     </div>
   );
@@ -67,7 +78,7 @@ export const Donut = memo(
     legendLimit
   }: {
     label: string;
-    rows: Array<{id?: string; name: string; value: number | null; text: string; color: string; href?: string}>;
+    rows: Array<{id?: string; name: string; value: number | null; text: string; color: string; href?: string; note?: string}>;
     total: string;
     legendLimit?: number;
   }) {
@@ -95,6 +106,7 @@ export const Donut = memo(
                 ) : (
                   r.name
                 )}
+                {r.note && <span className="s">{r.note}</span>}
               </span>
               <span className="v">{r.text}</span>
               <span className="p">{r.percent}</span>
@@ -112,6 +124,13 @@ export const Donut = memo(
       (previous.rows.length === next.rows.length &&
         previous.rows.every((row, index) => {
           const other = next.rows[index];
-          return row.name === other.name && row.value === other.value && row.text === other.text && row.color === other.color && row.href === other.href;
+          return (
+            row.name === other.name &&
+            row.value === other.value &&
+            row.text === other.text &&
+            row.color === other.color &&
+            row.href === other.href &&
+            row.note === other.note
+          );
         })))
 );

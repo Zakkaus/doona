@@ -56,6 +56,8 @@
   max-width: 100%;
 }
 .rp-segpick .rp-selectbtn {
+  /* The picker's own minimum width would run past the track onto what sits beside it. */
+  min-width: 0;
   max-width: 100%;
 }
 .rp-slider {

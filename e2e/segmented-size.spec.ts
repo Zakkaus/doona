@@ -99,12 +99,12 @@ for (const [width, phone] of [
       await page.goto('/#/activity');
       await settle(page);
       await expectSegmented(page.locator('.rp-content'), 'activity', 2);
-      // The control cards share one row with the outbound mode switch, so each of their controls is M.
+      // The outbound card's mode switch and its Apply button are M.
       const control = await page.evaluate(() => parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--rp-control')));
       const heights = await page
-        .locator('.rp-control-card :is(.rp-btn, .rp-selectbtn, .rp-seg):not(.rp-seg .rp-btn)')
+        .locator('[data-instance=exit] .rp-widget-row:first-child :is(.rp-btn, .rp-selectbtn, .rp-seg):not(.rp-seg .rp-btn)')
         .evaluateAll(nodes => nodes.filter(node => node.checkVisibility()).map(node => node.getBoundingClientRect().height));
-      expect(heights.length).toBeGreaterThanOrEqual(3);
+      expect(heights.length).toBe(2);
       expect(heights.filter(height => Math.abs(height - control) > 0.5)).toEqual([]);
       await page.getByRole('button', {name: t('dashboard.edit'), exact: true}).click();
       await expect(page.locator('.rp-dashboard-tools').first()).toBeVisible();
@@ -137,12 +137,15 @@ for (const [width, phone] of [
             await mockBackend(page);
             await page.goto('/#/settings');
             const panel = page.locator(docked ? '.rp-side-dock' : '.rp-floating-frame .rp-floating-panel');
-            await expect(panel.locator('[data-widget-id="mode"] .rp-seg')).toBeVisible();
-            // The docked list scrolls; the group switch below the mode card reads once it is in view.
+            // The panel's width holds the mode as a picker; the switch itself is hidden.
+            const mode = panel.locator('[data-widget-id="exit"]').getByRole('button', {name: t('act.mode')});
+            await expect(mode).toBeVisible();
+            // The docked list scrolls; the group switch below the exit card reads once it is in view.
             await panel.locator('[data-widget-id="group"]').scrollIntoViewIfNeeded();
             await expectSegmented(panel, docked ? 'docked' : 'floating', 2);
             // Global mode adds its target row; the switch and Apply keep one height wherever they wrap.
-            await panel.locator('[data-widget-id="mode"] .rp-seg .rp-btn').last().click();
+            await mode.click();
+            await page.getByRole('option').last().click();
             await settle(page);
             await expectSegmented(panel, docked ? 'docked global' : 'floating global', 2);
           });

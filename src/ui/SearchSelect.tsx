@@ -8,7 +8,6 @@ import {
   ListBox,
   ListBoxItem,
   ListBoxSection,
-  Popover,
   Select,
   SelectValue,
   Text,
@@ -18,7 +17,7 @@ import AlertTriangle from './icons/AlertTriangle';
 import ChevronDown from './icons/ChevronDown';
 import {Check} from './Check';
 import {cx} from './cx';
-import {usePopoverBoundary} from './hooks';
+import {Popover} from './Popover';
 import {ItemLabel, ItemText, type Item} from './ItemText';
 import {SearchList} from './SearchList';
 import {Toolbar} from './Toolbar';
@@ -79,7 +78,6 @@ export function SearchSelect({
   const fieldRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const controlSize = useControlSize(size);
-  const boundary = usePopoverBoundary();
   const shown = sections.flatMap(section => section.items).find(item => item.id === value);
   const trigger = (
     <RButton ref={buttonRef} className="rp-selectbtn" data-size={controlSize}>
@@ -123,7 +121,7 @@ export function SearchSelect({
         </FieldError>
       )}
       {/* Include the label in the anchor so a flipped list clears both label and trigger. */}
-      <Popover className="rp-popover rp-search-popover" placement="bottom start" triggerRef={side ? buttonRef : fieldRef} boundaryElement={boundary}>
+      <Popover className="rp-search-popover" triggerRef={side ? buttonRef : fieldRef}>
         <SearchList label={searchLabel}>
           <ListBox className="rp-menu-scroll rp-overlay-scroll">
             {sections.map(section =>

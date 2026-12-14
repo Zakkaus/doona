@@ -1,4 +1,4 @@
-import {Button, Dialog, DialogTrigger, ListBox, ListBoxItem, Popover} from 'react-aria-components';
+import {Button, Dialog, DialogTrigger, ListBox, ListBoxItem} from 'react-aria-components';
 import {useId, useState, type ReactNode} from 'react';
 import {SearchList} from './SearchList';
 import {Check} from './Check';
@@ -6,7 +6,7 @@ import {ItemText} from './ItemText';
 import ChevronDown from './icons/ChevronDown';
 import type {CheckboxChoice} from './CheckboxSet';
 import {useControlSize, type ControlSize} from './controlSize';
-import {usePopoverBoundary} from './hooks';
+import {Popover} from './Popover';
 
 export function SearchMultiSelect({
   label,
@@ -36,7 +36,6 @@ export function SearchMultiSelect({
   const summaryId = useId();
   const helpId = useId();
   const controlSize = useControlSize(size);
-  const boundary = usePopoverBoundary();
   return (
     <div className="rp-field">
       <span id={heading} className="lbl">
@@ -53,7 +52,7 @@ export function SearchMultiSelect({
           <span id={summaryId}>{summary}</span>
           <ChevronDown />
         </Button>
-        <Popover className="rp-popover rp-search-popover rp-list-popover" placement="bottom start" boundaryElement={boundary}>
+        <Popover className="rp-search-popover rp-list-popover">
           <Dialog
             aria-label={label}
             render={props => (

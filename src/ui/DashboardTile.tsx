@@ -1,97 +1,54 @@
-import {createContext, useCallback, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type Ref, type RefObject} from 'react';
-import {mergeRefs} from 'react-aria';
+import {createContext, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject} from 'react';
 import {packSection} from './packing';
 import {HeldCard} from './Card';
+import {isWide, tileAttributes, type TileProps} from './tileLayout';
 
-// A section packs as it mounts, before its first paint, and keeps packing until it unmounts.
-export function usePacking(ref: RefObject<HTMLElement | null>) {
+export {isWide, tileAttributes, type TileProps};
+
+// A section packs as it mounts, before its first paint, and keeps packing until it unmounts; with `fill` its rows
+// close up to the section's end (packSection).
+export function usePacking(ref: RefObject<HTMLElement | null>, fill = false) {
   useLayoutEffect(() => {
     const section = ref.current;
-    return section ? packSection(section) : undefined;
-  }, [ref]);
+    return section ? packSection(section, fill) : undefined;
+  }, [ref, fill]);
 }
 
-// A dashboard card's cell. Its data attributes are the section's whole layout input, so the editor's cells, which
-// carry the same attributes, keep every box the page has. `width` is a fraction the reader chose, absent for the
-// profile's footprint; `height` is the card's height step. A cell with no `module` is a Skeleton's, which names no card.
-export type TileProps = {id: string; module?: string; size: string; foot?: string; width?: string; height?: string};
-export const tileAttributes = ({id, module, size, foot, width, height}: TileProps) => ({
-  'data-instance': id,
-  'data-module': module,
-  'data-size': size,
-  'data-foot': foot,
-  'data-width': width,
-  'data-height': height
-});
-// A section with a chosen width lays every card on the fraction grid from tablet width up (see dashboard.css).
-export const sectionGrid = (tiles: readonly TileProps[]) => (tiles.some(tile => tile.width) ? 'fraction' : undefined);
-
-// Whether a card is two thirds of its row or wider by the box packing last measured (data-wide, see packSection), so an
-// Auto card's renderer draws the statistics its footprint has room for, and only then.
+// Whether the card's cell is wide (isWide), so its renderer draws the statistics its width has room for.
 export const WideCell = createContext(false);
-// A ref for the cell, or for an element inside it (`cellOf`), and whether that cell is marked wide.
-const ownCell = (node: HTMLElement) => node;
-function useWideMark(cellOf: (node: HTMLElement) => Element | null = ownCell) {
-  const [wide, setWide] = useState(false);
-  const ref = useCallback(
-    (node: HTMLElement | null) => {
-      const cell = node && cellOf(node);
-      if (!cell) return;
-      const read = () => setWide(cell.hasAttribute('data-wide'));
-      read();
-      const watch = new MutationObserver(read);
-      watch.observe(cell, {attributes: true, attributeFilter: ['data-wide']});
-      return () => watch.disconnect();
-    },
-    [cellOf]
-  );
-  return [ref, wide] as const;
-}
+// The height the cell's card holds (`tile.hold`), which it keeps while its first reads load.
+export const CellHold = createContext<string | undefined>(undefined);
 
-// `card`: the name dashboard.css gives the card's heights (its Skeleton's), which its preview keeps off screen until the
-// card first comes on screen and loads; a card seen once keeps its own height, so leaving the screen moves nothing.
-export function DashboardTile({
-  tile,
-  card,
-  visible,
-  targetRef,
-  children
-}: {
-  tile: TileProps;
-  card?: string;
-  visible: boolean;
-  targetRef: Ref<HTMLDivElement>;
-  children: ReactNode;
-}) {
-  const [mark, wide] = useWideMark();
-  const ref = useMemo(() => mergeRefs<HTMLDivElement>(mark, targetRef), [mark, targetRef]);
+// A card's cell on the page, the one viewport gate: its preview holds the card's height (`tile.hold`) off screen until
+// the card first comes on screen and loads, and the card holds it on screen until its reads answer (WidgetCard); a card
+// seen once keeps its own height, so leaving the screen moves nothing.
+export function DashboardTile({tile, visible, targetRef, children}: {tile: TileProps; visible: boolean; targetRef: Ref<HTMLDivElement>; children: ReactNode}) {
   const [seen, setSeen] = useState(visible);
   if (visible && !seen) setSeen(true);
   return (
-    <div ref={ref} className="rp-dashboard-cell" data-visible={visible} {...tileAttributes(tile)}>
-      <WideCell value={wide}>
-        <HeldCard value={seen ? undefined : card}>{children}</HeldCard>
+    <div ref={targetRef} className="rp-dashboard-cell" data-visible={visible} {...tileAttributes(tile)}>
+      <WideCell value={isWide(tile)}>
+        <CellHold value={tile.hold}>
+          <HeldCard value={seen ? undefined : tile.hold}>{children}</HeldCard>
+        </CellHold>
       </WideCell>
     </div>
   );
 }
-const parentCell = (node: HTMLElement) => node.closest('.rp-dashboard-cell');
-// The editor's card body, inert, with its cell's wide mark.
-export function DashboardBody({children}: {children: ReactNode}) {
-  const [ref, wide] = useWideMark(parentCell);
+// The editor's card body, inert.
+export function DashboardBody({wide, children}: {wide: boolean; children: ReactNode}) {
   return (
-    <div ref={ref} className="rp-dashboard-body" inert>
+    <div className="rp-dashboard-body" inert>
       <WideCell value={wide}>{children}</WideCell>
     </div>
   );
 }
-// A dashboard section: its profile or the fraction grid sets the columns and spans, and packing stacks shorter cards
-// beside a tall one.
-export function DashboardSection({profile, grid, children}: {profile: string; grid?: string; children: ReactNode}) {
+// The dashboard's grid, whose rows packing fills to the section's end.
+export function DashboardSection({children}: {children: ReactNode}) {
   const ref = useRef<HTMLDivElement>(null);
-  usePacking(ref);
+  usePacking(ref, true);
   return (
-    <div ref={ref} className="rp-dash-section" data-profile={profile} data-grid={grid}>
+    <div ref={ref} className="rp-dash-section">
       {children}
     </div>
   );

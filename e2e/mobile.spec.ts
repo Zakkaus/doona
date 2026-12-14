@@ -74,6 +74,9 @@ test('another page opens at its top, while a change within the page keeps the sc
     };
   }
   await page.goto('/#/activity');
+  // The page's own reads add cards above the reader's place, and WebKit moves the offset with them; the change under test
+  // starts from the settled page.
+  if (!isLive) await expect(page.getByRole('region', {name: 'Getting started'})).toBeVisible();
   // The tiles fill in as their reads arrive, so the page may not reach 400 px on the first try.
   await expect.poll(() => page.evaluate(() => (scrollTo(0, 400), scrollY))).toBe(400);
   await page.evaluate(() => {
@@ -637,10 +640,15 @@ test('the DNS cache says in view that the backend cannot clear or delete entries
 
 test('the outbound mode keeps Apply disabled without a line until a mode is picked', async ({page}) => {
   await page.goto('/#/activity');
-  const apply = page.locator('[data-instance="mode"]').getByRole('button', {name: 'Apply', exact: true});
+  const apply = page.locator('[data-instance="exit"]').getByRole('button', {name: 'Apply', exact: true});
   await expect(apply).toBeDisabled();
   await expect(page.getByText('No changes to apply', {exact: true})).toHaveCount(0);
-  await page.getByRole('radiogroup', {name: 'Outbound mode'}).getByRole('radio', {name: 'Direct', exact: true}).click();
+  // On a phone the outbound card's mode control is its picker.
+  await page
+    .locator('[data-instance="exit"]')
+    .getByRole('button', {name: /Outbound mode/})
+    .click();
+  await page.getByRole('option', {name: 'Direct', exact: true}).click();
   await expect(apply).toBeEnabled();
 });
 

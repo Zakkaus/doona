@@ -1,7 +1,12 @@
 import {expect, it} from 'vitest';
-import {cardGroup} from './ContentPolicies';
-import {chartedRates} from './ContentRuntime';
-import {shareRows} from './ContentShares';
+import {createElement} from 'react';
+import {renderToStaticMarkup} from 'react-dom/server';
+import {translate} from '../../i18n';
+import {cardGroup} from './modules/controls';
+import {chartedRates, StatusNote} from './modules/runtime';
+import {shareRows} from './modules/shares';
+import {modules} from './modules';
+import {registry, type WidgetId} from './layout';
 const groups = [
   {id: 'auto', policy: {kind: 'urltest'}},
   {id: 'proxy', policy: {kind: 'selector'}},
@@ -38,7 +43,10 @@ it.each([
   expect(shares.rows.map(row => row.pct)).toEqual(pct);
   expect(shares.rows.map(row => row.color)).toEqual(colors);
 });
-it('has no total without a row that has a value, so the card shows its empty text', () => expect(shareRows([{name: 'a', count: 0}], []).total).toBe(0));
+it('leaves out a share of nothing, unless it has a note to show', () => {
+  expect(shareRows([{name: 'a', count: 0}], []).rows).toEqual([]);
+  expect(shareRows([{name: 'a', count: 0, note: '2 failures'}], ['#0']).rows).toMatchObject([{name: 'a', note: '2 failures'}]);
+});
 it.each([
   ['a charted rate widget leaves its rates to the legend', 'speed', 'medium', 'sparkline', true],
   ['a large area chart', 'history', 'large', 'area', true],
@@ -47,3 +55,22 @@ it.each([
   ['a small widget has no chart', 'speed', 'small', 'sparkline', false],
   ['cumulative traffic is not a rate', 'traffic', 'medium', 'kv', false]
 ] as const)('%s', (_name, id, size, form, expected) => expect(chartedRates({id, size}, form)).toBe(expected));
+
+const statusLine = (limited: string | null) =>
+  renderToStaticMarkup(
+    createElement(StatusNote, {
+      status: {tone: 'ok', text: 'Running', uptime: '1 h', version: 'honk 1.0', limited, notices: null},
+      t: (key, params) => translate('en', key, params)
+    })
+  );
+it.each([0, 1, 7])('status offers one overview link with %i features off', count => {
+  const limited = count ? translate('en', 'act.limited', {n: count}) : null;
+  const links = [...statusLine(limited).matchAll(/<a\b[^>]*>(.*?)<\/a>/gs)];
+  expect(links).toHaveLength(1);
+  // Counting the features that are off links to the card that lists them.
+  expect(links[0][0]).toContain(count ? 'href="#/overview?card=limits"' : 'href="#/overview"');
+  expect(links[0][1].replace(/<[^>]*>/g, '')).toBe(limited ?? translate('en', 'act.viewDetails'));
+});
+it('draws each form its registry entry lists, and no other', () => {
+  for (const id of Object.keys(registry) as WidgetId[]) expect(Object.keys(modules[id].views).sort(), id).toEqual([...registry[id].forms].sort());
+});

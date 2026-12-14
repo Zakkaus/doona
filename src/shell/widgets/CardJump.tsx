@@ -1,5 +1,6 @@
 import {dashboardItems, type DashboardLayout} from './dashboardLayout';
-import {ActivityCard} from '../../features/activity/widgets';
+import {WidgetCard} from './WidgetCard';
+import {defaultWidget} from './layout';
 import {useLanding} from '../../ui/landing';
 
 // `?card=` lands on the first card of that kind on the dashboard. The mode card is the one other pages send people to
@@ -7,13 +8,13 @@ import {useLanding} from '../../ui/landing';
 export function CardJump({card, layout}: {card: string; layout: DashboardLayout}) {
   const present = dashboardItems(layout).some(item => item.id === card);
   // A card the reader removed is not waited for: the link opens the page, as it would without the card.
-  useLanding(present || card === 'mode' ? card : null, () => {
+  useLanding(present || card === 'exit' ? card : null, () => {
     const target = document.querySelector<HTMLElement>(`main [data-module="${CSS.escape(card)}"] .rp-card`);
     return target && {target};
   });
-  return present || card !== 'mode' ? null : (
-    <div data-module="mode">
-      <ActivityCard item={{id: 'mode'}} />
+  return present || card !== 'exit' ? null : (
+    <div data-module="exit">
+      <WidgetCard item={defaultWidget('exit')} />
     </div>
   );
 }

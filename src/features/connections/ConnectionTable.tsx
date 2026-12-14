@@ -1,13 +1,15 @@
 import {useLayoutEffect, useMemo, useRef, type ComponentProps, type ReactNode} from 'react';
 import {useT} from '../../i18n';
-import {Badge, DataTable, TextTooltip, TimeCell, useFillHeight, RuleRef, type TableColumn} from '../../ui/ui';
-import {columns, connectionId, connectionKey, isCollapsed, type ConnectionView, type GroupCollapse} from './viewState';
+import {Badge, DataTable, TextTooltip, TimeCell, useFillHeight, type TableColumn} from '../../ui/ui';
+import {columns, connectionId, groupRowId, connectionKey, isCollapsed, type ConnectionView, type GroupCollapse} from './viewState';
 import type {ConnectionRowView, ConnectionTableRow} from './tableRows';
+import {RuleHit} from './RuleHit';
+import {AddressMenu} from '../shared/AddressMenu';
 import {NodePath} from '../shared/NodePath';
 import {QuickRuleButton} from '../shared/RuleDialog';
 import type {ConnectionRowRule} from './useConnectionRule';
 
-type Props = Pick<ComponentProps<typeof DataTable<ConnectionRowView>>, 'loading' | 'selected' | 'onSelect' | 'selectOnFocus' | 'onSort'> & {
+type Props = Pick<ComponentProps<typeof DataTable<ConnectionRowView>>, 'loading' | 'selected' | 'onSelect' | 'selectOnFocus' | 'onSort' | 'rowMenu'> & {
   view: ConnectionView;
   collection: ConnectionTableRow[];
   collapse: GroupCollapse;
@@ -16,7 +18,7 @@ type Props = Pick<ComponentProps<typeof DataTable<ConnectionRowView>>, 'loading'
 };
 const target = (c: ConnectionRowView) => c.target;
 
-export function ConnectionTable({collection, view, collapse, onToggleGroup, loading, selected, onSelect, selectOnFocus, onSort, rule}: Props) {
+export function ConnectionTable({collection, view, collapse, onToggleGroup, loading, selected, onSelect, selectOnFocus, onSort, rule, rowMenu}: Props) {
   const t = useT();
   const [ref, height] = useFillHeight<HTMLDivElement>(442);
   const latest = useRef(rule);
@@ -25,12 +27,13 @@ export function ConnectionTable({collection, view, collapse, onToggleGroup, load
   });
   const definitions = useMemo((): TableColumn<ConnectionRowView>[] => {
     const renderers: Record<string, (c: ConnectionRowView) => ReactNode> = {
+      // The target names the row, so a press on it opens the row's detail; its address menu is in the detail.
       dst: c => <TextTooltip>{c.target}</TextTooltip>,
-      src: c => <TextTooltip className="rp-code">{c.source}</TextTooltip>,
+      src: c => <AddressMenu address={c.source} code />,
       node: c => <NodePath row={c} />,
       rule: c => (
         <span className="rp-rule">
-          <RuleRef {...c.rule} />
+          <RuleHit row={c} action={latest.current} />
           {c.recomputed && <Badge tip={t('rule.sourceHelp.recomputed')}>{c.recomputed}</Badge>}
         </span>
       ),
@@ -45,7 +48,7 @@ export function ConnectionTable({collection, view, collapse, onToggleGroup, load
         id: 'actions',
         actions: true,
         label: t('ui.actions'),
-        minWidth: 88,
+        minWidth: 120,
         grow: 0,
         render: c => {
           const action = latest.current;
@@ -80,6 +83,8 @@ export function ConnectionTable({collection, view, collapse, onToggleGroup, load
         getTextValue={target}
         stream
         tree={tree}
+        // A row's key names its connection among the groups; a group's own row has no menu.
+        rowMenu={rowMenu && {...rowMenu, actions: key => (key.startsWith(groupRowId('')) ? [] : rowMenu.actions(connectionId(key)))}}
       />
     </div>
   );

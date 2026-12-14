@@ -26,7 +26,7 @@ type MarkerRow = {
 };
 // `notes` are the rows that have no value to draw, summed up in a sentence each (say, which nodes are unavailable).
 type MarkerGroup = {id: string; label: string; rows: MarkerRow[]; notes: ReactNode[]};
-type MarkerLegend = {kind: 'dot' | 'ring' | 'line'; label: string; tone?: 'notice'};
+export type MarkerLegend = {kind: 'dot' | 'ring' | 'line'; label: string; tone?: 'notice'};
 
 function Marker({kind, tone}: {kind: MarkerLegend['kind']; tone?: 'notice'}) {
   return <i className={'rp-marker ' + kind + (tone ? ' ' + tone : '')} aria-hidden="true" />;
@@ -127,7 +127,7 @@ export function MarkerPlot({
 }): ReactNode {
   const t = useT();
   const describedBy = useChartDescription();
-  const {ref: tipRef, tip: tipState, show: showTip, hide: hideTip} = useChartTip();
+  const {ref: tipRef, tip: tipState, show: showTip, showFor, hide: hideTip} = useChartTip();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // The row holding the focus. A row unmounted or moved under the focus (new data reordering a group, a window
   // passing it) gives the focus back to that node's row once the page settles; a reader moving on clears it.
@@ -137,9 +137,13 @@ export function MarkerPlot({
     const id = event.target.closest<HTMLElement>('[data-row]')?.dataset.row;
     focused.current = id ? {id, element: event.target} : null;
     setFocusedRow(id ?? null);
+    // A row reached by keyboard shows its figures as the pointer does.
+    const row = id && event.target.matches(':focus-visible') ? groups.flatMap(group => group.rows).find(row => row.id === id) : undefined;
+    if (row) showFor(event.target.closest('[data-row]') ?? undefined, [row.label, ...row.details()], row.nodeName);
   };
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     const element = event.target;
+    hideTip();
     queueMicrotask(() => {
       if (focused.current?.element !== element || document.activeElement === element) return;
       focused.current = null;
@@ -226,30 +230,36 @@ export function MarkerPlot({
         </div>
         <span />
       </div>
-      {groups.map(group => (
-        <section key={group.id} aria-label={group.label}>
-          {groups.length > 1 && <h4 className="rp-label">{group.label}</h4>}
-          {!expanded.has(group.id) ? (
-            group.rows.slice(0, limit).map(renderRow)
-          ) : group.rows.length > windowFrom ? (
-            <RowWindow rows={group.rows} focused={focusedRow} render={renderRow} />
-          ) : (
-            group.rows.map(renderRow)
-          )}
-          {!expanded.has(group.id) && group.rows.length > limit && (
-            <div className="row more">
-              <Button quiet small onPress={() => setExpanded(current => new Set([...current, group.id]))}>
-                {showAll(group.rows.length)}
-              </Button>
-            </div>
-          )}
-          {group.notes.map((note, index) => (
-            <p key={index} className="rp-note note">
-              {note}
-            </p>
-          ))}
-        </section>
-      ))}
+      {groups.map(group => {
+        const collapsed = !expanded.has(group.id);
+        // The notes share the rows' limit: they fill what the rows leave of it, so a long list of unmeasured nodes never grows the card.
+        const total = group.rows.length + group.notes.length;
+        const notes = collapsed ? group.notes.slice(0, Math.max(0, limit - group.rows.length)) : group.notes;
+        return (
+          <section key={group.id} aria-label={group.label}>
+            {groups.length > 1 && <h4 className="rp-label">{group.label}</h4>}
+            {collapsed ? (
+              group.rows.slice(0, limit).map(renderRow)
+            ) : group.rows.length > windowFrom ? (
+              <RowWindow rows={group.rows} focused={focusedRow} render={renderRow} />
+            ) : (
+              group.rows.map(renderRow)
+            )}
+            {collapsed && total > limit && (
+              <div className="row more">
+                <Button quiet small onPress={() => setExpanded(current => new Set([...current, group.id]))}>
+                  {showAll(total)}
+                </Button>
+              </div>
+            )}
+            {notes.map((note, index) => (
+              <p key={index} className="rp-note note">
+                {note}
+              </p>
+            ))}
+          </section>
+        );
+      })}
       <ChartTip tip={tipState} />
     </div>
   );

@@ -1,5 +1,6 @@
 import {ProbeOptionsDialog} from '../shared/ProbeOptionsDialog';
-import {createContext, useContext, useMemo, type ComponentProps} from 'react';
+import {createContext, useContext, useLayoutEffect, useMemo, useRef, type ComponentProps} from 'react';
+import {copyText} from '../shared/copy';
 import {useT} from '../../i18n';
 import {
   Button,
@@ -16,6 +17,7 @@ import {
   SkeletonBar,
   SkeletonGroup,
   type TableColumn,
+  toast,
   Toolbar
 } from '../../ui/ui';
 import {NodeName, FlagEditingContext} from '../../ui/NodeName';
@@ -177,6 +179,27 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
     [t, editFlag, across, canManage, canJoin, canCreate, busy, phone]
   );
   const cols = useMemo(() => (phone ? primaryFirst(columns, 'latency') : columns), [columns, phone]);
+  // The row's menu offers the row's own actions: its test, its details, its name to copy and its edit.
+  const latest = useRef(m);
+  useLayoutEffect(() => {
+    latest.current = m;
+  });
+  const rowMenu = useMemo(
+    () => ({
+      label: t('nodes.actions'),
+      actions: (id: string, open?: () => void) => {
+        const row = latest.current.rows.find(row => row.id === id);
+        if (!row) return [];
+        return [
+          ...(row.canProbe && !latest.current.probeBusy ? [{label: t('nodes.testLatency'), onAction: row.probe}] : []),
+          ...(open ? [{label: t('act.viewDetails'), onAction: open}] : []),
+          {label: t('ui.copyName'), onAction: () => void copyText(row.name).then(ok => ok && toast('positive', t('ui.copied')))},
+          ...(row.edit ? [{label: t('nodes.editAction'), onAction: row.edit}] : [])
+        ];
+      }
+    }),
+    [t]
+  );
   // Kept across renders, so a node read that changes no row leaves the table's collection as it was.
   const detail = useMemo(
     () =>
@@ -277,6 +300,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
           onSort={m.setSort}
           cols={cols}
           detail={detail}
+          rowMenu={rowMenu}
         />
       </ProbeBusy.Provider>
     </Chains.Provider>

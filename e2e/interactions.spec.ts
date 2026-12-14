@@ -86,7 +86,7 @@ test('a truncated table cell exposes the full value on hover and keyboard focus'
   await expect(page.getByRole('tooltip')).toHaveText(full);
   expect(await page.getByRole('tooltip').evaluate(el => [getComputedStyle(el).backgroundColor !== 'rgba(0, 0, 0, 0)', getComputedStyle(el).padding])).toEqual([
     true,
-    '4px 8px'
+    '8px 12px'
   ]);
   await page.keyboard.press('Escape');
   await expect(page.getByRole('tooltip')).toBeHidden();

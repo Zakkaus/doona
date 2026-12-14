@@ -220,7 +220,6 @@ test('signing out with a saved token forgets it and returns to the sign-in page'
 // The outbound mode staged on Activity is a draft of the shell, so a refused read that turns the tab to the sign-in
 // page keeps its warning before the page is left.
 test('a mode draft still warns before leaving once a refused read shows the sign-in page', async ({page}) => {
-  // From 1440px the mode card's third holds its segmented control whole; narrower, it holds the picker.
   await page.setViewportSize({width: 1440, height: 900});
   await mockBackend(page);
   expectLoadFailures(page, /\/api(\/|$)/);
@@ -231,7 +230,9 @@ test('a mode draft still warns before leaving once a refused read shows the sign
   });
   await page.goto('/#/activity');
   await page.getByRole('radio', {name: 'Global', exact: true}).click();
-  await expect(page.locator('[data-instance="mode"]').getByRole('button', {name: 'Apply', exact: true})).toBeEnabled();
+  await expect(
+    page.locator('[data-instance="exit"] .rp-widget-row').filter({hasText: 'Outbound mode'}).getByRole('button', {name: 'Apply', exact: true})
+  ).toBeEnabled();
   await page.route('**/api/v1/**', route =>
     route.fulfill({status: 401, json: {error: {code: 'authentication_required', message: 'Token required', details: null}, request_id: 'r'}})
   );

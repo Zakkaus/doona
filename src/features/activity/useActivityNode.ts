@@ -1,50 +1,35 @@
-import {useCallback, useContext, useEffect, useMemo, useRef, useState} from 'react';
+import {useCallback, useContext, useEffect, useMemo, useRef} from 'react';
 import {ResourcePreview} from '../../store/preview';
-import {useCapabilities, useGroups, useNodes, useProviders, useConnections, poll} from '../../store';
+import {useCapabilities, useGroups, useNodes, useProviders, useRuntimeOutbounds} from '../../store';
 import {useT} from '../../i18n';
 import {activityGroupView} from './view';
 import {offered} from '../../api/capabilities';
 import {nodeHref} from '../shared/link';
-import {storageKeys} from '../../api/storage';
-import type {ConnectionList, Node} from '../../api/model';
+import type {Node} from '../../api/model';
 import {serverNow} from '../../api/serverClock';
 import {foldCpu, latencySample, sparkWindow} from '../shared/widgetSeries';
 import {trafficRanges} from '../shared/traffic';
 import {clearRing, record, useRings} from '../../store/rings';
 import {eventGap, type RefreshOutcome} from '../../store/resourceCore';
 
-export function useActivityNode(connections: ConnectionList | undefined, selection?: {chosen: string; setChosen: (id: string) => void}) {
+// The node a latency card follows: its chosen group's current member, or Automatic's, the busiest group's.
+export function useActivityNode({chosen: saved, setChosen}: {chosen: string; setChosen: (id: string) => void}) {
   const t = useT();
   const capabilities = useCapabilities();
   const nodes = useNodes(offered(capabilities.data?.resources, 'nodes', {whileLoading: false}));
   const groups = useGroups(offered(capabilities.data?.resources, 'groups', {whileLoading: false}));
-  const [legacyChosen, choose] = useState(() => {
-    try {
-      return localStorage.getItem(storageKeys.activityGroup) ?? '';
-    } catch {
-      return '';
-    }
-  });
-  const saved = selection?.chosen ?? legacyChosen;
   const chosen = groups.data && !groups.loading && !groups.error && !groups.data.some(group => group.id === saved) ? '' : saved;
-  const setChosen = selection?.setChosen ?? choose;
   // A preview may read sample groups that lack the saved one, so only a live card clears a stale choice.
   const preview = useContext(ResourcePreview);
   useEffect(() => {
     if (saved && !chosen && !preview) setChosen('');
   }, [saved, chosen, setChosen, preview]);
-  useEffect(() => {
-    if (selection) return;
-    try {
-      if (chosen) localStorage.setItem(storageKeys.activityGroup, chosen);
-      else localStorage.removeItem(storageKeys.activityGroup);
-    } catch {
-      // The picker still works when browser storage is unavailable.
-    }
-  }, [chosen, selection]);
-  const followed = useConnections(undefined, !connections && !chosen && capabilities.data?.resources.connections.available === true, false, poll.summary);
-  const snapshot = connections ?? followed.data;
-  const view = useMemo(() => activityGroupView(groups.data ?? [], nodes.data ?? [], chosen, t, snapshot), [groups.data, nodes.data, chosen, t, snapshot]);
+  // Automatic follows the busiest group by the runtime's outbound counters, the outbounds card's read.
+  const outbounds = useRuntimeOutbounds(!chosen && offered(capabilities.data?.resources, 'runtime_outbounds', {whileLoading: false}));
+  const view = useMemo(
+    () => activityGroupView(groups.data ?? [], nodes.data ?? [], chosen, t, outbounds.data),
+    [groups.data, nodes.data, chosen, t, outbounds.data]
+  );
   const node = nodes.data?.find(item => item.id === view.id);
   // Only a node without a provider needs the list, to spell the stand-in owner the nodes page files it under.
   const providers = useProviders(!!node && node.provider_id == null && offered(capabilities.data?.resources, 'providers', {whileLoading: false}));
@@ -74,8 +59,16 @@ const forget = (name: string) => {
 // brings a change. The history is a ring kept like the CPU's, by selection and across visits; a preview (the dashboard
 // editor draws its cards as previews) records nothing and shows the line its selection holds. The line restarts when
 // the card's selection changes or it is switched off. A card that opens with fewer than two readings brings one read of
-// the node list forward, an event gap after the list it has, so its line does not wait for the next inventory poll.
-export function useLatencySpark(nodes: Node[] | undefined, id: string, key: string, enabled: boolean, refetch: () => Promise<RefreshOutcome> | undefined) {
+// the node list forward, an event gap after the list it has, so its line does not wait for the next inventory poll;
+// `hurry` off holds that read back, as for a card whose backend keeps the samples itself.
+export function useLatencySpark(
+  nodes: Node[] | undefined,
+  id: string,
+  key: string,
+  enabled: boolean,
+  refetch: () => Promise<RefreshOutcome> | undefined,
+  hurry = true
+) {
   const preview = useContext(ResourcePreview);
   // Encoded, so storage keys carry no brackets for the ring pruner to take as their owner.
   const name = `latency-${encodeURIComponent(key)}`;
@@ -112,7 +105,7 @@ export function useLatencySpark(nodes: Node[] | undefined, id: string, key: stri
   const loaded = nodes !== undefined;
   const early = useRef<string | undefined>(undefined);
   useEffect(() => {
-    if (!live || !loaded || !short || early.current === name) return;
+    if (!live || !hurry || !loaded || !short || early.current === name) return;
     let active = true;
     const timer = setTimeout(() => {
       early.current = name;
@@ -138,6 +131,6 @@ export function useLatencySpark(nodes: Node[] | undefined, id: string, key: stri
       active = false;
       clearTimeout(timer);
     };
-  }, [live, loaded, short, name, id, refetch]);
+  }, [live, hurry, loaded, short, name, id, refetch]);
   return spark;
 }

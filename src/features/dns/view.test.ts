@@ -233,10 +233,10 @@ it('leads each answer with its data, links public addresses and names the owner 
   const data = {observed_at: record.observed_at, total: 1, next_cursor: null, records: [item]};
   const ttl = t('dns.ttl', {ttl: 60});
   const expected = [
-    {data: '192.0.2.1', name: null, type: 'A', ttl, lookup: '192.0.2.1'},
-    {data: '10.0.0.1', name: null, type: 'A', ttl, lookup: null},
-    {data: '8.8.8.8', name: null, type: 'CNAME', ttl, lookup: null},
-    {data: '2001:0DB8:0:0::1', name: 'edge.example.net.', type: 'AAAA', ttl, lookup: '2001:db8::1'}
+    {data: '192.0.2.1', name: null, type: 'A', ttl, ip: '192.0.2.1'},
+    {data: '10.0.0.1', name: null, type: 'A', ttl, ip: '10.0.0.1'},
+    {data: '8.8.8.8', name: null, type: 'CNAME', ttl, ip: null},
+    {data: '2001:0DB8:0:0::1', name: 'edge.example.net.', type: 'AAAA', ttl, ip: '2001:db8::1'}
   ];
   expect(dnsQueryView(result, capabilities.resources, 'A', 'example.com', false, t).cards[0].answers).toEqual(expected);
   expect(dnsLogDetail(data, record.id, 'en-US', t)?.answers).toEqual(expected);

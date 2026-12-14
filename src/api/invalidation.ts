@@ -5,10 +5,14 @@ export type ResourceName =
   | 'version'
   | 'runtime'
   | 'runtimeOutbounds'
+  | 'runtimeMode'
   | 'trafficHistory'
   | 'memoryHistory'
+  | 'usageHours'
+  | 'usageDays'
   | 'connections'
   | 'nodes'
+  | 'node'
   | 'groups'
   | 'group'
   // The leaf IDs under a group's nested groups, refreshed with the group resources.
@@ -38,6 +42,7 @@ export const invalidations: Record<EventKind, {now: ResourceName[] | 'all'}> = {
     now: [
       'runtime',
       'runtimeOutbounds',
+      'runtimeMode',
       'trafficHistory',
       'memoryHistory',
       'runtimeMemory',
@@ -56,6 +61,7 @@ export const invalidations: Record<EventKind, {now: ResourceName[] | 'all'}> = {
     now: [
       'capabilities',
       'runtime',
+      'runtimeMode',
       'runtimeSettings',
       'config',
       'configRevisions',

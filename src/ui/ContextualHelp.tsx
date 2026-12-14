@@ -23,7 +23,6 @@ export function ContextualHelp({
   return (
     <PopoverDialog
       title={title}
-      placement="bottom start"
       boundaryElement={boundaryElement}
       trigger={
         <Button quiet icon className="rp-help" label={label ?? t('ui.helpFor', {name: title})}>

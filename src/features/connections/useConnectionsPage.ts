@@ -22,7 +22,8 @@ import {useT, useLang, LOCALE} from '../../i18n';
 import {compareNames} from '../../i18n/format';
 import type {PageProps} from '../../shell/routes';
 import {columns, readView, viewKey, collapseAll, expandGroup, revealTarget, toggleGroup, type ConnectionView, type GroupCollapse} from './viewState';
-import {closeSelection, connectionsExport, connectionDetail, filterMenu, type CloseSelection} from './view';
+import {closableState, closeSelection, connectionsExport, connectionDetail, connectionTrace, filterMenu, type CloseSelection} from './view';
+import {copyText} from '../shared/copy';
 import {connectionsView, connectionTableView} from './tableRows';
 import {offered} from '../../api/capabilities';
 import {pathLatency} from './latency';
@@ -185,14 +186,15 @@ export function useConnectionsPage({go, query}: PageProps) {
   );
   // The device the detail panel is naming, by its MAC address, and the name being typed.
   const [naming, setNaming] = useState<{mac: string; name: string} | null>(null);
-  const close = async () => {
-    if (!model.detail) return;
-    const {id} = model.detail;
+  // Closes the connection by its id, from the detail or from its row's menu.
+  const close = async (id: string) => {
+    const row = rows.find(c => c.id === id);
+    if (!row) return;
     try {
       if (!(await closing.close(id))) return;
       // Another connection opened while the close was pending stays open.
       if (new URLSearchParams(latest.current).get('id') === id) select(null);
-      toast('positive', t('conn.closed', {name: model.detail.title}));
+      toast('positive', t('conn.closed', {name: row.domain || row.dst || row.id}));
     } catch (error) {
       if (error instanceof ApiError && error.code === 'state_conflict') toast('negative', t('conn.notClosable'), {error});
       else toast('negative', t('conn.closeFailed'), toastErrorDetail(error, t));
@@ -306,7 +308,7 @@ export function useConnectionsPage({go, query}: PageProps) {
       onConfirm: closeAll,
       onAbort: closing.cancel
     },
-    close: {pending: closing.busy === cur?.id, disabled: !!closing.busy, run: () => void close()},
+    close: {pending: closing.busy === cur?.id, disabled: !!closing.busy, run: () => cur && void close(cur.id)},
     ruleAction,
     // Editing opens the rule list's dialog for the matched rule, beside the rule itself.
     showRule: (edit = false) => {
@@ -315,6 +317,24 @@ export function useConnectionsPage({go, query}: PageProps) {
     canTrace: offered(capabilities.data?.resources, 'routing_trace', {whileLoading: false}) && !!model.detail?.traceQuery,
     traceConnection: () => {
       if (model.detail?.traceQuery) go('rules', model.detail.traceQuery);
+    },
+    // A row's menu: its own close, target and trace, whichever connection is open in the detail.
+    rowMenu: {
+      label: t('ui.actions'),
+      button: true,
+      actions: (id: string) => {
+        const row = rows.find(c => c.id === id);
+        if (!row) return [];
+        const target = row.domain || row.dst;
+        const trace = offered(capabilities.data?.resources, 'routing_trace', {whileLoading: false}) && connectionTrace(row);
+        return [
+          ...(target ? [{label: t('conn.copyTarget'), onAction: () => void copyText(target).then(ok => ok && toast('positive', t('ui.copied')))}] : []),
+          ...(trace ? [{label: t('conn.trace'), onAction: () => go('rules', trace)}] : []),
+          ...(canClose && !closing.busy && closableState(row.state) && row.observed_by !== 'ebpf'
+            ? [{label: t('conn.close'), onAction: () => void close(id)}]
+            : [])
+        ];
+      }
     },
     showFlow: () => {
       if (model.detail && canViewFlow) go('flows', model.detail.flowQuery);

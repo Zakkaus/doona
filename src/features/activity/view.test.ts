@@ -1,14 +1,14 @@
 import {expect, it} from 'vitest';
 import {eventKey} from '../../api/eventKey';
-import {capabilities, connections, nodeFixtures, runtime, runtimeOutbounds, version} from '../../../mock/fixtures';
+import {capabilities, nodeFixtures, runtimeOutbounds, version} from '../../../mock/fixtures';
 import {engineOf} from '../../api/engines';
 import {limitHint, reasonHint} from '../shared/limitHint';
 import {interestingNotice} from '../../api/selectors';
-import {modeReasons, modeView} from '../shared/modeView';
-import type {ApiEvent, Connection, ConnectionList, GroupSummary} from '../../api/model';
+import {groupTargets, modeReasons, modeView} from '../shared/modeView';
+import type {ApiEvent, GroupSummary, RuntimeOutbounds} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
 import {pickMenuKey} from '../../ui/ui';
-import {activityOutbounds, activityRanking, activityView, activityGroupView, nodeView, noticeRows, outboundColor, setupNotices, trafficState} from './view';
+import {activityGroupView, nodeView, noticeRows, outboundColor, setupNotices} from './view';
 const t: Translator = (key, params, pluralParam, precision) => translate('en', key, params, pluralParam, precision);
 const colors = {cat: ['blue', 'green'], love: 'red'};
 
@@ -19,25 +19,6 @@ it.each([
   {kind: 'builtin', name: 'direct', index: 0, color: 'blue'}
 ])('colors $kind $name at index $index', ({kind, name, index, color}) => {
   expect(outboundColor({kind, name}, index, colors)).toBe(color);
-});
-
-it('distinguishes missing metrics from zero and keeps block traffic separate from named groups', () => {
-  const missing = activityView(undefined, t);
-  expect(missing.connections).toBe('—');
-  expect(missing.cpu).toBe('—');
-  const model = activityView({...runtime, traffic: {...runtime.traffic, connections: {tcp: 0, udp: 0, total: 0}}}, t);
-  expect(model.connections).toBe('0');
-  expect(activityOutbounds(runtimeOutbounds, 'en-US', colors, t).rows.find(row => row.name === t('ui.block'))?.color).toBe('red');
-  const ranking = activityRanking(connections, 'dev', colors, 'en', t);
-  expect(ranking[0].pct).toBeGreaterThan(ranking[1].pct);
-  // The busiest device is known by its MAC address and links to its connections by it.
-  expect(ranking[0].href).toBe(`#/connections?mac=${encodeURIComponent(ranking[0].id)}`);
-  const domains = activityRanking(connections, 'host', colors, 'en', t);
-  expect(domains[0].href).toBe(`#/connections?q=${encodeURIComponent(domains[0].name)}`);
-  const only = activityRanking({...connections, tcp: connections.tcp.slice(0, 1), udp: []}, 'host', colors, 'en', t);
-  expect(only[0].share).toBe('100%');
-  const usage = activityOutbounds(runtimeOutbounds, 'en-US', colors, t).rows;
-  expect(usage.find(row => row.name === t('ui.block'))?.href).toBe('#/connections?out=block');
 });
 
 it('chooses measured nodes and preserves an explicitly selected unavailable node', () => {
@@ -67,16 +48,23 @@ const groupFixtures = () => {
   }));
   return {nodes, groups: summaries};
 };
-const connection = (outbound: string | null, state: Connection['state'] = 'active') => ({...connections.tcp[0], outbound, chain: ['gaming', 'jp-01'], state});
+// The runtime's outbound counters with one active connection per name, a node's under `kind`.
+const busy = (names: string[], kind: 'group' | 'node' = 'group'): RuntimeOutbounds => ({
+  ...runtimeOutbounds,
+  outbounds: [...new Set(names)].map(name => ({...runtimeOutbounds.outbounds[0], name, kind, active_connections: names.filter(other => other === name).length}))
+});
 
-it('counts active TCP and UDP connections by outbound name and keeps group list order on ties', () => {
+it("follows the group with the most active connections by the runtime's counters and keeps group list order on ties", () => {
   const {nodes, groups} = groupFixtures();
-  const snapshot: ConnectionList = {...connections, tcp: [connection('auto'), connection('proxy')], udp: [connection('auto')]};
+  const snapshot = busy(['auto', 'proxy', 'auto']);
   expect(activityGroupView(groups, nodes, '', t, snapshot)).toMatchObject({id: 'sg-01', name: 'sg-01', latency: '63 ms'});
-  const ignored = ['closed', 'blocked', 'failed', 'dialing'].map(state => connection('auto', state as Connection['state']));
-  expect(
-    activityGroupView(groups, nodes, '', t, {...snapshot, tcp: [...snapshot.tcp, ...ignored, connection(null), connection('missing')], udp: []})
-  ).toMatchObject({id: 'hk-01', name: 'hk-01', latency: '84 ms'});
+  // A node's counter of the same name, and a name no group has, count for no group.
+  const others = busy(['auto', 'auto', 'auto'], 'node').outbounds.concat(busy(['missing']).outbounds);
+  expect(activityGroupView(groups, nodes, '', t, {...snapshot, outbounds: [...busy(['auto', 'proxy']).outbounds, ...others]})).toMatchObject({
+    id: 'hk-01',
+    name: 'hk-01',
+    latency: '84 ms'
+  });
   const renamed = groups.map(group => ({...group, id: `id-${group.id}`}));
   expect(activityGroupView(renamed, nodes, '', t, snapshot)).toMatchObject({id: 'sg-01', name: 'sg-01', latency: '63 ms'});
 });
@@ -100,7 +88,7 @@ it('resolves nested groups by member ID, keeps one transport and handles missing
 it('uses the first measured active group without connections and the node fallback without groups', () => {
   const {nodes, groups} = groupFixtures();
   groups[0].selection.tcp_member_id = 'jp-01';
-  for (const snapshot of [undefined, {...connections, tcp: [], udp: []}, {...connections, tcp: [connection('missing')], udp: []}]) {
+  for (const snapshot of [undefined, busy([]), busy(['missing'])]) {
     expect(activityGroupView(groups, nodes, '', t, snapshot)).toMatchObject({id: 'sg-01', name: 'sg-01', latency: '63 ms'});
   }
   expect(activityGroupView([], nodes, '', t)).toMatchObject({id: 'hk-01', name: 'hk-01', chosen: '', options: []});
@@ -110,7 +98,7 @@ it('uses the first measured active group without connections and the node fallba
 it('shows an em dash for an unmeasured active node even when its group is busiest', () => {
   const {nodes, groups} = groupFixtures();
   nodes[0].health = [];
-  const snapshot = {...connections, tcp: [connection('proxy')], udp: []};
+  const snapshot = busy(['proxy']);
   expect(activityGroupView(groups, nodes, '', t, snapshot)).toMatchObject({id: 'hk-01', latency: '—', status: t('ui.unknown')});
   expect(activityGroupView(groups, nodes, 'proxy', t).latency).toBe('—');
   nodes[0].health = nodeFixtures(0).nodes[0].health.map(h => ({...h, latency_ms: 0}));
@@ -119,7 +107,7 @@ it('shows an em dash for an unmeasured active node even when its group is busies
 
 it('remembers a group, follows its current member and defaults when a stored group disappears or follow is chosen', () => {
   const {nodes, groups} = groupFixtures();
-  const snapshot = {...connections, tcp: [connection('auto')], udp: []};
+  const snapshot = busy(['auto']);
   expect(activityGroupView(groups, nodes, 'proxy', t, snapshot)).toMatchObject({id: 'hk-01', chosen: 'proxy'});
   groups[0].selection.tcp_member_id = 'jp-01';
   expect(activityGroupView(groups, nodes, 'proxy', t, snapshot)).toMatchObject({id: 'jp-01', chosen: 'proxy', latency: '—'});
@@ -142,20 +130,35 @@ it('tones the latency tile like the nodes table, by speed', () => {
 
 it('stages global targets without changing the current mode and detects an unchanged selection', () => {
   const {groups} = nodeFixtures(0);
-  const staged = modeView({mode: 'rule'}, {mode: 'global', target: 'auto'}, groups, true, true, t);
+  const staged = modeView({mode: 'rule'}, {mode: 'global', target: 'auto'}, groupTargets(groups), true, true, t);
   expect(staged).toMatchObject({mode: 'global', target: 'auto', dirty: true});
-  expect(modeView({mode: 'global', target: 'proxy'}, {mode: 'global', target: 'proxy'}, groups, true, true, t).dirty).toBe(false);
+  expect(modeView({mode: 'global', target: 'proxy'}, {mode: 'global', target: 'proxy'}, groupTargets(groups), true, true, t).dirty).toBe(false);
   expect(modeView({mode: 'rule'}, null, [], false, false, t).targetText).toBe('—');
-  expect(modeView({mode: 'global', target: 'proxy'}, {mode: 'direct'}, groups, false, true, t)).toMatchObject({mode: 'global', target: 'proxy', dirty: false});
+  expect(modeView({mode: 'global', target: 'proxy'}, {mode: 'direct'}, groupTargets(groups), false, true, t)).toMatchObject({
+    mode: 'global',
+    target: 'proxy',
+    dirty: false
+  });
   const targetless = modeView({mode: 'rule'}, {mode: 'global', target: ''}, [], true, true, t);
   expect(targetless).toMatchObject({dirty: true, incomplete: true});
   expect(staged.incomplete).toBe(false);
 });
 
+it("goes back to honk's pinned target, a node included, when switching to Global", () => {
+  const targets = [
+    {id: 'group:a', label: 'A'},
+    {id: 'node:n1', label: 'N1'}
+  ];
+  const kept = {id: 'node:n1', label: 'N1'};
+  expect(modeView({mode: 'rule'}, null, targets, true, true, t, true, undefined, undefined, kept)).toMatchObject({target: 'node:n1', targetText: 'N1'});
+  const gone = {id: 'group:gone', label: 'Gone'};
+  expect(modeView({mode: 'global', target: gone.id}, null, targets, true, true, t, true, undefined, undefined, gone).targetText).toBe('Gone');
+});
+
 it('excludes must_ groups from dae targets and its default choice only', () => {
   const groups = [{name: 'must_work'}, {name: 'work'}];
   const view = (name: string) =>
-    modeView({mode: 'rule'}, null, groups, true, true, t, true, undefined, engineOf({engine: {...version.engine, name}}).routing?.acceptsTarget);
+    modeView({mode: 'rule'}, null, groupTargets(groups), true, true, t, true, undefined, engineOf({engine: {...version.engine, name}}).routing?.acceptsTarget);
   expect(view('dae')).toMatchObject({target: 'work', targets: [{id: 'work', label: 'work'}]});
   expect(view('honk')).toMatchObject({target: 'must_work', targets: groups.map(({name}) => ({id: name, label: name}))});
 });
@@ -269,26 +272,6 @@ it('selects duplicate node labels by ID and preserves independent health', () =>
   expect(nodeView([first, second], first.id, t).status).toBeNull();
 });
 
-it('renders measured local traffic even without backend history', () => {
-  expect(trafficState({down: [0], up: [null]}, false, false)).toBe('ready');
-  expect(trafficState({down: [12], up: [1]}, true, true)).toBe('ready');
-  expect(trafficState({down: [null], up: [null]}, false, false)).toBe('unavailable');
-  expect(trafficState({down: [], up: []}, true, true)).toBe('empty');
-});
-
-it('distinguishes unsupported runtime from loading', () => {
-  expect(activityView(undefined, t, false).status.text).toBe(t('act.modeUnavailable'));
-  expect(activityView(undefined, t).status.text).toBe(t('ui.loading'));
-});
-
-it('reports a degraded or failed datapath in the status as Overview does, without its link', () => {
-  expect(activityView(runtime, t, true, 'en', 'degraded').status).toEqual({
-    tone: 'warn',
-    text: t('ov.status.datapathDegraded', {status: t('lifecycle.running')})
-  });
-  expect(activityView(runtime, t, true, 'en', 'active').status).toEqual({tone: 'ok', text: t('lifecycle.running')});
-});
-
 it('says why Apply or the global target is disabled, and nothing when there is only nothing to apply or a change is being applied', () => {
   const view = {writable: true, incomplete: false, status: t('act.modeReadOnly')};
   expect(modeReasons(view, false, t)).toEqual({mode: null, global: null});
@@ -296,15 +279,6 @@ it('says why Apply or the global target is disabled, and nothing when there is o
   // The mode card shows a read-only backend's status beside its switch; the global target repeats it.
   expect(modeReasons({...view, writable: false}, false, t)).toEqual({mode: null, global: 'Read-only'});
   expect(modeReasons(view, true, t)).toEqual({mode: null, global: null});
-});
-
-it('shows the CPU card as a percent of one core, dashed until the backend has two samples', () => {
-  const cpu = (cpu_percent: number | null, locale = 'en') => activityView({...runtime, process: {...runtime.process, cpu_percent}}, t, true, locale).cpu;
-  expect(cpu(null)).toBe('—');
-  expect(cpu(0)).toBe('0.0%');
-  expect(cpu(42.5)).toBe('42.5%');
-  expect(cpu(180)).toBe('180.0%');
-  expect(activityView(runtime, t).cpuHelp).toEqual({title: t('act.cpu'), text: t('act.cpuHelp')});
 });
 
 it('lists what the backend lacks to route through a proxy, each with the page that adds it, and nothing once it is there', () => {

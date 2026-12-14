@@ -1,7 +1,5 @@
-import type {CpuSample} from '../../features/shared/widgetSeries';
 import type {ApiEvent} from '../../api/model';
 const now = Date.now();
-export const sampleCpu: CpuSample[] = [12, 18, 15, 27, 22, 19, 24].map((value, i) => ({time: now - (6 - i) * 10000, value}));
 const sampleNotices: ApiEvent[] = [{id: 'sample-ready', event: 'stream.ready', data: {instance_id: 'sample-engine', observed_at: new Date(now).toISOString()}}];
 
 async function createSamples() {
@@ -20,7 +18,9 @@ async function createSamples() {
     dnsLog,
     config,
     trafficHistory,
-    memoryHistory
+    memoryHistory,
+    usageHours,
+    usageDays
   ] = await Promise.all([
     api.capabilities(),
     api.runtime(),
@@ -34,7 +34,9 @@ async function createSamples() {
     api.dnsLog({limit: 24}),
     api.config(),
     api.trafficHistory({window_seconds: 120}),
-    api.memoryHistory({window_seconds: 120})
+    api.memoryHistory({window_seconds: 120}),
+    api.usage({granularity: 'hour', tz_offset_minutes: -new Date().getTimezoneOffset()}),
+    api.usage({granularity: 'day', tz_offset_minutes: -new Date().getTimezoneOffset()})
   ]);
   const group = await api.group(groups[0].id);
   return {
@@ -51,6 +53,8 @@ async function createSamples() {
     config,
     trafficHistory,
     memoryHistory,
+    usageHours,
+    usageDays,
     group,
     notices: sampleNotices
   };

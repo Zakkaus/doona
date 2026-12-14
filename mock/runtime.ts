@@ -1,12 +1,26 @@
 import type {Api} from '../src/api/api';
-import type {Capabilities, RecorderState} from '../src/api/model';
+import type {Capabilities, HonkResources, HonkRuntimeMode, RecorderState} from '../src/api/model';
 import {ApiError} from '../src/api/error';
 import * as fixtures from './fixtures/runtime';
+import {exitIp, usage} from './usage';
+import {exitIpOffered} from '../src/api/embedv2';
 import {now as loaded} from './fixtures/clock';
 
 type RuntimeApi = Pick<
   Api,
-  'discovery' | 'version' | 'capabilities' | 'runtime' | 'runtimeOutbounds' | 'trafficHistory' | 'memoryHistory' | 'datapath' | 'runtimeMemory'
+  | 'discovery'
+  | 'version'
+  | 'capabilities'
+  | 'runtime'
+  | 'runtimeOutbounds'
+  | 'runtimeMode'
+  | 'setRuntimeMode'
+  | 'trafficHistory'
+  | 'memoryHistory'
+  | 'usage'
+  | 'exitIp'
+  | 'datapath'
+  | 'runtimeMemory'
 >;
 function memoryValues(at: number) {
   const drift = 1 + 0.04 * Math.sin(at / 60000) + 0.03 * Math.sin(at / 3600000) + 0.01 * Math.sin(at / 21600000);
@@ -29,6 +43,18 @@ export function createRuntime(capabilities: Capabilities, big: boolean, flowReco
   const memoryFixture = structuredClone(fixtures.runtimeMemory);
   if (faults) memoryFixture.cgroup!.limit_bytes = fixtures.faultMemoryLimit;
   const outbounds = structuredClone(fixtures.runtimeOutbounds);
+  // honk's published mode, which a write changes in the runtime's reading too.
+  const owner = (capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.runtime_mode;
+  const published: HonkRuntimeMode = {
+    mode: runtime.mode ?? 'rule',
+    source: 'config',
+    revision: 1,
+    writable: owner?.writable === true,
+    target: null
+  };
+  const modeOwner = () => {
+    if (!owner?.available) throw new ApiError(404, 'capability_not_supported', 'Runtime mode unavailable');
+  };
   // A large deployment lists dozens of outbounds, most of them idle.
   if (big)
     outbounds.outbounds.push(
@@ -101,6 +127,20 @@ export function createRuntime(capabilities: Capabilities, big: boolean, flowReco
       }
       return snapshot;
     },
+    runtimeMode: async signal => {
+      signal?.throwIfAborted();
+      modeOwner();
+      return structuredClone(published);
+    },
+    setRuntimeMode: async (body, signal) => {
+      signal?.throwIfAborted();
+      modeOwner();
+      if (!published.writable) throw new ApiError(409, 'not_writable', 'The running engine cannot accept a mode write');
+      Object.assign(published, {mode: body.mode, source: 'runtime', revision: published.revision + 1});
+      if (body.target) published.target = {...body.target, name: body.target.id, available: true};
+      runtime.mode = body.mode;
+      return structuredClone(published);
+    },
     runtimeOutbounds: async signal => {
       signal?.throwIfAborted();
       if (!capabilities.resources.runtime_outbounds.available) throw new ApiError(404, 'capability_not_supported', 'Outbound counters unavailable');
@@ -170,6 +210,18 @@ export function createRuntime(capabilities: Capabilities, big: boolean, flowReco
         };
       });
       return {observed_at: new Date(now).toISOString(), window_seconds, sampled_every_seconds: every, samples};
+    },
+    usage: async (query, signal) => {
+      signal?.throwIfAborted();
+      if (!(capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.runtime_usage.available)
+        throw new ApiError(404, 'capability_not_supported', 'Usage unavailable');
+      return usage(query);
+    },
+    exitIp: async (request, signal) => {
+      signal?.throwIfAborted();
+      if (!exitIpOffered(capabilities.extensions?.['x-honk'])) throw new ApiError(404, 'capability_not_supported', 'Exit IP unavailable');
+      await new Promise(resolve => setTimeout(resolve, 600));
+      return exitIp(request);
     },
     datapath: async (detail, signal) => {
       signal?.throwIfAborted();

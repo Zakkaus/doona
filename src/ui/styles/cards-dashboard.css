@@ -35,11 +35,12 @@
   border-radius: 4px;
 }
 .rp-skeleton-text,
-.rp-skeleton-cards > .rp-card::after {
+.rp-skeleton-cards > .rp-card::after,
+.rp-skeleton-cards > .rp-card[data-card='donut']::before {
   background-image: linear-gradient(to right, var(--rp-hl-med) 33%, var(--rp-hl-low), var(--rp-hl-med) 66%);
   background-size: 300%;
 }
-:root[data-scheme='dark'] :is(.rp-skeleton-text, .rp-skeleton-cards > .rp-card::after) {
+:root[data-scheme='dark'] :is(.rp-skeleton-text, .rp-skeleton-cards > .rp-card::after, .rp-skeleton-cards > .rp-card[data-card='donut']::before) {
   background-image: linear-gradient(to right, var(--rp-hl-med) 33%, var(--rp-hl-high), var(--rp-hl-med) 66%);
 }
 /* A label with a help button: its line is the button's height (buttons-menus.css), as the loaded label's is. */
@@ -129,6 +130,11 @@
 .rp-skeleton-bar.caption {
   height: var(--rp-line-caption);
   width: 40%;
+}
+/* The room a held card has under its title (ModuleState), which a one-line control card does not have. */
+.rp-skeleton-bar.fill {
+  flex: 1 1 0;
+  min-block-size: 0;
 }
 /* A page's Skeleton (PageSkeleton): its parts at the page's gap, rows of M controls, cards to a row, table rows. */
 /* A stand-in never anchors the scroll position, so the page that replaces it does not move the reader. */
@@ -233,6 +239,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .rp-skeleton-cards > .rp-card::after,
+  .rp-skeleton-cards > .rp-card[data-card='donut']::before,
   .rp-skeleton-text {
     animation: rp-skeleton var(--rp-duration-skeleton) ease-in-out infinite;
   }
@@ -513,10 +520,6 @@
     grid-column: 1 / -1;
   }
 }
-/* The notices card keeps its waiting height, the chart-wait floor, when its rows arrive, and grows with them. */
-.rp-dash-section .rp-list-labeled {
-  min-height: 182px;
-}
 .rp-qlabel {
   display: flex;
   align-items: center;
@@ -558,6 +561,26 @@
   flex: none;
   margin-inline-start: 0;
 }
+/* Below 220px of content the caption and a node name do not share the line (Current node, a flag, a short name and
+   the help need it), so the picker takes the caption's place in the caption's type, colour and inset, its flag left
+   out: the label row is the icon and one line of caption text in every tile, and the hidden caption names the tile. */
+@container rp-tile (width < 220px) {
+  .rp-tile-head[data-layout='responsive'] > .rp-tile-caption {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .rp-tile-head[data-layout='responsive'] .rp-select {
+    padding-inline-start: 0;
+    color: var(--rp-subtle);
+  }
+  .rp-tile-head[data-layout='responsive'] .rp-node-flag {
+    display: none;
+  }
+}
 .rp-tile-body {
   display: flex;
   align-items: center;
@@ -570,6 +593,48 @@
   align-items: baseline;
   gap: var(--rp-space-2);
   white-space: nowrap;
+}
+/* Every tile's value text starts at one inset: a latency's dot takes a light's size (indicators-charts.css) and gap. */
+.rp-tile-val .ms:is(.ok, .warn, .err) {
+  gap: var(--rp-space-2);
+}
+/* Caption lines in a sparkline's place (TileNote), in the sparkline's box: they start at its column and centre in its
+   height as a sparkline fills it, so a note's tile lines up with a sparkline's. */
+.rp-tile-note {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  align-self: stretch;
+  min-width: 0;
+  font-size: var(--rp-text-xs);
+  line-height: var(--rp-line-caption);
+  color: var(--rp-subtle);
+}
+.rp-tile-note > * {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rp-tile-note > .rp-link {
+  align-self: auto;
+  min-height: 0;
+  padding: 0;
+}
+/* A note line of parts (TileNoteParts) shows each later part whole or not at all: one that does not fit wraps onto a
+   second row the line's height hides, and every part after it with it. */
+.rp-tile-note-parts {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: var(--rp-space-1);
+  height: var(--rp-line-caption);
+}
+.rp-tile-note-parts > * {
+  flex: none;
+}
+.rp-tile-note-parts > :first-child {
+  flex: 0 1 auto;
 }
 /* A value that opens what it measures is a link only as tall as the value, so the tile keeps its height. */
 .rp-tile-val > .rp-link {
@@ -643,9 +708,13 @@
   color: transparent;
 }
 /* A sparkline starts at one column in every tile: after the room of the widest value and the gap, whatever the value
-   shown now, so tiles of one width draw sparklines of one start and width. It gives way to a wider value. */
-.rp-spark {
+   shown now, so tiles of one width draw sparklines of one start and width. It gives way to a wider value. A note in
+   its place takes the same box. */
+.rp-spark,
+.rp-tile-body > .rp-tile-note {
   flex: 0 1 calc(100% - var(--rp-tile-value) - var(--rp-space-3));
+}
+.rp-spark {
   min-width: 48px;
   max-width: 120px;
 }
@@ -673,20 +742,6 @@
    narrow tile keeps that row, holding the status or nothing, so tiles in a row match before and after data. This is
    the one place the width is set: a dashboard row reads --rp-tile-stack to stack all its tiles (see packSection). */
 @container rp-tile (width < 174px) {
-  /* Too narrow for the caption and a node name: the caption leaves the view, the icon and the picker stay, close
-     enough that a short node name still fits, and the caption still names the tile, as the wordmark still names its
-     button. */
-  .rp-tile-head[data-layout='responsive'] {
-    gap: var(--rp-space-1);
-  }
-  .rp-tile-head[data-layout='responsive'] > .rp-tile-caption {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   .rp-tile-body {
     --rp-tile-stack: 1;
     display: grid;
@@ -700,6 +755,21 @@
   .rp-tile-body > .rp-spark {
     width: 100%;
     max-width: none;
+  }
+}
+/* A note in the sparkline's place needs more room than a sparkline: its longest line, about 85px, so a tile with one
+   stacks in a cell narrower than 98 + 12 + 85 and the card's 34px of padding and border, 230px; its hold follows
+   (dashboard.css). */
+@container rp-tile (width < 230px) {
+  .rp-tile-body:has(> .rp-tile-note) {
+    --rp-tile-stack: 1;
+    display: grid;
+    grid-template-rows: var(--rp-value-line) auto;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: var(--rp-space-2);
+    height: auto;
   }
 }
 

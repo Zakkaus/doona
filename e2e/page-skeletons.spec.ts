@@ -350,7 +350,7 @@ test.describe('a saved dashboard layout', () => {
       await page.setViewportSize({width: 1280, height: 900});
       await page.addInitScript(
         layout => localStorage.setItem('doona-dashboard', layout),
-        JSON.stringify({version: 3, sections: [{id: 'traffic', items: [{id: 'history', form: 'area', size: 'medium', width: 'full', height}]}]})
+        JSON.stringify({version: 4, preset: 'traffic', items: [{id: 'history', form: 'area', size: 'medium', width: 12, height}]})
       );
       const capabilities = gate();
       await page.route('**/api/v1/capabilities', async hold => {

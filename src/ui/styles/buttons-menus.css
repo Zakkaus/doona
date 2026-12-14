@@ -211,6 +211,11 @@ section:not(:first-child) > .rp-sec-h {
   }
 }
 /* Popover surface after S2: layer-2 background, radius 10, the three-layer elevated shadow, an outline only in dark. */
+/* A popover opened from the floating panel lies over a surface of its own colour and shadow, so it takes the outline
+   in every scheme. */
+:root:has(.rp-floating-panel [aria-expanded='true']) .rp-popover {
+  --rp-popover-border: var(--rp-hl-med);
+}
 .rp-popover {
   background: var(--rp-surface);
   border: 1px solid var(--rp-popover-border);
@@ -241,7 +246,7 @@ section:not(:first-child) > .rp-sec-h {
 }
 /* A dialog in a popover, after S2's: a title over its content, with a dialog's inset rather than a menu's. */
 .rp-popover-dialog {
-  inline-size: min(300px, calc(100vw - 24px));
+  inline-size: min(320px, calc(100vw - 24px));
 }
 .rp-popover-body {
   display: flex;
@@ -346,6 +351,12 @@ section:not(:first-child) > .rp-sec-h {
 .rp-item.plain {
   grid-template-columns: minmax(0, 1fr) auto;
   padding-inline-start: var(--rp-space-3);
+}
+.rp-item.plain[href] {
+  text-decoration: none;
+}
+.rp-item.plain > .rp-link-out {
+  color: var(--rp-subtle);
 }
 /* Descriptions take a second row, as in S2 menu items. */
 .rp-item-text {

@@ -55,10 +55,10 @@ const families: Family[] = [
     target: page => page.locator('#group-gaming')
   },
   {
-    name: 'activity mode card',
-    go: open('/#/activity?card=mode'),
-    hash: /activity\?card=mode$/,
-    target: page => page.locator('[data-module="mode"] .rp-card').first()
+    name: 'activity exit card',
+    go: open('/#/activity?card=exit'),
+    hash: /activity\?card=exit$/,
+    target: page => page.locator('[data-module="exit"] .rp-card').first()
   },
   {
     name: 'overview limits, from the Activity status card',

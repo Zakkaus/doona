@@ -67,16 +67,18 @@ for (const width of [1440, 768, 390])
           await document.fonts.ready;
         });
         await expect.soft(setup.getByRole('heading')).toHaveCount(0);
+        // The setup card names itself in a caption, not a heading; its type matches a sibling card's title.
         const setupTitle = setup
           .locator('[id]')
           .filter({hasText: translate(lang, 'act.setup.title')})
           .first();
-        const modeTitle = page.locator('.rp-qlabel').filter({hasText: translate(lang, 'act.mode')});
+        const siblingTitle = page.locator('[data-instance=exit]').getByRole('heading', {name: translate(lang, 'widgets.exit'), exact: true});
         const typeRole = (el: Element) => {
           const style = getComputedStyle(el);
-          return {element: el.tagName, size: style.fontSize, weight: style.fontWeight, color: style.color};
+          return {size: style.fontSize, weight: style.fontWeight, color: style.color};
         };
-        expect.soft(await setupTitle.evaluate(typeRole)).toEqual(await modeTitle.evaluate(typeRole));
+        expect.soft(await setupTitle.evaluate(typeRole)).toEqual(await siblingTitle.evaluate(typeRole));
+        expect.soft(await setupTitle.evaluate(el => el.tagName)).toBe('SPAN');
         const descriptions = await setup
           .locator('.rp-setup-copy > .rp-note')
           .evaluateAll(elements => elements.map(el => ({whiteSpace: getComputedStyle(el).whiteSpace, clipped: el.scrollWidth > el.clientWidth + 1})));
@@ -97,9 +99,10 @@ for (const width of [1440, 768, 390])
           }
           if (shots) await page.screenshot({path: `${shots}/activity.${width}.${lang}.light.flags-${flags ? 'on' : 'off'}.png`});
           const geometry = await latency.evaluate(latencyGeometry);
-          await expect.soft(latency.locator('.rp-tile-caption')).toHaveText(translate(lang, 'act.latency'));
+          await expect.soft(latency.locator('.rp-tile-caption')).toHaveText(translate(lang, 'act.currentNode'));
           await expect.soft(picker).toHaveAccessibleName(translate(lang, 'ui.valuePair', {label: translate(lang, 'policy.pickGroups'), value: 'hk-01'}));
-          expect.soft(geometry.hiddenCaption).toBe(width === 390);
+          // The tile is a quarter of the grid at 1440 and narrower below, where the picker takes the head and the caption is read from the card's name.
+          expect.soft(geometry.hiddenCaption).toBe(width !== 1440);
           expect.soft(geometry.titleFits).toBe(true);
           expect.soft(geometry.help.slice(1)).toEqual([24, 24]);
           expect.soft(geometry.picker[1]).toBe(geometry.control);
@@ -108,7 +111,7 @@ for (const width of [1440, 768, 390])
           expect.soft(geometry.controlsFit).toBe(true);
           expect.soft(geometry.valueFits).toBe(true);
           expect.soft(geometry.clipped).toBe(false);
-          expect.soft(geometry.padding).toBe('8px');
+          expect.soft(geometry.padding).toBe(width === 1440 ? '8px' : '0px');
           expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
           await picker.focus();
           await page.keyboard.press('Enter');

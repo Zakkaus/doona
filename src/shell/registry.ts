@@ -77,9 +77,9 @@ const definitions = {
     shortcut: 'a',
     nav: {titleKey: 'nav.activity', Icon: SpeedFast},
     ...activity,
-    // The default layout's cards in their cells; the page draws the saved layout's own (DashboardSkeleton) once its code is in.
+    // The default preset's cards in their cells; the page draws the saved layout's own (DashboardSkeleton) once its code is in.
     early: true,
-    skeleton: [{sections: defaultDashboard}],
+    skeleton: [{dashboard: defaultDashboard}],
     requires: {}
   },
   overview: {

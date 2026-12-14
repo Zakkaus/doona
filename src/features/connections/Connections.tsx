@@ -1,6 +1,6 @@
 import {IpLookup} from '../../ui/IpLookup';
 import {Link} from '../../ui/Link';
-import {ipLookupSites} from '../shared/ipLookup';
+import {copyAddressAction, ipLookupSites} from '../shared/ipLookup';
 import {OutboundTag} from '../shared/OutboundTag';
 import {
   Badge,
@@ -117,6 +117,7 @@ export function Connections(props: PageProps) {
           onToggleGroup={vm.toggleCollapse}
           onSort={sort => vm.updateView({sort})}
           rule={vm.ruleAction.row}
+          rowMenu={vm.rowMenu}
         />
         <DetailPanel open={!!cur} title={vm.detailTitle} onClose={() => vm.select(null)}>
           {cur && (
@@ -185,7 +186,15 @@ export function Connections(props: PageProps) {
                         {cur.macText}
                       </Link>
                     ) : (
-                      <IpLookup ip={value.ip} address={value.address} sites={ipLookupSites(value.ip)} />
+                      <IpLookup
+                        ip={value.ip}
+                        address={value.address}
+                        sites={ipLookupSites(value.ip)}
+                        actions={[
+                          copyAddressAction(value.address, t),
+                          ...(vm.ruleAction.canAdd ? [{id: 'rule', label: t('rule.add'), onAction: vm.ruleAction.openAdd}] : [])
+                        ]}
+                      />
                     )
                   ])}
                 />

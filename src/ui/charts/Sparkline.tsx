@@ -1,4 +1,4 @@
-import {useCallback, useId, useLayoutEffect, useMemo, useState} from 'react';
+import {useCallback, useEffect, useId, useLayoutEffect, useMemo, useState} from 'react';
 import {localTimeFormat} from '../../i18n/format';
 import {useContentSize} from '../hooks';
 import {usePalette} from './palette';
@@ -8,7 +8,9 @@ import {pointerPosition} from './interaction';
 import {Curve, Gradient} from './AreaCurve';
 
 // A tile's trend line. It stays hidden from assistive technology, since the tile's number carries the value; with
-// `fmt` and `locale` a pointer over it shows the hovered sample's value (or `lines`) and time.
+// `fmt` and `locale` a pointer over it shows the hovered sample's value (or `lines`) and time, and `onRead` hears which
+// sample the pointer is on, so the tile's number can read it out, and null when it leaves. A line with `onRead` shows
+// no tip: the tile reads the sample beside its number, where a tip would cover it.
 export function SparkPlot({
   values,
   timestamps,
@@ -18,7 +20,8 @@ export function SparkPlot({
   height = 32,
   floor = 0,
   inset = 0,
-  lines
+  lines,
+  onRead
 }: {
   values: Array<number | null>;
   timestamps: number[];
@@ -30,6 +33,7 @@ export function SparkPlot({
   inset?: number;
   // The tip's lines for a sample, when it reads more than this line's value (every series of a split chart).
   lines?: (index: number) => string[];
+  onRead?: (index: number | null) => void;
 }) {
   const uid = useId();
   const p = usePalette();
@@ -48,8 +52,10 @@ export function SparkPlot({
   }, [timestamps, width, inset]);
   const y = useCallback((value: number) => linearPosition(value, domain, [bottom, 2]), [domain, bottom]);
   const points = useMemo(() => values.map((value, i) => (value === null ? null : {x: xs[i], y: y(value)})), [values, xs, y]);
+  const read = selected !== null && values[selected] != null ? selected : null;
+  useEffect(() => onRead?.(read), [read, onRead]);
   useLayoutEffect(() => {
-    if (selected === null || values[selected] == null || !fmt || !locale || !ref.current || !size) {
+    if (onRead || selected === null || values[selected] == null || !fmt || !locale || !ref.current || !size) {
       hide();
       return;
     }

@@ -1,4 +1,7 @@
 import {useSyncExternalStore} from 'react';
+// What a save did: wrote the layout, kept the one it was given, could not write it (the session keeps it until the
+// tab closes), or found the stored layout changed in another tab since `base` and wrote nothing.
+export type Saved = 'saved' | 'unchanged' | 'failed' | 'conflict';
 export function storedLayout<Layout extends {version: number}>(
   key: string,
   parse: (value: unknown) => Layout,
@@ -7,6 +10,10 @@ export function storedLayout<Layout extends {version: number}>(
 ) {
   let cached: Layout | undefined;
   let lastStored: string | null | undefined;
+  // The session's layout has not reached storage yet: the last write failed, so the same layout given again writes.
+  let unwritten = false;
+  // A layout as storage holds it, so two layouts compare alike whatever order their fields were set in.
+  const canonical = (layout: unknown) => JSON.stringify(parse(JSON.parse(JSON.stringify(layout))));
   const listeners = new Set<() => void>();
   function read(): Layout {
     if (!cached) {
@@ -20,8 +27,17 @@ export function storedLayout<Layout extends {version: number}>(
     }
     return cached;
   }
-  function save(update: Layout | ((previous: Layout) => Layout)) {
+  // A function update applies to the stored layout, another tab's changes included. A whole layout made from `base`, as
+  // an editor's draft, is refused when the stored layout is no longer `base`, so it never overwrites another tab's.
+  function save(update: Layout | ((previous: Layout) => Layout), base?: Layout): Saved {
     let previous = read();
+    if (base !== undefined) {
+      try {
+        if (canonical(JSON.parse(localStorage.getItem(key) ?? 'null')) !== canonical(base)) return 'conflict';
+      } catch {
+        /* Storage that cannot be read holds no other tab's changes. */
+      }
+    }
     if (typeof update === 'function') {
       try {
         const stored = localStorage.getItem(key);
@@ -32,11 +48,14 @@ export function storedLayout<Layout extends {version: number}>(
       }
     }
     const layout = typeof update === 'function' ? update(previous) : update;
-    // An update that keeps the layout it was given writes nothing and re-renders nobody.
-    if (layout === cached) return;
+    // An update that keeps the layout it was given writes nothing and re-renders nobody, once it is stored.
+    if (layout === cached && !unwritten) return 'unchanged';
+    const changed = layout !== cached;
     cached = layout;
-    persist(layout);
-    listeners.forEach(notify => notify());
+    const written = persist(layout);
+    unwritten = !written;
+    if (changed) listeners.forEach(notify => notify());
+    return written ? 'saved' : 'failed';
   }
   function persist(layout: Layout) {
     try {

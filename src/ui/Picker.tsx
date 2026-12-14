@@ -1,9 +1,9 @@
-import {Button as RButton, Select, SelectValue, Popover, ListBox, ListBoxItem, Label, Text, type Key} from 'react-aria-components';
+import {Button as RButton, Select, SelectValue, ListBox, ListBoxItem, Label, Text, type Key} from 'react-aria-components';
 import ChevronDown from './icons/ChevronDown';
 import {Check} from './Check';
 import {ItemLabel, ItemText, type Item} from './ItemText';
 import {cx} from './cx';
-import {usePopoverBoundary} from './hooks';
+import {Popover} from './Popover';
 import {useControlSize, type ControlSize} from './controlSize';
 import {Necessity, useFormProps, type FormFieldProps} from './Form';
 
@@ -35,7 +35,6 @@ export function LabeledSelect({
 }) {
   const layout = bare ? undefined : side ? 'side' : 'field';
   const controlSize = useControlSize(size);
-  const boundary = usePopoverBoundary();
   const form = useFormProps<FormFieldProps>({isDisabled});
   // With a layout the label is visible and a real Label, so pressing it opens the picker; without one it only names it.
   return (
@@ -65,7 +64,7 @@ export function LabeledSelect({
           {description}
         </Text>
       )}
-      <Popover className="rp-popover" placement="bottom start" boundaryElement={boundary}>
+      <Popover>
         <ListBox items={items}>
           {i => (
             <ListBoxItem id={i.id} className="rp-item" textValue={i.label}>

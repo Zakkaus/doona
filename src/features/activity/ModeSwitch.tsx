@@ -1,12 +1,10 @@
 import {Suspense, useEffect, useState, type ComponentProps} from 'react';
 import {useT, withCatalogue} from '../../i18n';
 import type {EngineReason} from '../../api/engines';
-import {Button, Card, ConfirmDialog, ErrorMessage, Light, ChoiceMenu, PopoverDialog, Segmented, WidestLabel} from '../../ui/ui';
+import {ActionHelp, Button, ConfirmDialog, Light, ChoiceMenu, PopoverDialog, Segmented, WidestLabel} from '../../ui/ui';
 import {LoadBoundary} from '../../ui/LoadBoundary';
 import {preloadable} from '../../ui/preloadable';
 import type {ModeReadOnlyHint} from './ModeReadOnlyHint';
-import Shuffle from '../../ui/icons/Shuffle';
-import Filter from '../../ui/icons/Filter';
 // The read-only explanation and its messages load once the status shows, so the popover opens with its text at once.
 const hint = preloadable<ComponentProps<typeof ModeReadOnlyHint>>(
   withCatalogue('rest', () => import('./ModeReadOnlyHint').then(module => ({default: module.ModeReadOnlyHint})))
@@ -61,9 +59,11 @@ export function ModeApply({model: vm}: {model: Pick<ModeCardsModel, 'mode' | 'mo
 // The mode choice with its apply action, or why it cannot change: Activity's mode card and the widget panel share it.
 export function ModeSwitch({model: vm, fill}: {model: ModeCardsModel; fill?: boolean}) {
   const t = useT();
+  // A mode still loading has no value yet: it is not known to be read-only, so the hint waits for it.
+  const known = vm.mode !== '';
   useEffect(() => {
-    if (vm.readOnly) preloadHint();
-  }, [vm.readOnly]);
+    if (vm.readOnly && known) preloadHint();
+  }, [vm.readOnly, known]);
   return (
     <span className="rp-cluster">
       <Segmented label={t('act.mode')} value={vm.mode} onChange={vm.pick} isDisabled={vm.busy || !vm.writable} items={vm.modes} fill={fill} />
@@ -96,43 +96,25 @@ export function ModeSwitch({model: vm, fill}: {model: ModeCardsModel; fill?: boo
   );
 }
 
-export function ModeCards({model: vm, part}: {model: ModeCardsModel; part?: 'mode' | 'global'}) {
+// The Global target's choice with its apply action: the dashboard's Global card and the panel's targeted widget share it.
+export function GlobalTarget({model: vm}: {model: ModeCardsModel}) {
   const t = useT();
   return (
-    <>
-      {part !== 'global' && vm.error && <ErrorMessage error={vm.error} onRetry={vm.retry} />}
-      {part !== 'global' && (
-        <Card
-          title={t('act.mode')}
-          aria-label={t('act.mode')}
-          tile={{icon: <Shuffle />, tint: 3, kind: 'control'}}
-          reason={vm.reasons.mode}
-          aside={<ModeSwitch model={vm} />}
-        />
-      )}
-      {part !== 'mode' && (
-        <Card
-          title={t('act.global')}
-          tile={{icon: <Filter />, tint: 2, kind: 'control'}}
-          reason={vm.reasons.global}
-          aside={
-            <span className="rp-cluster rp-global-controls">
-              <ChoiceMenu
-                quiet
-                isDisabled={vm.busy || !vm.writable}
-                label={t('act.global')}
-                value={vm.target}
-                onChange={vm.pickTarget}
-                items={vm.targets}
-                searchLabel={t('ui.filterOutbounds')}
-              >
-                <WidestLabel labels={vm.targets.map(target => target.label)}>{vm.targetText}</WidestLabel>
-              </ChoiceMenu>
-              <ModeApply model={vm} />
-            </span>
-          }
-        />
-      )}
-    </>
+    <ActionHelp reason={vm.reasons.global}>
+      <span className="rp-cluster rp-global-controls">
+        <ChoiceMenu
+          quiet
+          isDisabled={vm.busy || !vm.writable}
+          label={t('act.global')}
+          value={vm.target}
+          onChange={vm.pickTarget}
+          items={vm.targets}
+          searchLabel={t('ui.filterOutbounds')}
+        >
+          <WidestLabel labels={vm.targets.map(target => target.label)}>{vm.targetText}</WidestLabel>
+        </ChoiceMenu>
+        <ModeApply model={vm} />
+      </span>
+    </ActionHelp>
   );
 }

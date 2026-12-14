@@ -3,7 +3,9 @@ import {useT, type Key} from '../i18n';
 import {cx} from './cx';
 import {useWaitAttr} from './Empty';
 import {sized, SkeletonCard, SkeletonStatus, TableSkeleton} from './Skeleton';
-// The sections' grids, which the startup Skeleton lays its dashboard cards out in as the dashboard does.
+import {tileAttributes, type TileProps} from './tileLayout';
+import {DashboardSection} from './DashboardTile';
+// The dashboard's grid, which the startup Skeleton lays its cards out in as the dashboard does.
 import './styles/dashboard.css';
 
 // What a page draws, top to bottom, for its Skeleton while its code or first reads load: its tab row, with the tabs'
@@ -11,7 +13,7 @@ import './styles/dashboard.css';
 // `end` of them at the end of the row; a `summary`, the status, its facts (the first with its help button's height) and a
 // badge in the row's own wrapping, with the page's actions beside them; a line of text, a fact strip (a `lead` name first, `caption` under its first
 // value), cards (in a column; `columns` to a row, as a count or a grid template; the page's own grid `class`; or a CardView's grid), a framed table
-// of rows under its header, blocks such as an editor, dashboard `sections` of cards in their cells, a page's `draw`ing of its own (the dashboard's saved cards), and a `column` of parts at the panel's gap, for a group the page lays out apart from the rest. Parts after the tab row are the tab panel's, at its narrower
+// of rows under its header, blocks such as an editor, a `dashboard` of cards in their cells, a page's `draw`ing of its own (the dashboard's saved cards), and a `column` of parts at the panel's gap, for a group the page lays out apart from the rest. Parts after the tab row are the tab panel's, at its narrower
 // gap, as are all of a view's inside a tab panel (`panel`); cards with `gap: 'page'` are a page's own column. A part
 // whose height follows the data (`typical`; a table, a block, or the cards of a group named by index) draws a typical
 // one, held to its place and width but not its height. A route declares its own in the registry; a view inside a page passes its own.
@@ -29,18 +31,11 @@ export type PagePart =
       gap?: 'page';
       typical?: true | readonly number[];
     }
-  | {sections: ReadonlyArray<SkeletonSection>}
+  | {dashboard: readonly TileProps[]}
   | {table: number}
   | {block: number}
   | {draw: ComponentType}
   | {column: readonly PagePart[]};
-// A dashboard section: its profile names the grid the dashboard's CSS lays its cards out in (dashboard.css). A card is
-// named for its module, which dashboard.css gives the height the loaded card takes at each width, and the attributes
-// its cell carries for that grid: its footprint and size, and `typical` when its height follows its data.
-export type SkeletonSection = {
-  profile: string;
-  cards: ReadonlyArray<readonly [card: string, cell?: {foot?: string; size?: string; typical?: true}]>;
-};
 export type PageShape = readonly PagePart[];
 
 // The current route's shape, which the shell provides around the page.
@@ -198,18 +193,8 @@ function DrawPart({part}: {part: PagePart}) {
         <div key={n} className="rp-card" style={sized(height)} data-typical={part.typical === true || part.typical?.includes(n) || undefined} />
       ))}
     </div>
-  ) : 'sections' in part ? (
-    <div className="rp-dashboard">
-      {part.sections.map(({profile, cards}) => (
-        <div key={profile} className="rp-dash-section" data-profile={profile}>
-          {cards.map(([card, cell], n) => (
-            <div key={n} className="rp-dashboard-cell" data-foot={cell?.foot} data-size={cell?.size}>
-              <SkeletonCard card={card} typical={cell?.typical} />
-            </div>
-          ))}
-        </div>
-      ))}
-    </div>
+  ) : 'dashboard' in part ? (
+    <SkeletonDashboard tiles={part.dashboard} />
   ) : 'table' in part ? (
     <div className="rp-table" style={{height: TABLE_HEAD + part.table * TABLE_ROW}} data-typical inert aria-hidden="true">
       <div className="rp-table-skeleton-head" />
@@ -225,5 +210,22 @@ function DrawPart({part}: {part: PagePart}) {
     </Suspense>
   ) : (
     <div className="rp-page-skeleton panel">{drawn(part.column)}</div>
+  );
+}
+
+// Dashboard cards in their cells on the dashboard's own packed grid, each holding the height its hold gives it
+// (dashboard.css) and growing with its row as the loaded card does; a list's height follows its data. The cells name no
+// module, which names the loaded card for whatever looks for it.
+export function SkeletonDashboard({tiles}: {tiles: readonly TileProps[]}) {
+  return (
+    <div className="rp-dashboard">
+      <DashboardSection>
+        {tiles.map(tile => (
+          <div key={tile.id} className="rp-dashboard-cell" {...tileAttributes({...tile, module: undefined})}>
+            <SkeletonCard card={tile.hold} typical={tile.rows !== undefined} />
+          </div>
+        ))}
+      </DashboardSection>
+    </div>
   );
 }

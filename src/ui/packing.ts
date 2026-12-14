@@ -1,20 +1,14 @@
-// `band` is the card's height step: cards grow only to match cards of their own step.
-export type Box = {top: number; bottom: number; left: number; right: number; band?: string};
-
-// How far each card grows downwards: to the lowest end among the cards of its height step beside it, those whose span
-// overlaps its own, so cards of one step in one row share its height and a card stacked beside one of its step ends
-// level with it, but never past the gap above the nearest card below it in any of its columns. A card of another step
-// keeps its own height, as a widget on a phone's grid does, and the space beside it stays for the cards that follow. A
-// short card does not grow to the end of a stack beside it that only starts level with it.
-export function fills(boxes: readonly Box[], gap: number): number[] {
-  return boxes.map(box => {
-    const below = boxes.filter(other => other !== box && other.top >= box.bottom && other.left < box.right - 1 && other.right > box.left + 1);
-    const row = Math.max(
-      ...boxes.filter(other => other.band === box.band && other.top < box.bottom - 0.5 && other.bottom > box.top + 0.5).map(other => other.bottom)
-    );
-    const limit = below.length ? Math.min(row, ...below.map(other => other.top - gap)) : row;
-    return Math.max(0, Math.round(limit - box.bottom));
-  });
+// How many tracks each card takes on beyond its own span so its row fills the grid: a row's cards, those whose tops
+// meet, span up to `tracks`, and the last of a row that leaves tracks free grows into them, so no row ends short.
+export function rowFill(cells: ReadonlyArray<{top: number; span: number}>, tracks: number): number[] {
+  const extra = cells.map(() => 0);
+  const rows = new Map<number, number[]>();
+  cells.forEach((cell, i) => rows.set(Math.round(cell.top), [...(rows.get(Math.round(cell.top)) ?? []), i]));
+  for (const row of rows.values()) {
+    const free = tracks - row.reduce((sum, i) => sum + cells[i].span, 0);
+    if (free > 0) extra[row.at(-1)!] = free;
+  }
+  return extra;
 }
 
 // Value tiles of one height step in one row share one layout: when any of them stacks its value and sparkline, every
@@ -34,78 +28,45 @@ const valueTile = '[data-pack="tile"]';
 const stacks = (cell: HTMLElement) =>
   band(cell) !== 'short' && (band(cell) === 'tall' || getComputedStyle(cell.querySelector(valueTile)!).getPropertyValue('--rp-tile-stack').trim() === '1');
 
-// The element whose size is the card's content: an editor cell's body, whose edge handles follow it, else the cell's
-// last child, through wrappers that draw no box.
-function content(cell: Element): Element | null {
-  let node = cell.querySelector('.rp-dashboard-body') ?? cell.lastElementChild;
-  while (node && getComputedStyle(node).display === 'contents') node = node.lastElementChild;
-  return node;
-}
+// The span the grid gives a cell at the section's width, from its column rule (dashboard.css).
+const spanOf = (cell: HTMLElement) => {
+  const {gridColumnStart, gridColumnEnd} = getComputedStyle(cell);
+  return Number.parseInt((gridColumnStart.startsWith('span') ? gridColumnStart : gridColumnEnd).replace('span', ''), 10) || 12;
+};
+const tracksOf = (section: HTMLElement) => getComputedStyle(section).gridTemplateColumns.split(' ').length;
 
-// Masonry packing for a section grid of 1px rows: each cell spans its content's height plus the gap, so the grid's
-// auto-placement puts a card right under the card above it in its column, then the last card of each column grows by
-// `fills`. Heights are read with the cells unstretched, so a grown card never feeds back into its own size. Returns the
-// function that stops packing.
-export function packSection(section: HTMLElement): () => void {
+// Row packing for a section grid: cards flow into rows by their widths, each row as tall as its tallest card, which
+// every card of the row stretches to, so tiles in a row share one height. Value tiles of a row share one layout
+// (tileLayouts). With `fill`, the last card of a row that leaves tracks free grows into them (rowFill); the editor
+// keeps a card's chosen width and shows the free space instead (DashboardGaps). A phone's grid (--rp-dash-snap: none,
+// dashboard.css) has no chosen widths to keep, so it always fills, in the editor too. Returns the function that stops
+// packing.
+export function packSection(section: HTMLElement, fill = false): () => void {
   const cells = () =>
     [...section.children].filter((child): child is HTMLElement => child instanceof HTMLElement && child.classList.contains('rp-dashboard-cell'));
-  const watched = new Set<Element>();
   let frame = 0;
-  const gapOf = () => Number.parseFloat(getComputedStyle(section).getPropertyValue('--rp-dash-gap')) || 0;
-  // Each cell spans its content's height plus the gap; heights are read with the cells unstretched, so a grown card
-  // never feeds back into its own size.
-  const place = (list: HTMLElement[], gap: number) => {
-    section.dataset.measure = '';
-    const heights = list.map(cell => Math.ceil(cell.getBoundingClientRect().height));
-    delete section.dataset.measure;
-    list.forEach((cell, i) => cell.style.setProperty('--rp-rows', String(heights[i] + gap)));
-    section.dataset.packed = '';
-    const origin = section.getBoundingClientRect();
-    const boxes = list.map(cell => {
-      const box = cell.getBoundingClientRect();
-      return {top: box.top - origin.top, bottom: box.bottom - origin.top, left: box.left, right: box.right, band: band(cell)};
-    });
-    return {heights, boxes};
-  };
+  const tops = (list: HTMLElement[]) => list.map(cell => cell.getBoundingClientRect().top);
   const pack = () => {
     const list = cells();
-    const gap = gapOf();
-    // A card two thirds of its row or wider by the box it has now, a phone's whole row among them, lists its chart's
-    // statistics (see dashboard.css), so an Auto card follows the footprint its profile gives it at this width. The line
-    // sits between a half and two thirds, where no gap can tip it.
-    const style = getComputedStyle(section);
-    const row = section.getBoundingClientRect().width + Math.min(0, Number.parseFloat(style.marginInlineStart) || 0);
-    list.map(cell => cell.getBoundingClientRect().width > (row * 7) / 12).forEach((wide, i) => list[i].toggleAttribute('data-wide', wide));
-    // Columns depend on width alone, so whether a tile stacks is known before packing; its row is known after.
+    for (const cell of list) cell.style.removeProperty('grid-column');
+    // Rows follow the cards' spans alone, so a row's free tracks are known before any tile's layout.
+    if (fill || getComputedStyle(section).getPropertyValue('--rp-dash-snap').trim() === 'none') {
+      const top = tops(list);
+      const spans = list.map(spanOf);
+      rowFill(
+        list.map((_, i) => ({top: top[i], span: spans[i]})),
+        tracksOf(section)
+      ).forEach((extra, i) => {
+        if (extra) list[i].style.setProperty('grid-column', `span ${spans[i] + extra}`);
+      });
+    }
+    // Columns are then final, so whether a tile stacks is known before its row's tiles share a layout.
     const tiles = list.filter(cell => cell.querySelector(valueTile));
     const own = tiles.map(stacks);
     tiles.forEach((cell, i) => (cell.dataset.tile = own[i] ? 'stacked' : 'inline'));
-    let {heights, boxes} = place(list, gap);
-    const layouts = tileLayouts(tiles.map((cell, i) => ({top: boxes[list.indexOf(cell)].top, stacks: own[i], band: band(cell)})));
-    if (tiles.some((cell, i) => cell.dataset.tile !== layouts[i])) {
-      tiles.forEach((cell, i) => (cell.dataset.tile = layouts[i]));
-      ({heights, boxes} = place(list, gap));
-    }
-    fills(boxes, gap).forEach((fill, i) => {
-      if (fill) list[i].style.setProperty('--rp-rows', String(heights[i] + gap + fill));
-    });
-    // A grown card keeps its size when its content shrinks, so its children are watched too.
-    const current = new Set(
-      list.flatMap(cell => {
-        const node = content(cell);
-        return node ? [node, ...node.children] : [];
-      })
-    );
-    for (const node of watched)
-      if (!current.has(node)) {
-        sizes.unobserve(node);
-        watched.delete(node);
-      }
-    for (const node of current)
-      if (!watched.has(node)) {
-        sizes.observe(node);
-        watched.add(node);
-      }
+    const top = tops(list);
+    const layouts = tileLayouts(tiles.map((cell, i) => ({top: top[list.indexOf(cell)], stacks: own[i], band: band(cell)})));
+    tiles.forEach((cell, i) => (cell.dataset.tile = layouts[i]));
     // The editor's row hints read the packed boxes.
     section.dispatchEvent(new Event('rp-packed'));
   };
@@ -115,7 +76,7 @@ export function packSection(section: HTMLElement): () => void {
       pack();
     });
   };
-  // Content that grows or a new width packs again in the next frame, which keeps the observer out of a loop.
+  // A new width packs again in the next frame, which keeps the observer out of a loop.
   const sizes = new ResizeObserver(later);
   sizes.observe(section);
   // Cards added, removed, moved or resized, and content that changes shape inside a card, such as a chart replacing its
@@ -131,6 +92,6 @@ export function packSection(section: HTMLElement): () => void {
     document.fonts?.removeEventListener('loadingdone', pack);
     sizes.disconnect();
     changes.disconnect();
-    delete section.dataset.packed;
+    for (const cell of cells()) cell.style.removeProperty('grid-column');
   };
 }

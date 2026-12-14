@@ -37,6 +37,7 @@ import {buttonClass} from './Button';
 import {Empty} from './Empty';
 import {TableSkeleton} from './Skeleton';
 import {revealFlowRow, useTableFlow} from './tableFlow';
+import {useRowMenu, type RowMenuActions} from './RowMenu';
 import {fitColumns, selectedRow, tableLayout, useTableHeight, useTableReveal} from './tableHooks';
 import {Checkbox} from './Checkbox';
 
@@ -187,7 +188,8 @@ export function DataTable<T extends {id: string}>({
   flow,
   tree,
   rowDetail,
-  detail
+  detail,
+  rowMenu
 }: {
   label: string;
   cols: TableColumn<T>[];
@@ -226,6 +228,8 @@ export function DataTable<T extends {id: string}>({
   // A row press discloses `detail(row)` under the table, the place for text the columns cut or drop; Enter or Space on
   // the focused row does the same, and a second press closes it. `selected` and `onSelect` may still drive the row.
   detail?: (row: T) => ReactNode;
+  // A menu of the row's own actions (RowMenu.tsx).
+  rowMenu?: RowMenuActions;
 }) {
   const t = useT();
   // A detail without an owner keeps its open row here.
@@ -284,6 +288,11 @@ export function DataTable<T extends {id: string}>({
     };
   }, [phone, virtual, tree, shown, ref]);
   const detailRef = useRef<HTMLDivElement>(null);
+  const tableMenu = useMemo(
+    () => rowMenu && (detail ? {...rowMenu, actions: (id: string) => rowMenu.actions(id, () => onSelect?.(id))} : rowMenu),
+    [rowMenu, detail, onSelect]
+  );
+  const {host: rowMenuHost, menu, trigger: rowMenuTrigger} = useRowMenu(tableMenu);
   const [restoreKey, setRestoreKey] = useState<string | null>(null);
   const [layout] = useState(() => new TableLayout());
   useTableReveal(
@@ -363,7 +372,16 @@ export function DataTable<T extends {id: string}>({
           )}
           {shown.map(column => (
             <Cell key={column.id} className={cx(column.actions && 'rp-cell-actions', column.text === 'wrap' && 'rp-cell-wrap')}>
-              {column.text === 'wrap' ? column.render(row) : content(column.render(row))}
+              {column.actions && rowMenuTrigger
+                ? content(
+                    <span className="rp-chain">
+                      {column.render(row)}
+                      {rowMenuTrigger(row.id)}
+                    </span>
+                  )
+                : column.text === 'wrap'
+                  ? column.render(row)
+                  : content(column.render(row))}
             </Cell>
           ))}
         </Row>
@@ -469,6 +487,7 @@ export function DataTable<T extends {id: string}>({
     loading,
     skeletonRows,
     empty,
+    rowMenuTrigger,
     t
   ]);
   const layoutOptions = useMemo(
@@ -484,6 +503,7 @@ export function DataTable<T extends {id: string}>({
     <ResizableTableContainer
       ref={element => {
         ref.current = element;
+        rowMenuHost(element);
       }}
       className="rp-table"
       data-flow={flow || undefined}
@@ -532,11 +552,18 @@ export function DataTable<T extends {id: string}>({
   ) : (
     container
   );
-  if (!detail) return scrolling;
+  if (!detail)
+    return (
+      <>
+        {scrolling}
+        {menu}
+      </>
+    );
   const open = selected ? flat.find(row => row.id === selected && !isGroup(row)) : undefined;
   return (
     <>
       {scrolling}
+      {menu}
       {/* Always mounted, so the text it takes is announced; empty, it takes no room. */}
       <div ref={detailRef} className="rp-table-detail" data-flow={flow || undefined} aria-live="polite">
         {open &&

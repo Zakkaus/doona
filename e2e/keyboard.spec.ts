@@ -80,7 +80,7 @@ test('the shortcut help fits a 1280x720 window, and g d and g v open DNS and Eve
 
 test('g r opens Rules instead of refreshing, while a lone r still refreshes', async ({page}) => {
   await page.goto('/#/activity');
-  await expect(page.locator("[data-profile='metrics']")).toBeVisible();
+  await expect(page.locator("[data-instance='status']")).toBeVisible();
   await page.keyboard.press('g');
   await page.keyboard.press('r');
   await expect(page).toHaveURL(/#\/rules$/);
@@ -92,7 +92,7 @@ test('g r opens Rules instead of refreshing, while a lone r still refreshes', as
 
 test('/ on a page without a filter field cancels a pending g', async ({page}) => {
   await page.goto('/#/activity');
-  await expect(page.locator("[data-profile='metrics']")).toBeVisible();
+  await expect(page.locator("[data-instance='status']")).toBeVisible();
   await expect(page.locator('.rp-content input[type="search"]')).toHaveCount(0);
   await page.keyboard.press('g');
   await page.keyboard.press('/');
@@ -141,7 +141,7 @@ test('an all-zero outbound donut has no tooltip target and becomes interactive w
   });
   await page.goto('/#/activity');
   const donut = page.locator('[data-module=outbounds] .rp-donut');
-  const image = donut.getByRole('img', {name: 'Outbound downloads', exact: true});
+  const image = donut.getByRole('img', {name: 'Outbound usage', exact: true});
   await expect(image).toBeVisible();
   await expect(donut.locator('.center')).toHaveText('0 B');
   await expect(image).not.toHaveAttribute('tabindex');
@@ -201,12 +201,10 @@ test('charts are named and icon buttons show their tooltip on keyboard focus', a
   await page.goto('/#/activity');
   // Empty donuts are named images; charts with data are keyboard applications.
   await expect(page.getByRole('application', {name: 'Traffic', exact: true})).toBeVisible();
-  await page.locator('[data-module=memory]').scrollIntoViewIfNeeded();
-  await expect(page.getByRole('application', {name: 'Memory', exact: true})).toBeVisible();
   const donut = page.locator('[data-module=outbounds] .rp-donut svg');
   if (await page.locator('[data-module=outbounds] .rp-donut').count()) {
     await expect(donut).toBeVisible();
-    await expect(donut).toHaveAccessibleName('Outbound downloads');
+    await expect(donut).toHaveAccessibleName('Outbound usage');
     await expect(donut).toHaveAttribute('role', (await donut.locator('path').count()) ? 'application' : 'img');
   }
   await page.locator('.rp-search').focus();

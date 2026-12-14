@@ -143,7 +143,7 @@ export function SkeletonBar({
   width,
   height
 }: {
-  line?: 'body' | 'caption' | 'chart' | 'chart-stacked';
+  line?: 'body' | 'caption' | 'chart' | 'chart-stacked' | 'fill';
   width?: number | string;
   height?: number | readonly [number, number];
 }) {

@@ -220,8 +220,9 @@
 .rp-markerplot .scale > span:last-child {
   translate: calc(-100% * var(--rp-dir)) 0;
 }
+/* A card's height step spaces the rows, as it scales every other chart. */
 .rp-markerplot .row {
-  min-height: 28px;
+  min-height: calc(28px * var(--rp-chart-scale, 1));
 }
 .rp-markerplot .row .name {
   min-width: 0;
@@ -330,16 +331,19 @@
 .rp-chart-hold > :not(.rp-skeleton-cover) {
   visibility: hidden;
 }
+/* The row labels share one column as wide as the widest of them, and the cells take the rest of the line. Rows are 22px
+   high, and share the room of a heatmap made taller, as a dashboard row makes its card (dashboard.css). */
 .rp-heatmap {
-  display: flex;
-  flex-direction: column;
-  gap: 3px;
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  grid-template-rows: repeat(var(--rows), minmax(22px, 1fr)) auto;
+  gap: 3px var(--rp-space-3);
 }
 .rp-heatmap .row {
   display: grid;
-  grid-template-columns: minmax(96px, 180px) minmax(0, 1fr);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: var(--rp-space-3);
 }
 .rp-heatmap .cells {
   display: grid;
@@ -347,7 +351,7 @@
   gap: 3px;
 }
 .rp-heatmap .cell {
-  height: 22px;
+  min-height: 22px;
   border-radius: var(--rp-r-xs);
   background: var(--rp-fill);
 }
@@ -384,6 +388,50 @@
 }
 .rp-heatmap .head .rp-btn.current {
   font-weight: 600;
+}
+
+/* Bars (Bars.tsx): each column's parts stack from the baseline, a part's height its share of the busiest column. */
+.rp-bars {
+  display: flex;
+  flex-direction: column;
+  gap: var(--rp-space-2);
+}
+.rp-bars .plot {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  block-size: calc(var(--rp-chart-h) * var(--rp-chart-scale, 1));
+}
+.rp-bars .column {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column-reverse;
+  min-inline-size: 0;
+  block-size: 100%;
+  border-radius: var(--rp-r-xs);
+  background: var(--rp-fill);
+  overflow: hidden;
+}
+.rp-bars .part {
+  flex: none;
+  block-size: calc(var(--part) * 100%);
+  background: var(--tone);
+}
+.rp-bars {
+  container-type: inline-size;
+}
+.rp-bars .marks {
+  display: flex;
+  justify-content: space-between;
+  font-size: var(--rp-text-xs);
+  color: var(--rp-subtle);
+  white-space: nowrap;
+}
+/* A narrow plot, as a 200px panel's, keeps the first and last mark, whose times would otherwise run together. */
+@container (max-inline-size: 220px) {
+  .rp-bars .marks > :nth-child(2):not(:last-child) {
+    display: none;
+  }
 }
 
 /* A phone gives the track the whole width: name and value above it, three axis marks. */
@@ -429,31 +477,6 @@
 .rp-chart-hover {
   position: relative;
 }
-.rp-charttip,
-.rp-boundedtip {
-  padding: var(--rp-space-2) var(--rp-space-3);
-  border-radius: var(--rp-r-md);
-  background-color: var(--rp-text);
-  color: var(--rp-on-text);
-  font-size: var(--rp-text-xs);
-}
-.rp-charttip {
-  position: absolute;
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  gap: var(--rp-space-half);
-  line-height: 16px;
-  white-space: nowrap;
-  pointer-events: none;
-  translate: -50% calc(-100% - 12px);
-}
-.rp-charttip.start {
-  translate: -12px calc(-100% - 12px);
-}
-.rp-charttip.end {
-  translate: calc(-100% + 12px) calc(-100% - 12px);
-}
 /* The tip of the charts that keep it inside their card. */
 .rp-boundedtip {
   box-sizing: border-box;
@@ -462,6 +485,7 @@
   /* As wide as its longest line; the bounds cap it inline. */
   inline-size: max-content;
   overflow-wrap: anywhere;
+  font-size: var(--rp-text-xs);
 }
 .rp-boundedtip p,
 .rp-boundedtip ul {
@@ -552,4 +576,44 @@
 
 .rp-counter-since {
   text-wrap: balance;
+}
+
+/* NumberTable: a chart's height at least, filling the rest of the height its card holds (dashboard.css) and growing with
+   its row, never from its own rows, which scroll within it under the held header. */
+.rp-numtable {
+  flex: 1 0 0;
+  min-block-size: calc(var(--rp-chart-h) * var(--rp-chart-scale, 1));
+  contain: size;
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.rp-numtable table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--rp-text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.rp-numtable :is(th, td) {
+  padding: var(--rp-space-1) var(--rp-space-2);
+  border-block-end: 1px solid var(--rp-line);
+  text-align: end;
+  white-space: nowrap;
+}
+.rp-numtable :is(th, td):first-child {
+  padding-inline-start: 0;
+  text-align: start;
+}
+/* The last column keeps clear of the scrollbar, which macOS overlays on the rows' end. */
+.rp-numtable :is(th, td):last-child {
+  padding-inline-end: var(--rp-space-3);
+}
+.rp-numtable thead th {
+  position: sticky;
+  inset-block-start: 0;
+  background: var(--rp-base);
+  color: var(--rp-subtle-text);
+  font-weight: 500;
+}
+.rp-numtable tbody th {
+  font-weight: 400;
 }

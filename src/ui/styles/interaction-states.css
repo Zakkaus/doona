@@ -113,14 +113,16 @@ h3.rp-label {
 .rp-truncate.rp-badge {
   display: inline-flex;
 }
-.rp-tip {
+/* Every tip, a control's and a chart's, on one surface; the layer comes from Tip and the chart tip. */
+.rp-tip,
+.rp-boundedtip {
   background: var(--rp-text);
   color: var(--rp-on-text);
+  padding: var(--rp-space-2) var(--rp-space-3);
+  border-radius: var(--rp-r-md);
+}
+.rp-tip {
   font-size: var(--rp-text-sm);
-  padding: var(--rp-space-1) var(--rp-space-2);
-  border-radius: var(--rp-r-sm);
-  /* Tooltips are portaled without a z-index; sticky table headers must not cover them. */
-  z-index: var(--rp-z-tooltip);
   max-width: min(480px, calc(100vw - 24px));
   white-space: normal;
   overflow-wrap: anywhere;
@@ -411,17 +413,26 @@ svg[tabindex]:focus:not(:focus-visible) {
   padding: 0;
   vertical-align: baseline;
 }
+/* Linked text that opens a note or menu stays plain: no fill around the glyphs on hover, on press or while open. */
+.rp-link.rp-link-button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.rp-link.rp-link-button:is([data-hovered], [data-pressed]) {
+  background-color: transparent;
+}
 /* A link standing on its own in a card or an alert keeps its text on the content's edge; the padding only backs hover
    and focus. So does a quiet action ending a line of a card, a header's link or a list row's button, at the end edge. */
 .rp-card > .rp-link,
 .rp-alert .rp-link:not([data-layout]) {
   margin-inline-start: calc(-1 * var(--rp-space-2));
 }
-.rp-card :is(.rp-row, .rp-row > .rp-cluster:last-child, .rp-limit, .rp-control-tail) > .rp-link:not([data-layout='inline']):last-child {
+.rp-card :is(.rp-row, .rp-row > .rp-cluster:last-child, .rp-limit) > .rp-link:not([data-layout='inline']):last-child {
   margin-inline-end: calc(-1 * var(--rp-space-2));
   max-inline-size: calc(100% + var(--rp-space-2));
 }
-.rp-card :is(.rp-row, .rp-row > .rp-cluster:last-child, .rp-limit, .rp-control-tail) > .rp-btn.quiet:not(.icon):last-child {
+.rp-card :is(.rp-row, .rp-row > .rp-cluster:last-child, .rp-limit) > .rp-btn.quiet:not(.icon):last-child {
   margin-inline-end: calc(-1 * var(--rp-btn-inset));
   max-inline-size: calc(100% + var(--rp-btn-inset));
 }

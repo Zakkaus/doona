@@ -111,3 +111,24 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The matched rule as the trigger of its note: linked text that shortens in its cell, then the info icon, which stays
+   whole, so the rule reads as something that opens. */
+.rp-link.rp-rule-hit {
+  min-width: 0;
+  white-space: nowrap;
+}
+.rp-rule-hit > .text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.rp-rule-hit > svg {
+  flex: none;
+}
+.rp-rule-hit-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--rp-space-2);
+  margin-block-start: var(--rp-space-2);
+}

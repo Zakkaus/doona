@@ -23,7 +23,7 @@ import {LANGS, LOCALE, translate, type Lang, type Translator} from './index';
 it('keeps duration units, truncation and compound spacing in every language', () => {
   const cases = {
     en: ['0 sec', '59 sec', '1 min', '1 hr 0 min', '1 hr 1 min', '1 day 0 hr', '1 day 1 hr'],
-    'zh-CN': ['0秒', '59秒', '1分钟', '1小时 0分钟', '1小时 1分钟', '1天 0小时', '1天 1小时'],
+    'zh-CN': ['0 秒', '59 秒', '1 分钟', '1 小时 0 分钟', '1 小时 1 分钟', '1 天 0 小时', '1 天 1 小时'],
     'zh-TW': ['0 秒', '59 秒', '1 分鐘', '1 小時 0 分鐘', '1 小時 1 分鐘', '1 天 0 小時', '1 天 1 小時']
   };
   for (const [locale, expected] of Object.entries(cases))

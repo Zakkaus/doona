@@ -84,7 +84,8 @@ export function AreaPlot({
   fill,
   split = false,
   bare = false,
-  inset = 2
+  inset = 2,
+  line = false
 }: {
   label: string;
   series: Series[];
@@ -106,6 +107,8 @@ export function AreaPlot({
   bare?: boolean;
   // A bare plot's inline margin, as a sparkline's `inset`.
   inset?: number;
+  // Lines without the fill under them.
+  line?: boolean;
 }) {
   const t = useT();
   const p = usePalette();
@@ -228,7 +231,7 @@ export function AreaPlot({
       ...(bare ? {lines: seriesTipLines(series, selected, fmt, t)} : {lines: [], table: tipTable(selected)})
     });
   });
-  const selection = useSelection(timestamps.length, select, clear);
+  const selection = useSelection(timestamps.length, select, clear, tip);
   const tickLabels = useMemo(() => ticks.map(value => clock.format(value)), [ticks, clock]);
   const xSizes = useTickSizes(tickLabels, locale);
   const xTicks =
@@ -289,6 +292,7 @@ export function AreaPlot({
             onFocus={selection.onFocus}
             onBlur={selection.onBlur}
             onKeyDown={selection.onKeyDown}
+            data-chart-keys={selection['data-chart-keys']}
             onPointerMove={event => {
               const {x: px, y: py} = pointerPosition(event, event.currentTarget, {width, height: h});
               if (px < left || px > right || py < top || py > bottom) {
@@ -319,7 +323,8 @@ export function AreaPlot({
                 baseline={yOf(k, Math.max(0, axes[panelOf(k)].domain[0]))}
                 color={s.color}
                 id={uid + k}
-                strokeWidth={bare ? 2 : 1.75}
+                strokeWidth={bare || line ? 2 : 1.75}
+                filled={!line}
               />
             ))}
             {!bare &&

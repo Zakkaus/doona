@@ -16,11 +16,12 @@ export function useTrafficSeries(
   capabilities: Capabilities | undefined,
   runtime: Runtime | undefined,
   windowSeconds: number,
-  {enabled = true, anchored = false}: SeriesOptions = {}
+  {history: withHistory = true, anchored = false}: {history?: boolean; anchored?: boolean} = {}
 ) {
   const preview = useContext(ResourcePreview);
-  const history = useTrafficHistory(windowSeconds, enabled ? capabilities : undefined);
-  const rings = useRings('traffic', preview || !enabled ? undefined : runtime, trafficSample, foldTraffic, enabled, preview);
+  // A form that draws no chart skips the backend's history, but still keeps the session's own polls for its statistics.
+  const history = useTrafficHistory(windowSeconds, withHistory ? capabilities : undefined);
+  const rings = useRings('traffic', preview ? undefined : runtime, trafficSample, foldTraffic, true, preview);
   const samples = useMemo(() => (history.data ? historyTrafficSamples(history.data) : []), [history.data]);
   const series = useMemo(
     () => trafficWindow(rings, samples, windowSeconds, anchored ? samples.at(-1)?.time : undefined),

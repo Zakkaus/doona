@@ -88,8 +88,7 @@ test('full-scope connections respect filters added before confirmation', async (
   expect(requests.filter(request => request.method() !== 'GET')).toHaveLength(0);
 });
 
-test('a managed outbound rule opens Activity with separate mode and target cards', async ({page}) => {
-  // From 1440px the mode card's third holds its segmented control whole; narrower, it holds the picker.
+test('a managed outbound rule opens Activity on the outbound card', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 900});
   const {api} = await mockBackend(page);
   const main = (await api.config()).sources.find(source => source.kind === 'main')!;
@@ -103,25 +102,23 @@ test('a managed outbound rule opens Activity with separate mode and target cards
   const cellBox = await box(edit.locator('..').locator('..'));
   expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(cellBox.x + cellBox.width);
   await edit.click();
-  const card = page.getByRole('region', {name: 'Outbound mode', exact: true});
+  const card = page.getByRole('region', {name: 'Outbound', exact: true});
   await expect(card).toBeFocused();
   await expect(card.getByRole('radiogroup', {name: 'Outbound mode'})).toBeVisible();
+  // The mode is Direct, so the card shows the node and no Global target.
   await expect(card.getByRole('button', {name: 'Global outbound', exact: true})).toHaveCount(0);
-  const target = page.locator('[data-profile=quick] [data-module=global] > section');
-  await expect(target.getByRole('button', {name: 'Global outbound', exact: true})).toBeVisible();
-  await expect(page.locator('[data-profile=quick] > .rp-dashboard-cell')).toHaveCount(3);
   await page.goto(`/#/rules?tab=list&view=advanced&edit=${encodeURIComponent(managed.rule_id)}`);
-  await expect(page).toHaveURL(/#\/activity\?card=mode$/);
+  await expect(page).toHaveURL(/#\/activity\?card=exit$/);
   await expect(page.getByRole('dialog', {name: 'Edit rule'})).toHaveCount(0);
 });
 
-test('the outbound mode jump restores a removed card without changing the saved dashboard', async ({page}) => {
-  const saved = JSON.stringify({version: 2, sections: []});
+test('the outbound card jump restores a removed card without changing the saved dashboard', async ({page}) => {
+  const saved = JSON.stringify({version: 4, preset: 'compact', items: []});
   await page.goto('/#/activity');
   await page.evaluate(value => localStorage.setItem('doona-dashboard', value), saved);
   await page.goto('/#/rules');
-  await page.goto('/#/activity?card=mode');
-  const card = page.getByRole('region', {name: 'Outbound mode', exact: true});
+  await page.goto('/#/activity?card=exit');
+  const card = page.getByRole('region', {name: 'Outbound', exact: true});
   await expect(card).toBeFocused();
   await expect(card.getByRole('radiogroup', {name: 'Outbound mode'})).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('doona-dashboard'))).toBe(saved);
@@ -135,14 +132,14 @@ test('a navigation while the shell first renders is not lost', async ({page}) =>
     window.addEventListener = ((type: string, listener: EventListenerOrEventListenerObject, options?: boolean | AddEventListenerOptions) => {
       if (type === 'popstate' && !moved) {
         moved = true;
-        location.hash = '#/activity?card=mode';
+        location.hash = '#/activity?card=exit';
       }
       add(type, listener, options);
     }) as typeof window.addEventListener;
   });
   await page.goto('/#/rules');
-  await expect(page.getByRole('region', {name: 'Outbound mode', exact: true})).toBeFocused();
-  await expect(page).toHaveURL(/#\/activity\?card=mode$/);
+  await expect(page.getByRole('region', {name: 'Outbound', exact: true})).toBeFocused();
+  await expect(page).toHaveURL(/#\/activity\?card=exit$/);
 });
 
 test('a stale token profile link cannot save a different profile', async ({page}) => {

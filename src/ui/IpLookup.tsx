@@ -1,36 +1,57 @@
-import {Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Text} from 'react-aria-components';
+import {Header, Menu, MenuSection, MenuTrigger} from 'react-aria-components';
 import {useT} from '../i18n';
 import LinkOut from './icons/LinkOut';
-import {usePopoverBoundary} from './hooks';
+import {LinkButton} from './LinkButton';
+import {PlainItem} from './Menu';
+import {Popover} from './Popover';
+import {TextTooltip} from './Tooltip';
 import './styles/ip-lookup.css';
 
-// A public address that opens a menu of lookup sites; nothing leaves the page until the viewer picks one.
-export function IpLookup({ip, address, sites}: {ip: string; address: string; sites: {name: string; href: string}[]}) {
+// An address that opens its menu: `actions`, such as copying it, adding a rule for it or reading it again, then for a
+// public address the lookup sites; nothing leaves the page until the viewer picks one. A cut address shows whole in its
+// tip; `code` sets it in the code face, as in a list of addresses.
+export type IpAction = {id: string; label: string; onAction: () => void};
+export function IpLookup({
+  ip,
+  address,
+  sites = [],
+  actions = [],
+  code
+}: {
+  ip: string;
+  address: string;
+  sites?: {name: string; href: string}[];
+  actions?: IpAction[];
+  code?: boolean;
+}) {
   const t = useT();
   const title = t('ip.lookupTitle', {ip});
-  const boundary = usePopoverBoundary();
   return (
     <MenuTrigger>
-      <Button className="rp-link rp-ip-lookup" data-layout="inline">
-        {address}
-        <LinkOut />
-      </Button>
-      <Popover className="rp-popover rp-list-popover rp-ip-lookup-menu" placement="bottom start" boundaryElement={boundary}>
-        <Menu>
-          <MenuSection>
-            <Header className="rp-sec-h rp-ip-lookup-head">
-              {title}
-              <span className="desc">{t('ip.lookupNote')}</span>
-            </Header>
-            {sites.map(site => (
-              <MenuItem key={site.name} id={site.name} href={site.href} target="_blank" rel="noreferrer" className="rp-item plain" textValue={site.name}>
-                <span className="rp-item-text">
-                  <Text slot="label">{site.name}</Text>
-                </span>
-                <LinkOut />
-              </MenuItem>
-            ))}
-          </MenuSection>
+      <LinkButton className={code ? 'rp-code' : undefined}>
+        <TextTooltip>{address}</TextTooltip>
+        {sites.length > 0 && <LinkOut />}
+      </LinkButton>
+      <Popover className="rp-list-popover">
+        <Menu onAction={key => actions.find(action => action.id === key)?.onAction()}>
+          {actions.length > 0 && (
+            <MenuSection>
+              {actions.map(action => (
+                <PlainItem key={action.id} id={action.id} label={action.label} />
+              ))}
+            </MenuSection>
+          )}
+          {sites.length > 0 && (
+            <MenuSection>
+              <Header className="rp-sec-h rp-ip-lookup-head">
+                {title}
+                <span className="desc">{t('ip.lookupNote')}</span>
+              </Header>
+              {sites.map(site => (
+                <PlainItem key={site.name} id={site.name} label={site.name} href={site.href} />
+              ))}
+            </MenuSection>
+          )}
         </Menu>
       </Popover>
     </MenuTrigger>

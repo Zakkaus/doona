@@ -21,16 +21,15 @@ test('home charts collect memory polls and change the traffic history range', as
     '/groups': await api.groups()
   };
   let memoryPoll = 0;
-  let releaseNodes: () => void = () => {};
-  const nodesReady = new Promise<void>(resolve => {
-    releaseNodes = resolve;
-  });
   await page.clock.install();
-  await page.addInitScript(() => localStorage.setItem('doona-api', location.origin));
+  await page.addInitScript(() => {
+    localStorage.setItem('doona-api', location.origin);
+    // The resources card draws its memory as an area chart; its default form is the key-value list.
+    localStorage.setItem('doona-dashboard', JSON.stringify({version: 4, preset: 'overview', items: [{id: 'history'}, {id: 'resources', form: 'area'}]}));
+  });
   await page.route('**/api/v1/**', async route => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace('/api/v1', '');
-    if (path === '/nodes') await nodesReady;
     if (path === '/runtime/memory') {
       const memory = await api.runtimeMemory();
       memory.observed_at = new Date(Date.parse(memory.observed_at) + memoryPoll++ * 5000).toISOString();
@@ -43,13 +42,11 @@ test('home charts collect memory polls and change the traffic history range', as
   });
   const memoryRead = page.waitForEvent('requestfinished', request => new URL(request.url()).pathname === '/api/v1/runtime/memory');
   await page.goto('/#/activity');
-  const memory = page.locator('main').getByRole('region', {name: 'Memory', exact: true});
-  await memory.scrollIntoViewIfNeeded();
+  const memory = page.locator('[data-instance=resources]');
+  await memory.evaluate(el => el.scrollIntoView({block: 'center'}));
   const traffic = page.getByRole('region', {name: 'Traffic', exact: true});
   await expect(traffic.locator('.rp-activity-surface')).toBeVisible();
-  releaseNodes();
-  // One sample is not a curve yet; a later poll draws it. The card is in view from the start, so the first polls may
-  // run before the nodes arrive.
+  // One sample is not a curve yet; a later poll draws it.
   await expect.poll(() => memoryPoll).toBeGreaterThan(0);
   await memoryRead;
   // The handler counts requests before the browser consumes them. Tick through frames and timers so the first
@@ -67,27 +64,28 @@ test('home charts collect memory polls and change the traffic history range', as
   await request;
   await expect(traffic.locator('.rp-activity-surface')).toBeVisible();
   await expect(memory.locator('.rp-area-curve').first()).toHaveAttribute('d', memoryCurve!);
-  await traffic.getByRole('radio', {name: '7 d', exact: true}).click();
+  await traffic.getByRole('radio', {name: '10 min', exact: true}).click();
   await expect(memory.locator('.rp-area-curve').first()).toHaveAttribute('d', memoryCurve!);
 });
 
-test('the traffic figures stay while the runtime read fails, muted until it recovers', async ({page}) => {
+test('the traffic figures stay while the runtime read fails, marked out of date until it recovers', async ({page}) => {
   await mockBackend(page);
   const runtime = /\/api\/v1\/runtime$/;
   expectLoadFailures(page, runtime);
   await page.goto('/#/activity');
-  const tiles = page.locator("[data-profile='metrics'] .rp-card").filter({hasNot: page.getByRole('button', {name: /^Groups: /})});
+  const tiles = page.locator('[data-instance=download], [data-instance=upload]');
   const figures = tiles.locator('.rp-big');
-  await expect(figures).toHaveCount(4);
-  await expect(tiles.locator('.rp-big.rp-muted')).toHaveCount(0);
+  await expect(figures).toHaveCount(2);
+  await expect(tiles.getByText('Out of date')).toHaveCount(0);
   // The runtime is polled every five seconds.
   await page.route(runtime, route => route.abort('failed'));
-  await expect(page.locator('.rp-dashboard-cell > .rp-alert')).toContainText('The backend could not be reached', {timeout: 10_000});
-  await expect(tiles.locator('.rp-big.rp-muted')).toHaveCount(4);
+  await expect(page.locator('[data-instance=status]')).toContainText('Out of date', {timeout: 10_000});
+  // The figures stay, each tile marked out of date.
+  await expect(tiles.getByText('Out of date')).toHaveCount(2);
   await expect(figures.first()).not.toBeEmpty();
   await page.unroute(runtime);
-  await expect(page.locator('.rp-dashboard-cell > .rp-alert')).toHaveCount(0, {timeout: 10_000});
-  await expect(tiles.locator('.rp-big.rp-muted')).toHaveCount(0);
+  await expect(page.locator('[data-instance=status]')).not.toContainText('Out of date', {timeout: 10_000});
+  await expect(tiles.getByText('Out of date')).toHaveCount(0);
 });
 
 test('the traffic card says kernel-forwarded direct traffic is not counted, only while it is left out', async ({page}) => {
@@ -118,7 +116,7 @@ test('the outbound mode is staged and applied as a configuration write with a re
   await page.goto('/#/activity');
   const mode = page.getByRole('radiogroup', {name: 'Outbound mode'});
   await expect(mode.getByRole('radio', {name: 'Rule', exact: true})).toHaveAttribute('aria-checked', 'true');
-  const apply = page.locator('[data-instance="mode"]').getByRole('button', {name: 'Apply', exact: true});
+  const apply = page.locator('[data-instance="exit"]').getByRole('button', {name: 'Apply', exact: true});
   await expect(apply).toBeDisabled();
   await mode.getByRole('radio', {name: 'Direct', exact: true}).click();
   await expect(apply).toBeEnabled();
@@ -143,12 +141,12 @@ test('the outbound mode is staged and applied as a configuration write with a re
   await expect(await routing()).not.toContainText('doona: outbound mode');
 });
 
-// At 1280px the mode card's third is too narrow for its segmented control beside Apply, so the control is its picker,
+// On a phone the outbound card is too narrow for its segmented control beside Apply, so the control is its picker,
 // on the same line and staging the same choice.
 test('applying a mode keeps the Apply button that the pending announcement names', async ({page}) => {
-  await page.setViewportSize({width: 1280, height: 900});
+  await page.setViewportSize({width: 390, height: 900});
   await page.goto('/#/activity');
-  const card = page.locator('[data-instance="mode"]');
+  const card = page.locator('[data-instance="exit"]');
   const apply = card.getByRole('button', {name: 'Apply', exact: true});
   await expect(page.getByRole('radiogroup', {name: 'Outbound mode'})).toHaveCount(0);
   await card.locator('.rp-segpick').getByRole('button').click();
@@ -171,9 +169,9 @@ test('applying a mode keeps the Apply button that the pending announcement names
 });
 
 test('read-only main configuration keeps the current mode and explains the write restriction', async ({page}) => {
-  // The status beside the mode is wider than Apply, so the segmented control shows whole where the mode card has a row
-  // of its own.
-  await page.setViewportSize({width: 1024, height: 900});
+  // The status beside the mode is wider than Apply, so the segmented control shows whole only where the outbound card is
+  // wide enough for its label, the choice and the status on one row.
+  await page.setViewportSize({width: 1440, height: 900});
   const api = createMockApi();
   const capabilities = await api.capabilities();
   capabilities.resources.events.available = false;
@@ -207,11 +205,12 @@ test('read-only main configuration keeps the current mode and explains the write
   await expect(mode.getByRole('radio', {name: 'Global', exact: true})).toBeDisabled();
   await expect(page.getByRole('button', {name: 'Global outbound', exact: true})).toBeDisabled();
   await expect(page.getByRole('button', {name: 'Global outbound', exact: true})).toContainText('proxy');
-  await expect(page.getByRole('button', {name: 'Global outbound', exact: true})).toHaveAccessibleDescription('Read-only');
   await page.getByRole('button', {name: 'Why is the mode read-only?'}).click();
   await expect(page.getByRole('dialog', {name: 'Why is the mode read-only?'})).toContainText('honk requires configuration writes');
   await expect(page.getByRole('link', {name: 'Read-only config files'})).toHaveAttribute('href', 'https://daeuniverse.org/doona/troubleshooting#read-only');
   await expect(page.getByRole('button', {name: 'Apply', exact: true})).toHaveCount(0);
+  // The disabled Global target used to say why it is disabled; it carries no description now.
+  await expect(page.getByRole('button', {name: 'Global outbound', exact: true})).toHaveAccessibleDescription('Read-only');
 });
 
 test('the compact group menu selects by keyboard and returns focus to its trigger', async ({page}) => {
@@ -230,27 +229,28 @@ test('the compact group menu selects by keyboard and returns focus to its trigge
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await expect(menu).toHaveCount(0);
-  expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('doona-dashboard')!).sections[1].items.find((item: {id: string}) => item.id === 'latency').group)
-  ).toBe(name);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('doona-dashboard')!).items.find((item: {id: string}) => item.id === 'latency').group)).toBe(
+    name
+  );
   await expect(trigger).toBeFocused();
 });
 
 test('the latency card follows the busiest group, remembers a choice and resolves its active node', async ({page}) => {
-  // Keep the ranking card near the viewport so its shared connection poll runs.
-  await page.setViewportSize({width: 1280, height: 1000});
+  // Keep the ranking card in the viewport so its shared connection poll runs.
+  await page.setViewportSize({width: 1280, height: 3000});
   const backend = await mockBackend(page);
   backend.capabilities.resources.events.available = false;
-  const snapshot = await backend.api.connections({detail: 'full', limit: 1000});
+  const outbounds = await backend.api.runtimeOutbounds();
   let groups = (await backend.api.groups()).filter(group => ['proxy', 'auto', 'gaming', 'backup'].includes(group.name));
   groups[1].selection.tcp_member_id = 'sg-01';
   groups[0].selection.tcp_member_id = groups[1].id;
   let busiest = 'proxy';
   let reads = 0;
   backend.handlers['GET groups'] = async () => groups;
-  backend.handlers['GET connections'] = async () => {
+  // Automatic follows the group the runtime counts the most active connections on.
+  backend.handlers['GET runtime/outbounds'] = async () => {
     reads++;
-    return {...snapshot, tcp: [{...snapshot.tcp[0], state: 'active', outbound: busiest, chain: ['gaming', 'jp-01']}], udp: []};
+    return {...outbounds, outbounds: outbounds.outbounds.map(outbound => ({...outbound, active_connections: outbound.name === busiest ? 9 : 0}))};
   };
   // A saved node choice belongs to the old picker and must be ignored.
   await page.addInitScript(() => localStorage.setItem('doona-activity-node', 'jp-01'));
@@ -258,16 +258,16 @@ test('the latency card follows the busiest group, remembers a choice and resolve
   await page.goto('/#/activity');
   const trigger = page.getByRole('button', {name: /^Groups: /});
   const menu = page.getByRole('menu', {name: 'Groups', exact: true});
-  const tile = page.locator('.rp-card', {hasText: 'Latency'}).first();
+  const tile = page.locator('[data-instance=latency]');
   await expect(trigger).toHaveText('sg-01');
   await expect(trigger).toHaveAccessibleName('Groups: sg-01');
   await expect(tile.locator('.rp-tile-val')).toHaveText('63 ms');
   expect(reads).toBe(1);
   busiest = 'gaming';
-  await page.clock.fastForward(20100);
+  await page.clock.fastForward(30100);
   await expect(trigger).toHaveText('hk-02');
   await expect(tile).toContainText('hk-02');
-  await expect(tile.locator('.rp-big')).toHaveText('91 ms');
+  await expect(tile.locator('.rp-tile-val')).toHaveText('91 ms');
   expect(reads).toBe(2);
   await trigger.click();
   const follow = menu.getByRole('menuitemradio', {name: 'Automatic', exact: true});
@@ -280,7 +280,7 @@ test('the latency card follows the busiest group, remembers a choice and resolve
   await expect(trigger).toHaveText('sg-01');
   await expect(trigger).toHaveAccessibleName('Groups: sg-01');
   const latencyGroup = () =>
-    page.evaluate(() => JSON.parse(localStorage.getItem('doona-dashboard')!).sections[1].items.find((item: {id: string}) => item.id === 'latency').group);
+    page.evaluate(() => JSON.parse(localStorage.getItem('doona-dashboard')!).items.find((item: {id: string}) => item.id === 'latency').group);
   expect(await latencyGroup()).toBe('proxy');
   groups[1].selection.tcp_member_id = 'hk-01';
   await page.clock.fastForward(30100);
@@ -330,15 +330,20 @@ test('group latency shares connection demand and manual choices stop following t
   await page.setViewportSize({width: 390, height: 600});
   await page.clock.install();
   await page.goto('/#/activity');
-  const ranking = page.locator('.rp-card', {has: page.getByRole('heading', {name: 'Top traffic', exact: true})});
-  await ranking.scrollIntoViewIfNeeded();
-  await page.clock.runFor(100);
+  const ranking = page.locator('[data-instance=ranking]');
+  // The cards below the fold lay out after the first frames, so the scroll repeats until the ranking card is on screen.
+  const reveal = () =>
+    expect(async () => {
+      await ranking.evaluate(el => el.scrollIntoView({block: 'center'}));
+      await page.clock.runFor(100);
+      await expect(ranking).toHaveAttribute('data-visible', 'true', {timeout: 500});
+    }).toPass();
+  await reveal();
   await expect(ranking.getByRole('link').first()).toBeVisible();
   await page.clock.runFor(100);
   // Returning from off screen can refresh the list before the timed poll.
   const initialReads = reads;
-  await ranking.scrollIntoViewIfNeeded();
-  await page.clock.runFor(100);
+  await reveal();
   await expect(ranking.getByRole('link').first()).toBeVisible();
   await page.clock.runFor(100);
   await page.clock.fastForward(20100);
@@ -349,7 +354,8 @@ test('group latency shares connection demand and manual choices stop following t
   await expect.poll(async () => (await box(ranking)).y).toBeGreaterThan(1000);
   await page.clock.runFor(100);
   await page.clock.fastForward(1000);
-  for (const id of ['ranking', 'latency', 'connectionOutbounds']) {
+  // The latency card sits near the top and follows the runtime's counters now, so only the ranking card, the one connection read here, leaves the screen.
+  for (const id of ['ranking']) {
     await expect(page.locator(`.rp-dashboard-cell[data-module="${id}"]`)).toHaveAttribute('data-visible', 'false');
   }
   await page.clock.runFor(100);
@@ -364,15 +370,14 @@ test('group latency shares connection demand and manual choices stop following t
   await page.clock.fastForward(40100);
   await page.clock.runFor(100);
   expect(reads).toBe(manuallyChosenReads);
-  await ranking.scrollIntoViewIfNeeded();
-  await page.clock.runFor(100);
+  await reveal();
   await page.clock.fastForward(20100);
   await expect.poll(() => reads).toBeGreaterThan(pausedReads);
 });
 
 test('the latency tile of a healthy node has no status light', async ({page}) => {
   await page.goto('/#/activity');
-  const tile = page.locator('.rp-card', {hasText: 'Latency'}).first();
+  const tile = page.locator('[data-instance=latency]');
   await expect(tile.getByRole('link')).toHaveAccessibleName(/^[^→]+: \d/);
   await expect(tile.locator('.rp-light')).toHaveCount(0);
 });
@@ -385,7 +390,7 @@ test('the latency tile names an active node that is unavailable and keeps its si
   groups.find(group => group.name === 'gaming')!.selection.tcp_member_id = 'jp-01';
   backend.handlers['GET groups'] = async () => groups;
   await page.goto('/#/activity');
-  const tile = page.locator('.rp-card', {hasText: 'Latency'}).first();
+  const tile = page.locator('[data-instance=latency]');
   // The value link appears once the nodes have loaded; before that the tile shows its placeholder.
   await expect(tile.getByRole('link')).toHaveAccessibleName(/^[^→]+: \d/);
   await expect(tile.locator('.rp-light')).toHaveCount(0);
@@ -401,7 +406,7 @@ test('the latency tile names an active node that is unavailable and keeps its si
   // read from the section's top, since the status card above may wrap its line by its own width.
   const sizes = () =>
     page
-      .locator("[data-profile='metrics'] > *")
+      .locator('.rp-dashboard-cell:is([data-instance=status], [data-instance=latency], [data-instance=download], [data-instance=upload])')
       .evaluateAll(tiles =>
         tiles.map(tile => [Math.round(tile.getBoundingClientRect().top - tile.parentElement!.getBoundingClientRect().top), tile.getBoundingClientRect().height])
       );
@@ -410,7 +415,7 @@ test('the latency tile names an active node that is unavailable and keeps its si
   await page.evaluate(() => localStorage.setItem('doona-sparklines', 'off'));
   await page.reload();
   await expect(tile.locator('.rp-light')).toHaveText('Unavailable');
-  await expect(page.locator("[data-profile='metrics'] .rp-spark")).toHaveCount(0);
+  await expect(page.locator('.rp-dashboard-cell:is([data-instance=latency], [data-instance=download], [data-instance=upload]) .rp-spark')).toHaveCount(0);
   expect(await sizes(), 'the same sizes without lines').toEqual(lit);
 });
 
@@ -429,8 +434,8 @@ test('the latency card explains automatic selection from its info button', async
 test('notices hide housekeeping and stream lifecycle events while the Events page retains them', async ({page}) => {
   await page.clock.install();
   await page.goto('/#/activity');
-  const notices = page.getByRole('region', {name: 'Notifications', exact: true});
-  await notices.scrollIntoViewIfNeeded();
+  const notices = page.locator('[data-instance=notices]');
+  await notices.evaluate(el => el.scrollIntoView({block: 'center'}));
   await expect(notices.getByRole('listitem').filter({hasText: 'Configuration activated'})).toHaveCount(1);
   await expect(notices.getByRole('listitem').filter({hasText: 'Stream ready'})).toHaveCount(0);
   await page.clock.fastForward(10100);
@@ -453,8 +458,8 @@ test.describe(() => {
         await setAppearance(page, lang, scheme);
         await settle(page);
         await page.reload();
-        const notices = page.locator('.rp-list-labeled');
-        await notices.scrollIntoViewIfNeeded();
+        const notices = page.locator('[data-instance=notices]');
+        await notices.evaluate(el => el.scrollIntoView({block: 'center'}));
         await expect(notices.getByRole('listitem')).toHaveCount(4);
         await expect(notices.locator('.rp-light.warn')).toHaveCount(1);
         if (lang === 'en') {
@@ -476,8 +481,8 @@ test.describe(() => {
     for (const width of [390, 1440]) {
       await page.setViewportSize({width, height: 900});
       await page.goto('/#/activity');
-      const notices = page.getByRole('region', {name: 'Notifications', exact: true});
-      await notices.scrollIntoViewIfNeeded();
+      const notices = page.locator('[data-instance=notices]');
+      await notices.evaluate(el => el.scrollIntoView({block: 'center'}));
       await expect(notices.locator('.rp-light.warn')).toHaveText('Warning');
       const edges = await notices.locator('[role=listitem] .rp-note').evaluateAll(notes => notes.map(note => note.getBoundingClientRect().left));
       expect(edges.length).toBeGreaterThan(1);
@@ -499,8 +504,8 @@ test.describe(() => {
 test('housekeeping cannot evict notices while the page is hidden', async ({page}) => {
   await page.clock.install();
   await page.goto('/#/activity');
-  const notices = page.getByRole('region', {name: 'Notifications', exact: true});
-  await notices.scrollIntoViewIfNeeded();
+  const notices = page.locator('[data-instance=notices]');
+  await notices.evaluate(el => el.scrollIntoView({block: 'center'}));
   const activated = notices.getByRole('listitem').filter({hasText: 'Configuration activated'});
   await expect(activated).toHaveCount(1);
   await page.evaluate(() => {
@@ -518,8 +523,8 @@ test('housekeeping cannot evict notices while the page is hidden', async ({page}
 
 // The live window is two minutes of ten-second history, so a traffic curve drawn from it has a dozen points across the plot.
 async function expectLiveCurves(page: Page) {
-  const curves = page.locator(':is([data-module=download], [data-module=upload], [data-module=connections]) .rp-spark .rp-area-curve');
-  await expect(curves).toHaveCount(3);
+  const curves = page.locator(':is([data-module=download], [data-module=upload]) .rp-spark .rp-area-curve');
+  await expect(curves).toHaveCount(2);
   for (const curve of await curves.all()) await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(10);
   const traffic = page.getByRole('region', {name: 'Traffic', exact: true});
   const area = traffic.locator('.rp-area-curve').first();
@@ -567,6 +572,7 @@ for (const width of [390, 1440]) {
   test.describe(`${width}px metric tiles`, () => {
     test.use({viewport: {width, height: 900}});
     test('keep a readable sparkline and equal heights in each row, and their heights without sparklines', async ({page}) => {
+      const tilesOf = ':is([data-instance=latency], [data-instance=download], [data-instance=upload]) > .rp-card';
       await page.clock.install();
       await page.goto('/#/activity');
       await expectNoLoneSample(page);
@@ -574,9 +580,9 @@ for (const width of [390, 1440]) {
       await page.clock.runFor(1000);
       await expectNoLoneSample(page);
       await page.clock.runFor(60000);
-      await expect(page.locator("[data-profile='metrics'] .rp-spark svg")).toHaveCount(5);
+      await expect(page.locator(`${tilesOf} .rp-spark svg`)).toHaveCount(3);
       const measure = () =>
-        page.locator("[data-profile='metrics'] > *").evaluateAll(elements =>
+        page.locator(tilesOf).evaluateAll(elements =>
           elements.map(tile => {
             const box = tile.getBoundingClientRect();
             const style = getComputedStyle(tile);
@@ -584,7 +590,18 @@ for (const width of [390, 1440]) {
               parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
             const value = tile.querySelector('.rp-big')!.getBoundingClientRect();
             const spark = tile.querySelector('.rp-spark')?.getBoundingClientRect();
+            // A sparkline beside the value takes the body's room less the widest value and the gap (dashboard.css, cards-dashboard.css).
+            const length = (name: string) => {
+              const probe = document.body.appendChild(document.createElement('i'));
+              probe.style.width = `var(${name})`;
+              const width = probe.getBoundingClientRect().width;
+              probe.remove();
+              return width;
+            };
+            const short = tile.closest('.rp-dashboard-cell')?.getAttribute('data-height') === 'short';
+            const room = tile.querySelector('.rp-tile-body')!.clientWidth - length('--rp-tile-value') - length(short ? '--rp-space-2' : '--rp-space-3');
             return {
+              room,
               label: tile.querySelector('.rp-tile-head')!.textContent,
               head: tile.querySelector('.rp-tile-head')!.getBoundingClientRect().height,
               line: tile.querySelector('.rp-tile-body')!.getBoundingClientRect().top - box.top,
@@ -597,12 +614,12 @@ for (const width of [390, 1440]) {
         );
       const tiles = await measure();
       // The latency tile keeps its picker on the caption's line, so its header and value line match the others'.
-      const [download, latency] = ['Download', 'Latency'].map(label => tiles.find(tile => tile.label!.startsWith(label))!);
+      const [download, latency] = ['Download', 'Current node'].map(label => tiles.find(tile => tile.label!.startsWith(label))!);
       expect([latency.head, latency.line], 'latency header and value line').toEqual([download.head, download.line]);
       // One plot height; under the value every plot spans the tile, beside it each fills the room up to the same cap.
       expect(new Set(tiles.map(tile => tile.spark!.height)).size, 'plot heights').toBe(1);
       expect(new Set(tiles.filter(tile => tile.spark!.below).map(tile => Math.round(tile.spark!.width))).size, 'stacked plot widths').toBeLessThanOrEqual(1);
-      for (const tile of tiles.filter(tile => !tile.spark!.below)) expect(tile.spark!.width, `${tile.label}: plot width`).toBeLessThanOrEqual(120);
+      for (const tile of tiles.filter(tile => !tile.spark!.below)) expect(tile.spark!.width, `${tile.label}: plot width`).toBeLessThanOrEqual(tile.room + 0.5);
       for (const tile of tiles) {
         const row = tiles.filter(other => other.top === tile.top);
         for (const other of row) expect(other.height, `${tile.label} and ${other.label} share a row`).toBeCloseTo(tile.height, 0);
@@ -615,41 +632,45 @@ for (const width of [390, 1440]) {
       }
       await page.evaluate(() => localStorage.setItem('doona-sparklines', 'off'));
       await page.reload();
-      await expect(page.locator("[data-profile='metrics'] .rp-big")).toHaveCount(5);
-      await expect(page.locator("[data-profile='metrics'] .rp-spark")).toHaveCount(0);
+      await expect(page.locator(`${tilesOf} .rp-big`)).toHaveCount(3);
+      await expect(page.locator(`${tilesOf} .rp-spark`)).toHaveCount(0);
       expect((await measure()).map(tile => [tile.top, tile.height])).toEqual(tiles.map(tile => [tile.top, tile.height]));
     });
   });
 }
 
-// A restored session loads the Activity chunk with the shell; a tab without a profile first asks whether it is hosted,
-// and the page would suspend on the chunk behind a paused clock.
-test.describe(() => {
-  test.use({storage: {'doona-api': 'mock'}, signedIn: 'legacy'});
-  test('the latency sparkline restarts when the tile picks another group', async ({page}) => {
-    // Hold time between reads: a menu can pause and resume the tile, and events can bring a read forward.
-    await page.clock.install({time: new Date('2026-09-16T00:00:00Z')});
-    await page.clock.pauseAt(new Date('2026-09-16T00:00:01Z'));
-    await page.goto('/#/activity');
-    await expect(page.locator('.rp-latency .rp-big')).toHaveText(/ms/);
-    const curve = page.locator('.rp-latency .rp-spark .rp-area-curve');
-    await page.clock.runFor(61000);
-    await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(3);
-    await page.locator('.rp-latency .rp-select').click();
-    const group = page.getByRole('menuitemradio', {name: 'proxy', exact: true});
-    // The virtual menu restores pointer events on a timer after scrolling; let it run while picking.
-    await page.clock.resume();
-    await scrollIntoList(group);
-    await group.click();
-    await expect(page.getByRole('menu')).toBeHidden();
-    await expect(async () => page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 50))).toPass();
-    // One sample is no line; the box stays.
-    await expect(curve).toHaveCount(0);
-    await expectNoLoneSample(page);
-    await expect(page.locator('.rp-latency .rp-spark')).toBeVisible();
-    await page.clock.runFor(31000);
-    await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(2);
+test('the latency sparkline restarts when the tile picks another group', async ({page}) => {
+  const {api} = await mockBackend(page);
+  // The line is the session's own readings only for a backend that keeps no node samples.
+  await page.route(/\/api\/v1\/nodes\/[^/?]+$/, async route => {
+    const node = await api.node(decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!));
+    await route.fulfill({json: {...node, health: node.health.map(row => ({...row, history: undefined}))}});
   });
+  await page.clock.install({time: new Date('2026-09-16T00:00:00Z')});
+  await page.goto('/#/activity');
+  await expect(page.locator('.rp-latency .rp-tile-val .rp-big')).toHaveText(/ms/);
+  // Hold time between reads: a menu can pause and resume the tile, and events can bring a read forward.
+  await expect(async () => page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 50))).toPass();
+  const curve = page.locator('.rp-latency .rp-spark .rp-area-curve');
+  // A read answers after the clock has moved on, so a slow machine needs further steps of time, each a read, to draw the line.
+  const advanceToPoints = async () => {
+    await page.clock.runFor(31000);
+    return (await curve.count()) ? curve.evaluate(pointCount) : 0;
+  };
+  await expect.poll(advanceToPoints, {timeout: 20000}).toBeGreaterThanOrEqual(3);
+  await page.locator('.rp-latency .rp-select').click();
+  const group = page.getByRole('menuitemradio', {name: 'proxy', exact: true});
+  // The virtual menu restores pointer events on a timer after scrolling; let it run while picking.
+  await page.clock.resume();
+  await scrollIntoList(group);
+  await group.click();
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(async () => page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 50))).toPass();
+  // One sample is no line; the box stays.
+  await expect(curve).toHaveCount(0);
+  await expectNoLoneSample(page);
+  await expect(page.locator('.rp-latency .rp-spark')).toBeVisible();
+  await expect.poll(advanceToPoints, {timeout: 20000}).toBeGreaterThanOrEqual(2);
 });
 
 // The picker stays inside the tile; phones keep two tiles per row and truncate long node names.
@@ -679,12 +700,13 @@ for (const [width, lang] of [
       await page.getByRole('menuitemradio', {name: 'proxy-a-long-policy-group-name', exact: true}).click();
       // A slow round trip makes the target a past time, so the pause is tried again.
       if (width === 1440) await expect(async () => page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 50))).toPass();
-      const tile = page.locator("[data-profile='metrics'] .rp-card").filter({has: page.locator('.rp-tile-head .rp-select')});
+      const tile = page.locator('[data-instance="latency"] .rp-card').first();
       const picker = tile.locator('.rp-tile-head .rp-select');
       await expect(picker).toContainText('-relay-through-a-long-provider-name');
-      const tops = await page.locator("[data-profile='metrics'] > *").evaluateAll(tiles => tiles.map(el => Math.round(el.getBoundingClientRect().top)));
+      const tops = await page.locator('.rp-dashboard-cell[data-hold="tile"]').evaluateAll(tiles => tiles.map(el => Math.round(el.getBoundingClientRect().top)));
       const rows = [...new Set(tops)].map(top => tops.filter(other => other === top).length);
-      if (width < 600) expect(rows.slice(0, -1).every(count => count === 2) && rows.at(-1)! <= 2, `tiles per row: ${rows.join(', ')}`).toBe(true);
+      // The preset places the tiles; a phone never fits more than two to a row, and keeps two side by side where it can.
+      if (width < 600) expect(rows.every(count => count <= 2) && rows.includes(2), `tiles per row: ${rows.join(', ')}`).toBe(true);
       const {edge, left, start, parts, name, gap, height, chevron, control} = await tile.evaluate(el => {
         const box = el.getBoundingClientRect();
         const style = getComputedStyle(el);
@@ -739,10 +761,16 @@ async function mockManyGroups(page: Page) {
 
 test.describe('many outbounds', () => {
   test.use({storage: {'doona-mock-big': '3000'}});
+
   test('the outbound usage legend scrolls instead of growing the card', async ({page}) => {
+    // A narrow card puts the legend under the ring, and its largest size lists eight outbounds (contentLimit), more than six one-line rows.
+    await page.addInitScript(
+      value => localStorage.setItem('doona-dashboard', value),
+      JSON.stringify({version: 4, preset: 'overview', items: [{id: 'outbounds', form: 'donut', size: 'large', width: 3}]})
+    );
     await page.goto('/#/activity');
     const legend = page.locator('[data-module=outbounds] .rp-donut .lst');
-    await expect(legend.locator('.r')).toHaveCount(29);
+    await expect(legend.locator('.r')).toHaveCount(8);
     expect(
       await legend.evaluate(el => {
         const style = getComputedStyle(el);
@@ -809,9 +837,7 @@ test.describe('many outbounds', () => {
     await page.keyboard.press('Enter');
     await expect(menu).toHaveCount(0);
     expect(
-      await page.evaluate(
-        () => JSON.parse(localStorage.getItem('doona-dashboard')!).sections[1].items.find((item: {id: string}) => item.id === 'latency').group
-      )
+      await page.evaluate(() => JSON.parse(localStorage.getItem('doona-dashboard')!).items.find((item: {id: string}) => item.id === 'latency').group)
     ).toBe(name);
     await expect(trigger).toBeFocused();
     await trigger.click();
@@ -830,9 +856,9 @@ test.describe('many outbounds', () => {
 });
 
 test('an engine whose configuration syntax doona does not write shows no mode and takes no change', async ({page}) => {
-  // The status beside the mode is wider than Apply, so the segmented control shows whole where the mode card has a row
-  // of its own.
-  await page.setViewportSize({width: 1024, height: 900});
+  // The status beside the mode is wider than Apply, so the segmented control shows whole only where the outbound card is
+  // wide enough for its label, the choice and the status on one row.
+  await page.setViewportSize({width: 1440, height: 900});
   const {api, handlers, requests} = await mockBackend(page);
   const main = (await api.config()).sources.find(source => source.kind === 'main')!;
   const marked = main.content!.replace('\nrouting {\n', '\nrouting {\n  l4proto(tcp, udp) -> proxy # doona: outbound mode\n');
@@ -841,11 +867,13 @@ test('an engine whose configuration syntax doona does not write shows no mode an
   handlers['GET version'] = async () => ({...version, engine: {...version.engine, name: 'other'}});
   await page.goto('/#/activity');
   await expect(page.locator('.rp-version')).toBeVisible();
-  const mode = page.getByRole('radiogroup', {name: 'Outbound mode'});
+  const mode = page.getByRole('radiogroup', {name: 'Outbound mode', includeHidden: true});
   await expect(page.getByText('Not provided by this backend', {exact: true}).first()).toBeVisible();
+  // The status takes the row's room, so the choice folds into its picker, which is disabled; its segments stay in the page.
+  await expect(page.locator('[data-instance="exit"]').getByRole('button', {name: 'Outbound mode', exact: true})).toBeDisabled();
   for (const name of ['Rule', 'Direct', 'Global']) {
-    await expect(mode.getByRole('radio', {name, exact: true})).toBeDisabled();
-    await expect(mode.getByRole('radio', {name, exact: true})).not.toBeChecked();
+    await expect(mode.getByRole('radio', {name, exact: true, includeHidden: true})).toBeDisabled();
+    await expect(mode.getByRole('radio', {name, exact: true, includeHidden: true})).not.toBeChecked();
   }
   await expect(page.getByRole('button', {name: 'Apply', exact: true})).toHaveCount(0);
   expect(requests.filter(request => request.method() !== 'GET')).toEqual([]);
@@ -884,7 +912,7 @@ test('staged mode changes require discard before navigation', async ({page}) => 
   await expect(page).toHaveURL(/#\/overview$/);
   await page.locator('.rp-nav[href="#/activity"]').click();
   await expect(mode.getByRole('radio', {name: 'Rule', exact: true})).toHaveAttribute('aria-checked', 'true');
-  await expect(page.locator('[data-instance="mode"]').getByRole('button', {name: 'Apply', exact: true})).toBeDisabled();
+  await expect(page.locator('[data-instance="exit"]').getByRole('button', {name: 'Apply', exact: true})).toBeDisabled();
 });
 
 test('local traffic renders without history and latency falls back to a node without groups', async ({page}) => {
@@ -916,7 +944,7 @@ test('local traffic renders without history and latency falls back to a node wit
   const trigger = page.getByRole('button', {name: /^Groups: /});
   const card = trigger.locator('xpath=ancestor::*[contains(@class,"rp-card")][1]');
   await expect(trigger).toHaveText('HK');
-  await expect(card.locator('.rp-big')).toContainText('ms');
+  await expect(card.locator('.rp-tile-val .rp-big')).toContainText('ms');
   await trigger.click();
   await expect(page.getByRole('menuitemradio')).toHaveCount(1);
   await expect(page.getByRole('menuitemradio')).toHaveText('Automatic');
@@ -940,7 +968,9 @@ browserTest('configuration read failures are shown instead of write restrictions
     return route.fulfill({json: responses[path]});
   });
   await page.goto('/#/activity');
-  await expect(page.locator('main').getByRole('alert').filter({hasText: 'Configuration storage failed'})).toBeVisible();
+  const row = page.locator('main .rp-widget-row').filter({hasText: 'Outbound mode'});
+  await expect(row.getByText('Configuration storage failed')).toBeVisible();
+  await expect(row.getByRole('button', {name: 'Retry', exact: true})).toBeVisible();
   await expect(page.getByText('Needs a writable main configuration', {exact: true})).toHaveCount(0);
   expect(errors).toEqual([]);
 });
@@ -949,13 +979,17 @@ test('optional runtime does not block independent activity sections or poll an u
   const {capabilities, requests} = await mockBackend(page);
   capabilities.resources.runtime.available = false;
   await page.clock.install();
+  // The resources card draws its memory as an area chart; its default form is the key-value list.
+  await page.addInitScript(
+    value => localStorage.setItem('doona-dashboard', value),
+    JSON.stringify({version: 4, preset: 'overview', items: [{id: 'latency'}, {id: 'outbounds'}, {id: 'resources', form: 'area'}]})
+  );
   await page.goto('/#/activity');
   await expect(page.getByRole('button', {name: /^Groups: /})).toBeVisible();
-  await page.locator('main').getByRole('region', {name: 'Memory', exact: true}).scrollIntoViewIfNeeded();
+  await page.locator('[data-instance=resources]').evaluate(el => el.scrollIntoView({block: 'center'}));
   await page.clock.runFor(100);
-  await expect(page.locator('main').getByRole('region', {name: 'Memory', exact: true}).locator('.rp-activity-surface')).toBeVisible();
-  await expect(page.getByRole('heading', {name: 'Outbound downloads', exact: true})).toBeVisible();
-  await expect(page.getByText('Not provided by this backend', {exact: true})).toBeVisible();
+  await expect(page.locator('[data-instance=resources] .rp-activity-surface')).toBeVisible();
+  await expect(page.getByRole('heading', {name: 'Outbound usage', exact: true})).toBeVisible();
   await page.clock.fastForward(10100);
   expect(requests.filter(request => new URL(request.url()).pathname === '/api/v1/runtime')).toEqual([]);
 });
@@ -970,7 +1004,7 @@ test('interleaved mandatory rules reject mode changes without writing configurat
   handlers['GET config'] = async () => config;
   await page.goto('/#/activity');
   await page.getByRole('radiogroup', {name: 'Outbound mode'}).getByRole('radio', {name: 'Direct', exact: true}).click();
-  await page.locator('[data-instance="mode"]').getByRole('button', {name: 'Apply', exact: true}).click();
+  await page.locator('[data-instance="exit"]').getByRole('button', {name: 'Apply', exact: true}).click();
   await page.getByRole('alertdialog', {name: 'Apply Direct mode?'}).getByRole('button', {name: 'Apply', exact: true}).click();
   const toast = page.locator('.rp-toast.negative');
   await expect(toast).toContainText('Move the must rules to the top of the routing block');
@@ -989,7 +1023,7 @@ test('the demo switches the outbound mode and back while preserving mandatory ru
   await page.goto('/#/activity');
   const modes = page.getByRole('radiogroup', {name: 'Outbound mode'});
   await modes.getByRole('radio', {name: 'Direct', exact: true}).click();
-  await page.locator('[data-instance="mode"]').getByRole('button', {name: 'Apply', exact: true}).click();
+  await page.locator('[data-instance="exit"]').getByRole('button', {name: 'Apply', exact: true}).click();
   await page.getByRole('alertdialog', {name: 'Apply Direct mode?'}).getByRole('button', {name: 'Apply', exact: true}).click();
   await expect(page.locator('.rp-toast.positive')).toContainText('reloaded: Direct');
   await expect(page.locator('.rp-toast.negative')).toHaveCount(0);
@@ -1007,7 +1041,7 @@ test('the demo switches the outbound mode and back while preserving mandatory ru
   await page.goto('/#/activity');
   await expect(modes.getByRole('radio', {name: 'Direct', exact: true})).toBeChecked();
   await modes.getByRole('radio', {name: 'Rule', exact: true}).click();
-  await page.locator('[data-instance="mode"]').getByRole('button', {name: 'Apply', exact: true}).click();
+  await page.locator('[data-instance="exit"]').getByRole('button', {name: 'Apply', exact: true}).click();
   await expect(page.locator('.rp-toast.positive').filter({hasText: 'reloaded: Rule'})).toBeVisible();
   await expect(modes.getByRole('radio', {name: 'Rule', exact: true})).toBeChecked();
 });
@@ -1016,15 +1050,23 @@ test.describe(() => {
   test.use({storage: faults});
   test('the status card reports a degraded datapath as the Overview header does', async ({page}) => {
     await page.goto('/#/activity');
-    const status = page.locator("[data-profile='quick'] .rp-control-card > .rp-row > .rp-light");
+    const status = page.locator('[data-instance=status] .rp-light');
     await expect(status).toHaveText('Running, datapath degraded');
     await expect(status).toHaveClass(/\bwarn\b/);
   });
 });
 
 test('the active connections tile opens the connection list', async ({page}) => {
+  // The overview draws the connections as a sparkline; the compact preset has the tile.
+  await page.addInitScript(
+    value => localStorage.setItem('doona-dashboard', value),
+    JSON.stringify({version: 4, preset: 'compact', items: ['status', 'download', 'upload', 'connections'].map(id => ({id}))})
+  );
   await page.goto('/#/activity');
-  await page.getByRole('link', {name: 'Active connections', exact: true}).click();
+  await page
+    .getByRole('link', {name: /^Active connections/})
+    .first()
+    .click();
   await expect(page).toHaveURL(/#\/connections\?tab=list$/);
   await expect(page.getByRole('tab', {name: 'List', exact: true})).toHaveAttribute('aria-selected', 'true');
 });
@@ -1032,7 +1074,7 @@ test('the active connections tile opens the connection list', async ({page}) => 
 test('the download and upload tiles open the connections traffic', async ({page}) => {
   for (const name of ['Download', 'Upload']) {
     await page.goto('/#/activity');
-    await page.getByRole('link', {name, exact: true}).click();
+    await page.getByRole('link', {name: new RegExp(`^${name}: `)}).click();
     await expect(page).toHaveURL(/#\/connections\?tab=traffic$/);
     await expect(page.getByRole('tab', {name: 'Traffic', exact: true})).toHaveAttribute('aria-selected', 'true');
   }
@@ -1044,8 +1086,12 @@ test('the rankings, outbound usage and latency tile open the connections and nod
   const escape = (text: string) => encodeURIComponent(text).replace(/[.[\]()*+?]/g, '\\$&');
   // The list groups rows by default, so it is a tree grid.
   const list = page.getByRole('treegrid', {name: 'Connections'}).or(page.getByRole('grid', {name: 'Connections'}));
-  const ranking = page.locator('.rp-card', {has: page.getByRole('heading', {name: 'Top traffic', exact: true})});
-  await ranking.scrollIntoViewIfNeeded();
+  const ranking = page.locator('[data-instance=ranking]');
+  // A cell below the fold draws once it scrolls into view.
+  await expect(async () => {
+    await ranking.evaluate(el => el.scrollIntoView({block: 'center'}));
+    await expect(ranking).toHaveAttribute('data-visible', 'true', {timeout: 1000});
+  }).toPass();
   const device = ranking.getByRole('link').first();
   const address = (await device.innerText()).trim();
   await device.click();
@@ -1061,13 +1107,13 @@ test('the rankings, outbound usage and latency tile open the connections and nod
   await expect(page).toHaveURL(new RegExp(`#/connections\\?q=${escape(name)}$`));
   await expect(page.getByRole('searchbox', {name: 'Filter', exact: true})).toHaveValue(name);
   await page.goBack();
-  const usage = page.locator('.rp-card', {has: page.getByRole('heading', {name: 'Outbound downloads', exact: true})});
+  const usage = page.locator('[data-instance=outbounds]');
   await usage.getByRole('link', {name: 'proxy', exact: true}).click();
   await expect(page).toHaveURL(/#\/connections\?out=proxy$/);
   // The outbound picker shows the filter the link set.
   await expect(page.getByRole('button', {name: 'proxy Outbound', exact: true})).toBeVisible();
   await page.goBack();
-  const tile = page.locator('.rp-card', {hasText: 'Latency'}).first();
+  const tile = page.locator('[data-instance=latency]');
   const node = tile.getByRole('link');
   await expect(node).toHaveAccessibleName(/^[^→]+: /);
   const nodeName = (await node.getAttribute('aria-label'))!.split(':')[0];
@@ -1076,13 +1122,7 @@ test('the rankings, outbound usage and latency tile open the connections and nod
   await expect(page.getByRole('searchbox', {name: 'Search nodes', exact: true})).toHaveValue(nodeName);
 });
 
-test('the CPU tile opens the overview', async ({page}) => {
-  await page.goto('/#/activity');
-  await page.locator('.rp-card', {hasText: 'CPU usage'}).locator('.rp-tile-val > .rp-link').click();
-  await expect(page).toHaveURL(/#\/overview$/);
-});
-
-test('the notices card says what is missing to route through a proxy until it is added', async ({page}) => {
+test('the getting-started card says what is missing to route through a proxy until it is added', async ({page}) => {
   const backend = await mockBackend(page);
   const config = await backend.api.config();
   // Every top-level routing block goes; the DNS routing nested in dns stays.
@@ -1099,23 +1139,25 @@ test('the notices card says what is missing to route through a proxy until it is
   backend.handlers['GET providers'] = async () => ({providers: [], next_cursor: null});
   backend.handlers['GET nodes'] = async () => ({observed_at: new Date().toISOString(), nodes: [], next_cursor: null});
   await page.goto('/#/activity');
-  const card = page.getByRole('region', {name: 'Notifications'});
-  await card.scrollIntoViewIfNeeded();
-  const subscriptions = card.getByRole('listitem').filter({hasText: 'No subscriptions yet'});
-  const routing = card.getByRole('listitem').filter({hasText: 'No routing rules configured'});
-  await expect(subscriptions.getByRole('link', {name: 'Add subscription', exact: true})).toHaveAttribute('href', '#/nodes');
-  await routing.getByRole('link', {name: 'Choose a routing mode', exact: true}).click();
-  await expect(page).toHaveURL(/#\/rules\?tab=list&view=simple$/);
+  // The getting-started card names what is missing, and drops its actions once the backend has both.
+  const card = page.getByRole('region', {name: 'Getting started', exact: true});
+  const subscriptions = card.getByRole('listitem').filter({hasText: 'Add a subscription or nodes'});
+  const routing = card.getByRole('listitem').filter({hasText: 'Choose routing rules'});
+  await expect(subscriptions.getByRole('link')).toHaveAttribute('href', '#/nodes?add=subscription');
+  await routing.getByRole('link', {name: 'Choose rules', exact: true}).click();
+  await expect(page).toHaveURL(/#\/rules\?view=simple$/);
   await expect(page.getByRole('radiogroup', {name: 'Routing mode'})).toBeVisible();
-  // Once the backend has both, the notices are gone.
   delete backend.handlers['GET config'];
   delete backend.handlers['GET providers'];
   delete backend.handlers['GET nodes'];
   await page.goto('/#/activity');
   await settle(page);
   await page.reload();
-  await expect(card.getByText('No subscriptions yet')).toHaveCount(0);
-  await expect(card.getByText('No routing rules configured')).toHaveCount(0);
+  // The card leaves once its reads are in and both steps are done; wait for that before its actions can count as gone.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('doona-getting-started'))).toBe('complete');
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('link', {name: 'Choose rules', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('link', {name: 'Add subscription', exact: true})).toHaveCount(0);
 });
 
 test('the latency picker shows the resolved node on a phone', async ({page}) => {
@@ -1130,7 +1172,7 @@ test('the latency picker shows the resolved node on a phone', async ({page}) => 
   await expect(picker).toHaveAccessibleName('组：hk-01');
   // A phone tile hides the caption from view, so the picker on its line keeps room for the name; the caption still names the tile.
   expect(await picker.locator('.rp-truncate').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(0);
-  expect(await page.locator('.rp-latency').ariaSnapshot()).toMatch(/text: 延迟$/m);
+  expect(await page.locator('.rp-latency').ariaSnapshot()).toMatch(/region "当前节点"/);
   const icon = await page.locator('.rp-latency .rp-tile-head > svg').boundingBox();
   const controls = await page.locator('.rp-latency .rp-tile-controls').boundingBox();
   expect(controls!.y).toBeLessThan(icon!.y + icon!.height);
@@ -1147,7 +1189,7 @@ for (const [lang, scheme, width] of [
       await page.goto('/#/activity');
       const card = page.locator('.rp-latency');
       const picker = card.locator('.rp-select');
-      const value = card.locator('.rp-big');
+      const value = card.locator('.rp-tile-val .rp-big');
       // A phone tile shows the clock icon in the caption's place.
       const title = card.locator(width < 600 ? '.rp-tile-head > svg' : '.rp-tile-caption');
       await expect(picker).toHaveText('hk-01');

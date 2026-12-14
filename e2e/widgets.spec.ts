@@ -2,7 +2,7 @@ import {test, expect, mockBackend, moreAction, settle, settleFrames, box} from '
 import {ApiError} from '../src/api/error';
 import {defaults, defaultWidget, type Layout, type WidgetId} from '../src/shell/widgets/layout';
 import type {Locator, Page} from '@playwright/test';
-import {pickWidget} from './widget-helpers';
+import {chooseOption, pickWidget} from './widget-helpers';
 
 test.use({widgets: true});
 // A fresh panel starts collapsed; these tests read its widgets, so each starts from the default layout opened.
@@ -29,7 +29,8 @@ const openEditor = async (page: Page) => {
 };
 const expectSelectionClearance = async (page: Page) => {
   const selected = page.locator('.rp-widget-preview .rp-sortable-row[data-selected]');
-  await selected.scrollIntoViewIfNeeded();
+  // Centred, so a scroll the library's controls left at the dialog's end does not put the row's frame on its edge.
+  await selected.evaluate(el => el.scrollIntoView({block: 'center'}));
   const geometry = await selected.evaluate(el => {
     const row = el.getBoundingClientRect();
     const frame = getComputedStyle(el, '::before');
@@ -100,26 +101,38 @@ const expectPanelPreview = async (page: Page) => {
 test('edits a draft, cancels changes, saves sizes and order, and restores defaults', async ({page}) => {
   await freezeRates(page);
   await page.goto('/#/settings');
-  await expect(floating(page).locator('[data-widget-id="providerBudget"]')).toHaveCount(0);
+  await expect(floating(page).locator('[data-widget-id="subscriptions"]')).toHaveCount(0);
   await openEditor(page);
-  await expect(editor(page).locator('.rp-widget-gallery-tile[data-module="providerBudget"]').getByRole('heading', {name: 'Subscription quota'})).toBeVisible();
+  await expect(editor(page).locator('.rp-widget-gallery-tile[data-module="subscriptions"]').getByRole('heading', {name: 'Subscriptions'})).toBeVisible();
   await expectPanelPreview(page);
   await pickWidget(page);
-  await editor(page).getByRole('radio', {name: 'Key-value list', exact: true}).click();
+  await chooseOption(editor(page).locator('.rp-widget-inspector'), 'Key-value list');
   await editor(page).getByRole('button', {name: 'Cancel', exact: true}).click();
   await page.getByRole('alertdialog').getByRole('button', {name: 'Discard changes', exact: true}).click();
   await expect(floating(page).locator('figure').first()).toBeVisible();
   await openEditor(page);
   await pickWidget(page);
-  await editor(page).getByRole('radio', {name: 'Large', exact: true}).click();
+  await editor(page).locator('.rp-widget-inspector').getByRole('radio', {name: 'Large', exact: true}).click();
   await editor(page).locator('.rp-widget-inspector').getByRole('button', {name: 'Move down', exact: true}).click();
   await editor(page).locator('.rp-widget-gallery').getByRole('button', {name: 'Add Recent notices', exact: true}).focus();
   await page.keyboard.press('Enter');
+  // A small panel widget shows its value alone, so the gallery adds a small one as a key-value list and offers no view.
+  const speed = editor(page).locator('.rp-widget-gallery-tile[data-module="speed"]');
+  const view = speed.getByRole('radiogroup', {name: 'Speed Display', exact: true, includeHidden: true});
+  await expect(view).toHaveCount(1);
+  await chooseOption(speed, 'Small');
+  await expect(view).toHaveCount(0);
+  await speed.getByRole('button', {name: 'Add Speed', exact: true}).click();
+  await expect(speed.getByRole('status')).toHaveText('Added Speed, 2/3 placed');
+  const added = editor(page).locator('.rp-widget-preview .rp-module-content').last();
+  await expect(added).toHaveAttribute('data-size', 'small');
+  await expect(added.locator('.rp-kv')).toBeVisible();
+  await expect(added.locator('.rp-compact-chart')).toHaveCount(0);
   await editor(page).getByRole('button', {name: 'Save', exact: true}).click();
   await page.reload();
   await expect(page.locator('[data-widget-id="speed"]')).toHaveAttribute('data-size', 'large');
   await expect(page.locator('[data-widget-id="notices"]')).toBeVisible();
-  await expect(page.locator('[data-widget-id]').first()).toHaveAttribute('data-widget-id', 'memory');
+  await expect(page.locator('[data-widget-id]').first()).toHaveAttribute('data-widget-id', 'resources');
   await openEditor(page);
   await editor(page).getByRole('button', {name: 'Restore defaults'}).click();
   await editor(page).getByRole('button', {name: 'Save', exact: true}).click();
@@ -134,7 +147,7 @@ test.describe('medium-width widget editor', () => {
       size: {width: 640, height: 640},
       items: [
         {id: 'speed', size: 'medium', form: 'sparkline'},
-        {id: 'memory', size: 'medium', form: 'kv'},
+        {id: 'resources', size: 'medium', form: 'kv'},
         {id: 'divider', size: 'medium', form: 'kv'}
       ]
     });
@@ -149,7 +162,7 @@ test.describe('medium-width widget editor', () => {
     await pickWidget(page);
     const liveWidth = (await box(floating(page))).width;
     const sectionHeight = (await box(floating(page).locator('.rp-widget').first())).height;
-    const labels = dialog.locator('.rp-widget-gallery-tile > h3, .rp-widget-inspector h3, .rp-widget-inspector .rp-module-option > .rp-label');
+    const labels = dialog.locator('.rp-widget-gallery-item > h3, .rp-widget-inspector h3, .rp-widget-inspector .rp-module-option > .rp-label');
     for (const label of await labels.all()) {
       const geometry = await label.evaluate(el => {
         const range = document.createRange();
@@ -239,18 +252,18 @@ test('validates group identity on the active backend without losing its stored I
 
 for (const height of [960, 320])
   test(`the floating mode row at panel height ${height} keeps Apply at the switch's height and the panel's insets even`, async ({page}) => {
-    await save(page, {...open(), size: {width: 360, height}});
+    await save(page, {...open(), size: {width: 480, height}});
     await mockBackend(page);
     await page.goto('/#/settings');
-    const widget = floating(page).locator('[data-widget-id="mode"]');
+    const widget = floating(page).locator('[data-widget-id="exit"]');
     await widget.getByRole('radio', {name: 'Global', exact: true}).click();
     await settle(page);
     const seg = await box(widget.locator('.rp-seg'));
-    const apply = await box(widget.getByRole('button', {name: 'Apply', exact: true}));
+    // Global mode adds the target's row with an Apply of its own; the mode row's is the first.
+    const apply = await box(widget.getByRole('button', {name: 'Apply', exact: true}).first());
     expect(Math.abs(apply.height - seg.height)).toBeLessThanOrEqual(0.5);
-    // On the switch's line Apply shares its centre; too wide for the panel, it wraps below the switch.
-    if (apply.y < seg.y + seg.height) expect(Math.abs(apply.y + apply.height / 2 - (seg.y + seg.height / 2))).toBeLessThanOrEqual(0.5);
-    else expect(apply.y).toBeGreaterThanOrEqual(seg.y + seg.height);
+    // Apply stays on the switch's line and shares its centre.
+    expect(Math.abs(apply.y + apply.height / 2 - (seg.y + seg.height / 2))).toBeLessThanOrEqual(0.5);
     // The selected last segment keeps the control's own inset on its top, bottom and end.
     const insets = await widget.locator('.rp-seg').evaluate(el => {
       const track = el.getBoundingClientRect();
@@ -276,49 +289,47 @@ for (const height of [960, 320])
     expect(Math.abs(edges.top - edges.bottom), `${edges.top} ${edges.bottom}`).toBeLessThanOrEqual(0.5);
   });
 
-for (const [name, size, wrapped] of [
+for (const [name, size, folded] of [
   ['default', undefined, true],
   ['widened', {width: 600, height: 640}, false]
 ] as const)
-  test(`at its ${name} width the floating mode widget puts Apply ${wrapped ? 'on its own full-width row' : 'beside the choice'}`, async ({page}) => {
+  test(`at its ${name} width the floating outbound widget ${folded ? 'folds the choice into its menu' : 'shows the choice whole'} beside Apply`, async ({
+    page
+  }) => {
     await save(page, {...open(), ...(size && {size})});
     await page.goto('/#/settings');
-    const widget = floating(page).locator('[data-widget-id="mode"]');
+    const widget = floating(page).locator('[data-widget-id="exit"]');
     const content = await box(widget.locator('.rp-widget'));
     const seg = await box(widget.locator('.rp-segfit'));
     const button = widget.getByRole('button', {name: 'Apply', exact: true});
     const apply = await box(button);
-    // Apply is L, as tall as the choice's track.
+    // The mode's row is a label, the choice and Apply on one line, whatever the panel's width; Apply is as tall as the choice's track.
+    if (folded) await expect(widget.locator('.rp-segfit')).toHaveAttribute('data-collapsed', 'true');
+    else await expect(widget.locator('.rp-segfit')).not.toHaveAttribute('data-collapsed');
     expect(Math.abs(apply.height - (await box(widget.locator('.rp-seg'))).height)).toBeLessThanOrEqual(0.5);
-    if (wrapped) {
-      // As in the docked panel: the choice fills the width and Apply takes the row below at the same width.
-      expect(apply.y).toBeGreaterThanOrEqual(seg.y + seg.height);
-      expect(Math.abs(seg.width - content.width)).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(apply.width - content.width)).toBeLessThanOrEqual(0.5);
-    } else {
-      expect(Math.abs(apply.y + apply.height / 2 - (seg.y + seg.height / 2))).toBeLessThanOrEqual(0.5);
-      expect(Math.abs(apply.x + apply.width - (content.x + content.width))).toBeLessThanOrEqual(0.5);
-      const natural = await button.evaluate(el => {
-        const target = el.closest('.rp-tipwrap') ?? el;
-        (target as HTMLElement).style.flex = 'none';
-        const width = el.getBoundingClientRect().width;
-        (target as HTMLElement).style.flex = '';
-        return width;
-      });
-      expect(Math.abs(apply.width - natural)).toBeLessThanOrEqual(1);
-    }
+    expect(Math.abs(apply.y + apply.height / 2 - (seg.y + seg.height / 2))).toBeLessThanOrEqual(0.5);
+    expect(Math.abs(apply.x + apply.width - (content.x + content.width))).toBeLessThanOrEqual(0.5);
+    expect(apply.x).toBeGreaterThanOrEqual(seg.x + seg.width);
+    const natural = await button.evaluate(el => {
+      const target = el.closest('.rp-tipwrap') ?? el;
+      (target as HTMLElement).style.flex = 'none';
+      const width = el.getBoundingClientRect().width;
+      (target as HTMLElement).style.flex = '';
+      return width;
+    });
+    expect(Math.abs(apply.width - natural)).toBeLessThanOrEqual(1);
   });
 
 test('panel widget titles stay hidden until the menu shows them and still name each widget', async ({page}) => {
   await page.goto('/#/settings');
-  await expect(floating(page).getByRole('region', {name: 'Outbound mode', exact: true})).toBeVisible();
+  await expect(floating(page).getByRole('region', {name: 'Outbound', exact: true})).toBeVisible();
   await expect(floating(page).locator('.rp-widget-label')).toHaveCount(0);
   await floating(page).getByRole('button', {name: 'Panel options', exact: true}).click();
   const titles = page.getByRole('menuitemcheckbox', {name: 'Show widget titles', exact: true});
   await expect(titles).toHaveAttribute('aria-checked', 'false');
   await titles.click();
   await expect(titles).toHaveAttribute('aria-checked', 'true');
-  await expect(floating(page).locator('.rp-widget-label')).toHaveText(['Speed', 'Memory', 'Outbound mode']);
+  await expect(floating(page).locator('.rp-widget-label')).toHaveText(['Speed', 'Resources', 'Outbound']);
 });
 
 test.describe('phone sheet insets', () => {
@@ -482,15 +493,15 @@ test("the editor's drag handles stay inside their own rows", async ({page}) => {
 // mode and one draft.
 test.describe('mode writes beside a wide panel', () => {
   test('segmented outbound mode applies once and persists across reload', async ({page}) => {
-    await save(page, {...open(), items: [{id: 'mode', form: 'text', size: 'medium'}], size: wide});
+    await save(page, {...open(), items: [{id: 'exit', form: 'text', size: 'medium'}], size: wide});
     const backend = await mockBackend(page);
     await page.goto('/#/activity');
-    const widget = page.locator('[data-widget-id="mode"]');
+    const widget = page.locator('[data-widget-id="exit"]');
     await widget.getByRole('radio', {name: 'Direct', exact: true}).click();
     await widget.getByRole('button', {name: 'Apply', exact: true}).click();
     await page.getByRole('alertdialog', {name: 'Apply Direct mode?'}).getByRole('button', {name: 'Apply', exact: true}).click();
     await expect(page.locator('.rp-toast.positive', {hasText: 'reloaded: Direct'})).toBeVisible();
-    await expect(page.locator('main [data-instance="mode"] .rp-segpick')).toContainText('Direct');
+    await expect(page.locator('main [data-instance="exit"]').getByRole('radio', {name: 'Direct', exact: true})).toBeChecked();
     expect(backend.requests.filter(r => r.method() === 'PUT' && r.url().includes('/config/sources/'))).toHaveLength(1);
     await page.reload();
     await expect(widget.getByRole('radio', {name: 'Direct', exact: true})).toBeChecked();
@@ -498,7 +509,7 @@ test.describe('mode writes beside a wide panel', () => {
   });
 
   test('a pending mode write blocks both hosts and a failed write keeps their shared draft', async ({page}) => {
-    await save(page, {...open(), items: [{id: 'mode', form: 'text', size: 'medium'}], size: wide});
+    await save(page, {...open(), items: [{id: 'exit', form: 'text', size: 'medium'}], size: wide});
     const backend = await mockBackend(page);
     let release!: () => void;
     const held = new Promise<void>(resolve => {
@@ -509,19 +520,19 @@ test.describe('mode writes beside a wide panel', () => {
       throw new ApiError(503, 'unavailable', 'Mode storage unavailable');
     };
     await page.goto('/#/activity');
-    const widget = page.locator('[data-widget-id="mode"]');
+    const widget = page.locator('[data-widget-id="exit"]');
     const request = page.waitForRequest(r => r.method() === 'PUT' && r.url().includes('/config/sources/'));
     await widget.getByRole('radio', {name: 'Direct', exact: true}).click();
     await widget.getByRole('button', {name: 'Apply', exact: true}).click();
     await page.getByRole('alertdialog', {name: 'Apply Direct mode?'}).getByRole('button', {name: 'Apply', exact: true}).click();
     await request;
     await expect(widget.getByRole('radio', {name: 'Direct', exact: true})).toBeDisabled();
-    await expect(page.locator('main [data-instance="mode"] .rp-segpick').getByRole('button')).toBeDisabled();
-    await expect(page.locator('[data-instance="mode"]').getByRole('button', {name: 'Apply', exact: true})).toBeDisabled();
+    await expect(page.locator('main [data-instance="exit"]').getByRole('radio', {name: 'Direct', exact: true})).toBeDisabled();
+    await expect(page.locator('[data-instance="exit"]').getByRole('button', {name: 'Apply', exact: true})).toBeDisabled();
     release();
     await expect(page.locator('.rp-toast.negative', {hasText: 'Mode storage unavailable'})).toBeVisible();
     await expect(widget.getByRole('radio', {name: 'Direct', exact: true})).toBeEnabled();
-    await expect(page.locator('main [data-instance="mode"] .rp-segpick')).toContainText('Direct');
+    await expect(page.locator('main [data-instance="exit"]').getByRole('radio', {name: 'Direct', exact: true})).toBeChecked();
     expect(backend.requests.filter(r => r.method() === 'PUT' && r.url().includes('/config/sources/'))).toHaveLength(1);
     expect((await backend.api.config()).sources.find(source => source.kind === 'main')!.content).not.toContain('-> direct # doona: outbound mode');
   });
@@ -553,16 +564,18 @@ for (const [lang, resize] of [
       // The chart measures its box after the resize, so the panel settles a frame later.
       const fit = () =>
         floating(page).evaluate(panel => {
-          const items = [...panel.querySelectorAll<HTMLElement>('[data-widget-id="mode"] .rp-seg .rp-btn')];
+          const items = [...panel.querySelectorAll<HTMLElement>('[data-widget-id="exit"] .rp-seg .rp-btn')];
           const tops = new Set(items.map(item => Math.round(item.getBoundingClientRect().top)));
-          // The resize hit areas reach past the panel's corners by design; nothing else may leave it.
+          // The resize hit areas reach past the panel's corners by design, and a folded choice keeps its hidden segments and
+          // its form select off the screen; nothing else may leave it.
           const frame = panel.getBoundingClientRect();
           const outside = [...panel.querySelectorAll<HTMLElement>('*')].filter(element => {
             const rect = element.getBoundingClientRect();
-            return !element.closest('.rp-panel-resize') && rect.width > 0 && (rect.right > frame.right + 0.5 || rect.left < frame.left - 0.5);
+            const hidden = getComputedStyle(element).visibility === 'hidden' || element.closest('[aria-hidden="true"]');
+            return !element.closest('.rp-panel-resize') && !hidden && rect.width > 0 && (rect.right > frame.right + 0.5 || rect.left < frame.left - 0.5);
           });
           // Narrower content is taller, so the panel grows with it: Apply ends inside the panel.
-          const apply = [...panel.querySelectorAll<HTMLElement>('[data-widget-id="mode"] .rp-btn')].find(button => !button.closest('.rp-seg'))!;
+          const apply = [...panel.querySelectorAll<HTMLElement>('[data-widget-id="exit"] .rp-btn')].find(button => !button.closest('.rp-seg'))!;
           const reach = apply.getBoundingClientRect();
           return {
             items: items.length,
@@ -888,7 +901,7 @@ test('a panel saved with the former split opens with its rates widget split', as
 test.describe('three-column editor at 1440', () => {
   test.use({viewport: {width: 1440, height: 900}});
   test('the preview, the library and the inspector scroll on their own, and the width grip stays whole', async ({page}) => {
-    const ids: WidgetId[] = ['speed', 'memory', 'mode', 'notices', 'cpu', 'connections', 'global', 'group'];
+    const ids: WidgetId[] = ['speed', 'resources', 'exit', 'notices', 'resources', 'connections', 'exit', 'group'];
     await save(page, {
       ...open(),
       items: [...ids, ...ids]
@@ -1206,7 +1219,7 @@ test('a latency group chosen in the panel or on the dashboard survives a reload'
   }
   const stored = await page.evaluate(() => [
     JSON.parse(localStorage.getItem('doona-widgets')!).items[0].group,
-    JSON.parse(localStorage.getItem('doona-dashboard')!).sections[1].items.find((item: {id: string}) => item.id === 'latency').group
+    JSON.parse(localStorage.getItem('doona-dashboard')!).items.find((item: {id: string}) => item.id === 'latency').group
   ]);
   expect(stored).toEqual(chosen);
 });
@@ -1270,7 +1283,7 @@ for (const width of [1280, 390]) {
       await expect(dock.locator('.rp-compact-chart svg.rp-activity-surface')).toHaveCount(1);
       for (const item of await dock
         .locator(
-          '.rp-widget-header, .rp-widget-label, .rp-legend .it, .rp-compact-chart, .rp-compact-chart > div:not(.rp-legend), .rp-compact-chart svg.rp-activity-surface, .rp-kv > div, .rp-hrule, .rp-segfit, .rp-seg'
+          '.rp-widget-header, .rp-widget-label, .rp-legend .it, .rp-compact-chart, .rp-compact-chart > div:not(.rp-legend), .rp-compact-chart svg.rp-activity-surface, .rp-kv > div, .rp-hrule, .rp-exit-rows > .rp-widget-row'
         )
         .all()) {
         const bounds = await box(item);
@@ -1280,7 +1293,7 @@ for (const width of [1280, 390]) {
       }
       const apply = await box(dock.getByRole('button', {name: '套用', exact: true}));
       const segmented = await box(dock.locator('.rp-segfit'));
-      expect(Math.abs(apply.x - left)).toBeLessThanOrEqual(1);
+      // The mode row is its label, then the choice and Apply at the row's end.
       expect(Math.abs(apply.x + apply.width - right)).toBeLessThanOrEqual(1);
       expect(Math.abs(apply.height - segmented.height)).toBeLessThanOrEqual(0.5);
       for (const value of await dock.locator('.rp-kv .v, .rp-legend b').all()) {
@@ -1312,7 +1325,7 @@ for (const width of [1280, 390]) {
 
 test.describe('sidebar read-only mode', () => {
   test.use({viewport: {width: 1280, height: 1100}, storage: {'doona-lang': 'zh-TW', 'doona-scheme': 'dark'}});
-  test('fills the content box with the mode explanation trigger at the segmented control height', async ({page}) => {
+  test('ends the mode row with the explanation trigger at the segmented control height', async ({page}) => {
     const {api, handlers} = await mockBackend(page);
     const config = await api.config();
     for (const source of config.sources) source.writable = false;
@@ -1325,7 +1338,8 @@ test.describe('sidebar read-only mode', () => {
     const content = await box(dock.locator('.rp-widget-label').first());
     const segmented = await box(dock.locator('.rp-segfit'));
     const action = await box(trigger);
-    expect(Math.abs(action.x - content.x)).toBeLessThanOrEqual(1);
+    // It takes Apply's place at the end of the mode row, after the choice.
+    expect(action.x).toBeGreaterThanOrEqual(segmented.x + segmented.width - 0.5);
     expect(Math.abs(action.x + action.width - content.x - content.width)).toBeLessThanOrEqual(1);
     expect(Math.abs(action.height - segmented.height)).toBeLessThanOrEqual(0.5);
     await trigger.click();
@@ -1416,7 +1430,11 @@ test.describe('sidebar scrollbars at 1280x640', () => {
       return {
         inline,
         links: clear(links, [...links.querySelectorAll('.rp-nav')]),
-        panel: clear(body, [...body.querySelectorAll('.rp-widget-body-content, .rp-seg, .rp-btn')])
+        // A folded choice keeps its segments hidden and clipped; what shows is what must clear the scrollbar.
+        panel: clear(
+          body,
+          [...body.querySelectorAll('.rp-widget-body-content, .rp-seg, .rp-btn')].filter(item => getComputedStyle(item).visibility !== 'hidden')
+        )
       };
     });
     expect(gap.inline).toBeGreaterThan(0);
@@ -1447,11 +1465,10 @@ test.describe('small and narrow panel widgets', () => {
       const items = (
         [
           ['ranking', 'ranked', 'small'],
-          ['ranking', 'kv', 'medium'],
+          ['ranking', 'list', 'medium'],
           ['ranking', 'ranked', 'large'],
-          ['sourceHealth', 'kv', 'medium'],
-          ['providerBudget', 'kv', 'medium'],
-          ['memory', 'kv', 'medium'],
+          ['subscriptions', 'kv', 'medium'],
+          ['resources', 'kv', 'medium'],
           ['policyGroups', 'kv', 'small'],
           ['policyGroups', 'kv', 'large'],
           ['notices', 'kv', 'medium'],
@@ -1462,9 +1479,9 @@ test.describe('small and narrow panel widgets', () => {
       await save(page, {...open(), items, size: {width, height: 900}} as Layout);
       await page.goto('/#/settings');
       const body = floating(page).locator('.rp-widget-body');
-      await expect(body.locator('[data-module="sourceHealth"] .rp-kv').first()).toBeVisible();
+      await expect(body.locator('[data-module="subscriptions"] .rp-entry').first()).toBeVisible();
       await expect(body.locator('[data-module="ranking"] .rp-bar').first()).toBeVisible();
-      for (const id of ['sourceHealth', 'providerBudget', 'memory']) await expect(body.locator(`[data-module="${id}"]`).getByRole('meter')).toHaveCount(1);
+      for (const id of ['subscriptions', 'resources']) await expect(body.locator(`[data-module="${id}"]`).getByRole('meter')).toHaveCount(1);
       expect(await body.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       const names = await body
         .locator('.rp-kv .k, .rp-kv .k *, .rp-bar .l > *, .rp-meter .l, .rp-meter .v')
@@ -1522,11 +1539,11 @@ test.describe('small and narrow panel widgets', () => {
       expect(await body.locator('.rp-donut .lst').evaluateAll(lists => lists.filter(list => list.scrollHeight > list.clientHeight + 1).length)).toBe(0);
     });
   for (const width of [200, 280])
-    test(`outbound failures, node availability and DNS latency fill every panel size at width ${width}`, async ({page}) => {
+    test(`outbound usage, node availability and DNS latency fill every panel size at width ${width}`, async ({page}) => {
       const items = (
         [
-          ['outboundErrors', 'ranked', 'medium'],
-          ['outboundErrors', 'kv', 'large'],
+          ['outbounds', 'ranked', 'medium'],
+          ['outbounds', 'list', 'large'],
           ['nodeAvailability', 'kv', 'small'],
           ['nodeAvailability', 'kv', 'medium'],
           ['dnsLatency', 'kv', 'small'],
@@ -1538,9 +1555,9 @@ test.describe('small and narrow panel widgets', () => {
       await page.goto('/#/settings');
       const body = floating(page).locator('.rp-widget-body');
       const widget = (id: WidgetId, n: number) => body.locator(`[data-module="${id}"]`).nth(n);
-      // Only the outbounds with failures, the mock's two; three node counts from medium; upstream strips only when large.
-      await expect(widget('outboundErrors', 0).locator('.rp-bar .l')).toHaveText(['proxy', 'gaming']);
-      await expect(widget('outboundErrors', 1).locator('.rp-kv .k')).toHaveText(['proxy', 'gaming']);
+      // Every outbound the mock has, with its usage; three node counts from medium; upstream strips only when large.
+      await expect(widget('outbounds', 0).locator('.rp-bar .l')).toHaveText(['direct', 'proxy', 'gaming']);
+      await expect(widget('outbounds', 1).locator('.rp-kv .k')).toHaveText(['direct', 'proxy', 'gaming', 'auto']);
       await expect(widget('nodeAvailability', 0).locator('.rp-kv > div')).toHaveCount(1);
       await expect(widget('nodeAvailability', 1).locator('.rp-kv > div')).toHaveCount(3);
       await expect(widget('dnsLatency', 0).locator('.rp-kv > div')).toHaveCount(1);
@@ -1559,11 +1576,11 @@ test.describe('small and narrow panel widgets', () => {
         );
       expect(cut).toEqual([]);
     });
-  test('the panel gallery offers outbound failures, node availability and DNS latency', async ({page}) => {
+  test('the panel gallery offers outbound usage, node availability and DNS latency', async ({page}) => {
     await page.goto('/#/settings');
     await openEditor(page);
     for (const [id, name] of [
-      ['outboundErrors', 'Outbound failures'],
+      ['outbounds', 'Outbound usage'],
       ['nodeAvailability', 'Node availability'],
       ['dnsLatency', 'DNS latency']
     ])
@@ -1597,7 +1614,7 @@ test.describe('small and narrow panel widgets', () => {
     });
   for (const width of [200, 280])
     test(`charts at panel width ${width} fit the panel at every size`, async ({page}) => {
-      const ids = ['speed', 'history', 'memory', 'cpu', 'download', 'connections'] as const;
+      const ids = ['speed', 'history', 'resources', 'download', 'connections'] as const;
       const sizes = ['small', 'medium', 'large'] as const;
       const items = ids.flatMap(id => sizes.map(size => ({...defaultWidget(id), form: 'sparkline', size, instance: `${id}-${size}`})));
       await save(page, {...open(), items, size: {width, height: 900}} as Layout);
@@ -1607,6 +1624,23 @@ test.describe('small and narrow panel widgets', () => {
       expect(await body.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       const overflow = await body.locator('.rp-legend, .rp-compact-chart').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth + 1).length);
       expect(overflow).toBe(0);
+    });
+  for (const width of [200, 280])
+    test(`bar charts at panel width ${width} keep their axis marks inside the panel`, async ({page}) => {
+      const ids = ['speed', 'history', 'connections'] as const;
+      const items = ids.map(id => ({...defaultWidget(id), form: 'bars', size: 'medium', instance: id}));
+      await save(page, {...open(), items, size: {width, height: 900}} as Layout);
+      await page.goto('/#/settings');
+      const body = floating(page).locator('.rp-widget-body');
+      await expect(body.locator('.rp-bars .marks').first()).toBeVisible();
+      expect(await body.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const overflow = await body.locator('.rp-bars, .rp-bars .marks').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth + 1).length);
+      expect(overflow).toBe(0);
+      const shown = await body
+        .locator('.rp-bars .marks')
+        .first()
+        .evaluate(el => [...el.children].filter(mark => getComputedStyle(mark).display !== 'none').length);
+      expect(shown).toBe(width === 200 ? 2 : 3);
     });
   test('the panel keeps memory to its readings at medium, charts it from large and never meters a limit it lacks', async ({page}) => {
     const backend = await mockBackend(page);
@@ -1618,7 +1652,7 @@ test.describe('small and narrow panel widgets', () => {
         ['sparkline', 'large'],
         ['kv', 'medium']
       ] as const
-    ).map(([form, size]) => ({...defaultWidget('memory'), form, size, instance: `memory-${form}-${size}`}));
+    ).map(([form, size]) => ({...defaultWidget('resources'), form, size, instance: `memory-${form}-${size}`}));
     await save(page, {...open(), items, size: {width: 280, height: 900}} as Layout);
     await page.goto('/#/settings');
     const body = floating(page).locator('.rp-widget-body');
@@ -1673,7 +1707,7 @@ for (const [lang, slash] of [
   test.describe(`the docked memory meter in ${lang}`, () => {
     test.use({viewport: {width: 1280, height: 900}, storage: {'doona-lang': lang}});
     test('puts its label and its value on one row at the default dock width', async ({page}) => {
-      await save(page, {...open(), docked: true, items: [{...defaultWidget('memory'), form: 'kv', size: 'medium'}]});
+      await save(page, {...open(), docked: true, items: [{...defaultWidget('resources'), form: 'kv', size: 'medium'}]});
       await page.goto('/#/settings');
       const meter = page.locator('.rp-side-dock').getByRole('meter');
       await expect(meter.locator('.v')).toHaveText(new RegExp(`^\\S+${slash}\\S+ MB$`));

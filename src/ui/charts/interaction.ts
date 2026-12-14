@@ -12,48 +12,48 @@ export function pointerPosition(event: PointerEvent, target: Element, viewport?:
     : {x, y, width: box.width};
 }
 
-export function useSelection(count: number, select: (index: number, y?: number) => void, hide: () => void) {
+// The keys read the items one at a time. Whether a value is shown is read from the tip itself, which the pointer moves
+// too, so the keys and the pointer never disagree about what Escape closes.
+export function useSelection(count: number, select: (index: number, y?: number) => void, hide: () => void, tip: {get: () => unknown}) {
   const [keyboardIndex, setKeyboardIndex] = useState<number | null>(null);
   const [focused, setFocused] = useState(false);
-  const [active, setActive] = useState(false);
   // A poll can leave fewer samples than the stored index; the keys then start over as if nothing were chosen.
   const current = keyboardIndex !== null && keyboardIndex < count ? keyboardIndex : null;
   return {
+    'data-chart-keys': '',
     onFocus: () => {
       setFocused(true);
       if (current === null && count) {
         setKeyboardIndex(0);
-        setActive(true);
         select(0);
       }
     },
     onBlur: () => {
       setFocused(false);
-      setActive(false);
       hide();
     },
     onPointerLeave: () => {
       if (!focused) hide();
     },
-    onKeyDown: (event: KeyboardEvent<SVGSVGElement>) => {
-      if (!['ArrowRight', 'ArrowLeft', 'Enter', 'Escape'].includes(event.key)) return;
+    onKeyDown: (event: KeyboardEvent<Element>) => {
+      // A shown value takes the Escape; with none shown it passes on, as to a dialog around the chart.
+      const shown = tip.get() !== null;
+      if (!['ArrowRight', 'ArrowLeft', 'Enter', 'Escape'].includes(event.key) || (event.key === 'Escape' && !shown)) return;
       event.preventDefault();
       if (event.key === 'Escape') {
-        setActive(false);
+        event.stopPropagation();
         hide();
         return;
       }
       if (event.key === 'Enter') {
         if (current === null) return;
-        if (active) hide();
+        if (shown) hide();
         else select(current);
-        setActive(!active);
         return;
       }
       const next = current === null ? (event.key === 'ArrowRight' ? 0 : count - 1) : current + (event.key === 'ArrowRight' ? 1 : -1);
       if (next < 0 || next >= count) return;
       setKeyboardIndex(next);
-      setActive(true);
       select(next);
     }
   };

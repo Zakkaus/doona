@@ -213,6 +213,10 @@
   align-items: center;
   max-width: none;
 }
+/* Linked text in a cell, as an address that opens its menu, sits on the row's middle like plain text. */
+.rp-table div:is([role='rowheader'], [role='gridcell']) > .rp-link {
+  align-self: center;
+}
 /* A group row's chevron points along the row while folded and down while open. */
 .rp-table .rp-expand {
   flex: none;

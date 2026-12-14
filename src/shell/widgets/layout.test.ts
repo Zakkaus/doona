@@ -41,20 +41,20 @@ it('normalizes widget sizes and drops the old placement', () => {
     visible: false,
     placement: {edge: 'start', offset: 3},
     items: [
-      {id: 'cpu', size: 'small', form: 'chart'},
-      {id: 'mode', size: 'small'},
+      {id: 'resources', size: 'small', form: 'chart'},
+      {id: 'exit', size: 'small'},
       {id: 'connections', size: 'large', form: 'text'}
     ]
   });
   expect(layout.items).toEqual([
-    {id: 'cpu', size: 'small', form: 'kv'},
-    {id: 'mode', size: 'medium', form: 'kv'},
+    {id: 'resources', size: 'small', form: 'kv'},
+    {id: 'exit', size: 'medium', form: 'kv'},
     {id: 'connections', size: 'large', form: 'sparkline'}
   ]);
   expect(layout).not.toHaveProperty('placement');
   expect(layout.visible).toBe(false);
 });
-const metrics: WidgetId[] = ['speed', 'download', 'upload', 'connections', 'cpu', 'history', 'memory'];
+const metrics: WidgetId[] = ['speed', 'download', 'upload', 'connections', 'history', 'resources'];
 it.each(metrics)('offers the panel %s only small and medium as a list of values', id => {
   expect(sizesFor(id, 'kv', 'panel')).toEqual(['small', 'medium']);
   expect(sizesFor(id, 'sparkline', 'panel')).toEqual(['small', 'medium', 'large']);
@@ -62,17 +62,16 @@ it.each(metrics)('offers the panel %s only small and medium as a list of values'
 });
 it.each([
   ['notices', 'kv'],
-  ['ranking', 'kv'],
-  ['outbounds', 'kv'],
+  ['ranking', 'list'],
+  ['outbounds', 'list'],
   ['nodeLatency', 'dots'],
-  ['mode', 'kv']
+  ['exit', 'kv']
 ] as const)('keeps the sizes of the panel %s as a %s', (id, form) => {
   expect(sizesFor(id, form, 'panel')).toEqual(registry[id].sizes);
 });
 // Only the sizes each new widget's panel form fills: no single failure, no third row of node counts, no upstream rows
 // in the key-value form.
 it.each([
-  ['outboundErrors', 'ranked', ['medium', 'large']],
   ['nodeAvailability', 'kv', ['small', 'medium']],
   ['dnsLatency', 'dots', ['small', 'medium', 'large']],
   ['dnsLatency', 'kv', ['small', 'medium']]
@@ -82,12 +81,12 @@ it.each([
 });
 it.each([
   ['speed', 'kv', 'medium'],
-  ['memory', 'kv', 'medium'],
-  ['cpu', 'text', 'medium'],
+  ['resources', 'kv', 'medium'],
+  ['connections', 'text', 'medium'],
   ['speed', 'sparkline', 'large'],
-  ['memory', 'sparkline', 'large'],
+  ['resources', 'sparkline', 'large'],
   ['notices', 'kv', 'large'],
-  ['ranking', 'kv', 'large']
+  ['ranking', 'list', 'large']
 ] as const)('reads a stored large %s as a %s as %s', (id, form, size) => {
   expect(parseLayout({version: 4, items: [{id, form, size: 'large'}]}).items[0]).toMatchObject({size});
 });
@@ -102,7 +101,8 @@ it('moves only within bounds and preserves widget settings', () => {
 
 it.each(['panel', 'dashboard'] as const)('keeps only three stored instances of one widget on the %s', surface => {
   const items = [1, 2, 3, 4].map(n => ({id: 'speed', instance: `speed-${n}`, form: 'sparkline', size: 'medium'}));
-  expect(parseItems(items, surface)).toEqual(items.slice(0, 3));
+  // A dashboard card always has a width, its definition's when none is stored.
+  expect(parseItems(items, surface)).toEqual(items.slice(0, 3).map(item => (surface === 'dashboard' ? {...item, width: 4} : item)));
 });
 
 it.each([
@@ -137,8 +137,8 @@ it('defaults to a floating, unpinned, collapsed panel and keeps the pin a panel 
   expect(parseLayout({...defaults(), pinned: true}).pinned).toBe(true);
   expect(parseLayout({...defaults(), pinned: false}).pinned).toBe(false);
 });
-it('starts with the rates, memory and mode, and keeps a stored divider', () => {
-  expect(defaults().items.map(item => item.id)).toEqual(['speed', 'memory', 'mode']);
+it('starts with the rates, resources and outbound, and keeps a stored divider', () => {
+  expect(defaults().items.map(item => item.id)).toEqual(['speed', 'resources', 'exit']);
   const stored = {
     ...defaults(),
     items: [
@@ -156,7 +156,7 @@ it.each([
 const rates = [
   {id: 'speed', form: 'sparkline', size: 'medium'},
   {id: 'speed', instance: 'speed-2', form: 'sparkline', size: 'medium', split: true},
-  {id: 'memory', form: 'kv', size: 'medium', split: true}
+  {id: 'resources', form: 'kv', size: 'medium', split: true}
 ];
 it.each([
   ['combines the rates charts by default', {}, [undefined, true, undefined]],
@@ -195,19 +195,15 @@ it.each([
 ])('%s: restoring it changes the layout: %s', (_name, value, changes) => expect(changesPanel({...defaults(), ...value})).toBe(changes));
 const idsWith = (has: (definition: (typeof registry)[WidgetId]) => unknown) => (Object.keys(registry) as WidgetId[]).filter(id => has(registry[id])).sort();
 it.each([
-  ['value tiles', idsWith(definition => definition.tile), ['download', 'upload', 'connections', 'cpu', 'latency', 'memory']],
+  ['value tiles', idsWith(definition => definition.tile), ['download', 'upload', 'connections', 'latency']],
   [
     'charted',
     idsWith(definition => definition.forms.some(form => form === 'area' || form === 'sparkline')),
-    ['speed', 'history', 'download', 'upload', 'connections', 'cpu', 'memory']
+    ['speed', 'history', 'download', 'upload', 'connections', 'resources', 'usageToday', 'usageDaily', 'usageHours', 'latency']
   ],
-  [
-    'lists',
-    idsWith(definition => definition.rows),
-    ['nodeLatency', 'ranking', 'policyGroups', 'sourceHealth', 'providerBudget', 'outbounds', 'connectionOutbounds', 'outboundErrors']
-  ],
+  ['lists', idsWith(definition => definition.rows), ['nodeLatency', 'ranking', 'policyGroups', 'subscriptions', 'outbounds', 'connectionOutbounds']],
   ['rates', idsWith(definition => definition.rate), ['speed', 'history', 'download', 'upload']],
-  ['untitled in the panel', idsWith(definition => definition.untitled), ['connections', 'cpu', 'global']],
+  ['untitled in the panel', idsWith(definition => definition.untitled), ['connections']],
   ['group choices', idsWith(definition => definition.groupChoice), ['nodeLatency', 'policyGroups', 'latency']]
 ])('derives the %s from the registry', (_name, derived, expected) => expect(derived).toEqual([...expected].sort()));
 it('names the Automatic group as each widget did', () => {

@@ -105,7 +105,7 @@ export function useRuleList({go, query}: PageProps, simple: boolean): RuleListMo
   const edit = params.get('edit');
   const managedEdit = !!edit && table.rows.some(row => row.id === edit && row.modeManaged);
   useEffect(() => {
-    if (managedEdit) go('activity', 'card=mode');
+    if (managedEdit) go('activity', 'card=exit');
   }, [managedEdit, go]);
   const edited = edit && !managedEdit ? rules.data?.rules.find(rule => rule.rule_id === edit) : undefined;
   const parsedSeed = useMemo(() => parseRuleSeed(seed), [seed]);
@@ -161,7 +161,7 @@ export function useRuleList({go, query}: PageProps, simple: boolean): RuleListMo
     openEdit: (id: string) => {
       const rule = rules.data?.rules.find(rule => rule.rule_id === id);
       if (table.rows.some(row => row.id === id && row.modeManaged)) {
-        go('activity', 'card=mode');
+        go('activity', 'card=exit');
         return;
       }
       if (rule) editor.open({kind: 'edit', rule, outbound: rule.outbound ?? '', must: rule.must});

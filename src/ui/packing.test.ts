@@ -1,34 +1,15 @@
 import {describe, expect, it} from 'vitest';
-import {fills, tileLayouts, type Box} from './packing';
+import {rowFill, tileLayouts} from './packing';
 
-const box = (left: number, right: number, top: number, bottom: number, band?: string): Box => ({left, right, top, bottom, band});
-
-describe('fills', () => {
+describe('rowFill', () => {
+  const cell = (top: number, span: number) => ({top, span});
   it.each([
-    ['one row ends level with its tallest card', [box(0, 100, 0, 80), box(112, 212, 0, 120)], [40, 0]],
-    ['a short card stacked beside a tall one grows to its end', [box(0, 100, 0, 300), box(112, 212, 0, 100), box(112, 212, 112, 200)], [0, 0, 100]],
-    ['a card above a full-row card stops at the gap above it', [box(0, 100, 0, 300), box(112, 212, 0, 100), box(0, 212, 312, 400)], [0, 200, 0]],
-    ['touching edges do not count as one column', [box(0, 100, 0, 50), box(100.5, 200, 0, 100), box(0, 100, 62, 80)], [0, 0, 20]],
-    // CPU and latency stacked on the left, upload beside CPU with nothing below it: upload matches CPU, not latency.
-    ['a short card with nothing below it ends with its own row', [box(0, 300, 0, 110), box(312, 512, 0, 110), box(0, 300, 122, 232)], [0, 0, 0]],
-    ['a taller row-mate stretches a short card even with space below', [box(0, 100, 0, 200), box(112, 212, 0, 110)], [0, 90]],
-    // Control cards in one row: mode, a read-only global card with its extra line, a missing group, an error.
-    [
-      'control cards in a row share the tallest height',
-      [box(0, 100, 0, 66), box(112, 212, 0, 90), box(224, 324, 0, 70), box(336, 436, 0, 112)],
-      [46, 22, 42, 0]
-    ],
-    ['a control row above a chart row ends level above it', [box(0, 100, 0, 66), box(112, 212, 0, 90), box(0, 212, 102, 300)], [24, 0, 0]],
-    // One card set tall: its row-mates of the standard step keep their heights and share theirs.
-    [
-      'a card of another height step neither stretches nor is stretched',
-      [box(0, 100, 0, 300, 'tall'), box(112, 212, 0, 110), box(224, 324, 0, 120)],
-      [0, 10, 0]
-    ],
-    ['a card stacked beside one of another step keeps its height', [box(0, 100, 0, 300, 'tall'), box(112, 212, 0, 100), box(112, 212, 112, 200)], [0, 0, 0]],
+    ['a full row keeps its spans', [cell(0, 3), cell(0, 3), cell(0, 6)], [0, 0, 0]],
+    ['the last card of a short row takes the free tracks', [cell(0, 4), cell(0, 4), cell(0, 4), cell(120, 4)], [0, 0, 0, 8]],
+    ['rows are told apart by their tops', [cell(0, 6), cell(0.4, 3), cell(300, 6), cell(300, 6)], [0, 3, 0, 0]],
     ['an empty section has nothing to fill', [], []]
-  ])('%s', (_, boxes, expected) => {
-    expect(fills(boxes, 12)).toEqual(expected);
+  ])('%s', (_, cells, expected) => {
+    expect(rowFill(cells, 12)).toEqual(expected);
   });
 });
 

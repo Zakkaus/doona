@@ -6,7 +6,7 @@ test('native activity shows the API version and follows runtime events', async (
   await page.clock.install();
   await page.goto('/#/activity');
   await expect(page.locator('.rp-version')).toHaveText(`${version.engine.name} ${version.engine.version}`);
-  const notifications = page.getByRole('region', {name: 'Notifications', exact: true});
+  const notifications = page.locator('[data-instance=notices]');
   await notifications.scrollIntoViewIfNeeded();
   await page.clock.fastForward(5100);
   await expect(notifications.getByRole('listitem').filter({hasText: 'runtime.updated'})).toHaveCount(0);
@@ -27,18 +27,18 @@ test('refresh remains pending until completion, refetches non-polling resources,
   const api = createMockApi();
   const capabilities = await api.capabilities();
   capabilities.resources.events.available = false;
+  // The usage cards read honk's usage extension, which this test's fixed responses leave out.
+  (capabilities.extensions!['x-honk'] as {runtime_usage: {available: boolean}}).runtime_usage.available = false;
   const version = await api.version();
   const responses: Record<string, unknown> = {
     '/capabilities': capabilities,
     '/version': version,
     '/runtime': await api.runtime(),
-    '/datapath': await api.datapath('full'),
-    '/runtime/memory': await api.runtimeMemory(),
-    '/runtime/memory/history': await api.memoryHistory({window_seconds: 600}),
     '/runtime/outbounds': await api.runtimeOutbounds(),
     '/runtime/traffic/history': await api.trafficHistory(),
     '/connections': await api.connections({detail: 'full', limit: 1000}),
     '/nodes': await api.nodes({limit: 1000}),
+    '/nodes/hk-01': await api.node('hk-01'),
     '/providers': await api.providers({limit: 1000}),
     '/config': await api.config(),
     '/groups': await api.groups()
@@ -101,7 +101,8 @@ test('refresh remains pending until completion, refetches non-polling resources,
   await expect(page.locator('.rp-content').getByRole('alert')).toHaveCount(0);
   brokenRuntime = true;
   await page.getByRole('button', {name: 'Refresh', exact: true}).click();
-  await expect(page.locator('.rp-content').getByRole('alert')).toBeVisible();
+  // The dashboard has no page-level alert: the failed runtime read marks the status card out of date.
+  await expect(page.locator('[data-instance=status]')).toContainText('Out of date');
   await expect(refresh).not.toHaveAttribute('data-pending');
   await expect(page.locator('.rp-toast.negative')).toContainText('Could not refresh data');
   // It carries Copy error, so it stays until closed.
@@ -129,6 +130,7 @@ test('a long backend version ends in an ellipsis in the side navigation and show
   const long = 'debug.2026.9.26.native-api.3f079c7cc94724cfa4133ff90048c0e7c22f5e6f';
   const capabilities = await api.capabilities();
   for (const resource of Object.values(capabilities.resources)) resource.available = false;
+  (capabilities.extensions!['x-honk'] as {runtime_usage: {available: boolean}}).runtime_usage.available = false;
   await page.setViewportSize({width: 1280, height: 800});
   await page.addInitScript(() => localStorage.setItem('doona-api', location.origin));
   await page.route('**/api/v1/capabilities', route => route.fulfill({json: capabilities}));

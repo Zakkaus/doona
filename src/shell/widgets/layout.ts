@@ -4,7 +4,11 @@ import type {WidgetSize} from '../../ui/WidgetGrid';
 import {clampPanelOffset, clampPanelSize, type PanelOffset, type PanelSize} from '../../ui/panelSize';
 import type {Capabilities} from '../../api/model';
 
-export type ModuleForm = 'area' | 'sparkline' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'kv' | 'facts';
+// `tile` is a value tile: a figure with its trend line beside or under it, as the dashboard's metrics row draws it.
+// A time series draws as an area, a line, bars or a table; shares as a donut, a waffle, horizontal bars (`ranked`) or a
+// ranked list; nodes as a list or a marker plot (`dots`). `kv` is a card's readings alone.
+export type ModuleForm =
+  'tile' | 'area' | 'sparkline' | 'line' | 'donut' | 'waffle' | 'dots' | 'ranked' | 'list' | 'kv' | 'facts' | 'bars' | 'heatmap' | 'table';
 export type ModuleSize = WidgetSize | 'wide';
 export const contentLimit = (size: ModuleSize, limits: readonly [number, number, number] = [1, 3, 8]) =>
   limits[size === 'small' ? 0 : size === 'medium' ? 1 : 2];
@@ -20,9 +24,14 @@ type Definition = {
   // The panel's sizes for the key-value form when they are fewer than `sizes`, as a metric's large one draws no more
   // than its medium one.
   kvSizes?: WidgetSize[];
-  // A value tile: a fifth of a row wide at the narrowest, as five share main's metrics row, and a sparkline in every
-  // form of main's card.
+  // Offers the value tile form: a quarter of a row wide at the narrowest, as four share a row.
   tile?: true;
+  // The dashboard width a new card takes, when it is not its narrowest.
+  width?: DashboardWidth;
+  // The height the card holds before it loads in its first dashboard form, when its form does not tell it: a value
+  // tile with a note in its sparkline's place, two stacked charts, the outbound card's rows or a week's heatmap (see
+  // holdOf).
+  hold?: 'noted' | 'stacked' | 'exit' | 'heatmap';
   // The narrowest dashboard width other than a value tile's, when it is not a third, as half for a table of nodes.
   narrowest?: DashboardWidth;
   // The widest dashboard width its content fills, when full width would leave it blank on the right.
@@ -41,8 +50,8 @@ type Definition = {
 const metric = (label: Key, resource: Definition['resource']): Definition => ({
   label,
   resource,
-  forms: ['area', 'sparkline', 'kv'],
-  compact: ['sparkline', 'kv'],
+  forms: ['area', 'sparkline', 'line', 'bars', 'table', 'kv'],
+  compact: ['sparkline', 'line', 'bars', 'kv'],
   sizes: ['small', 'medium', 'large'],
   kvSizes: ['small', 'medium']
 });
@@ -56,46 +65,70 @@ const list = (label: Key, resource: Definition['resource']): Definition => ({
 // A split of a total; one of a fixed few categories, as answers by outcome, has no row count and needs at most half a row.
 const split = (label: Key, resource: Definition['resource']): Definition => ({
   ...list(label, resource),
-  forms: ['donut', 'waffle', 'ranked', 'kv'],
-  compact: ['donut', 'ranked', 'kv']
+  forms: ['donut', 'waffle', 'ranked', 'list'],
+  compact: ['donut', 'ranked', 'list']
 });
 const share = (label: Key, resource: Definition['resource']): Definition => ({...split(label, resource), rows: true});
+// A value tile first on the dashboard; the panel keeps its compact forms.
+const tile = (definition: Definition, extra: Partial<Definition>): Definition => ({...definition, ...extra, forms: ['tile', ...definition.forms], tile: true});
 export const maxInstances = 3;
+// The traffic chart's windows, the ones the backend's history serves (see trafficRanges).
+export const historyRanges = ['live', 'm10', 'h1'] as const;
+export type HistoryRange = (typeof historyRanges)[number];
 const definitions = {
   speed: {...metric('widgets.speed', 'runtime'), rate: true},
-  traffic: {...list('widgets.traffic', 'runtime'), sizes: ['medium'], widest: '1/2'},
-  connections: {...metric('act.active', 'runtime'), tile: true, untitled: true},
-  memory: {...metric('act.memory', 'runtime_memory'), tile: true},
-  cpu: {...metric('act.cpu', 'runtime'), tile: true, untitled: true},
-  ranking: {...share('widgets.ranking', 'connections'), forms: ['ranked', 'kv'], compact: ['ranked', 'kv']},
+  traffic: {...list('widgets.traffic', 'runtime'), sizes: ['medium'], widest: 6},
+  // The live count, split by TCP and UDP beside it.
+  connections: tile(metric('act.active', 'runtime'), {untitled: true}),
+  // The engine's CPU and memory, the cgroup's limit and its OOM kills. Resident memory lies within the cgroup's use, so
+  // the two never stack as bars.
+  resources: {
+    ...metric('widgets.resources', 'runtime_memory'),
+    forms: ['kv', 'sparkline', 'area', 'line', 'table'],
+    compact: ['kv', 'sparkline'],
+    width: 4
+  },
+  ranking: {...share('widgets.ranking', 'connections'), forms: ['ranked', 'donut', 'list'], compact: ['ranked', 'list']},
+  // Each outbound's bytes and failures, and the proxied share against direct.
   outbounds: share('widgets.outbounds', 'runtime_outbounds'),
-  mode: {...list('act.mode', 'config'), sizes: ['medium']},
-  global: {...list('act.global', 'config'), sizes: ['medium'], untitled: true},
-  group: {...list('widgets.group', 'groups'), sizes: ['medium'], widest: '2/3'},
-  status: {...list('widgets.status', 'runtime'), sizes: ['medium'], forms: ['facts', 'kv'], compact: ['kv']},
+  // Where traffic leaves: the mode and its Global target, the current node, the exit IP and the two busiest rule groups.
+  exit: {...list('widgets.exit', 'runtime'), sizes: ['medium'], hold: 'exit', width: 5},
+  group: {...list('widgets.group', 'groups'), sizes: ['medium'], widest: 8},
+  status: {...list('widgets.status', 'runtime'), sizes: ['medium'], forms: ['facts', 'kv'], compact: ['kv'], hold: 'noted', narrowest: 3},
   notices: list('widgets.notices', 'events'),
-  download: {...metric('ui.download', 'runtime'), tile: true, rate: true},
-  upload: {...metric('ui.upload', 'runtime'), tile: true, rate: true},
-  latency: {...list('act.latency', 'nodes'), sizes: ['medium'], tile: true, groupChoice: 'act.groupFollow'},
-  history: {...metric('act.traffic', 'runtime'), rate: true},
+  download: tile(metric('ui.download', 'runtime'), {rate: true}),
+  upload: tile(metric('ui.upload', 'runtime'), {rate: true}),
+  // The current node: its latency, ten-probe average, stability and recent samples.
+  latency: tile({...list('act.currentNode', 'nodes'), forms: ['area', 'line', 'bars', 'table', 'kv']}, {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
+  history: {...metric('act.traffic', 'runtime'), rate: true, hold: 'stacked'},
+  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars', 'line'], sizes: ['medium'], width: 6},
+  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars', 'line'], sizes: ['medium'], width: 6},
+  usageHours: {
+    ...list('widgets.usageHours', 'runtime'),
+    forms: ['heatmap', 'bars', 'area', 'line', 'table'],
+    compact: ['heatmap', 'bars'],
+    sizes: ['medium'],
+    hold: 'heatmap',
+    narrowest: 6,
+    width: 6
+  },
+  fastest: {...list('widgets.fastest', 'nodes'), forms: ['list', 'dots'], compact: ['list'], sizes: ['medium'], widest: 6},
   nodeLatency: {
     ...list('ui.nodeLatency', 'nodes'),
-    forms: ['dots', 'ranked'],
-    compact: ['dots', 'ranked'],
+    forms: ['dots', 'list'],
+    compact: ['dots', 'list'],
     rows: true,
-    narrowest: '1/2',
+    narrowest: 6,
     groupChoice: 'dashboard.allGroups'
   },
-  sourceHealth: {...list('dashboard.sourceHealth', 'providers'), sizes: ['medium'], rows: true},
-  providerBudget: {...list('dashboard.providerBudget', 'providers'), sizes: ['medium'], rows: true},
+  // Every source with its status, a subscription's quota and expiry, and the data left on all of them.
+  subscriptions: {...list('widgets.subscriptions', 'providers'), sizes: ['medium'], rows: true},
   connectionOutbounds: share('dashboard.connectionOutbounds', 'connections'),
-  connectionNetworks: {...split('dashboard.connectionNetworks', 'connections'), sizes: ['medium'], widest: '1/2'},
-  dnsAnswers: {...split('dashboard.dnsAnswers', 'dns_log'), widest: '1/2'},
-  policyGroups: {...list('dashboard.policyGroups', 'groups'), rows: true, groupChoice: 'dashboard.allGroups'},
-  outboundErrors: {...share('widgets.outboundErrors', 'runtime_outbounds'), forms: ['ranked', 'kv'], compact: ['ranked', 'kv'], sizes: ['medium', 'large']},
-  nodeAvailability: {...list('widgets.nodeAvailability', 'nodes'), sizes: ['small', 'medium'], narrowest: '1/5', widest: '1/3'},
+  dnsAnswers: {...split('dashboard.dnsAnswers', 'dns_log'), widest: 6},
+  policyGroups: {...list('dashboard.policyGroups', 'groups'), forms: ['list', 'dots'], compact: ['list'], rows: true, groupChoice: 'dashboard.allGroups'},
+  nodeAvailability: {...list('widgets.nodeAvailability', 'nodes'), sizes: ['small', 'medium'], narrowest: 3, widest: 4},
   // Upstream rows from the panel's large size or the dashboard's tall height; key-value is the median and p95 alone.
-  dnsLatency: {...list('widgets.dnsLatency', 'dns_log'), forms: ['dots', 'kv'], compact: ['dots', 'kv'], kvSizes: ['small', 'medium'], widest: '2/3'},
+  dnsLatency: {...list('widgets.dnsLatency', 'dns_log'), forms: ['dots', 'kv'], compact: ['dots', 'kv'], kvSizes: ['small', 'medium'], widest: 8},
   divider: {...list('widgets.divider', null), sizes: ['medium'], panelOnly: true}
 } satisfies Record<string, Definition>;
 export type WidgetId = keyof typeof definitions;
@@ -109,21 +142,24 @@ export type Widget = {
   by?: 'dev' | 'domain';
   // The rates widget draws download and upload as two sparklines instead of one chart; absent while combined.
   split?: true;
-  // Dashboard only, see dashboardSizing.ts; absent means Auto width, standard height and the list's own row count.
+  // The traffic chart's window; absent for live.
+  range?: HistoryRange;
+  // Dashboard only, see dashboardSizing.ts: a width in twelfths, always set there; absent height and rows are the
+  // standard height and the list's own row count.
   width?: DashboardWidth;
   height?: DashboardHeight;
   rows?: number;
 };
-// A dashboard card's size apart from its section's footprint (see dashboardSizing.ts): a width is a fraction of the
-// section, the same in every section, and a height a chart's step or a list's row count.
-export const widths = ['1/5', '1/4', '1/3', '1/2', '2/3', 'full'] as const;
+// A dashboard card's size (see dashboardSizing.ts): a width in twelfths of the grid, and a height a chart's step or a
+// list's row count.
+export const widths = [3, 4, 5, 6, 8, 12] as const;
 export type DashboardWidth = (typeof widths)[number];
 export const heights = ['short', 'standard', 'tall'] as const;
 export type DashboardHeight = (typeof heights)[number];
 export const rowChoices = [3, 5, 8] as const;
-// From the narrowest width a card's content still reads at, a value tile a fifth, a card with its own narrowest that one,
+// From the narrowest width a card's content still reads at, a value tile a quarter, a card with its own narrowest that one,
 // any other a third, to its widest, full width unless it has its own.
-const span = ({tile, narrowest, widest}: Definition) => [widths.indexOf(tile ? '1/5' : (narrowest ?? '1/3')), widths.indexOf(widest ?? 'full')];
+const span = ({tile, narrowest, widest}: Definition) => [widths.indexOf(tile ? 3 : (narrowest ?? 4)), widths.indexOf(widest ?? 12)];
 export const widthsFor = (id: WidgetId): readonly DashboardWidth[] => {
   const [from, to] = span(registry[id]);
   return widths.slice(from, to + 1);
@@ -139,8 +175,15 @@ export const instanceId = (item: Widget) => item.instance ?? item.id;
 export const replaceWidget = (item: Widget) => (old: Widget) => (instanceId(old) === instanceId(item) ? item : old);
 export const formsFor = (id: WidgetId, surface: Surface): ModuleForm[] => registry[id][surface === 'panel' ? 'compact' : 'forms'];
 export const onlyPanel = (id: WidgetId) => registry[id].panelOnly === true;
+// The line and bar charts draw at one height whatever the panel's size, so a large one would change nothing.
 export const sizesFor = (id: WidgetId, form: ModuleForm, surface: Surface): readonly WidgetSize[] =>
-  (surface === 'panel' && form === 'kv' && registry[id].kvSizes) || registry[id].sizes;
+  (surface === 'panel' && form === 'kv' && registry[id].kvSizes) ||
+  (surface === 'panel' && (form === 'line' || form === 'bars') && registry[id].sizes.filter(size => size !== 'large')) ||
+  registry[id].sizes;
+// A small panel widget shows its value alone, so a module with a key-value form takes that form at small and offers
+// no other there. The gallery and the inspector both shape a panel widget through this.
+export const fixesForm = (id: WidgetId, size: ModuleSize | undefined) => size === 'small' && formsFor(id, 'panel').includes('kv');
+export const panelForm = (id: WidgetId, form: ModuleForm, size: ModuleSize | undefined): ModuleForm => (fixesForm(id, size) ? 'kv' : form);
 const allowsSmall = (id: WidgetId) => registry[id].sizes.includes('small');
 export function canonicalForm(item: Widget, surface: Surface): ModuleForm {
   const forms = formsFor(item.id, surface);
@@ -172,7 +215,7 @@ export type Layout = {
 };
 export const defaults = (): Layout => ({
   version: 4,
-  items: [defaultWidget('speed'), {id: 'memory', form: 'text', size: 'medium'}, defaultWidget('mode')],
+  items: [defaultWidget('speed'), defaultWidget('resources'), defaultWidget('exit')],
   // A fresh panel starts as its header, so it covers no content until the reader opens it.
   collapsed: true,
   pinned: false,
@@ -217,8 +260,12 @@ export function parseItems(values: unknown[], surface: Surface, legacy = false):
     if (value.group !== undefined) item.group = value.group as string;
     if (id === 'ranking') item.by = value.by === 'domain' ? 'domain' : 'dev';
     if (id === 'speed' && value.split === true) item.split = true;
+    if (id === 'history' && value.range !== 'live' && historyRanges.includes(value.range as HistoryRange)) item.range = value.range as HistoryRange;
     if (surface === 'dashboard') {
-      if (widths.includes(value.width as DashboardWidth)) item.width = nearestWidth(id, value.width as DashboardWidth);
+      item.width = nearestWidth(
+        id,
+        widths.includes(value.width as DashboardWidth) ? (value.width as DashboardWidth) : (registry[id].width ?? widthsFor(id)[0])
+      );
       if (heights.includes(value.height as DashboardHeight)) item.height = value.height as DashboardHeight;
       // A row count on a card that has none, as a split of fixed categories, reads as its natural height.
       if (registry[id].rows && (rowChoices as readonly unknown[]).includes(value.rows)) item.rows = value.rows as number;
