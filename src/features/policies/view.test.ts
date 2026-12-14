@@ -708,33 +708,52 @@ it('lists what a speed test switched from the selections it captured', () => {
   ]);
 });
 
-const row = (member_id: string, sorting: number | null, penalty = 0, transport: 'tcp' | 'udp' = 'tcp') => ({
+const row = (member_id: string, sorting: number | null, penalty: number | null = 0, transport: 'tcp' | 'udp' = 'tcp', purpose = 'data') => ({
   member_id,
   transport,
-  purpose: 'data',
+  purpose,
   ip_version: 'ipv4',
   state: 'healthy',
+  measurement: 'http_round_trip',
+  warmth: 'warm',
   latency_ms: 50,
+  moving_avg_ms: 45,
+  avg10_ms: null,
+  error: null,
   observed_at: '2026-12-01T00:00:00Z',
   sorting_latency_ms: sorting,
-  ranking: sorting === null ? null : {metric: 'moving_avg_ms', recovery_penalty_ms: penalty, group_offset_ms: 0, score: null, reason: null}
+  ranking: sorting === null ? null : {metric: 'moving_avg_ms', recovery_penalty_ms: penalty, group_offset_ms: 0, score: null, reason: 'minimum_with_hysteresis'}
 });
-const group = (kind: string, ids: string[], health: ReturnType<typeof row>[], selected: string) =>
+const group = (kind: string, ids: string[], health: ReturnType<typeof row>[], selected: string, source = 'policy') =>
   ({
     policy: {kind},
     members: ids.map(id => ({id, name: id, kind: 'node'})),
-    runtime: {selection: {tcp: {member_id: selected, source: 'policy'}, udp: null}, health}
+    runtime: {selection: {tcp: {member_id: selected, source}, udp: null}, health}
   }) as unknown as Group;
 
-it('ranks a Score group by sorting latency and splits out what the group adds', () => {
+it('ranks a Score group by sorting latency and reads its metric as reported', () => {
   const ranking = scoreRanking(group('score', ['a', 'b', 'c'], [row('a', 80, 30), row('b', 60), row('c', 70, 0, 'udp')], 'b'))!;
   expect(ranking.metric).toBe('moving_avg_ms');
   expect(ranking.rows.map(r => [r.id, r.rank, r.base, r.sorting, r.selected])).toEqual([
-    ['b', 1, 60, 60, true],
-    ['a', 2, 50, 80, false],
-    ['c', 3, null, null, false]
+    ['b', 1, 45, 60, true],
+    ['a', 2, 45, 80, false],
+    ['c', null, null, null, false]
   ]);
-  expect(ranking.more).toBe(0);
+  expect(ranking).toMatchObject({more: 0, current: {id: 'b', rank: 1}, pinned: false, reason: 'minimum_with_hysteresis'});
+});
+
+it('ranks only members with a sorting latency and keeps an unknown adjustment unknown', () => {
+  const ranking = scoreRanking(group('score', ['a', 'b'], [row('a', 70, null), row('b', null)], 'b', 'override'))!;
+  expect(ranking.rows.map(r => [r.id, r.rank, r.penalty, r.sorting])).toEqual([
+    ['a', 1, null, 70],
+    ['b', null, null, null]
+  ]);
+  expect(ranking).toMatchObject({current: {id: 'b', rank: null}, pinned: true, reason: null});
+});
+
+it('reads a ranking from shared observations over an unranked data one', () => {
+  const ranking = scoreRanking(group('score', ['a'], [row('a', null), row('a', 72.5, 10, 'tcp', 'shared')], 'a'))!;
+  expect(ranking.rows).toMatchObject([{id: 'a', rank: 1, sorting: 72.5, penalty: 10, base: 45}]);
 });
 
 it('keeps the member in place past the limit and counts the rest', () => {

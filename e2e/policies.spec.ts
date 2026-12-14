@@ -243,7 +243,7 @@ test('a Score group folds its selection basis until opened, then ranks its membe
   const table = auto.getByRole('grid', {name: 'Selection basis'});
   await expect(table.getByRole('row')).not.toHaveCount(0);
   await expect(table.getByRole('columnheader', {name: 'Sorting latency'})).toBeVisible();
-  await expect(auto.getByText(/, the member in place, ranks \d+/)).toBeVisible();
+  await expect(auto.getByText(/, ranked \d+$/)).toBeVisible();
 });
 
 test('a speed test that moves a Score group lists the members before and after on the card', async ({page}) => {
