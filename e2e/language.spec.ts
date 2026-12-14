@@ -1,4 +1,4 @@
-import {expect, expectLoadFailures, loadCatalogues, routes, test, loadingState} from './fixtures';
+import {expect, expectLoadFailures, fontFamilies, loadCatalogues, routes, test, loadingState} from './fixtures';
 import {LANGS, LOCALE, translate} from '../src/i18n';
 
 // The specs read the catalogues the page loads on demand.
@@ -79,7 +79,7 @@ for (const [lang] of LANGS) {
       await page.goto('/#/activity');
       await expect(page.locator('.rp-nav').first()).toBeVisible();
       const [family, warm] = fonts[lang];
-      expect(await page.evaluate(() => getComputedStyle(document.body).fontFamily)).toBe(`"Twemoji Country Flags", ${family}`);
+      expect(fontFamilies(await page.evaluate(() => getComputedStyle(document.body).fontFamily))).toEqual(fontFamilies(`"Twemoji Country Flags", ${family}`));
       await expect.poll(() => page.evaluate(() => (window as unknown as {warmed: string[]}).warmed)).toContain(warm);
     });
     test('shows shortcut key names from the selected catalogue', async ({page}) => {

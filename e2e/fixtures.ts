@@ -195,6 +195,9 @@ export async function moreItem(scope: Locator, name: string | RegExp, menu = 'Mo
 }
 // Opens a panel's More menu and chooses an item.
 export const moreAction = async (scope: Locator, name: string | RegExp, menu?: string) => (await moreItem(scope, name, menu)).click();
+// A computed font-family as its ordered family names: engines differ in whether they quote a multi-word name, so the
+// names are compared, not the serialisation.
+export const fontFamilies = (css: string) => css.split(',').map(name => name.trim().replace(/^["']|["']$/g, ''));
 // Grants the page a clipboard it can write and read back. Chromium takes the permissions and keeps its real clipboard.
 // Other engines reject those permission names, so they get an in-page clipboard instead: `writeText` and `readText`
 // share one value, and a copy the page performs fills it from the data the page set on the event, or else the selection.
