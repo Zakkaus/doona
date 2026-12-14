@@ -597,6 +597,7 @@
   "event.k.runtimeUpdated": "运行状态更新",
   "event.k.streamReady": "事件流就绪",
   "event.kind": "种类",
+  "event.kindCount": "{label}（{n}）",
   "event.limit": "最近 {n} 条，新事件在前",
   "event.lostHistory": "事件丢失：断开连接期间的事件无法取回",
   "event.operation": "{resourceId}，状态：{status}",

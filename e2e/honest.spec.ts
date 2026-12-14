@@ -13,7 +13,7 @@ test('native activity shows the API version and follows runtime events', async (
   await page.goto('/#/events');
   // Runtime heartbeats are hidden by default; the stream reconnects on the new page and the next tick lands
   // after the mock's five-second cadence.
-  await page.getByRole('button', {name: 'Exclude runtime updates Kind', exact: true}).click();
+  await page.getByRole('button', {name: /^Exclude runtime updates \(\d+\) Kind$/}).click();
   await page.getByRole('option', {name: 'Runtime updated', exact: true}).click();
   await page.clock.fastForward(5100);
   await page.clock.fastForward(5100);

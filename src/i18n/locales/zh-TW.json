@@ -597,6 +597,7 @@
   "event.k.runtimeUpdated": "運作狀態更新",
   "event.k.streamReady": "串流就緒",
   "event.kind": "種類",
+  "event.kindCount": "{label}（{n}）",
   "event.limit": "最近 {n} 筆，新事件在前",
   "event.lostHistory": "事件遺失：中斷連線期間的事件無法取回",
   "event.operation": "{resourceId}，狀態：{status}",

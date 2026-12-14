@@ -15,8 +15,8 @@ test('event kind selection exports only the visible records', async ({page}) => 
   const grid = page.getByRole('grid', {name: 'Events', exact: true});
   await expect(grid.getByRole('gridcell', {name: 'Stream ready', exact: true})).toBeVisible();
   await expect(grid.getByRole('gridcell', {name: 'Runtime updated', exact: true})).toHaveCount(0);
-  await page.getByRole('button', {name: 'Exclude runtime updates Kind', exact: true}).click();
-  await expect(page.getByRole('option', {name: 'Flow updated', exact: true})).toHaveCount(0);
+  await page.getByRole('button', {name: /^Exclude runtime updates \(\d+\) Kind$/}).click();
+  await expect(page.getByRole('option', {name: /^Flow updated/})).toHaveCount(0);
   await page.getByRole('option', {name: 'Runtime updated', exact: true}).click();
   await expect(grid.getByRole('rowheader')).toHaveCount(1);
   await expect(grid.getByRole('gridcell', {name: 'Stream ready', exact: true})).toHaveCount(0);
@@ -211,4 +211,28 @@ test('an event detail closes from its top-right icon button or Escape, and its a
   await page.keyboard.press('Escape');
   await expect(detail).toBeEmpty();
   await expect.poll(() => grid.evaluate(el => el.contains(document.activeElement))).toBe(true);
+});
+
+test('the kind filter counts the buffered events of each kind and leaves heartbeats uncounted while they are not fetched', async ({page}) => {
+  const {api, capabilities} = await mockBackend(page);
+  capabilities.resources.events.available = true;
+  capabilities.resources.events.kinds = ['stream.ready', 'runtime.updated'];
+  const runtime = await api.runtime();
+  const data = {instance_id: runtime.instance_id, observed_at: runtime.observed_at};
+  await page.route('**/api/v1/events', route =>
+    fulfillStream(route, [
+      {id: 'events:1', event: 'stream.ready', data},
+      {id: 'events:2', event: 'runtime.updated', data: {...data, href: '/api/v1/runtime'}},
+      {id: 'events:3', event: 'runtime.updated', data: {...data, href: '/api/v1/runtime'}}
+    ])
+  );
+  await page.goto('/#/events');
+  await page.getByRole('button', {name: /^Exclude runtime updates \(\d+\) Kind$/}).click();
+  await expect(page.getByRole('option', {name: 'Stream ready (1)', exact: true})).toBeVisible();
+  await expect(page.getByRole('option', {name: 'Runtime updated', exact: true})).toBeVisible();
+  await page.getByRole('option', {name: 'All kinds', exact: true}).click();
+  await page.getByRole('button', {name: /^All kinds \(\d+\) Kind$/}).click();
+  await expect(page.getByRole('option', {name: 'Runtime updated (2)', exact: true})).toBeVisible();
+  await expect(page.getByRole('option', {name: 'All kinds (3)', exact: true})).toBeVisible();
+  await expect(page.getByRole('option', {name: 'Exclude runtime updates (1)', exact: true})).toBeVisible();
 });

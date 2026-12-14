@@ -690,6 +690,7 @@
   "event.k.runtimeUpdated": "Runtime updated",
   "event.k.streamReady": "Stream ready",
   "event.kind": "Kind",
+  "event.kindCount": "{label} ({n})",
   "event.limit": {
     "one": "Latest {n} event, newest first",
     "other": "Latest {n} events, newest first"
