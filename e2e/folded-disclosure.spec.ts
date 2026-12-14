@@ -1,29 +1,27 @@
-import {expect, mockBackend, test} from './fixtures';
+import {expect, loadingState, mockBackend, test} from './fixtures';
 
 // A folded Disclosure's content is out of the hit test (src/ui/styles/interaction-states.css): in WebKit it used to
-// lie over the card below, so a click on that card's button landed on the folded control instead.
+// lie over the controls beside it, so a click on one of them landed on the folded content instead.
 test.use({storage: {'doona-lang': 'en'}});
 
-test('a card below a folded group card takes the click on its own summary', async ({page}) => {
+test('the segmented controls on the policies page take their clicks beside folded group cards', async ({page}) => {
   await mockBackend(page);
   await page.setViewportSize({width: 390, height: 900});
-  await page.goto('/#/policies');
-  const cards = page.locator('.rp-policy-list').getByRole('region');
-  await expect(cards.first()).toBeVisible();
-  const count = await cards.count();
-  let checked = 0;
-  for (let i = 0; i < count - 1; i++) {
-    const folded = cards.nth(i).getByRole('button', {name: /^Current/});
-    const next = cards.nth(i + 1).getByRole('button', {name: /^Current/});
-    if ((await folded.count()) === 0 || (await next.count()) === 0) continue;
-    if ((await folded.getAttribute('aria-expanded')) !== 'false') continue;
-    const before = await next.getAttribute('aria-expanded');
-    await next.scrollIntoViewIfNeeded();
-    await next.click();
-    await expect(next).toHaveAttribute('aria-expanded', before === 'true' ? 'false' : 'true');
-    // The click opened or closed the next card only; the folded one stays folded.
-    await expect(folded).toHaveAttribute('aria-expanded', 'false');
-    checked++;
+  const open = async () => {
+    await page.goto('/#/policies');
+    await expect(page.locator('.rp-disclosure-trigger[aria-expanded="false"]').first()).toBeVisible();
+    await expect(page.locator(`.rp-content ${loadingState}`)).toHaveCount(0);
+    return page.locator('.rp-content .rp-seg:visible');
+  };
+  const count = await (await open()).count();
+  expect(count).toBeGreaterThan(0);
+  // Each track on a fresh page, since a click may reshape the others.
+  for (let at = 0; at < count; at++) {
+    const items = (await open()).nth(at).locator('.rp-btn');
+    for (const choice of [items.first(), items.last()]) {
+      if (await choice.isDisabled()) continue;
+      await choice.click();
+      await expect(choice).toHaveAttribute('aria-checked', 'true');
+    }
   }
-  expect(checked).toBeGreaterThan(0);
 });
