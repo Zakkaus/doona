@@ -23,6 +23,19 @@ it('names why a read has nothing to draw', () => {
   expect(missingFrom(null)).toBeNull();
 });
 
+it('dashes the whole widget only when its main read is refused', () => {
+  const refused = new ApiError(403, 'forbidden', 'no');
+  const broken = new ApiError(500, 'internal', 'broken');
+  // Memory read, its history failed over the samples it had, and the runtime for CPU refused: the memory stays.
+  const memory = readState([read({}), {...read(undefined, refused), optional: true}, read({}, broken)]);
+  expect(memory).toMatchObject({missing: null, stale: true, error: broken});
+  // An optional read refused alone leaves nothing to badge: the widget draws and marks that field itself.
+  expect(readState([read({}), {...read(undefined, refused), optional: true}])).toMatchObject({missing: null, stale: false, error: null});
+  // A secondary read refused before data is an error, not the widget's dash; the main read's refusal is.
+  expect(readState([read([]), read(undefined, refused)])).toMatchObject({missing: null, error: refused});
+  expect(readState([read(undefined, refused), read([])]).missing).toBe('forbidden');
+});
+
 it('takes the data time from the first read that keeps one', () => {
   const first = () => ({at: 1000, every: 5000});
   const state = readState([read([]), read([], null, first), read([], null, () => ({at: 0, every: 60000}))]);

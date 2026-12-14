@@ -1,4 +1,4 @@
-import {useContext, useMemo, useState, type ComponentType} from 'react';
+import {useContext, useMemo, useState, type ComponentType, type ReactNode} from 'react';
 import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
 import {formatBytes, formatBytesFraction, formatCpu, formatDuration, formatRate, localTime} from '../../../i18n/format';
 import {useCapabilities, useVersion} from '../../../store';
@@ -16,7 +16,7 @@ import {href} from '../../route';
 import {FactStrip, SeriesArea, SeriesBars, SeriesLine, SeriesTable, Spark, usePalette, type SeriesData} from '../../../ui/charts';
 import {WidgetAreaChart} from '../../../ui/charts/compact';
 import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TileNote, TileNoteParts, ValueTile} from '../../../ui/ui';
-import {readState} from '../../../ui/ModuleState';
+import {MissingDash, missingFrom, readState, type MissingReason} from '../../../ui/ModuleState';
 import Download from '../../../ui/icons/Download';
 import Home from '../../../ui/icons/Home';
 import LinkIcon from '../../../ui/icons/Link';
@@ -447,6 +447,8 @@ type Memory = {
   fmt: Format;
   locale: string;
   cpu: string;
+  // Why CPU reads a dash, when its runtime read is not offered, has failed or was refused.
+  cpuMissing: MissingReason | null;
 };
 export const resources = body<Memory>({
   use: () => {
@@ -468,11 +470,11 @@ export const resources = body<Memory>({
     );
     return {
       // The history's failure is the chart's, over the polls it still draws. Without the runtime read, CPU is the only
-      // figure lost, so it is not waited for.
+      // figure lost, so it is not waited for, and a runtime read that fails or is refused dashes CPU alone.
       state: readState(
         [
           read,
-          ...(runtime.state.missing === 'unsupported' ? [] : [runtime]),
+          ...(runtime.state.missing === 'unsupported' ? [] : [{...runtime, optional: true}]),
           {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}
         ],
         {
@@ -490,7 +492,8 @@ export const resources = body<Memory>({
         window: {since: series.since, until: series.until},
         fmt: value => formatBytes(value ?? null, locale),
         locale,
-        cpu: formatCpu(runtime.data?.process.cpu_percent, t)
+        cpu: formatCpu(runtime.data?.process.cpu_percent, t),
+        cpuMissing: runtime.data === undefined ? (runtime.state.missing ?? missingFrom(runtime.error)) : null
       }
     };
   },
@@ -534,7 +537,7 @@ function MemoryFigures({item, data, meter, legend = false}: {item: Widget; data:
         compact
         row={!narrow}
         items={[
-          [t('act.cpu'), data.cpu] as [string, string],
+          [t('act.cpu'), data.cpuMissing ? <MissingDash reason={data.cpuMissing} /> : data.cpu] as [string, ReactNode],
           ...(data.rss && !legend ? [[t('act.rss'), bytes(data.memory?.process?.rss_bytes ?? null)] as [string, string]] : []),
           ...(data.cgroup && !legend && share === null && (!narrow || !data.rss)
             ? [[t('act.cgroup'), !narrow && limited ? formatBytesFraction(used, limit, locale, t) : bytes(used)] as [string, string]]

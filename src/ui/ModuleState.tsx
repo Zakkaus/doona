@@ -51,22 +51,35 @@ export type ReadState = {
   empty?: string | null;
   fresh?: () => Freshness | null;
 };
-type Read = {data: unknown; loading: boolean; error: Error | null; refetch: () => unknown; fresh?: () => Freshness | null};
+// An `optional` read feeds one field only: it is waited for, and its failure over data it had marks the widget stale,
+// but a first read it fails or is refused leaves the rest drawn, and the widget marks that field with `missingFrom`.
+type Read = {
+  data: unknown;
+  loading: boolean;
+  error: Error | null;
+  refetch: () => unknown;
+  fresh?: () => Freshness | null;
+  optional?: boolean;
+};
 // The state of one read, or of several a widget needs together: loading until each has answered once, failed when
-// any failed, and stale when one failed over data it had. A first read refused with a 403 draws a dash that says so,
-// since a retry would be refused again. The data time is the first read's that keeps one, so a widget lists its main
-// read first.
+// any failed, and stale when one failed over data it had. When the main read, the first, is refused with a 403 before
+// it had data, the widget draws a dash that says so, since a retry would be refused again; another read's refusal
+// draws its error or keeps the main read's data. The data time is the first read's that keeps one, so a widget lists
+// its main read first.
 export function readState(reads: Read | readonly Read[], {missing = null, empty}: {missing?: MissingReason | null; empty?: string | null} = {}): ReadState {
   const list: readonly Read[] = Array.isArray(reads) ? reads : [reads as Read];
-  const failed = list.find(read => read.error);
+  // An optional read counts only when its failure is over data it had.
+  const counted = list.filter(read => !read.optional || read.data !== undefined);
+  const failed = counted.find(read => read.error);
   const error = failed?.error ?? null;
-  const refused = failed && failed.data === undefined && missingFrom(error) === 'forbidden' ? 'forbidden' : null;
+  const main = list[0];
+  const refused = main && !main.optional && main.data === undefined && missingFrom(main.error) === 'forbidden' ? 'forbidden' : null;
   const timed = list.find(read => read.fresh);
   return {
     loading: !missing && list.some(read => read.data === undefined && !read.error),
     error,
     retry: () => Promise.all(list.map(read => read.refetch())),
-    stale: list.some(read => read.error && read.data !== undefined),
+    stale: counted.some(read => read.error && read.data !== undefined),
     missing: missing ?? refused,
     empty,
     fresh: timed?.fresh
