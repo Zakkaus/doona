@@ -26,19 +26,28 @@ const gaps = (dd: Locator) =>
     return {left: Math.round(host.left - body.left), right: Math.round(body.right - host.right)};
   });
 
-// Whether the host is cut, and whether its first and last characters fall inside its box.
+// Whether the host is cut, and whether its first and last characters fall inside its box. The ellipsis is switched off
+// while measuring: WebKit gives a character the ellipsis hides a collapsed rect at the cut, inside the box, which would
+// read as "inside" wherever the text is cut. With the text clipped plainly, each character keeps the place the layout
+// gave it, so the check says which end of the host the box lost.
 const edges = (value: Locator) =>
   value.evaluate(el => {
-    const outer = el.getBoundingClientRect();
-    const text = el.querySelector('bdi')!.firstChild!;
-    const inside = (from: number) => {
-      const range = document.createRange();
-      range.setStart(text, from);
-      range.setEnd(text, from + 1);
-      const r = range.getBoundingClientRect();
-      return r.left >= outer.left - 0.5 && r.right <= outer.right + 0.5;
-    };
-    return {cut: el.scrollWidth > el.clientWidth, first: inside(0), last: inside(text.textContent!.length - 1)};
+    const style = (el as HTMLElement).style;
+    style.textOverflow = 'clip';
+    try {
+      const outer = el.getBoundingClientRect();
+      const text = el.querySelector('bdi')!.firstChild!;
+      const inside = (from: number) => {
+        const range = document.createRange();
+        range.setStart(text, from);
+        range.setEnd(text, from + 1);
+        const r = range.getBoundingClientRect();
+        return r.left >= outer.left - 0.5 && r.right <= outer.right + 0.5;
+      };
+      return {cut: el.scrollWidth > el.clientWidth, first: inside(0), last: inside(text.textContent!.length - 1)};
+    } finally {
+      style.removeProperty('text-overflow');
+    }
   });
 
 test.describe('390px', () => {

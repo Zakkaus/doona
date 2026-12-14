@@ -50,6 +50,17 @@ h3.rp-label {
   overflow: clip;
   transition: height var(--rp-duration-panel) var(--rp-ease-out);
 }
+/* A folded panel is hidden="until-found", which skips painting but, in WebKit, keeps the content's layout boxes: a
+   control inside lies over the card below and is hit instead of it, and neither pointer-events nor containment takes it
+   out of the hit test there. Scaling the panel to nothing does; it is applied once the fold has played, and lifted
+   at once on opening. Unlike visibility: hidden it leaves find-in-page able to find and open the panel, and the
+   browser's own content visibility keeps keyboard focus out of the folded content. */
+.rp-disclosure:not([data-expanded]) > .rp-disclosure-panel {
+  transform: scale(0);
+  transition:
+    height var(--rp-duration-panel) var(--rp-ease-out),
+    transform 0s var(--rp-duration-panel);
+}
 .rp-disclosure[data-expanded] > .rp-disclosure-panel {
   overflow-clip-margin: var(--rp-space-1h);
 }
