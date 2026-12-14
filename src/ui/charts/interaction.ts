@@ -35,10 +35,12 @@ export function useSelection(count: number, select: (index: number, y?: number) 
     onPointerLeave: () => {
       if (!focused) hide();
     },
-    onKeyDown: (event: KeyboardEvent<SVGSVGElement>) => {
-      if (!['ArrowRight', 'ArrowLeft', 'Enter', 'Escape'].includes(event.key)) return;
+    onKeyDown: (event: KeyboardEvent<Element>) => {
+      // A shown value takes the Escape; with none shown it passes on, as to a dialog around the chart.
+      if (!['ArrowRight', 'ArrowLeft', 'Enter', 'Escape'].includes(event.key) || (event.key === 'Escape' && !active)) return;
       event.preventDefault();
       if (event.key === 'Escape') {
+        event.stopPropagation();
         setActive(false);
         hide();
         return;

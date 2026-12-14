@@ -7,7 +7,6 @@ import {
   MenuItem,
   MenuSection,
   MenuTrigger,
-  Popover,
   SubmenuTrigger,
   useLocale,
   TooltipTrigger,
@@ -15,10 +14,11 @@ import {
   type Key
 } from 'react-aria-components';
 import ChevronDown from './icons/ChevronDown';
-import {Tip, TextTooltip} from './Tooltip';
+import {Tip, TextTooltip, useTapTip} from './Tooltip';
 import {buttonClass, useActionReason} from './Button';
 import {Check} from './Check';
-import {smallQuery, useMediaQuery, usePopoverBoundary} from './hooks';
+import {smallQuery, useMediaQuery} from './hooks';
+import {Popover} from './Popover';
 import {LazySearchList, preloadSearchList} from './LazySearchList';
 import {longList} from './longList';
 import {useT, type Translator} from '../i18n';
@@ -78,7 +78,8 @@ export function MenuButton({
   ) : null;
   const reason = useActionReason(isDisabled);
   const [tipOpen, setTipOpen] = useState(false);
-  const boundary = usePopoverBoundary();
+  const wrap = useRef<HTMLSpanElement>(null);
+  const tap = useTapTip(wrap, setTipOpen);
   const controlSize = useControlSize(size);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const trigger = (
@@ -109,8 +110,9 @@ export function MenuButton({
               // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- a disabled menu's reason remains keyboard accessible
               tabIndex={isDisabled ? 0 : -1}
               data-passive={isDisabled ? undefined : ''}
+              ref={wrap}
               onPointerDown={event => {
-                if (isDisabled && event.pointerType === 'touch') setTipOpen(open => !open);
+                if (isDisabled && event.pointerType === 'touch') tap(!tipOpen);
               }}
             >
               {trigger}
@@ -119,7 +121,7 @@ export function MenuButton({
           <Tip triggerRef={triggerRef}>{reason?.text ?? label}</Tip>
         </TooltipTrigger>
       )}
-      <Popover className="rp-popover rp-list-popover" placement={placement} boundaryElement={boundary}>
+      <Popover className="rp-list-popover" placement={placement}>
         {content}
       </Popover>
     </MenuTrigger>
@@ -273,7 +275,7 @@ function SubmenuMenu({label, submenus: source, actions = []}: {label: string; su
           'sections' in submenu ? (
             <SubmenuTrigger key={submenu.label}>
               <SubmenuItem id={`/submenu-${submenu.label}`} {...submenu} />
-              <Popover className="rp-popover rp-list-popover" offset={-4} crossOffset={-9}>
+              <Popover className="rp-list-popover" placement="end top" offset={-4} crossOffset={-9}>
                 <SectionMenu {...submenu} headers={submenu.sections.length > 1} />
               </Popover>
             </SubmenuTrigger>

@@ -1,13 +1,49 @@
-import {useContext, useEffect, useRef, useState, type ReactNode, type RefObject} from 'react';
-import {Tooltip, TooltipTrigger, TooltipTriggerStateContext, OverlayArrow, Focusable} from 'react-aria-components';
+import {useContext, useEffect, useEffectEvent, useRef, useState, type ReactNode, type RefObject} from 'react';
+import {Tooltip, TooltipTrigger, TooltipTriggerStateContext, Focusable} from 'react-aria-components';
 import {cx} from './cx';
 
 export function Tip({children, triggerRef}: {children: ReactNode; triggerRef?: RefObject<HTMLElement | null>}) {
   return (
-    <Tooltip className="rp-tip" offset={6} triggerRef={triggerRef}>
-      <OverlayArrow /> {children}
+    <Tooltip className="rp-tip" offset={8} triggerRef={triggerRef} style={{zIndex: 'var(--rp-z-tooltip)'}}>
+      {children}
     </Tooltip>
   );
+}
+
+// A finger has no hover, so a tap opens a tip; one opened so stays until a press outside `inside`, Escape or a scroll.
+// `set` drives the caller's own tip state. Buttons, links and rows that open a detail keep their tap for their action,
+// so they call this only where the tap does nothing else, such as on a disabled control.
+export function useTapTip(inside: RefObject<Element | null>, set: (open: boolean) => void) {
+  const [tapped, setTapped] = useState(false);
+  const latest = useRef(set);
+  useEffect(() => {
+    latest.current = set;
+  });
+  useEffect(() => {
+    if (!tapped) return;
+    const close = () => {
+      setTapped(false);
+      latest.current(false);
+    };
+    const away = (e: PointerEvent) => {
+      if (!inside.current?.contains(e.target as Node)) close();
+    };
+    const key = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+    };
+    document.addEventListener('pointerdown', away, true);
+    document.addEventListener('keydown', key, true);
+    window.addEventListener('scroll', close, true);
+    return () => {
+      document.removeEventListener('pointerdown', away, true);
+      document.removeEventListener('keydown', key, true);
+      window.removeEventListener('scroll', close, true);
+    };
+  }, [tapped, inside]);
+  return (open: boolean) => {
+    setTapped(open);
+    set(open);
+  };
 }
 
 // Every mounted TextTooltip measures in one pass per frame, after paint, through one shared observer: a table
@@ -39,7 +75,7 @@ function Reveals({target, nested}: {target: RefObject<HTMLSpanElement | null>; n
   useEffect(() => {
     latest.current = state;
   });
-  const [tapped, setTapped] = useState(false);
+  const tap = useTapTip(target, open => (open ? latest.current.open(true) : latest.current.close(true)));
   useEffect(() => {
     const el = target.current;
     const stop = nested ? el?.closest<HTMLElement>(REVEALS) : null;
@@ -60,39 +96,16 @@ function Reveals({target, nested}: {target: RefObject<HTMLSpanElement | null>; n
   // A finger has no hover and a tap is not :focus-visible, so on a coarse pointer a tap on the cut text shows it whole,
   // unless the text sits in something the tap presses (a button, a link) or in a table whose row press opens a detail
   // showing the value in full: that press wins. A row press that does something else still happens beside the tip.
-  // The tip then stays until a press elsewhere, Escape or a scroll.
+  const onTap = useEffectEvent(() => tap(true));
   useEffect(() => {
     const el = target.current;
     if (!el) return;
-    const tap = () => {
-      if (!matchMedia('(pointer: coarse)').matches || el.closest(REVEALS) || el.closest('[data-row-detail]')) return;
-      setTapped(true);
-      latest.current.open(true);
+    const click = () => {
+      if (matchMedia('(pointer: coarse)').matches && !el.closest(REVEALS) && !el.closest('[data-row-detail]')) onTap();
     };
-    el.addEventListener('click', tap);
-    return () => el.removeEventListener('click', tap);
+    el.addEventListener('click', click);
+    return () => el.removeEventListener('click', click);
   }, [target]);
-  useEffect(() => {
-    if (!tapped) return;
-    const close = () => {
-      setTapped(false);
-      latest.current.close(true);
-    };
-    const away = (e: PointerEvent) => {
-      if (!target.current?.contains(e.target as Node)) close();
-    };
-    const key = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close();
-    };
-    document.addEventListener('pointerdown', away, true);
-    document.addEventListener('keydown', key, true);
-    window.addEventListener('scroll', close, true);
-    return () => {
-      document.removeEventListener('pointerdown', away, true);
-      document.removeEventListener('keydown', key, true);
-      window.removeEventListener('scroll', close, true);
-    };
-  }, [tapped, target]);
   return null;
 }
 

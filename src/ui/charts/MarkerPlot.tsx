@@ -127,7 +127,7 @@ export function MarkerPlot({
 }): ReactNode {
   const t = useT();
   const describedBy = useChartDescription();
-  const {ref: tipRef, tip: tipState, show: showTip, hide: hideTip} = useChartTip();
+  const {ref: tipRef, tip: tipState, show: showTip, showFor, hide: hideTip} = useChartTip();
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   // The row holding the focus. A row unmounted or moved under the focus (new data reordering a group, a window
   // passing it) gives the focus back to that node's row once the page settles; a reader moving on clears it.
@@ -137,9 +137,13 @@ export function MarkerPlot({
     const id = event.target.closest<HTMLElement>('[data-row]')?.dataset.row;
     focused.current = id ? {id, element: event.target} : null;
     setFocusedRow(id ?? null);
+    // A row reached by keyboard shows its figures as the pointer does.
+    const row = id && event.target.matches(':focus-visible') ? groups.flatMap(group => group.rows).find(row => row.id === id) : undefined;
+    if (row) showFor(event.target.closest('[data-row]') ?? undefined, [row.label, ...row.details()], row.nodeName);
   };
   const onBlur = (event: FocusEvent<HTMLDivElement>) => {
     const element = event.target;
+    hideTip();
     queueMicrotask(() => {
       if (focused.current?.element !== element || document.activeElement === element) return;
       focused.current = null;

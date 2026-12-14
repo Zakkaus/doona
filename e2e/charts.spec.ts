@@ -40,7 +40,7 @@ test('node latency groups two ways, shortens long groups and shows a tip on hove
   const row = plot.getByRole('img', {name: /^.+, Latest latency: \d+ ms, Moving average: \d+ ms, Average of the last 10: \d+ ms$/}).first();
   await expect(row.locator('.rp-marker.ring')).toBeVisible();
   await row.hover();
-  for (const label of ['Moving average', 'Average of the last 10']) await expect(page.locator('.rp-charttip')).toContainText(label);
+  for (const label of ['Moving average', 'Average of the last 10']) await expect(page.locator('.rp-charttip-bounded')).toContainText(label);
   const showAll = plot.getByRole('region', {name: 'auto', exact: true}).getByRole('button', {name: /^Show all \d+$/});
   await expect(showAll).toBeVisible();
   const before = await plot.getByRole('img').count();
@@ -87,7 +87,7 @@ test('a long latency group keeps the focus on its node when new data reorders it
   const row = auto.locator(`.row[data-row="${id}"]`);
   await row.scrollIntoViewIfNeeded();
   await row.locator('.track').hover();
-  await expect(page.locator('.rp-charttip')).toContainText('Latest latency: 1 ms');
+  await expect(page.locator('.rp-charttip-bounded')).toContainText('Latest latency: 1 ms');
 });
 
 test('traffic is the first connections tab, and a point opens its connection in the list', async ({page}) => {
@@ -119,9 +119,9 @@ test('the traffic tab plots every node latency and marks the nodes current conne
   // The tip of a node in use counts its connections; hk-01 carries most of the mock's proxied traffic.
   for (let i = 0, n = await used.count(); i < n; i++) {
     await used.nth(i).hover();
-    if (((await page.locator('.rp-charttip').textContent()) ?? '').startsWith('hk-01')) break;
+    if (((await page.locator('.rp-charttip-bounded').textContent()) ?? '').startsWith('hk-01')) break;
   }
-  await expect(page.locator('.rp-charttip')).toContainText(/^hk-01.*Connections: \d+$/);
+  await expect(page.locator('.rp-charttip-bounded')).toContainText(/^hk-01.*Connections: \d+$/);
 });
 
 test('the weighted median counts the connections whose node has no latency', async ({page}) => {

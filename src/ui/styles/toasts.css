@@ -17,7 +17,7 @@
   --rp-toast-peek: -10px;
   position: fixed;
   inset-inline: 0;
-  bottom: calc(16px + var(--rp-dock));
+  bottom: max(16px + var(--rp-dock), var(--rp-toast-clear, 0px));
   margin-inline: auto;
   width: fit-content;
   max-height: 100%;
@@ -30,7 +30,7 @@
 .rp-toasts[data-placement='top'] {
   --rp-toast-from: 0 calc(-100% - 12px);
   --rp-toast-peek: 10px;
-  top: calc(16px + var(--rp-topbar));
+  top: max(16px + var(--rp-topbar), var(--rp-toast-clear, 0px));
   bottom: auto;
   flex-direction: column;
 }

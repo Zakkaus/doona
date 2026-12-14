@@ -30,6 +30,7 @@ import {
   type ScreenEdge
 } from './panelSize';
 import {escapeLayers} from './hooks';
+import {panelZone} from './panelZone';
 import './styles/floating-panel.css';
 
 // One arrow-key step of a panel handle, in CSS pixels.
@@ -416,6 +417,24 @@ export function FloatingPanel({
     laidOutBox,
     panel
   );
+  // The panel publishes where it lies after every layout, a slide to or from an edge, and a change of its content.
+  const publish = useEffectEvent(() => {
+    const at = panel.current?.getBoundingClientRect();
+    panelZone.set(at ? {left: at.left, right: at.right, top: at.top, bottom: at.bottom, edge: offset?.top ? 'top' : 'bottom'} : null);
+  });
+  useLayoutEffect(() => publish());
+  useEffect(() => {
+    const el = panel.current;
+    if (!el) return;
+    const observer = new ResizeObserver(() => publish());
+    observer.observe(el);
+    el.addEventListener('transitionend', publish);
+    return () => {
+      observer.disconnect();
+      el.removeEventListener('transitionend', publish);
+      panelZone.set(null);
+    };
+  }, []);
   // Presses on the header's own controls stay theirs; the rest of the header drags the panel.
   const onPointerDown = (event: PointerEvent<HTMLElement>) => {
     if ((event.target as Element).closest('button:not(.rp-panel-move), a, input, [role="button"]')) return;

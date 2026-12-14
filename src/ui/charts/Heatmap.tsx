@@ -2,6 +2,7 @@ import {useChartDescription} from './description';
 import {useLayoutEffect, useRef, useState, type ReactNode} from 'react';
 import {heatTone} from './layout';
 import {ChartTip, useChartTip} from './tip';
+import {useSelection} from './interaction';
 
 type HeatRow = {id: string; label: ReactNode; color: string; counts: number[]; titles: string[]};
 
@@ -10,7 +11,16 @@ type HeatRow = {id: string; label: ReactNode; color: string; counts: number[]; t
 // every row is measured against the busiest cell of all, as the hours of one quantity are.
 export function Heatmap({label, rows, columns, shared = false}: {label: string; rows: HeatRow[]; columns: string[]; shared?: boolean}) {
   const describedBy = useChartDescription();
-  const {ref: tipRef, tip: tipState, show: showTip, hide: hideTip} = useChartTip();
+  const {ref: tipRef, tip: tipState, show: showTip, showFor, hide: hideTip} = useChartTip();
+  // The arrow keys read the cells row by row.
+  const selection = useSelection(
+    rows.length * columns.length,
+    i => {
+      const row = rows[Math.floor(i / columns.length)];
+      showFor(tipRef.current?.querySelectorAll('.cells .cell')[i], [row.titles[i % columns.length]]);
+    },
+    hideTip
+  );
   // Three marks keep 16px between them; where a longer time, such as one with AM or PM, leaves less, the middle mark
   // gives way, and every cell's title still tells its time.
   const ends = useRef<HTMLDivElement>(null);
@@ -31,7 +41,9 @@ export function Heatmap({label, rows, columns, shared = false}: {label: string; 
     <div
       className="rp-heatmap rp-chart-hover"
       ref={tipRef}
-      onPointerLeave={hideTip}
+      {...selection}
+      // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys read the cells one at a time
+      tabIndex={0}
       role="group"
       aria-label={label}
       aria-describedby={describedBy}

@@ -1,5 +1,6 @@
 import {useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement, type ReactNode, type RefObject} from 'react';
-import {Button as RButton, DialogTrigger, Modal, ModalOverlay, Dialog, Heading, Text, Popover, type PopoverProps} from 'react-aria-components';
+import {Button as RButton, DialogTrigger, Modal, ModalOverlay, Dialog, Heading, Text, type PopoverProps} from 'react-aria-components';
+import {Popover} from './Popover';
 import {useTabShown} from './useTabShown';
 import {OpenOverlay} from './openOverlays';
 import Close from './icons/Close';
@@ -8,7 +9,7 @@ import {errorText} from '../api/error';
 import {cx} from './cx';
 import {ActionHelp, Button, PrimaryActions} from './Button';
 import {ProblemAlert, type Problem} from './Alert';
-import {useMediaQuery, panelQuery, escapeLayers, usePopoverBoundary} from './hooks';
+import {useMediaQuery, panelQuery, escapeLayers} from './hooks';
 import {ControlSizeContext} from './controlSize';
 import {Form, FormContext} from './Form';
 
@@ -187,7 +188,7 @@ export function PopoverDialog({
   title,
   label,
   subtitle,
-  placement = 'top start',
+  placement,
   boundaryElement,
   children
 }: {
@@ -207,12 +208,11 @@ export function PopoverDialog({
     | {trigger: ReactElement; triggerRef?: never; isOpen?: never; onOpenChange?: never}
     | {trigger?: never; triggerRef: RefObject<Element | null>; isOpen: boolean; onOpenChange: (open: boolean) => void}
   )) {
-  const band = usePopoverBoundary();
   const surface = (
     <Popover
-      boundaryElement={boundaryElement ?? band}
+      boundaryElement={boundaryElement}
       style={() => (boundaryElement ? {maxWidth: boundaryElement.clientWidth - 24} : undefined)}
-      className={title ? 'rp-popover rp-popover-dialog' : 'rp-popover'}
+      className={title ? 'rp-popover-dialog' : undefined}
       placement={placement}
       {...(trigger ? {} : {triggerRef, isOpen, onOpenChange})}
     >

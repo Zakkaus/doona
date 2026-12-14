@@ -94,11 +94,12 @@
   --rp-focus-offset: var(--rp-space-half);
   /* Segment items fill the track's height at every size, so a selected segment is as tall as the button beside it. */
   --rp-control-block-inset: 0px;
-  /* Global stacking, low to high: the floating panel, then modals and tooltips (tooltips are portaled after the modal
-     they sit on), then toasts. */
+  /* Global stacking, low to high: the floating panel, modals, popovers, tooltips, then toasts. React Aria writes its
+     own z-index on popovers and tooltips, so the library's wrappers pass these in their style (Popover.tsx, Tip). */
   --rp-z-panel: 9;
   --rp-z-modal: 10;
-  --rp-z-tooltip: 10;
+  --rp-z-popover: 11;
+  --rp-z-tooltip: 12;
   --rp-z-toast: 20;
   --rp-sidebar-width: 240px;
   --rp-sidebar-padding: 16px;

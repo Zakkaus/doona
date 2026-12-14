@@ -1,7 +1,7 @@
-import {Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Popover, Text} from 'react-aria-components';
+import {Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Text} from 'react-aria-components';
 import {useT} from '../i18n';
 import LinkOut from './icons/LinkOut';
-import {usePopoverBoundary} from './hooks';
+import {Popover} from './Popover';
 import './styles/ip-lookup.css';
 
 // A public address that opens a menu of lookup sites; nothing leaves the page until the viewer picks one. `actions`,
@@ -10,14 +10,13 @@ export type IpAction = {id: string; label: string; onAction: () => void};
 export function IpLookup({ip, address, sites, actions = []}: {ip: string; address: string; sites: {name: string; href: string}[]; actions?: IpAction[]}) {
   const t = useT();
   const title = t('ip.lookupTitle', {ip});
-  const boundary = usePopoverBoundary();
   return (
     <MenuTrigger>
       <Button className="rp-link rp-ip-lookup" data-layout="inline">
         {address}
         <LinkOut />
       </Button>
-      <Popover className="rp-popover rp-list-popover rp-ip-lookup-menu" placement="bottom start" boundaryElement={boundary}>
+      <Popover className="rp-list-popover rp-ip-lookup-menu">
         <Menu onAction={key => actions.find(action => action.id === key)?.onAction()}>
           {actions.length > 0 && (
             <MenuSection>

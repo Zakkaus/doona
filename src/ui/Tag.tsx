@@ -3,7 +3,7 @@ import {flushSync} from 'react-dom';
 import {Button as RButton, TooltipTrigger} from 'react-aria-components';
 import {formatList, useLang} from '../i18n';
 import {Link} from './Link';
-import {Tip} from './Tooltip';
+import {Tip, useTapTip} from './Tooltip';
 import {cx} from './cx';
 
 // One item of a set, as S2's Tag: a label with an optional trailing action (remove, undo). Built on plain markup
@@ -50,9 +50,11 @@ export function fitTags(widths: readonly number[], more: (hidden: number) => num
 // second tap closes the tip. Its press only drives the tip, so it never presses the row around it.
 function MoreTag({count, label, names}: {count: number; label: string; names: string}) {
   const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLButtonElement>(null);
+  const tap = useTapTip(ref, setOpen);
   return (
     <TooltipTrigger delay={400} isOpen={open} onOpenChange={setOpen} shouldCloseOnPress={false}>
-      <RButton className="rp-tag rp-tag-more" aria-label={label} onPress={event => setOpen(shown => (event.pointerType === 'touch' ? !shown : true))}>
+      <RButton ref={ref} className="rp-tag rp-tag-more" aria-label={label} onPress={event => (event.pointerType === 'touch' ? tap(!open) : setOpen(true))}>
         <span className="rp-tag-label">+{count}</span>
       </RButton>
       <Tip>{names}</Tip>
