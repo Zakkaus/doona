@@ -140,6 +140,30 @@ test('a first visit lays the overview preset on a 12-column grid, wider cards in
   expect(Math.abs(upload.x + upload.width - (outbounds.x + outbounds.width))).toBeLessThanOrEqual(1);
 });
 
+test('a dash says why its value is missing, and a card title says when its data was read', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const backend = await mockBackend(page);
+  // A backend without the usage extension, as dae: today's usage has nothing to read.
+  (backend.capabilities.extensions!['x-honk'] as {runtime_usage: {available: boolean}}).runtime_usage.available = false;
+  await page.goto('/#/activity');
+  const usage = tile(page, 'usageToday');
+  await usage.scrollIntoViewIfNeeded();
+  const dash = usage.locator('.rp-card [data-tip]').filter({hasText: /^—$/});
+  await expect(dash).toHaveCount(1);
+  await dash.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(translate('en', 'widgets.missing.unsupported'));
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  // The outbound usage card has read, so its title names when and how often; the words are worked out as it opens.
+  const outbounds = tile(page, 'outbounds');
+  await outbounds.scrollIntoViewIfNeeded();
+  await expect(outbounds.locator('.rp-skeleton-group')).toHaveCount(0);
+  const title = outbounds.locator('.rp-card .rp-h3 [data-tip]');
+  await expect(title).toHaveText(translate('en', 'widgets.outbounds'));
+  await title.hover();
+  await expect(page.getByRole('tooltip')).toHaveText(/^Updated (now|\d+ seconds? ago), every \d+ (sec|min)$/);
+});
+
 test('the layout control swaps the preset in the draft; Cancel drops it and Done keeps it through a reload', async ({page}) => {
   await edit(page);
   await page.getByRole('radio', {name: 'Traffic first', exact: true}).click();

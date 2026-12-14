@@ -35,7 +35,8 @@ export function freshnessText(fresh: Freshness, t: Translator, locale: string, n
   if (fresh === 'live') return t('widgets.updatedLive');
   if (fresh.at === undefined) return missingText('notQueried', t);
   const ago = relativeStart(new Date(fresh.at).toISOString(), locale, now);
-  return fresh.every > 0 ? t('widgets.updated', {ago, every: formatDuration(String(Math.max(1, Math.round(fresh.every / 1000))), locale)}) : t('widgets.updatedOnChange', {ago});
+  if (!fresh.every) return t('widgets.updatedOnChange', {ago});
+  return t('widgets.updated', {ago, every: formatDuration(String(Math.max(1, Math.round(fresh.every / 1000))), locale)});
 }
 
 // What a widget's reads are doing. `stale` is a failed refresh over figures read before, which stay; `missing` is why

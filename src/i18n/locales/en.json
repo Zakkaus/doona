@@ -2622,6 +2622,9 @@
   "widgets.undocked": "Widgets floating",
   "widgets.unpin": "Unpin panel",
   "widgets.up": "Move up",
+  "widgets.updated": "Updated {ago}, every {every}",
+  "widgets.updatedLive": "Updated live",
+  "widgets.updatedOnChange": "Updated {ago}, then on each change",
   "widgets.usageConnections": {
     "one": "{n} connection",
     "other": "{n} connections"

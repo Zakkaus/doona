@@ -23,7 +23,18 @@ export type TileHeader = {icon: ReactNode; tint: Tint; kind: 'metric' | 'control
 
 // A dashboard tile's caption: an icon in a role colour, the label, then any control the caption holds. A control
 // card's label that shows only its icon (`tip`) keeps its words for assistive technology and shows them over the icon.
-export function TileHead({icon, tint, kind, layout, label, tip, children}: TileHeader & {label: string; tip?: boolean; children?: ReactNode}) {
+// `labelTip` is a tooltip on the label, worked out as it opens.
+export function TileHead({
+  icon,
+  tint,
+  kind,
+  layout,
+  label,
+  tip,
+  labelTip,
+  children
+}: TileHeader & {label: string; tip?: boolean; labelTip?: () => string; children?: ReactNode}) {
+  const caption = kind === 'metric' ? 'rp-tile-caption' : undefined;
   return (
     <span className={`${kind === 'metric' ? 'rp-tile-head' : 'rp-qlabel'} rp-tint-c${tint}`} data-layout={layout}>
       {tip ? (
@@ -33,7 +44,13 @@ export function TileHead({icon, tint, kind, layout, label, tip, children}: TileH
       ) : (
         icon
       )}
-      <span className={kind === 'metric' ? 'rp-tile-caption' : 'rp-truncate'}>{label}</span>
+      {labelTip ? (
+        <TextTooltip text={labelTip} className={caption}>
+          {label}
+        </TextTooltip>
+      ) : (
+        <span className={caption ?? 'rp-truncate'}>{label}</span>
+      )}
       {kind === 'metric' && children ? <span className="rp-tile-controls">{children}</span> : children}
     </span>
   );
@@ -43,7 +60,7 @@ export function TileHead({icon, tint, kind, layout, label, tip, children}: TileH
 // then the icon alone. The line is measured with every part whole, so the step does not depend on the one shown; a
 // resize, new words or a late web font measure it again, and a new step commits before the browser paints.
 type ControlStep = 'full' | 'bare' | 'icon';
-function ControlLine({tile, label, children}: {tile: TileHeader; label: string; children: ReactNode}) {
+function ControlLine({tile, label, labelTip, children}: {tile: TileHeader; label: string; labelTip?: () => string; children: ReactNode}) {
   const ref = useRef<HTMLDivElement>(null);
   const [step, setStep] = useState<ControlStep>('full');
   useLayoutEffect(() => {
@@ -74,7 +91,7 @@ function ControlLine({tile, label, children}: {tile: TileHeader; label: string; 
   }, []);
   return (
     <div ref={ref} className="rp-row" data-step={step}>
-      <TileHead {...tile} label={label} tip={step === 'icon'} />
+      <TileHead {...tile} label={label} tip={step === 'icon'} labelTip={labelTip} />
       {children}
     </div>
   );
@@ -86,7 +103,8 @@ function ControlLine({tile, label, children}: {tile: TileHeader; label: string; 
 // nothing: a metric tile's small caption holds its own control (`aside`), and a control card's label sits beside
 // its control on one line (ControlLine). An untitled card holds its own header, and takes `aria-label` when it needs a
 // name.
-// `titleVariant="caption"` keeps a titled region's name without adding a heading.
+// `titleVariant="caption"` keeps a titled region's name without adding a heading. `titleTip` is a tooltip on the title,
+// worked out as it opens and reached by hover, focus or a tap, such as when the card's data was last read.
 // A tile's caption needs its words, so a card with `tile` must have a `title`.
 type CardHeader = {tile: TileHeader; title: string} | {tile?: undefined; title?: string};
 
@@ -98,6 +116,7 @@ export function Card({
   tile,
   note,
   help,
+  titleTip,
   aside,
   reason,
   id,
@@ -115,6 +134,7 @@ export function Card({
   note?: string;
   // What the title means, in a help popover beside it.
   help?: Help;
+  titleTip?: () => string;
   aside?: ReactNode;
   // Why the card's disabled actions cannot run.
   reason?: string | null;
@@ -139,11 +159,11 @@ export function Card({
   const titled = title != null && !tile;
   const named = title != null && (shown || tile) && (
     <Title className={titleVariant === 'caption' ? 'rp-qlabel' : 'rp-h3'} id={headingId}>
-      {title}
+      {titleTip ? <TextTooltip text={titleTip}>{title}</TextTooltip> : title}
     </Title>
   );
   const heading = tile ? (
-    <TileHead {...tile} label={title}>
+    <TileHead {...tile} label={title} labelTip={titleTip}>
       {tile.kind === 'metric' && aside}
     </TileHead>
   ) : named ? (
@@ -168,7 +188,7 @@ export function Card({
     >
       <ActionHelp reason={reason}>
         {aside && tile && tile.kind === 'control' ? (
-          <ControlLine tile={tile} label={title}>
+          <ControlLine tile={tile} label={title} labelTip={titleTip}>
             {aside}
           </ControlLine>
         ) : aside && tile?.kind !== 'metric' ? (
