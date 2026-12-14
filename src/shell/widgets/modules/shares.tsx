@@ -31,7 +31,7 @@ export function shareRows(rows: Share[], colors: readonly string[]) {
     rows: rows.map((row, i) => ({...row, pct: row.percent ?? (total ? ((row.count ?? 0) / total) * 100 : 0), color: row.color ?? colors[i % colors.length]}))
   };
 }
-type Shares = {rows: Array<Share & {id: string; pct: number; color: string; text: string}>; total: string; note?: string | null};
+type Shares = {rows: Array<Share & {id: string; pct: number; color: string; value: string; text: string}>; total: string; note?: string | null};
 // The rows a list shows: its row count, or its size's limit.
 const rowLimit = (item: Widget) => item.rows ?? contentLimit(item.size);
 function useShares(rows: Share[], bytes: boolean): Pick<Shares, 'rows' | 'total'> {
@@ -44,7 +44,7 @@ function useShares(rows: Share[], bytes: boolean): Pick<Shares, 'rows' | 'total'
     total: format(total),
     rows: shown.map(row => {
       const value = row.count === null ? '—' : format(row.count);
-      return {...row, id: row.id ?? row.name, text: row.note ? t('ui.aside', {text: value, note: row.note}) : value};
+      return {...row, id: row.id ?? row.name, value, text: row.note ? t('ui.aside', {text: value, note: row.note}) : value};
     })
   };
 }

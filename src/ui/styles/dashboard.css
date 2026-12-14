@@ -162,20 +162,61 @@
   --chart: var(--rp-chart-stacked-h);
   --h: var(--chart-card);
 }
-/* A donut: its title line, the ring and the note under it, as the outbounds' share and counters (widget-content.css). */
+/* A donut: its title line, the ring and the note under it, as the outbounds' share and counters (widget-content.css). The
+   ring and its legend share a line; a cell under 400px stacks the legend under the ring, three rows of it. */
 [data-card='donut'] {
+  --row: calc(36px + var(--rp-space-1));
+  --legend: calc(3 * var(--row) - var(--rp-space-1));
   --h: calc(2px + 2 * var(--rp-space-4) + 32px + 2 * var(--rp-space-3) + var(--rp-ring, 112px) + var(--rp-line-caption));
 }
-/* Its placeholder is the ring alone, in the middle of the room under the title that a taller card in its row stretches,
-   where the loaded ring sits, and not a block over all of it. */
-.rp-skeleton-cards > .rp-card[data-card='donut']::after {
+@container rp-tile (width < 400px) {
+  [data-card='donut'] {
+    --h: calc(2px + 2 * var(--rp-space-4) + 32px + 2 * var(--rp-space-3) + var(--rp-space-4) + var(--rp-ring, 112px) + var(--legend) + var(--rp-line-caption));
+  }
+  :is(.rp-dashboard-cell, .rp-dashboard-body) > .rp-card > .rp-donut .lst {
+    flex-basis: 100%;
+    max-width: 100%;
+  }
+}
+/* Its placeholder is the ring and three legend rows, where the loaded ones sit in the middle of the room between the title and the note
+   that a taller card in its row stretches, and not a block over all of it. */
+.rp-skeleton-cards > .rp-card[data-card='donut'] {
+  --middle: calc(50% + (32px - var(--rp-line-caption)) / 2);
+  --ring: var(--rp-ring, 112px);
+  --legend-width: min(360px, 100% - 2 * var(--rp-space-4) - var(--ring) - var(--rp-space-4));
+}
+.rp-skeleton-cards > .rp-card[data-card='donut']::after,
+.rp-skeleton-cards > .rp-card[data-card='donut']::before {
   inset: auto;
-  inset-block-start: calc(50% + (32px + var(--rp-space-3)) / 2);
-  inset-inline-start: 50%;
-  width: var(--rp-ring, 112px);
-  height: var(--rp-ring, 112px);
-  translate: -50% -50%;
+  inset-block-start: var(--middle);
+  translate: 0 -50%;
+}
+.rp-skeleton-cards > .rp-card[data-card='donut']::after {
+  inset-inline-start: calc(50% - (var(--ring) + var(--rp-space-4) + var(--legend-width)) / 2);
+  width: var(--ring);
+  height: var(--ring);
   border-radius: 50%;
+}
+.rp-skeleton-cards > .rp-card[data-card='donut']::before {
+  content: '';
+  position: absolute;
+  inset-inline-start: calc(50% - (var(--ring) + var(--rp-space-4) + var(--legend-width)) / 2 + var(--ring) + var(--rp-space-4));
+  width: var(--legend-width);
+  height: var(--legend);
+  mask-image: repeating-linear-gradient(to bottom, transparent 0 10px, #000 10px 26px, transparent 26px var(--row));
+}
+@container rp-tile (width < 400px) {
+  .rp-skeleton-cards > .rp-card[data-card='donut']::after {
+    inset-block-start: calc(var(--middle) - (var(--rp-space-4) + var(--legend)) / 2);
+    inset-inline-start: 50%;
+    translate: -50% -50%;
+  }
+  .rp-skeleton-cards > .rp-card[data-card='donut']::before {
+    inset-block-start: calc(var(--middle) + (var(--ring) + var(--rp-space-4) - var(--legend)) / 2);
+    inset-inline-start: 50%;
+    width: min(360px, 100% - 2 * var(--rp-space-4));
+    translate: -50% 0;
+  }
 }
 [data-card='donut'] .rp-skeleton-bar.fill {
   flex: none;

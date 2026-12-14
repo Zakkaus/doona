@@ -35,11 +35,12 @@
   border-radius: 4px;
 }
 .rp-skeleton-text,
-.rp-skeleton-cards > .rp-card::after {
+.rp-skeleton-cards > .rp-card::after,
+.rp-skeleton-cards > .rp-card[data-card='donut']::before {
   background-image: linear-gradient(to right, var(--rp-hl-med) 33%, var(--rp-hl-low), var(--rp-hl-med) 66%);
   background-size: 300%;
 }
-:root[data-scheme='dark'] :is(.rp-skeleton-text, .rp-skeleton-cards > .rp-card::after) {
+:root[data-scheme='dark'] :is(.rp-skeleton-text, .rp-skeleton-cards > .rp-card::after, .rp-skeleton-cards > .rp-card[data-card='donut']::before) {
   background-image: linear-gradient(to right, var(--rp-hl-med) 33%, var(--rp-hl-high), var(--rp-hl-med) 66%);
 }
 /* A label with a help button: its line is the button's height (buttons-menus.css), as the loaded label's is. */
@@ -238,6 +239,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .rp-skeleton-cards > .rp-card::after,
+  .rp-skeleton-cards > .rp-card[data-card='donut']::before,
   .rp-skeleton-text {
     animation: rp-skeleton var(--rp-duration-skeleton) ease-in-out infinite;
   }
