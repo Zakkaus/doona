@@ -58,7 +58,8 @@ export const latency = body<Current>({
       ? {values: recent.map(sample => sample.latency_ms), timestamps: recent.map(sample => Date.parse(sample.observed_at))}
       : session;
     return {
-      state: {loading: vm.loading, error: vm.error, retry: vm.retry, stale: !!vm.error && !vm.loading, missing: null, fresh: detail.fresh},
+      // The data time is that of the source drawn: the detail's samples when it keeps some, else the node list.
+      state: {loading: vm.loading, error: vm.error, retry: vm.retry, stale: !!vm.error && !vm.loading, missing: null, fresh: recent?.length ? detail.fresh : vm.nodesFresh},
       data: {...vm, samples, color: p.cat[4], locale}
     };
   },
