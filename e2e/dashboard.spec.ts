@@ -242,6 +242,11 @@ test('the gallery adds a card and a removal says so and undoes it in place', asy
   await expect.poll(() => order(page)).toEqual(presets.overview);
   await page.getByRole('button', {name: 'Widget gallery', exact: true}).click();
   const gallery = page.getByRole('dialog', {name: 'Widget gallery'});
+  // A tile's preview draws as the tile nears the viewport and pushes its Add button down by its height, so the press
+  // waits for the preview, or it can land on a button that has moved between pointer down and up.
+  const preview = gallery.locator("[data-module='group'] .rp-widget-gallery-frame");
+  await preview.scrollIntoViewIfNeeded();
+  await expect.poll(async () => (await box(preview)).height).toBeGreaterThan(0);
   await gallery.getByRole('button', {name: 'Add Group quick switch', exact: true}).first().click();
   await page.keyboard.press('Escape');
   await expect(page.locator("[data-module='group']")).toHaveCount(1);
