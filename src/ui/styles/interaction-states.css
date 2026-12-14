@@ -48,7 +48,15 @@ h3.rp-label {
 .rp-disclosure-panel {
   height: var(--disclosure-panel-height);
   overflow: clip;
-  transition: height var(--rp-duration-panel) var(--rp-ease-out);
+  transition:
+    height var(--rp-duration-panel) var(--rp-ease-out),
+    visibility var(--rp-duration-panel);
+}
+/* A folded panel is hidden="until-found", which skips painting but, in WebKit, keeps the content's layout boxes: a
+   control inside lies over the card below, counts as visible and is hit by that card instead. visibility takes the
+   content out of both; between visible and hidden it stays visible for the transition, so the fold still plays. */
+.rp-disclosure:not([data-expanded]) > .rp-disclosure-panel {
+  visibility: hidden;
 }
 .rp-disclosure[data-expanded] > .rp-disclosure-panel {
   overflow-clip-margin: var(--rp-space-1h);
