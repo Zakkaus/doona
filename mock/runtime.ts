@@ -29,8 +29,14 @@ function memoryValues(at: number) {
     cgroup_current_bytes: String(Math.round(Number(fixtures.runtimeMemory.cgroup!.current_bytes) * drift))
   };
 }
+// A member's weight in its group's remainder, from one to nine, picked by its id so a reload keeps it.
+function weight(id: string) {
+  let hash = 0;
+  for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return BigInt(1 + (hash % 9));
+}
 // Each node's counters, drawn from the groups' rows: a group's current leaf carries four fifths of it and the members
-// that answer probes share the rest. A node no group sends anything through reads zero, as honk lists it.
+// that answer probes share the rest unevenly. A node no group sends anything through reads zero, as honk lists it.
 function nodeCounters(rows: RuntimeOutbounds['outbounds'], nodes: Node[], groups: Group[]): RuntimeOutbounds['outbounds'] {
   const sums = new Map(nodes.map(node => [node.id, {up: 0n, down: 0n, total: 0n, active: 0, errors: 0n}]));
   for (const row of rows) {
@@ -40,7 +46,8 @@ function nodeCounters(rows: RuntimeOutbounds['outbounds'], nodes: Node[], groups
       m => m.id !== leaf && sums.has(m.id) && nodes.find(n => n.id === m.id)!.health.some(h => h.state === 'healthy')
     );
     if (!leaf || !sums.has(leaf)) continue;
-    const part = (value: string, id: string) => (id === leaf ? (BigInt(value) * 4n) / 5n : BigInt(value) / 5n / BigInt(others.length));
+    const weights = others.reduce((sum, m) => sum + weight(m.id), 0n);
+    const part = (value: string, id: string) => (id === leaf ? (BigInt(value) * 4n) / 5n : (BigInt(value) * weight(id)) / 5n / weights);
     for (const id of [leaf, ...others.map(m => m.id)]) {
       const sum = sums.get(id)!;
       sum.up += part(row.upload_bytes, id);
