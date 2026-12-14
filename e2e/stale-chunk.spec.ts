@@ -17,7 +17,7 @@ test('a lazy page whose chunk is gone reloads once and loads the new build', asy
   let requests = 0;
   await page.route(CONFIG_CHUNK, route => {
     requests += 1;
-    return requests === 1 ? route.fulfill({status: 404}) : route.continue();
+    return requests === 1 ? route.fulfill({status: 404, headers: {'cache-control': 'no-store'}}) : route.continue();
   });
   await page.goto('/#/activity');
   await expect(page.locator("[data-instance='status']")).toBeVisible();
@@ -34,7 +34,7 @@ test('a lazy page whose chunk is gone reloads once and loads the new build', asy
 test('a reload that just happened is not repeated: the page says doona was updated', async ({page}) => {
   await page.addInitScript(() => sessionStorage.setItem('doona-stale-reload', String(Date.now())));
   let missing = true;
-  await page.route(CONFIG_CHUNK, route => (missing ? route.fulfill({status: 404}) : route.continue()));
+  await page.route(CONFIG_CHUNK, route => (missing ? route.fulfill({status: 404, headers: {'cache-control': 'no-store'}}) : route.continue()));
   await page.goto('/#/activity');
   await expect(page.locator("[data-instance='status']")).toBeVisible();
   await page.evaluate(() => {
