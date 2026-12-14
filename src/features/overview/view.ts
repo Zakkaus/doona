@@ -103,6 +103,7 @@ export function datapathFields(
           hooks ? {label: label('ov.f.hooks'), value: label('ov.v.notVerified'), help: hooks} : row('ov.f.hooks', ebpf.hooks),
           row('ov.f.routing', ebpf.routing.state),
           row('ov.f.health', ebpf.health),
+          [label('ov.f.checkedAt'), localTime(ebpf.checked_at, locale)] as KvItem,
           // Maps that are partial only because the occupancy is not read show just the capacity.
           ...(maps === 'partial' && occupancy && !occupancy.occupancy_known
             ? [[label('ov.f.maps'), label('ov.mapCapacity', {capacity: formatNumber(occupancy.capacity, locale)})] as KvItem]
@@ -199,6 +200,7 @@ export function overviewView(
             [t('ov.f.engine'), version.engine.name + ' ' + version.engine.version],
             [t('ov.f.api'), t('ui.apiVersion', {name: version.api.name, major: version.api.major, status: version.api.status})],
             [t('ov.f.build'), [version.build?.revision, version.build?.target].filter(Boolean).join(t('ui.separator')) || '—'],
+            [t('ov.f.builtAt'), localTime(version.build?.built_at ?? null, locale)],
             [t('ov.f.instance'), runtime?.instance_id ?? '—'],
             [t('ov.f.started'), localTime(runtime?.lifecycle.started_at ?? null, locale)],
             [t('ov.f.activated'), localTime(runtime?.generation.activated_at ?? null, locale)]
