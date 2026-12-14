@@ -5,10 +5,10 @@ import type {PageShape} from '../../ui/PageSkeleton';
 export const policyCards: PageShape = [
   {
     cards: [
-      [674, 848],
-      [110, 132],
-      [110, 118],
-      [110, 118]
+      [718, 848],
+      [154, 132],
+      [154, 118],
+      [154, 118]
     ],
     typical: true
   }

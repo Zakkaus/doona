@@ -172,7 +172,7 @@ const definitions = {
     requires: {resources: ['events']}
   },
   logs: {
-    skeleton: [{column: [{toolbar: 3, height: [32, 84]}, {line: 'caption'}]}, {column: [{facts: 2, caption: true}, {cards: [[235, 251]]}]}, {table: 10}],
+    skeleton: [{column: [{toolbar: 3, height: [32, 84]}, {line: 'caption'}]}, {column: [{facts: 2, caption: true}, {cards: [[235, 271]]}]}, {table: 10}],
     shortcut: 'l',
     nav: {titleKey: 'nav.logs', hintKey: 'hint.logs', Icon: TextAlignLeft},
     ...lazyPage(withCatalogue('rest', () => import('../features/logs/Logs').then(m => ({default: m.Logs})))),

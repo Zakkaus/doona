@@ -84,7 +84,16 @@ export function LogActivity({
   }, [map, span, clock, heads, p, t]);
   const note = (n: number) => (replay === undefined ? t('log.chart.sample', {n, limit}) : t('log.chart.sampleReplay', {n, limit, replay}));
   // Loaded and empty (cleared, or a filter that matches nothing) still shows the capacity note; only the hold's skeleton goes.
-  if (!records.length) return <ActivityHold heads={heads} levels={map.rows.map(row => row.level)} time={clock.format(0)} note={note(0)} waiting={waiting} />;
+  if (!records.length)
+    return (
+      <ActivityHold
+        heads={heads}
+        levels={map.rows.map(row => row.level)}
+        time={clock.format(0)}
+        note={t('log.chart.sampleReplay', {n: 0, limit, replay: replay ?? limit})}
+        waiting={waiting}
+      />
+    );
   const busiest = map.busiest;
   const facts: ChartFact[] = !busiest
     ? []

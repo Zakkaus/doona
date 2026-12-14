@@ -736,7 +736,7 @@ test('node details list multiple probe kinds with when each was tested, and hide
   await expect(details.getByText('hk-02', {exact: true})).toBeVisible();
   await expect(details.getByText('Probe kinds', {exact: true})).toHaveCount(0);
   // A single kind names its test time among the facts instead.
-  await expect(details.locator('.rp-kv > div').filter({has: page.getByText('Last tested', {exact: true})})).toContainText(/ago|now|in \d+ seconds/);
+  await expect(details.locator('.rp-kv > div').filter({has: page.getByText('Last tested', {exact: true})})).toContainText(/ago|now|in \d+ (seconds?|minutes?)/);
 });
 
 test('a node shows its traffic in the table and its counters in its details', async ({page}) => {

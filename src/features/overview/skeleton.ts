@@ -10,9 +10,9 @@ export const overviewSkeleton: PageShape = [
   ...statusRow,
   {
     cards: [
-      [418, 306],
-      [418, 250],
-      [418, 278]
+      [454, 354],
+      [454, 250],
+      [454, 278]
     ],
     class: 'rp-g3'
   },
