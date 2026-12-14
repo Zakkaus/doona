@@ -33,9 +33,11 @@ function buckets(usage: HonkUsage | undefined): Bucket[] {
   });
 }
 const sum = (rows: Bucket[]) => rows.reduce((total, row) => total + row.down + row.up, 0);
-function titleOf(label: string, row: Figures | undefined, t: Translator, locale: string) {
+// A period not yet begun has no traffic to name, so its figures are dashes.
+function titleOf(label: string, row: Figures | undefined, begun: boolean, t: Translator, locale: string) {
+  const bytes = (value: number | undefined) => (begun ? formatBytes(value ?? 0, locale) : '—');
   return [
-    t('widgets.usagePeriod', {period: label, down: formatBytes(row?.down ?? 0, locale), up: formatBytes(row?.up ?? 0, locale)}),
+    t('widgets.usagePeriod', {period: label, down: bytes(row?.down), up: bytes(row?.up)}),
     ...(row?.connections != null ? [t('widgets.usageConnections', {n: row.connections})] : [])
   ];
 }
@@ -62,7 +64,8 @@ function usageOf(periods: Period[], readings: Array<[string, string]>, label: st
     window: {since: periods[0].at, until: periods[periods.length - 1].at},
     legendValue: line => line.values.reduce<number>((sum, value) => sum + (value ?? 0), 0),
     readings,
-    titles: periods.map(({label, row}) => titleOf(label, row, t, locale)),
+    begun: periods.map(({begun}) => begun),
+    titles: periods.map(({label, row, begun}) => titleOf(label, row, begun, t, locale)),
     total: t('widgets.usageSum')
   };
 }
@@ -166,15 +169,17 @@ export const usageHours = body<Hours>({
       const hours = Array.from({length: 24}, (_, h) => `${String(h).padStart(2, '0')}:00`);
       const week = Array.from({length: 7}, (_, i) => dateOf(now - (6 - i) * 24 * HOUR));
       const recorded = rows.filter(row => week.includes(row.date));
-      const mean = (h: number, pick: (row: Bucket) => number) =>
-        recorded.filter(row => row.hour === h).reduce((total, row) => total + pick(row), 0) / week.length;
+      const midnight = new Date(now);
+      const at = (h: number) => new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate(), h).getTime();
+      // An hour averages over the days it has come in: today's later hours have not, and weigh on no mean.
+      const days = (h: number) => week.length - (at(h) > now ? 1 : 0);
+      const mean = (h: number, pick: (row: Bucket) => number) => recorded.filter(row => row.hour === h).reduce((total, row) => total + pick(row), 0) / days(h);
       const totals = hours.map((_, h) => mean(h, row => row.down + row.up));
       const busiest = totals.indexOf(Math.max(...totals));
-      const midnight = new Date(now);
       const average = usageOf(
         hours.map((label, h) => ({
           label: t('widgets.usageHourAverage', {hour: label}),
-          at: new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate(), h).getTime(),
+          at: at(h),
           row: {down: mean(h, row => row.down), up: mean(h, row => row.up), connections: null},
           begun: true
         })),

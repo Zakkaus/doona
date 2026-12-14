@@ -3,6 +3,7 @@ import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18
 import {formatBytes, formatLatency, localTime} from '../../../i18n/format';
 import {useCapabilities, useDeviceAliases, useRuntimeOutbounds} from '../../../store';
 import {connectionRows, outboundLabel, outboundUsage} from '../../../api/selectors';
+import {addU64} from '../../../api/u64';
 import {connectionRanking} from '../../../features/shared/ranking';
 import {outboundColor} from '../../../features/activity/widgets';
 import {dnsAnalysis, dnsOutcomes, type LatencySample} from '../../../features/dns/widgets';
@@ -73,9 +74,16 @@ export const ranking = body<Shares & {truncated: boolean}>({
     const aliases = useDeviceAliases();
     const by = item.by ?? 'dev';
     const limit = rowLimit(item);
-    const rows = useMemo(
-      () =>
-        connectionRanking(list.data, by, limit, aliases).map(row => ({
+    const rows = useMemo(() => {
+      // The ranking and its percentages are over every device or host; what the card does not list folds into Other, so
+      // the slices, the percentages and the total share one whole.
+      const all = connectionRanking(list.data, by, Infinity, aliases);
+      const keep = Math.max(1, limit - 1);
+      const [top, rest] = all.length > limit ? [all.slice(0, keep), all.slice(keep)] : [all, []];
+      const restBytes = addU64(...rest.map(row => row.download));
+      const restPercent = rest.reduce<number | null>((sum, row) => (sum === null || row.percent === null ? null : sum + row.percent), 0);
+      return [
+        ...top.map(row => ({
           id: row.name,
           name: row.label,
           count: row.download === null ? null : Number(row.download),
@@ -83,8 +91,19 @@ export const ranking = body<Shares & {truncated: boolean}>({
           share: row.percent === null ? undefined : t('ui.percent', {n: row.percent}),
           link: href('connections', by !== 'dev' ? {q: row.name} : row.mac ? {mac: row.name} : {src: row.name})
         })),
-      [list.data, by, limit, aliases, t]
-    );
+        ...(rest.length
+          ? [
+              {
+                id: '\0other',
+                name: t('dashboard.other'),
+                count: restBytes === null ? null : Number(restBytes),
+                percent: restPercent === null ? undefined : Math.round(restPercent * 100) / 100,
+                share: restPercent === null ? undefined : t('ui.percent', {n: Math.round(restPercent * 100) / 100})
+              }
+            ]
+          : [])
+      ];
+    }, [list.data, by, limit, aliases, t]);
     const shares = useShares(rows, true);
     return {
       state: {...list.state, empty: list.data && !shares.rows.length ? t('act.rankingEmpty') : null},

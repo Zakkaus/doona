@@ -5,7 +5,7 @@ export function NumberTable({label, columns, rows}: {label: string; columns: str
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- The named region supports keyboard scrolling.
     <div className="rp-numtable" role="region" aria-label={label} tabIndex={0}>
-      <table>
+      <table aria-label={label}>
         <thead>
           <tr>
             {columns.map(column => (

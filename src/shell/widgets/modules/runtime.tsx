@@ -1,4 +1,4 @@
-import {useContext, useMemo} from 'react';
+import {useContext, useMemo, type ComponentType} from 'react';
 import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
 import {formatBytes, formatBytesFraction, formatCpu, formatDuration, formatRate, localTime} from '../../../i18n/format';
 import {useCapabilities, useVersion} from '../../../store';
@@ -163,7 +163,7 @@ export const speed = body<Figures>({
       }
     };
   },
-  views: figureViews(),
+  views: chartViews(),
   chart: 48
 });
 // Cumulative bytes since the counters started; a key-value list only.
@@ -191,11 +191,14 @@ export const traffic = body<Figures>({
       }
     };
   },
-  views: figureViews()
+  views: {kv: FigureList}
 });
+// The forms a figure's registry entry lists, the value tile first for those that offer it.
 function figureViews() {
+  return {tile: FigureTile, ...chartViews()};
+}
+function chartViews() {
   return {
-    tile: FigureTile,
     area: FigureArea,
     sparkline: FigureChart,
     line: view(SeriesLine, figureSeries),
@@ -430,10 +433,6 @@ type Memory = {
   lines: Line[];
   timestamps: number[];
   window: {since: number; until: number};
-  sampled: boolean;
-  // The tile follows resident memory, or the cgroup's use where the backend reports no resident figure.
-  resident: Line;
-  value: string;
   fmt: Format;
   locale: string;
   cpu: string;
@@ -456,7 +455,6 @@ export const resources = body<Memory>({
       ],
       [t, p, series.rss, series.cgroup, rss, cgroup]
     );
-    const resident = rss || !cgroup;
     return {
       // The history's failure is the chart's, over the polls it still draws.
       state: readState([read, runtime, {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}], {
@@ -471,9 +469,6 @@ export const resources = body<Memory>({
         lines,
         timestamps: series.timestamps,
         window: {since: series.since, until: series.until},
-        sampled: series.samples.length > 1,
-        resident: lines[0],
-        value: formatBytes((resident ? read.data?.process?.rss_bytes : read.data?.cgroup?.current_bytes) ?? null, locale),
         fmt: value => formatBytes(value ?? null, locale),
         locale,
         cpu: formatCpu(runtime.data?.process.cpu_percent, t)
@@ -483,9 +478,9 @@ export const resources = body<Memory>({
   views: {
     kv: MemoryReadings,
     sparkline: MemoryChart,
-    area: view(SeriesArea, memorySeries),
-    line: view(SeriesLine, memorySeries),
-    table: view(SeriesTable, memorySeries)
+    area: memoryView(SeriesArea),
+    line: memoryView(SeriesLine),
+    table: memoryView(SeriesTable)
   },
   head: ({surface, t}) =>
     surface === 'dashboard'
@@ -502,8 +497,9 @@ export const resources = body<Memory>({
       : {},
   chart: 120
 });
-// The readings: CPU, resident memory and the cgroup's use, which `meter` draws against its limit where there is one.
-function MemoryFigures({item, data, meter}: {item: Widget; data: Memory; meter: boolean}) {
+// The readings: CPU, resident memory and the cgroup's use, which `meter` draws against its limit where there is one. With
+// `legend`, a chart's legend carries the memory figures, so only CPU, the limit and the OOM kills are left.
+function MemoryFigures({item, data, meter, legend = false}: {item: Widget; data: Memory; meter: boolean; legend?: boolean}) {
   const t = useT();
   const locale = LOCALE[useLang()];
   const narrow = item.size === 'small';
@@ -520,11 +516,13 @@ function MemoryFigures({item, data, meter}: {item: Widget; data: Memory; meter: 
         row={!narrow}
         items={[
           [t('act.cpu'), data.cpu] as [string, string],
-          ...(data.rss ? [[t('act.rss'), bytes(data.memory?.process?.rss_bytes ?? null)] as [string, string]] : []),
-          ...(data.cgroup && share === null && (!narrow || !data.rss)
+          ...(data.rss && !legend ? [[t('act.rss'), bytes(data.memory?.process?.rss_bytes ?? null)] as [string, string]] : []),
+          ...(data.cgroup && !legend && share === null && (!narrow || !data.rss)
             ? [[t('act.cgroup'), !narrow && limited ? formatBytesFraction(used, limit, locale, t) : bytes(used)] as [string, string]]
             : []),
-          ...(data.cgroup && !narrow && !limited ? [[t('ov.f.cgroupLimit'), t(data.unlimited ? 'ov.noLimit' : 'widgets.notReported')] as [string, string]] : [])
+          ...(data.cgroup && !narrow && (legend || !limited)
+            ? [[t('ov.f.cgroupLimit'), limited ? bytes(limit) : t(data.unlimited ? 'ov.noLimit' : 'widgets.notReported')] as [string, string]]
+            : [])
         ]}
       />
       {share !== null && <Meter label={t('act.cgroup')} value={share} valueLabel={formatBytesFraction(used, limit, locale, t)} tone={memoryTone(share)} />}
@@ -571,6 +569,18 @@ function MemoryChart({item, surface, data, wide}: ViewProps<Memory>) {
       )}
     </>
   );
+}
+// A shared chart view under the readings its legend lacks.
+function memoryView(Shared: ComponentType<SeriesData>) {
+  const Chart = view(Shared, memorySeries);
+  return function MemoryView(props: ViewProps<Memory>) {
+    return (
+      <>
+        <MemoryFigures item={props.item} data={props.data} meter={false} legend />
+        <Chart {...props} />
+      </>
+    );
+  };
 }
 // Resident memory and the cgroup's use share one scale, so the area chart draws them on one plot.
 function memorySeries({data}: ViewProps<Memory>, t: Translator): SeriesData {

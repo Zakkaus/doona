@@ -17,7 +17,8 @@ import {Waffle} from './Waffle';
 // Series over time. `periods` names each sample, the table's first column and the bars' marks, the sample's clock time
 // unless given; `period` heads that column. The legend carries each series' latest value unless `legendValue` picks
 // another, as a period's total. The bars draw `readings` in the legend's place where given, and a bar's tip is its
-// period and values unless `titles` brings its own. `total` heads the table's sum of each period's values.
+// period and values unless `titles` brings its own. `total` heads the table's sum of each period's values. `begun` marks
+// the samples whose period has started, as a later hour of today has not; the table lists those, missing values as dashes.
 export type SeriesData = {
   label: string;
   series: Series[];
@@ -27,6 +28,7 @@ export type SeriesData = {
   period: string;
   periods?: string[];
   window?: {since: number; until: number};
+  begun?: boolean[];
   widest?: string;
   legendValue?: (series: Series) => number | null | undefined;
   // The area chart draws a plot per series, for series whose scales lie apart, as download and upload.
@@ -37,8 +39,8 @@ export type SeriesData = {
 };
 // Bars and table rows a card shows at most: a longer series folds into this many periods, each its samples' mean.
 const maxPeriods = 30;
-type Period = {label: string; values: Array<number | null>; title?: string[]};
-function periodsOf({series, timestamps, periods, titles, locale}: SeriesData): Period[] {
+type Period = {label: string; values: Array<number | null>; title?: string[]; begun: boolean};
+function periodsOf({series, timestamps, periods, titles, begun, locale}: SeriesData): Period[] {
   const length = timestamps.length;
   const per = Math.max(1, Math.ceil(length / maxPeriods));
   const clock = localClockFormat(locale, true);
@@ -51,7 +53,8 @@ function periodsOf({series, timestamps, periods, titles, locale}: SeriesData): P
         const known = s.values.slice(start, end).filter((value): value is number => value != null);
         return known.length ? known.reduce((sum, value) => sum + value, 0) / known.length : null;
       }),
-      title: per === 1 ? titles?.[start] : undefined
+      title: per === 1 ? titles?.[start] : undefined,
+      begun: begun?.slice(start, end).some(Boolean) ?? true
     });
   }
   return out;
@@ -106,11 +109,12 @@ export function SeriesBars(data: SeriesData) {
     </>
   );
 }
-// The periods that have begun, the latest first.
+// The periods that have begun, the latest first; one with no value yet lists its dashes.
 export function SeriesTable(data: SeriesData) {
+  const t = useT();
   const rows = periodsOf(data)
     .map((period, i) => ({period, id: String(i)}))
-    .filter(({period}) => period.values.some(value => value !== null))
+    .filter(({period}) => period.begun)
     .reverse()
     .map(({period, id}) => ({
       id,
@@ -120,7 +124,11 @@ export function SeriesTable(data: SeriesData) {
         ...(data.total ? [data.fmt(period.values.reduce<number>((sum, value) => sum + (value ?? 0), 0))] : [])
       ]
     }));
-  return <NumberTable label={data.label} columns={[data.period, ...data.series.map(s => s.label), ...(data.total ? [data.total] : [])]} rows={rows} />;
+  return rows.length ? (
+    <NumberTable label={data.label} columns={[data.period, ...data.series.map(s => s.label), ...(data.total ? [data.total] : [])]} rows={rows} />
+  ) : (
+    <span className="rp-label">{t('ui.empty')}</span>
+  );
 }
 
 // Shares of a total, each with its percentage of the known total and its colour. A null count is one the backend did
@@ -145,8 +153,8 @@ export function ShareDonut(data: ShareData) {
       <Donut
         label={data.label}
         legendLimit={data.limit}
-        total={data.total}
-        rows={data.rows.map(row => ({...row, value: Math.round(row.pct), href: row.link}))}
+        total={data.rows.some(row => row.count !== null) ? data.total : '—'}
+        rows={data.rows.map(row => ({...row, value: row.count === null ? null : Math.round(row.pct), href: row.link}))}
       />
       <ShareNote data={data} />
     </>

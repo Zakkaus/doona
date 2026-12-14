@@ -5,6 +5,8 @@ import {translate} from '../../i18n';
 import {cardGroup} from './modules/controls';
 import {chartedRates, StatusNote} from './modules/runtime';
 import {shareRows} from './modules/shares';
+import {modules} from './modules';
+import {registry, type WidgetId} from './layout';
 const groups = [
   {id: 'auto', policy: {kind: 'urltest'}},
   {id: 'proxy', policy: {kind: 'selector'}},
@@ -68,4 +70,7 @@ it.each([0, 1, 7])('status offers one overview link with %i features off', count
   // Counting the features that are off links to the card that lists them.
   expect(links[0][0]).toContain(count ? 'href="#/overview?card=limits"' : 'href="#/overview"');
   expect(links[0][1].replace(/<[^>]*>/g, '')).toBe(limited ?? translate('en', 'act.viewDetails'));
+});
+it('draws each form its registry entry lists, and no other', () => {
+  for (const id of Object.keys(registry) as WidgetId[]) expect(Object.keys(modules[id].views).sort(), id).toEqual([...registry[id].forms].sort());
 });

@@ -33,7 +33,8 @@ import {useGroupsRead, useNodeDetailRead, useNodesRead, useProvidersRead} from '
 
 // The node a group sends traffic through now and its latency: the group the card follows, or the busiest one. Every form
 // but the key-value one draws its recent samples: the node detail's last ten, or, from a backend that keeps none, the
-// session's own readings. The tile's line follows the sparklines setting.
+// session's own readings. The card reads and samples whatever its form, so a change of form neither starts a read nor
+// drops the history. The tile's line follows the sparklines setting.
 type Current = ReturnType<typeof useActivityNode> & {samples: {values: Array<number | null>; timestamps: number[]}; color: string; locale: string};
 export const latency = body<Current>({
   use: (item, change) => {
@@ -42,15 +43,14 @@ export const latency = body<Current>({
     const locale = LOCALE[useLang()];
     const vm = useActivityNode({chosen: item.group ?? '', setChosen: group => change({...item, group})});
     const sparklines = useContext(SettingsContext)?.ap.sparklines ?? true;
-    const sampled = item.form !== 'kv';
-    const detail = useNodeDetailRead(sampled ? vm.id : '');
+    const detail = useNodeDetailRead(vm.id);
     const recent = historyOf(nodeHealthFacts(detail.data, t).row);
     // The session's own readings stand in only for a backend that keeps no samples, so only then is a read brought forward.
     const session = useLatencySpark(
       vm.nodes,
       vm.id,
       JSON.stringify([vm.chosen, vm.id]),
-      sampled && (sparklines || item.form !== 'tile'),
+      sparklines || item.form !== 'tile',
       vm.refetchNodes,
       !detail.loading && !recent?.length
     );
