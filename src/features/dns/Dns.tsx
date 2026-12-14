@@ -4,7 +4,7 @@ import Delete from '../../ui/icons/Delete';
 import Download from '../../ui/icons/Download';
 import Refresh from '../../ui/icons/Refresh';
 import {IpLookup} from '../../ui/IpLookup';
-import {ipLookupSites} from '../shared/ipLookup';
+import {copyAddressAction, ipLookupSites} from '../shared/ipLookup';
 import {
   ActionGroup,
   ActionHelp,
@@ -48,10 +48,15 @@ type DnsAnswerRow = ReturnType<typeof dnsAnswerView>['answers'][number];
 // One answer: the record data first, so an address reads at a glance, then its owner when it differs from the name
 // asked, its type and TTL. A public address opens the lookup sites.
 function DnsAnswer({answer, children}: {answer: DnsAnswerRow; children?: ReactNode}) {
+  const t = useT();
   return (
     <div className="rp-dns-answer">
       <span className="rp-code">
-        {answer.lookup ? <IpLookup ip={answer.lookup} address={answer.data} sites={ipLookupSites(answer.lookup)} /> : answer.data}
+        {answer.lookup ? (
+          <IpLookup ip={answer.lookup} address={answer.data} sites={ipLookupSites(answer.lookup)} actions={[copyAddressAction(answer.data, t)]} />
+        ) : (
+          answer.data
+        )}
       </span>
       <span className="meta">
         {answer.name && <span>{answer.name}</span>}

@@ -1,6 +1,6 @@
 import {IpLookup} from '../../ui/IpLookup';
 import {Link} from '../../ui/Link';
-import {ipLookupSites} from '../shared/ipLookup';
+import {copyAddressAction, ipLookupSites} from '../shared/ipLookup';
 import {OutboundTag} from '../shared/OutboundTag';
 import {
   Badge,
@@ -186,7 +186,15 @@ export function Connections(props: PageProps) {
                         {cur.macText}
                       </Link>
                     ) : (
-                      <IpLookup ip={value.ip} address={value.address} sites={ipLookupSites(value.ip)} />
+                      <IpLookup
+                        ip={value.ip}
+                        address={value.address}
+                        sites={value.lookup ? ipLookupSites(value.ip) : undefined}
+                        actions={[
+                          copyAddressAction(value.address, t),
+                          ...(vm.ruleAction.canAdd ? [{id: 'rule', label: t('rule.add'), onAction: vm.ruleAction.openAdd}] : [])
+                        ]}
+                      />
                     )
                   ])}
                 />

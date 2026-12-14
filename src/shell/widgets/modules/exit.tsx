@@ -6,9 +6,8 @@ import type {ExitIpRequest, ExitIpResult} from '../../../api/embedv2';
 import {outboundLabel, outboundUsage} from '../../../api/selectors';
 import {useMode} from '../../../features/shared/useMode';
 import {activityGroupView, GlobalTarget, ModeSwitch, useActivityNode} from '../../../features/activity/widgets';
-import {ipLookupSites} from '../../../features/shared/ipLookup';
-import {copyText} from '../../../features/shared/copy';
-import {Button, Light, TextTooltip, toast, toastFailure} from '../../../ui/ui';
+import {copyAddressAction, ipLookupSites} from '../../../features/shared/ipLookup';
+import {Button, Light, TextTooltip, toastFailure} from '../../../ui/ui';
 import {IpLookup} from '../../../ui/IpLookup';
 import {WidgetRow} from '../../../ui/WidgetPanel';
 import {readState} from '../../../ui/ModuleState';
@@ -146,10 +145,7 @@ function ExitIpRow({offered, target}: {offered: boolean; target: Target | null})
             ip={ip}
             address={ip}
             sites={ipLookupSites(ip)}
-            actions={[
-              {id: 'copy', label: t('widgets.copyAddress'), onAction: () => void copyText(ip).then(ok => ok && toast('positive', t('widgets.addressCopied')))},
-              {id: 'again', label: t('widgets.exitIpAgain'), onAction: () => void query()}
-            ]}
+            actions={[copyAddressAction(ip, t), {id: 'again', label: t('widgets.exitIpAgain'), onAction: () => void query()}]}
           />
           <span className="rp-label">{localTime(result!.observed_at, locale)}</span>
         </span>

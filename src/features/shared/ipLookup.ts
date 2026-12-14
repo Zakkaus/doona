@@ -1,4 +1,7 @@
 import {ipLiteral} from '../../api/selectors';
+import type {Translator} from '../../i18n';
+import {toast} from '../../ui/ui';
+import {copyText} from './copy';
 
 export function isPublicIp(ip: string): boolean {
   let value = ipLiteral(ip);
@@ -33,3 +36,10 @@ export function ipLookupSites(address: string) {
     {name: 'bgp.he.net', href: `https://bgp.he.net/ip/${ip}`}
   ];
 }
+
+// The address menu's first action, on every page that shows one.
+export const copyAddressAction = (address: string, t: Translator) => ({
+  id: 'copy',
+  label: t('widgets.copyAddress'),
+  onAction: () => void copyText(address).then(ok => ok && toast('positive', t('widgets.addressCopied')))
+});

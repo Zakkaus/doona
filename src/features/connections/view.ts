@@ -19,7 +19,8 @@ const chainSources: Partial<Record<Connection['chain_source'], Key>> = {
   evaluation: 'conn.chainSource.evaluation',
   reconstructed: 'conn.chainSource.reconstructed'
 };
-type Destination = {ip: string; address: string};
+// An address with its menu; `lookup` lets the menu send a public one to the lookup sites.
+type Destination = {ip: string; address: string; lookup: boolean};
 // The source's MAC address, which the panel lets the reader name.
 type DeviceMac = {mac: string};
 // A byte count and, while the connection moves data, its rate.
@@ -39,7 +40,7 @@ export function connectionDetails(c: Connection, locale: string) {
   return {
     connection: present<string | MessageRef | Destination | DeviceMac>([
       ['ui.domain', c.domain || null],
-      ['conn.f.dst', c.dst ? (ip && isPublicIp(ip) ? {ip, address: c.dst} : c.dst) : null],
+      ['conn.f.dst', c.dst ? (ip ? {ip, address: c.dst, lookup: isPublicIp(ip)} : c.dst) : null],
       ['ui.device', c.src || null],
       ['conn.f.mac', c.src_mac ? {mac: c.src_mac} : null],
       ['ui.process', c.pname || null],
