@@ -7,7 +7,6 @@ import {HeldCard} from '../../ui/Card';
 import {ModuleState} from '../../ui/ModuleState';
 import {WidgetSection} from '../../ui/WidgetPanel';
 import {CellHold, WideCell} from '../../ui/DashboardTile';
-import {SamplePreview} from './SamplePreview';
 import {modules} from './modules';
 import {canonicalForm, registry, WidgetSurface, type Surface, type Widget} from './layout';
 import '../../ui/styles/widget-content.css';
@@ -74,7 +73,8 @@ export function WidgetCard({item, onChange}: {item: Widget; onChange?: (item: Wi
 }
 
 // A panel widget: the module's view under its label, reading only while near the viewport. `preview` and `sample` draw
-// it inert, a sample from the gallery's sample data.
+// it inert and never read, so only a live widget watches the viewport; `sample` draws the gallery's sample data, which
+// the gallery provides (SamplePreview), so the page's cards never load the samples' code.
 export function PanelWidget({
   item,
   preview = false,
@@ -88,17 +88,10 @@ export function PanelWidget({
 }) {
   const inherited = useContext(ResourcePreview);
   const [ref, visible] = useNearViewport(undefined, 0);
+  const still = preview || inherited || sample;
   return (
-    <div ref={ref} className="rp-module-content" data-size={item.size} inert={preview || inherited || sample}>
-      <ResourcePreview value={preview || inherited || !visible}>
-        {sample ? (
-          <SamplePreview id={item.id}>
-            <PanelBody item={item} sample />
-          </SamplePreview>
-        ) : (
-          <PanelBody item={item} onChange={onChange} />
-        )}
-      </ResourcePreview>
+    <div ref={still ? undefined : ref} className="rp-module-content" data-size={item.size} inert={still}>
+      <ResourcePreview value={still || !visible}>{sample ? <PanelBody item={item} sample /> : <PanelBody item={item} onChange={onChange} />}</ResourcePreview>
     </div>
   );
 }

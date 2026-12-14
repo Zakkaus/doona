@@ -73,6 +73,7 @@ export function Button({
   className,
   isSelected,
   expanded,
+  describedBy,
   size,
   ...style
 }: {
@@ -91,6 +92,8 @@ export function Button({
   className?: string;
   isSelected?: boolean;
   expanded?: boolean;
+  // The id of text that describes the button, as the result its press changes; a disabled button's reason comes first.
+  describedBy?: string;
 } & ButtonStyle) {
   // The tip is positioned from the button's own box: its wrapper has none while the button is enabled.
   const ref = useRef<HTMLButtonElement>(null);
@@ -157,7 +160,7 @@ export function Button({
       data-progress={progress || undefined}
       aria-pressed={isSelected}
       aria-expanded={expanded}
-      aria-describedby={reason?.id ?? (tipReason ? tipId : undefined)}
+      aria-describedby={reason?.id ?? (tipReason ? tipId : describedBy)}
       isDisabled={disabled}
       isPending={isPending}
       type={type}

@@ -13,10 +13,12 @@ import {presetLabel, presetsFor, sizeAxes, withPreset, type Preset, type SizeAxi
 import {
   canonicalForm,
   defaultWidget,
+  fixesForm,
   formsFor,
   instanceId,
   maxInstances,
   onlyPanel,
+  panelForm,
   registry,
   sizesFor,
   type ModuleForm,
@@ -64,9 +66,11 @@ function GalleryEntry({card, placed, surface, add}: {card: Widget; placed: numbe
   } else {
     const offered = sizesFor(id, form, surface);
     chosen = offered.find(value => value === size) ?? (offered.includes('medium') ? 'medium' : offered[0]);
-    item = {...shaped, size: chosen as ModuleSize};
+    item = {...shaped, form: panelForm(id, form, chosen as ModuleSize), size: chosen as ModuleSize};
     sizes = offered.map(value => [value, t(sizeLabels[value])]);
   }
+  // A size that fixes the form, as the panel's small one, offers no view choice, as in the inspector.
+  const formFixed = surface === 'panel' && fixesForm(id, chosen as ModuleSize);
   const label = t(registry[id].label);
   return (
     <WidgetGalleryTile
@@ -78,7 +82,7 @@ function GalleryEntry({card, placed, surface, add}: {card: Widget; placed: numbe
       onAdd={() => add(item)}
       options={
         <>
-          {forms.length > 1 && (
+          {forms.length > 1 && !formFixed && (
             <EditorOption label={t('widgets.form')}>
               <Segmented
                 label={`${label} ${t('widgets.form')}`}
@@ -107,7 +111,9 @@ function GalleryEntry({card, placed, surface, add}: {card: Widget; placed: numbe
           </ResourcePreview>
         </SamplePreview>
       ) : (
-        <PanelWidget item={item} preview sample />
+        <SamplePreview id={id}>
+          <PanelWidget item={item} preview sample />
+        </SamplePreview>
       )}
     </WidgetGalleryTile>
   );
@@ -174,14 +180,14 @@ export function ModuleInspector({
               update({
                 ...active,
                 size: size as ModuleSize,
-                form: surface === 'panel' && size === 'small' && formsFor(active.id, surface).includes('kv') ? 'kv' : active.form
+                form: surface === 'panel' ? panelForm(active.id, canonicalForm(active, surface), size as ModuleSize) : active.form
               })
             }
             items={sizes.map(size => [size, t(sizeLabels[size])])}
           />
         </EditorOption>
       )}
-      {formsFor(active.id, surface).length > 1 && !(active.size === 'small' && !active.width && formsFor(active.id, surface).includes('sparkline')) && (
+      {formsFor(active.id, surface).length > 1 && !(surface === 'panel' && fixesForm(active.id, active.size)) && (
         <EditorOption label={t('widgets.form')}>
           <Segmented
             label={t('widgets.form')}

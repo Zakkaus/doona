@@ -51,7 +51,7 @@ const metric = (label: Key, resource: Definition['resource']): Definition => ({
   label,
   resource,
   forms: ['area', 'sparkline', 'line', 'bars', 'table', 'kv'],
-  compact: ['sparkline', 'kv'],
+  compact: ['sparkline', 'line', 'bars', 'kv'],
   sizes: ['small', 'medium', 'large'],
   kvSizes: ['small', 'medium']
 });
@@ -101,8 +101,8 @@ const definitions = {
   // The current node: its latency, ten-probe average, stability and recent samples.
   latency: tile({...list('act.currentNode', 'nodes'), forms: ['area', 'line', 'bars', 'table', 'kv']}, {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
   history: {...metric('act.traffic', 'runtime'), rate: true, hold: 'stacked'},
-  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
-  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
+  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars', 'line'], sizes: ['medium'], width: 6},
+  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars', 'line'], sizes: ['medium'], width: 6},
   usageHours: {
     ...list('widgets.usageHours', 'runtime'),
     forms: ['heatmap', 'bars', 'area', 'line', 'table'],
@@ -177,6 +177,10 @@ export const formsFor = (id: WidgetId, surface: Surface): ModuleForm[] => regist
 export const onlyPanel = (id: WidgetId) => registry[id].panelOnly === true;
 export const sizesFor = (id: WidgetId, form: ModuleForm, surface: Surface): readonly WidgetSize[] =>
   (surface === 'panel' && form === 'kv' && registry[id].kvSizes) || registry[id].sizes;
+// A small panel widget shows its value alone, so a module with a key-value form takes that form at small and offers
+// no other there. The gallery and the inspector both shape a panel widget through this.
+export const fixesForm = (id: WidgetId, size: ModuleSize | undefined) => size === 'small' && formsFor(id, 'panel').includes('kv');
+export const panelForm = (id: WidgetId, form: ModuleForm, size: ModuleSize | undefined): ModuleForm => (fixesForm(id, size) ? 'kv' : form);
 const allowsSmall = (id: WidgetId) => registry[id].sizes.includes('small');
 export function canonicalForm(item: Widget, surface: Surface): ModuleForm {
   const forms = formsFor(item.id, surface);

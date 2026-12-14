@@ -1,4 +1,4 @@
-import {useState, type ReactNode} from 'react';
+import {useId, useState, type ReactNode} from 'react';
 import {useNearViewport} from './hooks';
 import {Button} from './Button';
 import {TitlesShown} from './Card';
@@ -28,6 +28,7 @@ export function WidgetGalleryTile({
 }) {
   const [tileRef, visible] = useNearViewport(undefined, 200);
   const [loaded, setLoaded] = useState(false);
+  const countId = useId();
   if (visible && !loaded) setLoaded(true);
   return (
     <section ref={tileRef} className="rp-widget-gallery-tile" data-added={added || undefined} data-module={id} aria-label={label}>
@@ -39,10 +40,13 @@ export function WidgetGalleryTile({
         <div className="rp-widget-gallery-options">
           {options}
           <div className="rp-cluster">
-            <Button isDisabled={added} label={`${addLabel} ${label}`} onPress={onAdd}>
+            <Button isDisabled={added} label={`${addLabel} ${label}`} describedBy={countId} onPress={onAdd}>
               {addLabel}
             </Button>
-            <span className="rp-label">{count}</span>
+            {/* A status, so the count an addition changes is announced. */}
+            <span id={countId} className="rp-label" role="status">
+              {count}
+            </span>
           </div>
         </div>
       </div>

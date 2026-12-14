@@ -269,12 +269,15 @@
   line-height: var(--rp-line-caption);
   color: var(--rp-subtle);
 }
-/* An entry, the swatch, the name and the live value, never breaks; a legend too wide for its line wraps between entries,
-   each line from the legend's start. */
+/* An entry, the swatch, the name and the live value, keeps to one line; a legend too wide for its line wraps between
+   entries, each line from the legend's start. An entry wider than the whole line, as in a narrow panel's small widget,
+   wraps its value under its name, so it never overflows the legend. */
 .rp-legend .it {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--rp-space-2);
+  min-inline-size: 0;
   white-space: nowrap;
 }
 /* An area chart under its legend (AreaChart's legend), which only dashboard cards draw, takes one legend line, the gap

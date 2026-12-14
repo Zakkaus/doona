@@ -2,7 +2,7 @@ import {test, expect, mockBackend, moreAction, settle, settleFrames, box} from '
 import {ApiError} from '../src/api/error';
 import {defaults, defaultWidget, type Layout, type WidgetId} from '../src/shell/widgets/layout';
 import type {Locator, Page} from '@playwright/test';
-import {pickWidget} from './widget-helpers';
+import {chooseOption, pickWidget} from './widget-helpers';
 
 test.use({widgets: true});
 // A fresh panel starts collapsed; these tests read its widgets, so each starts from the default layout opened.
@@ -106,7 +106,7 @@ test('edits a draft, cancels changes, saves sizes and order, and restores defaul
   await expect(editor(page).locator('.rp-widget-gallery-tile[data-module="subscriptions"]').getByRole('heading', {name: 'Subscriptions'})).toBeVisible();
   await expectPanelPreview(page);
   await pickWidget(page);
-  await editor(page).locator('.rp-widget-inspector').getByRole('radio', {name: 'Key-value list', exact: true}).click();
+  await chooseOption(editor(page).locator('.rp-widget-inspector'), 'Key-value list');
   await editor(page).getByRole('button', {name: 'Cancel', exact: true}).click();
   await page.getByRole('alertdialog').getByRole('button', {name: 'Discard changes', exact: true}).click();
   await expect(floating(page).locator('figure').first()).toBeVisible();
@@ -116,6 +116,18 @@ test('edits a draft, cancels changes, saves sizes and order, and restores defaul
   await editor(page).locator('.rp-widget-inspector').getByRole('button', {name: 'Move down', exact: true}).click();
   await editor(page).locator('.rp-widget-gallery').getByRole('button', {name: 'Add Recent notices', exact: true}).focus();
   await page.keyboard.press('Enter');
+  // A small panel widget shows its value alone, so the gallery adds a small one as a key-value list and offers no view.
+  const speed = editor(page).locator('.rp-widget-gallery-tile[data-module="speed"]');
+  const view = speed.getByRole('radiogroup', {name: 'Speed Display', exact: true, includeHidden: true});
+  await expect(view).toHaveCount(1);
+  await chooseOption(speed, 'Small');
+  await expect(view).toHaveCount(0);
+  await speed.getByRole('button', {name: 'Add Speed', exact: true}).click();
+  await expect(speed.getByRole('status')).toHaveText('2/3 placed');
+  const added = editor(page).locator('.rp-widget-preview .rp-module-content').last();
+  await expect(added).toHaveAttribute('data-size', 'small');
+  await expect(added.locator('.rp-kv')).toBeVisible();
+  await expect(added.locator('.rp-compact-chart')).toHaveCount(0);
   await editor(page).getByRole('button', {name: 'Save', exact: true}).click();
   await page.reload();
   await expect(page.locator('[data-widget-id="speed"]')).toHaveAttribute('data-size', 'large');
