@@ -352,7 +352,9 @@ export async function walk({baseUrl, fetch = globalThis.fetch, token, timeout, o
     else if (!mandatory) {
       const resource = operation['x-capability'] ?? resourceByOperation[operation.operationId];
       // An absent resource key means unavailable, exactly as available false does.
-      if (resource && capabilities && capabilities.resources?.[resource]?.available !== true) reason = 'capability unavailable';
+      // An engine extension path is outside the base contract this walk checks.
+      if (operation.path.includes('/x-')) reason = 'SKIP by design: engine extension';
+      else if (resource && capabilities && capabilities.resources?.[resource]?.available !== true) reason = 'capability unavailable';
       else if (operation.method !== 'get' || operation['x-permission'] !== 'observe')
         reason = `SKIP by design: ${operation.method.toUpperCase()} ${operation['x-permission'] ?? 'unclassified'}`;
       else if (settings.skip.has(operation.operationId) || (settings.only.size && !settings.only.has(operation.operationId))) reason = 'filtered';

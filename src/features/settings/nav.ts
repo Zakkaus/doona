@@ -120,7 +120,7 @@ export const runtimeFieldLabels = {
   record_flows: 'settings.recordFlows',
   record_logs: 'settings.recordLogs',
   record_dns_log: 'settings.recordDnsLog'
-} as const satisfies Record<Exclude<RuntimeSettingField, 'geodata'>, Key>;
+} as const satisfies Record<Exclude<RuntimeSettingField, 'geodata' | 'subscriptions.auto_update'>, Key>;
 
 // The sources section needs both the capability and geodata among the runtime settings fields.
 export function geodataConfigurable(resources: Capabilities['resources'] | undefined): boolean {

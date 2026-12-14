@@ -5,13 +5,17 @@ import type {Group} from '../src/api/model';
 // group has a default member only where its `default` names one.
 export function groupConfig(kind: Group['policy']['kind']): Group['config'] {
   return {
+    // The caller lists the members once it has them.
+    member_ids: [],
     default_member_id: null,
     final_outbound: null,
+    exit: null,
     check_url: null,
     check_interval: 30,
     tolerance: 10,
     idle_timeout: kind === 'selector' ? null : 1800,
-    interrupt_connections: false
+    interrupt_connections: false,
+    tcp_udp_affinity: null
   };
 }
 export function groupCapabilities(kind: Group['policy']['kind']): Group['capabilities'] {

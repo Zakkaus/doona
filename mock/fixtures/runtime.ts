@@ -17,14 +17,22 @@ export function trafficSample(age: number): TrafficHistory['samples'][number] {
     connections: Math.max(2, Math.round(live.length + 8 * Math.sin(age / 9000) + 5 * (Math.cos(age / 3600) - 1) + burst * 12))
   };
 }
+// The highest rate among the samples, as a decimal string; null when none carries one.
+export function peakRate(samples: TrafficHistory['samples'], field: 'upload_bytes_per_second' | 'download_bytes_per_second'): string | null {
+  const rates = samples.flatMap(sample => (sample[field] == null ? [] : [BigInt(sample[field])]));
+  return rates.length ? String(rates.reduce((a, b) => (a > b ? a : b))) : null;
+}
 // The recorder's last hour `elapsed` seconds after page load, a multiple of its ten-second step: the ring advances
 // the way a backend's does, and a refetch returns the samples it already had.
 export function trafficHistoryAt(elapsed: number): TrafficHistory {
+  const samples = Array.from({length: 361}, (_, i) => trafficSample(3600 - i * 10 - elapsed));
   return {
     observed_at: ago(-elapsed),
     window_seconds: 3600,
     sampled_every_seconds: 10,
-    samples: Array.from({length: 361}, (_, i) => trafficSample(3600 - i * 10 - elapsed))
+    peak_upload_bytes_per_second: peakRate(samples, 'upload_bytes_per_second'),
+    peak_download_bytes_per_second: peakRate(samples, 'download_bytes_per_second'),
+    samples
   };
 }
 export const trafficHistory = trafficHistoryAt(0);
@@ -75,6 +83,7 @@ export const version: Version = {
 export const runtime: Runtime = {
   observed_at: observedAt,
   instance_id: instanceId,
+  mode: 'rule',
   lifecycle: {state: 'running', started_at: ago(777600), uptime_seconds: '777600'},
   generation: {active_id: generationId, config_revision: generationId, state: 'active', activated_at: ago(210)},
   // The same healthy datapath /datapath reports in full.

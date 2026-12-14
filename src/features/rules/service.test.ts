@@ -8,6 +8,7 @@ function source(content: string, id = 'main'): ConfigSource {
     id,
     path: `${id}.dae`,
     kind: 'main',
+    parent_source_id: null,
     writable: true,
     loaded_at: '',
     content,
@@ -24,7 +25,9 @@ function rule(expression: string, line: number, kind: RoutingRule['kind'] = 'rul
     expression,
     outbound: 'direct',
     must: false,
-    source: {source_id: sourceId, file: `${sourceId}.dae`, line, column: 3}
+    source: {source_id: sourceId, file: `${sourceId}.dae`, line, column: 3},
+    upload_bytes: '0',
+    download_bytes: '0'
   };
 }
 function build(content = 'routing {\n  fallback: direct\n}\n', patch: Partial<Parameters<typeof serviceRules>[0]> = {}) {

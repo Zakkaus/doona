@@ -107,7 +107,9 @@ it('does not offer rules it cannot locate in their source for removal or inserti
     expression: 'pname(a)',
     outbound: 'direct',
     must: false,
-    source: {file: 'bare.dae', source_id: 'bare', line: 1, column: 1}
+    source: {file: 'bare.dae', source_id: 'bare', line: 1, column: 1},
+    upload_bytes: '0',
+    download_bytes: '0'
   };
   const bare = {id: 'bare', path: 'bare.dae', writable: true, content: 'pname(a) -> direct\n'} as ConfigSource;
   const view = dictionaryView([rule], '1', undefined, [bare], [], t, 'en');

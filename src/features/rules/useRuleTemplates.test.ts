@@ -9,6 +9,7 @@ const module = (id: string, content: string): ConfigSource => ({
   content,
   path: `config.d/${id}.dae`,
   kind: 'include',
+  parent_source_id: 'entry',
   writable: true,
   content_sha256: '',
   bytes: content.length,

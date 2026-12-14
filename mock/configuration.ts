@@ -183,7 +183,17 @@ export function createConfiguration(
         const source = {file: file.path.split('/').pop()!, source_id: file.id, line, column};
         if (fb) {
           fallback = {outbound: fb[1], source};
-          entries.push({rule_id: 'fallback', index: entries.length, expression: code, outbound: fb[1], must: false, source, kind: 'fallback'});
+          entries.push({
+            rule_id: 'fallback',
+            index: entries.length,
+            expression: code,
+            outbound: fb[1],
+            must: false,
+            source,
+            kind: 'fallback',
+            upload_bytes: '0',
+            download_bytes: '0'
+          });
           return;
         }
         const must = rule![2].endsWith('(must)');
@@ -196,7 +206,9 @@ export function createConfiguration(
           outbound,
           must,
           source,
-          kind: 'rule'
+          kind: 'rule',
+          upload_bytes: '0',
+          download_bytes: '0'
         });
       });
       for (const {path} of includePaths(file.content)) includedFiles(list, main!.path, path).forEach(dependency => read(dependency, true));
@@ -322,7 +334,15 @@ export function createConfiguration(
           {key: 'config.diagnostic.sourceNotIncluded', params: {path}}
         );
       }
-      const next = await stored({id: `src-new-${++created}`, path: target, kind: 'include', writable: true, loaded_at: new Date().toISOString(), content});
+      const next = await stored({
+        id: `src-new-${++created}`,
+        path: target,
+        kind: 'include',
+        parent_source_id: 'src-main',
+        writable: true,
+        loaded_at: new Date().toISOString(),
+        content
+      });
       vacant();
       const check = validate({sources: sourceSet(undefined, [...disk, next]), mode: 'full'}, String(configRevision), {active: sourceSet()});
       if (!check.valid) throw new ApiError(422, 'unsupported_value', 'Validation found errors; nothing was written', null, {diagnostics: check.diagnostics});

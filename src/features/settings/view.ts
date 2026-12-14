@@ -9,7 +9,7 @@ import {ApiError} from '../../api/error';
 import type {Key} from '../../i18n';
 
 export type Recorder = Extract<RuntimeSettingField, 'record_flows' | 'record_logs' | 'record_dns_log'>;
-export type Numeric = Exclude<RuntimeSettingField, 'log.level' | Recorder | 'geodata'>;
+export type Numeric = Exclude<RuntimeSettingField, 'log.level' | Recorder | 'geodata' | 'subscriptions.auto_update'>;
 export type RecorderChoice = 'auto' | 'on' | 'off';
 export const recorderAccess: Record<Recorder, {state: 'flows' | 'logs' | 'dns_log'}> = {
   record_flows: {state: 'flows'},

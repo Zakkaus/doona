@@ -358,9 +358,10 @@ export interface paths {
         };
         /**
          * Read bounded traffic history
-         * @description Reads a bounded in-memory ring of visible traffic samples without
-         *     starting sampling on GET. This is the only traffic history the native
-         *     API serves; SSE does not replay it. Requires resources.traffic_history.available.
+         * @description Reads visible traffic samples from an in-memory ring over a 1–3600 second
+         *     window. GET reads existing samples. SSE does not replay them. Requires
+         *     resources.traffic_history.available. For 90 days of persistent hourly byte
+         *     totals, use /api/v1/x-honk/runtime/usage.
          *     A query above either advertised limit returns 400 invalid_request,
          *     never a silently clamped window or point limit.
          */
@@ -425,13 +426,13 @@ export interface paths {
         get: operations["listNodes"];
         put?: never;
         /**
-         * Add an inline node from a share link
+         * Add an inline node from a share link or ordered chain hops
          * @description Requires resources.nodes.can_manage; otherwise returns 404
-         *     capability_not_supported. The engine parses the link with its own
-         *     share-link support, writes it into the node section of its managed main
-         *     source under the given name, advances the configuration revision and emits
-         *     generation.changed. The response does not echo the link; the source text
-         *     returns it as written (see Visibility in API Configuration). A link the engine
+         *     capability_not_supported. Supply exactly one of link or hops. The engine
+         *     parses the link or binds the ordered physical hop names against the assembled
+         *     configuration, writes the named declaration into its managed main source,
+         *     advances the revision and emits generation.changed. The source text retains
+         *     the submitted link (see Visibility in API Configuration). A link the engine
          *     cannot parse returns 422 unsupported_value with a sanitized reason in
          *     error.message. A name already in use, or a configuration change while the
          *     create is being admitted, returns 409 state_conflict. The node belongs to the
@@ -741,8 +742,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Read the group's policy and configured options
-         * @description Returns the group's policy and config, the same values GET
+         * Read the group's name, policy and configured options
+         * @description Returns the group's name, policy and config, the same values GET
          *     /groups/{group_id} embeds, as the target document of PATCH. The ETag is
          *     the configuration-wide revision in double quotes; it changes only with
          *     an accepted configuration change.
@@ -767,6 +768,7 @@ export interface paths {
          *     unsupported_value. Requires resources.groups.config_patch. If-Match carries the
          *     configuration-wide revision from the ETag of GET; see
          *     [Groups](/v0.1.0/en/docs/groups.html) for 412 and 409.
+         *     Replacing member_ids materializes the direct members as static filters. An empty selection or an inexpressible set is refused before writing. Renaming updates source references together; the group_update result identifies the newly published group.
          */
         patch: operations["patchGroupConfig"];
         trace?: never;
@@ -826,10 +828,9 @@ export interface paths {
          *     resources.connections.can_close; unavailable closing returns 404
          *     capability_not_supported.
          *
-         *     Combine type, exact source-IP src and source-MAC mac filters with AND.
-         *     Missing type and type=all do not restrict the set. Without type=tcp,
-         *     type=udp, src, or mac, require all=true or return 400 invalid_request
-         *     before closing anything.
+         *     Combine type, exact source IP (src) and source MAC (mac) with AND.
+         *     Missing type and type=all do not restrict the set. Without type=tcp, type=udp, src or mac,
+         *     require all=true or return 400 invalid_request before closing anything.
          *     all=true does not override supplied filters. Reject limit and detail,
          *     which apply only to listing.
          *
@@ -1082,7 +1083,11 @@ export interface paths {
          *     until the process restarts or the next configuration activation resets it; it
          *     is not written to the configuration file.
          *
-         *     geodata is the exception. It requires resources.geodata.configurable_sources,
+         *     subscriptions.auto_update requires a credential and a state database. An anonymous
+         *     loopback caller receives 403 and a credentialed caller without storage receives 404.
+         *     A successful change takes effect immediately and survives restart.
+         *
+         *     geodata requires resources.geodata.configurable_sources,
          *     control and a credential; an anonymous loopback caller gets 403
          *     permission_denied. The engine keeps a geodata patch as an override for as
          *     long as resources.geodata.lifecycle advertises and does not change the
@@ -1113,7 +1118,7 @@ export interface paths {
         put?: never;
         /**
          * Execute a routed diagnostic DNS query
-         * @description POST because the query has side effects: it sends live DNS traffic and, with cache_mode normal, writes the runtime cache. The name, types and upstream travel in the JSON body, not in the URL. Requires resources.dns_query.available; without it the request returns 404 capability_not_supported.
+         * @description Executes a live diagnostic without client routing projection. Normal mode can write the answer cache. Optional upstream and resolver targets are mutually exclusive (400); an unknown target is unsupported (422). Paused DNS returns 503.
          */
         post: operations["queryDns"];
         delete?: never;
@@ -1222,12 +1227,10 @@ export interface paths {
         };
         /**
          * Read the running generation's DNS routing rules
-         * @description Requires resources.dns_rules.available. Return the DNS routing rules of the
-         *     running generation, which is the accepted configuration, as two ordered lists:
-         *     request rules pick how a query is resolved, and response rules decide whether
-         *     an answer is accepted, rejected or re-queried. Each list is in evaluation order
-         *     and ends with exactly one fallback entry. A fallback the configuration does not
-         *     write still appears, with the engine's default action and a null source.
+         * @description Read the accepted generation, not an execution trace. The compatibility request and
+         *     response lists each end in exactly one fallback. Flat routing, node_host, and each
+         *     named resolver's response declarations are separate ordered lists. A missing node_host
+         *     fallback does not claim unmatched hosts. Source spans are original UTF-8 byte offsets.
          *     A rule the configuration parser omitted with a diagnostic is not listed.
          *     This resource is read-only. Rules are edited by replacing the source that holds
          *     them with PUT /api/v1/config/sources/{source_id}, the same as traffic rules;
@@ -1317,10 +1320,221 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/x-honk/nodes/{node_id}/share-link": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example node-hk-03 */
+                node_id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * Export one accepted node as a credential-bearing share URI
+         * @description Virtual nodes and settings the import dialect cannot preserve return 422. Listener secrets in display names are masked; secrets in dial parameters prevent export.
+         */
+        get: operations["getHonkNodeShareLink"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/x-honk/providers/{provider_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a subscription declaration in the writable main source */
+        patch: operations["editHonkProvider"];
+        trace?: never;
+    };
+    "/api/v1/x-honk/config/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download the accepted configuration as one inlined dae file */
+        get: operations["exportHonkConfig"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/x-honk/config/import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-import the startup configuration tree into the configuration database */
+        post: operations["importHonkConfig"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/x-honk/config/revisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List stored revisions from newest to oldest */
+        get: operations["listHonkRevisions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/x-honk/config/revisions/{number}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        /** Read the stored files of one revision with listener secrets stripped */
+        get: operations["getHonkRevision"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Set or clear the display name of an existing revision */
+        patch: operations["renameHonkRevision"];
+        trace?: never;
+    };
+    "/api/v1/x-honk/config/revisions/{number}/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate and activate a stored configuration revision */
+        post: operations["activateHonkRevision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/x-honk/runtime/mode": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the published mode and pinned Global target */
+        get: operations["getHonkRuntimeMode"];
+        /** Publish the mode and optional target together */
+        put: operations["setHonkRuntimeMode"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/x-honk/runtime/usage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read visible userspace traffic usage from UTC hour buckets */
+        get: operations["getHonkTrafficUsage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        HonkRevision: {
+            revision: number;
+            parent: number | null;
+            name: string | null;
+            created_at: components["schemas"]["Timestamp"];
+            principal: string;
+            /** @enum {string} */
+            origin: "import" | "write" | "activate";
+            content_sha256: string;
+            bytes: components["schemas"]["SafeUInt"];
+            sources: {
+                path: string;
+                sha256: string;
+            }[];
+        };
+        HonkRevisionList: {
+            active: number | null;
+            max_revisions: number;
+            revisions: components["schemas"]["HonkRevision"][];
+        };
+        HonkRevisionDetail: components["schemas"]["HonkRevision"] & {
+            files: {
+                path: string;
+                sha256: string;
+                /** @description Preorder index of the including file. */
+                parent: number | null;
+                content: string;
+            }[];
+        };
+        /** @enum {string} */
+        HonkMode: "rule" | "direct" | "global";
+        HonkUsage: {
+            observed_at: components["schemas"]["Timestamp"];
+            /** @enum {string} */
+            granularity: "hour" | "day";
+            tz_offset_minutes: number;
+            /** @constant */
+            retention_days: 90;
+            buckets: {
+                bucket_start: components["schemas"]["Timestamp"];
+                /** Format: date */
+                date: string | null;
+                upload_bytes: components["schemas"]["UInt64"];
+                download_bytes: components["schemas"]["UInt64"];
+            }[];
+        };
         EmptyObject: Record<string, never>;
         SafeUInt: number;
         NullableSafeUInt: number | null;
@@ -1363,6 +1577,24 @@ export interface components {
             base_path: "/api/v1";
             /** @description Shared links, plus an x-<engine> member for the engine's extension links (see capabilities, Engine extensions). Other members are not allowed. */
             links: {
+                "x-honk"?: {
+                    /** @constant */
+                    config_export: "/api/v1/x-honk/config/export";
+                    /** @constant */
+                    config_import: "/api/v1/x-honk/config/import";
+                    /** @constant */
+                    config_revisions: "/api/v1/x-honk/config/revisions";
+                    /** @constant */
+                    config_revision: "/api/v1/x-honk/config/revisions/{number}";
+                    /** @constant */
+                    node_share_link: "/api/v1/x-honk/nodes/{node_id}/share-link";
+                    /** @constant */
+                    provider_edit: "/api/v1/x-honk/providers/{provider_id}";
+                    /** @constant */
+                    runtime_usage: "/api/v1/x-honk/runtime/usage";
+                    /** @constant */
+                    runtime_mode: "/api/v1/x-honk/runtime/mode";
+                };
                 /** @constant */
                 version: "/api/v1/version";
                 /** @constant */
@@ -1484,6 +1716,35 @@ export interface components {
             };
             /** @description Only runtime is required. An absent resource key means the resource is unavailable, exactly as available false does, so a server that predates a resource still validates. Engine-only resources go in an x-<engine> member; other unlisted keys are not allowed. */
             resources: {
+                "x-honk"?: {
+                    config_export: components["schemas"]["AvailableResource"];
+                    config_import: {
+                        available: boolean;
+                        replace_required?: boolean;
+                    };
+                    config_revisions: {
+                        available: boolean;
+                        can_activate?: boolean;
+                        max_revisions?: components["schemas"]["SafeUInt"];
+                    };
+                    config_revision: {
+                        available: boolean;
+                        can_rename?: boolean;
+                    };
+                    /** @description The engine can export a share link for a representable node. */
+                    node_share_link: components["schemas"]["AvailableResource"];
+                    provider_edit: components["schemas"]["AvailableResource"];
+                    runtime_usage: {
+                        available: boolean;
+                        retention_days: components["schemas"]["SafeUInt"];
+                    };
+                    runtime_mode: {
+                        /** @description A runtime mode owner is installed. */
+                        available: boolean;
+                        /** @description The running engine can currently accept a mode write. */
+                        writable: boolean;
+                    };
+                };
                 config?: {
                     /** @description Accepted-source readback is implemented. Every returned source carries its content. */
                     available: boolean;
@@ -1746,6 +2007,8 @@ export interface components {
         };
         /** @description A source entry of GET /config, ConfigSourceContent plus the fields that can change without the bytes changing. */
         ConfigSource: components["schemas"]["ConfigSourceContent"] & {
+            /** @description ID of the including source in this snapshot. Null for the main source. */
+            parent_source_id: string | null;
             /**
              * @description True only when server-wide editing is enabled and this source permits
              *     replacement by a control caller. False for engine-written includes,
@@ -1861,6 +2124,7 @@ export interface components {
         Runtime: {
             observed_at: components["schemas"]["Timestamp"];
             instance_id: string;
+            mode: components["schemas"]["HonkMode"] | null;
             lifecycle: {
                 /** @enum {string} */
                 state: "starting" | "running" | "reloading" | "suspended" | "draining" | "degraded" | "failed";
@@ -1979,6 +2243,10 @@ export interface components {
             window_seconds: components["schemas"]["SafeUInt"];
             /** @description Nominal interval between returned samples after thinning, or the recorder interval for an empty result; not the rate averaging interval. */
             sampled_every_seconds: number;
+            /** @description Highest non-null upload rate among all retained samples in the requested window, before thinning. Null when no upload rate was observed. */
+            peak_upload_bytes_per_second: components["schemas"]["NullableUInt64"];
+            /** @description Highest non-null download rate among all retained samples in the requested window, before thinning. Null when no download rate was observed. */
+            peak_download_bytes_per_second: components["schemas"]["NullableUInt64"];
             /** @description At most max_points retained samples; missed intervals remain gaps, never fabricated zero traffic. */
             samples: components["schemas"]["TrafficHistorySample"][];
         };
@@ -2057,6 +2325,10 @@ export interface components {
             visibility: components["schemas"]["Visibility"];
             ebpf: null | components["schemas"]["EbpfDetail"];
             errors: components["schemas"]["SafeError"][];
+            "x-honk"?: {
+                /** @description Routing policy observed by the userspace packet backend. */
+                routing?: components["schemas"]["EbpfRoutingSummary"];
+            };
         };
         EbpfDetail: components["schemas"]["EbpfSummary"] & {
             /** @description The attachments the engine checks. The list may be partial; an engine need not report every program it attached. */
@@ -2116,6 +2388,13 @@ export interface components {
             id: string;
             name: string;
             protocol: string | null;
+            /** @description Configured endpoint hostname or unbracketed IP literal. */
+            server: string | null;
+            port: number | null;
+            /** @description Whether the protocol uses TLS or REALITY. Null for built-ins and chains. */
+            tls: boolean | null;
+            /** @description Configured chain hop names in entry-to-exit order. */
+            hops: string[] | null;
             /**
              * @description Configured stream transport, not the negotiated transport or TCP/UDP health. Omitted or null when unavailable or inapplicable; future string values are allowed.
              * @example tcp
@@ -2145,6 +2424,13 @@ export interface components {
             kind: "subscription" | "file" | "inline";
             /** @description The configured source URL as written, with only listener-secret values masked; subscription credentials in it are returned. Null for file/inline sources. The wire name is kept for compatibility. */
             url_redacted: string | null;
+            /**
+             * @description Format of the last accepted subscription body, including a restored cached body.
+             * @enum {unknown}
+             */
+            format: "clash" | "sing_box" | "sip008" | "uri" | "records" | null;
+            /** @description Effective subscription User-Agent with listener secrets masked. Null for inline nodes. */
+            user_agent: string | null;
             node_count: components["schemas"]["SafeUInt"];
             /** @description Last successful load or refresh, or null if unknown or never loaded. */
             updated_at: components["schemas"]["NullableTimestamp"];
@@ -2156,7 +2442,7 @@ export interface components {
              * @enum {string}
              */
             status: "ok" | "stale" | "error";
-            /** @description The last failure, or null. A subscription fetch whose download route has no usable node yet reports code route_unavailable; other fetch failures report fetch_failed, whose details may carry stage (the failed step, a download stage code such as connection_failed or tls_failed, or parse_failed when the body downloaded but yielded no usable nodes), node (the name of the node the download went through, null when direct) and group_id (the group that chose it, null when none did). */
+            /** @description The last failure, or null. A subscription fetch whose download route has no usable node yet reports code route_unavailable; other fetch failures report fetch_failed. */
             last_error: null | components["schemas"]["SafeError"];
             /** @description The route a subscription's fetches take, with the values of the geodata download route. routing follows the routing rules like user traffic, group always goes through the group in group_id, and direct connects straight to the host. group_id is null for routing and direct and for a group that no longer exists. Null for file and inline providers. Engines that fetch subscriptions only directly omit it. */
             download?: null | components["schemas"]["GeoDataDownload"];
@@ -2231,7 +2517,7 @@ export interface components {
             error?: null;
         };
         ProviderCreate: {
-            /** @description The subscription tag as written in the configuration; unique among providers. Any text without control characters that the configuration can quote; names outside [A-Za-z0-9_.-] are written quoted. */
+            /** @description The subscription tag as written in the configuration; unique among providers. Any text without control characters that the configuration can quote; a name outside `[A-Za-z0-9_.-]` is written quoted. */
             name: string;
             /** @constant */
             kind: "subscription";
@@ -2248,8 +2534,10 @@ export interface components {
             /** @description The node name as written in the configuration; unique among inline nodes. */
             name: string;
             /** @description A share link in a scheme the engine parses (for example vless, vmess, trojan, ss); stored in the managed main source, whose text returns it as written. */
-            link: string;
-        };
+            link?: string;
+            /** @description Names of physical nodes in entry-to-exit order, resolved during activation. */
+            hops?: string[];
+        } & (unknown | unknown);
         /** @enum {string} */
         GeoAssetKind: "geosite" | "geoip";
         GeoAsset: {
@@ -2271,12 +2559,14 @@ export interface components {
         /** @description The update status fields and required_codes are reported together, when resources.geodata.configurable_sources is true. */
         GeoData: {
             observed_at: components["schemas"]["Timestamp"];
+            /** @description Whether a manual or scheduled geodata update is pending or running. */
+            updating: boolean;
             assets: components["schemas"]["GeoAsset"][];
             /** @description When the last update attempt, manual or automatic, finished, whatever its outcome. Null before the first. */
             last_checked_at?: components["schemas"]["NullableTimestamp"];
             /** @description When an update last replaced a loaded file. Null before the first. */
             last_updated_at?: components["schemas"]["NullableTimestamp"];
-            /** @description When the next automatic update is due, including its random delay and any failure backoff. Null while automatic updates are off. */
+            /** @description When the next automatic update is due, including its random delay and any failure backoff. Null while automatic updates are off, or if a later local time-zone change leaves the enabled schedule without a future occurrence and no failure retry is pending; the engine warns when that schedule becomes unavailable. */
             next_check_at?: components["schemas"]["NullableTimestamp"];
             /** @description Why the last attempt failed after every URL was tried, with an engine-defined code. Null after a successful or unchanged attempt, and before the first. */
             last_error?: null | components["schemas"]["SafeError"];
@@ -2321,8 +2611,11 @@ export interface components {
             enabled: boolean;
             /** @description Hours between automatic updates, within resources.geodata.interval_hours, when cron is null. Under a cron schedule it reads resources.geodata.interval_hours.default and has no effect. The engine may add a random delay; next_check_at reports the result. */
             interval_hours: number;
-            /** @description Five-field cron expression (minute hour day-of-month month day-of-week) evaluated in the engine's local time zone, or null when interval_hours applies. Daily at 03:00 when nothing is set. The engine adds a random delay of up to an hour. An engine that omits the field has only the interval schedule. */
-            cron?: string | null;
+            /**
+             * @description Five-field cron expression (minute hour day-of-month month day-of-week) evaluated in the engine's local time zone, or null when interval_hours applies. Daily at 03:00 when nothing is set. The engine adds a random delay of up to an hour.
+             * @default 0 3 * * *
+             */
+            cron: string | null;
         };
         /**
          * @description How geodata downloads leave the device. routing follows the routing rules like user traffic, so a rule can send them to a node, a group, direct or block. group always goes through the group in group_id. direct connects straight to the host, outside the routing rules.
@@ -2389,16 +2682,39 @@ export interface components {
             name: string;
             /** @enum {string} */
             kind: "node" | "group";
+            /** @description Evidence for this immediate member in the Score group's reported aggregate verification snapshot. Absent for other policies. */
+            coverage?: {
+                /** @enum {string} */
+                state: "evaluated" | "pending" | "unevaluated" | "excluded";
+                usable: boolean;
+                /** @enum {string} */
+                question: "none" | "availability" | "response" | "qualification" | "recovery";
+            };
+            /** @description Score detail only. Last measured probe RTT in milliseconds; never dial latency. */
+            readonly probe_rtt_ms?: components["schemas"]["NullableSafeUInt"];
+            /** @description Consecutive failures of this registered Score leaf. */
+            readonly fail_streak?: components["schemas"]["NullableSafeUInt"];
+            /** @description Recent transmit rate in bits per second. */
+            readonly sustained_tx_bps?: components["schemas"]["NullableUInt64"];
+            /** @description Recent receive rate in bits per second. */
+            readonly sustained_rx_bps?: components["schemas"]["NullableUInt64"];
+            /** @description Number of currently avoided targets; no target identifiers are exposed. */
+            readonly avoided_targets?: components["schemas"]["NullableSafeUInt"];
         };
-        /** @description The group's policy and configured options, the target document of PATCH /groups/{group_id}/config. */
+        /** @description The group's name, policy and configured options, the target document of PATCH /groups/{group_id}/config. */
         GroupConfigDocument: {
+            name: string;
             policy: components["schemas"]["GroupPolicy"];
             config: components["schemas"]["GroupConfig"];
         };
         /** @description The group's own configured options, patched through PATCH /groups/{group_id}/config. For an option the engine supports, null means the group sets no value of its own and the engine's inheritance and defaults apply. Engine-only options go in a nested x-<engine> member, for example config["x-dae"].check_addresses; GET reports these members and they are not patch targets. Other unlisted keys are not allowed. */
         GroupConfig: {
+            /** @description Direct node and subgroup IDs in runtime order. Writing this list replaces dynamic filters with explicit members. */
+            member_ids: string[];
             default_member_id: string | null;
             final_outbound: string | null;
+            /** @description Name of the group's configured exit node. */
+            exit: string | null;
             /** @description The one health-check URL. Engines probe this URL only; there is no list of URLs. The value read back may be masked, so it is a MaskedHttpUrl rather than a SafeHttpUrl. */
             check_url: null | components["schemas"]["MaskedHttpUrl"];
             /** @description Configured health-check interval in seconds. An engine that runs checks on one global interval may keep this value without applying it. */
@@ -2409,6 +2725,8 @@ export interface components {
             idle_timeout: number | null;
             /** @description Whether changing the selection closes connections through the previous member. Null means the group sets no value of its own, or the engine has no such option. */
             interrupt_connections: boolean | null;
+            /** @description Prefer an eligible TCP choice for automatic UDP selection. Null uses the engine default (true). */
+            tcp_udp_affinity: boolean | null;
         } & {
             [key: string]: Record<string, never>;
         };
@@ -2444,6 +2762,29 @@ export interface components {
                 udp: null | components["schemas"]["GroupSelection"];
             };
             health: components["schemas"]["GroupHealthObservation"][];
+            /** @description Score group detail only. Counters sum this group's TCP and UDP scopes; coverage counts distinct candidate leaves from TCP verification, or UDP if TCP has no snapshot. */
+            score?: {
+                /** @description Original business starts plus trial starts. */
+                connections_started: components["schemas"]["UInt64"];
+                trials_succeeded: components["schemas"]["UInt64"];
+                trials_failed: components["schemas"]["UInt64"];
+                trials_cancelled: components["schemas"]["UInt64"];
+                /**
+                 * @description Most recent actual winner change across both networks. TCP wins a monotonic tie.
+                 * @enum {unknown}
+                 */
+                readonly last_switch_reason?: "initial" | "failover" | "wave_promotion" | "dial_promotion" | "slow_escape" | "canary_rollback" | "reload_eviction" | null;
+                /** @description UTC time captured with last_switch_reason; both are null before the first switch. */
+                readonly last_switch_at?: components["schemas"]["NullableTimestamp"];
+                /** @description Saturating total of actual TCP and UDP canary rollbacks. */
+                readonly canary_rollbacks?: components["schemas"]["UInt64"];
+                coverage: {
+                    candidates: components["schemas"]["SafeUInt"];
+                    evaluated: components["schemas"]["SafeUInt"];
+                    unevaluated: components["schemas"]["SafeUInt"];
+                    pending: components["schemas"]["SafeUInt"];
+                };
+            };
         };
         GroupCapabilities: {
             /** @description The policy is a manual selector; PUT selection replaces its choice. */
@@ -2451,7 +2792,7 @@ export interface components {
             /** @description The policy chooses automatically but accepts a pinned member; PUT selection pins, DELETE selection returns to automatic. */
             can_override: boolean;
             supports_nested_groups: boolean;
-            mutable_config: ("policy" | "default_member_id" | "final_outbound" | "check_url" | "check_interval" | "tolerance" | "idle_timeout" | "interrupt_connections")[];
+            mutable_config: ("policy" | "name" | "member_ids" | "default_member_id" | "final_outbound" | "exit" | "check_url" | "check_interval" | "tolerance" | "idle_timeout" | "interrupt_connections" | "tcp_udp_affinity")[];
             probe_transports: components["schemas"]["Transport"][];
         };
         Group: {
@@ -2474,6 +2815,7 @@ export interface components {
             /** @description Same opaque configuration revision as Group.config_revision; preserve without numeric parsing. */
             config_revision: string;
             policy: components["schemas"]["GroupPolicy"];
+            exit: components["schemas"]["GroupConfig"]["exit"];
             member_count: number;
             selection: {
                 tcp_member_id: string | null;
@@ -2482,7 +2824,21 @@ export interface components {
         };
         GroupList: components["schemas"]["GroupSummary"][];
         /** @description RFC 6902 operations over the group's policy and config, applied in order. Bounded by resources.groups.max_patch_operations. Members an operation object does not define are ignored (RFC 6902 §4). */
-        JsonPatch: (components["schemas"]["PolicyPatch"] | components["schemas"]["MemberIdPatch"] | components["schemas"]["OutboundPatch"] | components["schemas"]["CheckUrlPatch"] | components["schemas"]["PositiveIntegerPatch"] | components["schemas"]["TolerancePatch"] | components["schemas"]["IdleTimeoutPatch"] | components["schemas"]["InterruptPatch"] | components["schemas"]["RemovePatch"] | components["schemas"]["CopyMovePatch"])[];
+        JsonPatch: (components["schemas"]["PolicyPatch"] | components["schemas"]["GroupNamePatch"] | components["schemas"]["GroupMembersPatch"] | components["schemas"]["MemberIdPatch"] | components["schemas"]["OutboundPatch"] | components["schemas"]["ExitPatch"] | components["schemas"]["CheckUrlPatch"] | components["schemas"]["PositiveIntegerPatch"] | components["schemas"]["TolerancePatch"] | components["schemas"]["IdleTimeoutPatch"] | components["schemas"]["InterruptPatch"] | components["schemas"]["TcpUdpAffinityPatch"] | components["schemas"]["RemovePatch"] | components["schemas"]["CopyMovePatch"])[];
+        GroupNamePatch: {
+            /** @enum {unknown} */
+            op: "add" | "replace" | "test";
+            /** @constant */
+            path: "/name";
+            value: string;
+        };
+        GroupMembersPatch: {
+            /** @enum {unknown} */
+            op: "add" | "replace" | "test";
+            /** @constant */
+            path: "/config/member_ids";
+            value: string[];
+        };
         PolicyPatch: {
             /** @enum {string} */
             op: "add" | "replace" | "test";
@@ -2503,6 +2859,13 @@ export interface components {
             /** @constant */
             path: "/config/final_outbound";
             value: string | null;
+        };
+        ExitPatch: {
+            /** @enum {string} */
+            op: "add" | "replace" | "test";
+            /** @constant */
+            path: "/config/exit";
+            value: null | string;
         };
         CheckUrlPatch: {
             /** @enum {string} */
@@ -2540,8 +2903,15 @@ export interface components {
             path: "/config/interrupt_connections";
             value: boolean | null;
         };
+        TcpUdpAffinityPatch: {
+            /** @enum {string} */
+            op: "add" | "replace" | "test";
+            /** @constant */
+            path: "/config/tcp_udp_affinity";
+            value: boolean | null;
+        };
         /** @enum {string} */
-        MutableGroupPath: "/policy" | "/config/default_member_id" | "/config/final_outbound" | "/config/check_url" | "/config/check_interval" | "/config/tolerance" | "/config/idle_timeout" | "/config/interrupt_connections";
+        MutableGroupPath: "/policy" | "/name" | "/config/member_ids" | "/config/default_member_id" | "/config/final_outbound" | "/config/exit" | "/config/check_url" | "/config/check_interval" | "/config/tolerance" | "/config/idle_timeout" | "/config/interrupt_connections" | "/config/tcp_udp_affinity";
         RemovePatch: {
             /** @constant */
             op: "remove";
@@ -2651,11 +3021,12 @@ export interface components {
         Connection: {
             id: string;
             flow_id: string | null;
+            owner_uid: components["schemas"]["ConnectionOwnerUid"];
             pname: string | null;
             state: components["schemas"]["ConnectionState"];
             src?: string;
-            /** @description Source MAC address of the flow's first Ethernet frame in lower case, the router's own interface address for traffic the router sends; null when none was captured, such as on a non-Ethernet interface. */
-            src_mac: string | null;
+            /** @description Only in full detail. Lowercase colon-separated source MAC at admission, or null if unavailable or ambiguous. */
+            src_mac?: string | null;
             dst?: string;
             domain?: string | null;
             outbound: string | null;
@@ -2691,13 +3062,13 @@ export interface components {
             observed_at: components["schemas"]["Timestamp"];
             instance_id: string;
             visibility: components["schemas"]["Visibility"];
-            /** @description Whether limit omitted visible entries matching type and src. */
+            /** @description Whether limit omitted visible entries matching type, src and mac. */
             truncated: boolean;
             tcp: components["schemas"]["Connection"][];
             udp: components["schemas"]["Connection"][];
-            /** @description Visible live TCP entries matching type and src before limit; zero when type excludes TCP. */
+            /** @description Visible live TCP entries matching type, src and mac before limit; zero when type excludes TCP. */
             total_tcp: components["schemas"]["SafeUInt"];
-            /** @description Visible live UDP entries matching type and src before limit; zero when type excludes UDP. */
+            /** @description Visible live UDP entries matching type, src and mac before limit; zero when type excludes UDP. */
             total_udp: components["schemas"]["SafeUInt"];
         };
         /** @description Bounded JSON-number counts; closed + skipped cannot exceed resources.connections.max_bulk_close. */
@@ -2711,12 +3082,15 @@ export interface components {
         FlowScope: "userspace_tcp" | "userspace_udp" | "kernel_direct" | "kernel_block" | "dns_intercept" | "kernel_bypass";
         /** @enum {string} */
         TraceStatus: "complete" | "partial" | "disabled";
+        /** @description OS owner UID resolved for this original socket tuple; null when unknown. */
+        ConnectionOwnerUid: number | null;
         FlowInput: {
             src: string | null;
             dst: string | null;
             domain: string | null;
             domain_source: null | components["schemas"]["DomainSource"];
             pid: components["schemas"]["NullableSafeUInt"];
+            uid: components["schemas"]["ConnectionOwnerUid"];
             process_path: string | null;
             src_mac: string | null;
             /** @enum {string|null} */
@@ -2837,7 +3211,7 @@ export interface components {
             missing: ("not_instrumented" | "started_late" | "buffer_overflow" | "sampled" | "redacted" | "evicted")[];
             steps: components["schemas"]["FlowStep"][];
         };
-        FlowStep: components["schemas"]["InputStep"] | components["schemas"]["RouteStep"] | components["schemas"]["DatapathStep"] | components["schemas"]["DialModeStep"] | components["schemas"]["DnsStep"] | components["schemas"]["RerouteStep"] | components["schemas"]["OutboundStep"] | components["schemas"]["ConnectionStep"];
+        FlowStep: components["schemas"]["InputStep"] | components["schemas"]["RouteStep"] | components["schemas"]["DatapathStep"] | components["schemas"]["DialModeStep"] | components["schemas"]["DnsStep"] | components["schemas"]["DnsPolicyStep"] | components["schemas"]["RerouteStep"] | components["schemas"]["OutboundStep"] | components["schemas"]["ConnectionStep"];
         InputStep: components["schemas"]["StepCommon"] & {
             /** @constant */
             stage: "input";
@@ -2946,6 +3320,69 @@ export interface components {
             /** @enum {string} */
             verification: "matched" | "other_family_trusted" | "failed" | "not_required" | "unavailable";
             reason: string;
+        };
+        DnsPolicyStep: components["schemas"]["StepCommon"] & {
+            /** @constant */
+            stage: "dns_policy";
+            data: {
+                name: string;
+                lookup_id: string | null;
+                attempt_id: string | null;
+                /** @enum {unknown} */
+                event: "query" | "node_host_claim" | "node_host_result" | "node_host_alias" | "node_host_failed";
+                steps: ({
+                    /** @constant */
+                    step?: "rule";
+                    value: components["schemas"]["NullableSafeUInt"];
+                } | {
+                    /** @constant */
+                    step?: "node_host";
+                    value: {
+                        /** @enum {unknown} */
+                        qtype: 1 | 28;
+                        rule: components["schemas"]["NullableSafeUInt"];
+                        target: string | null;
+                    };
+                } | {
+                    /** @constant */
+                    step?: "response";
+                    value: {
+                        resolver: string;
+                        table: components["schemas"]["SafeUInt"];
+                        rule: components["schemas"]["NullableSafeUInt"];
+                        target: components["schemas"]["NullableSafeUInt"];
+                    };
+                } | {
+                    /** @constant */
+                    step?: "exchange";
+                    value: {
+                        resolve_cache_id: components["schemas"]["SafeUInt"];
+                        speculative: boolean;
+                        /** @enum {unknown} */
+                        address: 0 | 1;
+                    };
+                } | {
+                    /** @constant */
+                    step?: "enter";
+                    value: {
+                        group: components["schemas"]["SafeUInt"];
+                        lane: components["schemas"]["SafeUInt"];
+                    };
+                } | {
+                    /** @constant */
+                    step?: "branch";
+                    value: components["schemas"]["SafeUInt"];
+                } | {
+                    /** @enum {unknown} */
+                    step?: "leave" | "cache_hit" | "alias";
+                })[];
+            };
+        } & {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            stage: "dns_policy";
         };
         DnsStep: components["schemas"]["StepCommon"] & {
             /** @constant */
@@ -3163,6 +3600,13 @@ export interface components {
             line: components["schemas"]["SafeUInt"];
             /** @description One-based UTF-8 byte column of the rule's first token, or null if unknown. */
             column: components["schemas"]["NullableSafeUInt"];
+            span?: components["schemas"]["SourceByteRange"];
+            segments?: components["schemas"]["SourceByteRange"][];
+        };
+        /** @description Zero-based, half-open UTF-8 byte offsets in the original source. */
+        SourceByteRange: {
+            start: components["schemas"]["SafeUInt"];
+            end: components["schemas"]["SafeUInt"];
         };
         RoutingRule: {
             /** @description Identical to POST /routing/trace rule IDs and FlowSummary.rule_id within the same generation; opaque to clients. */
@@ -3177,6 +3621,10 @@ export interface components {
             source: components["schemas"]["RuleSource"];
             /** @enum {string} */
             kind: "rule" | "fallback";
+            /** @description Visible tracked upload bytes attributed to this userspace rule or fallback in this generation. Excludes kernel decisions and fixed DNS routes. */
+            upload_bytes: components["schemas"]["UInt64"];
+            /** @description Visible tracked download bytes under the same accounting scope as upload_bytes. */
+            download_bytes: components["schemas"]["UInt64"];
         };
         /** @description Same outbound and source as the fallback entry in rules; the entry carries its rule_id. */
         RuleFallback: {
@@ -3210,6 +3658,8 @@ export interface components {
             type: components["schemas"]["DnsRecordType"];
             cached: boolean;
             cache_entry_id: string | null;
+            /** @description Identity of the resolver that produced the result, or null without an answer. */
+            resolver: string | null;
             upstream: string | null;
             route: components["schemas"]["DnsRoute"];
             status: string;
@@ -3229,6 +3679,8 @@ export interface components {
             type: components["schemas"]["DnsRecordType"][];
             /** @description Force this upstream from dns.upstream instead of dns.routing. */
             upstream?: string;
+            /** @description Force a configured named resolver; names use ASCII case folding. */
+            resolver?: string;
             /**
              * @default normal
              * @enum {string}
@@ -3248,6 +3700,12 @@ export interface components {
             persistent: boolean;
         };
         DnsCacheEntry: {
+            resolver: string;
+            winning_view: {
+                /** @enum {unknown} */
+                prefer: "off" | "ipv4" | "ipv6";
+                project: boolean;
+            };
             entry_id: string;
             domain: string;
             type: components["schemas"]["DnsRecordType"];
@@ -3316,7 +3774,22 @@ export interface components {
             /** @enum {string} */
             kind: "rule" | "fallback";
         };
+        DnsPipelineRules: {
+            index: components["schemas"]["SafeUInt"];
+            /** @enum {unknown} */
+            kind: "rule" | "fallback";
+            expression: string;
+            /** @description Normalized stage list in JSON text. */
+            target: string;
+            source: components["schemas"]["RuleSource"];
+        }[];
         DnsRuleList: {
+            routing: components["schemas"]["DnsPipelineRules"];
+            node_host: components["schemas"]["DnsPipelineRules"];
+            resolvers: {
+                resolver: string;
+                response: components["schemas"]["DnsPipelineRules"];
+            }[];
             generation_id: string;
             /** @description Request rules in evaluation order with unique rule_id and index values, ending with exactly one fallback entry. */
             request: (components["schemas"]["DnsRoutingRule"] & {
@@ -3445,7 +3918,11 @@ export interface components {
             } | null;
         };
         /** @enum {string} */
-        RuntimeSettingField: "log.level" | "log.buffered_records" | "dns_log.max_records" | "flows.max_flows" | "flows.retention_seconds" | "record_flows" | "record_logs" | "record_dns_log" | "geodata";
+        RuntimeSettingField: "log.level" | "log.buffered_records" | "dns_log.max_records" | "flows.max_flows" | "flows.retention_seconds" | "record_flows" | "record_logs" | "record_dns_log" | "geodata" | "subscriptions.auto_update";
+        HonkSubscriptionSettings: {
+            /** @description Enables automatic subscription fetches. Manual refresh and offline cache restoration remain available. */
+            auto_update: boolean;
+        };
         /** @description Every section is optional. A value appears when resources.runtime_settings.fields lists it; an engine may also report a value it cannot change. */
         RuntimeSettings: {
             observed_at: components["schemas"]["Timestamp"];
@@ -3487,6 +3964,7 @@ export interface components {
                 /** @description Seconds left in the engine's attachment grace after the last client left, 0 while a client is attached or once the grace has run out. Which recorders follow this grace is engine-defined, and a recorder may keep its own demand timer that this value does not count. Absent when the engine keeps no attachment grace. */
                 grace_remaining_seconds?: components["schemas"]["SafeUInt"];
             };
+            subscriptions?: components["schemas"]["HonkSubscriptionSettings"];
             /** @description Geodata download sources and automatic updates. Present when resources.geodata.configurable_sources is true. URLs are returned as written, with only listener-secret values masked, to every admitted caller. */
             geodata?: components["schemas"]["GeoDataSettings"];
         };
@@ -3505,6 +3983,7 @@ export interface components {
                 max_flows?: components["schemas"]["SafeUInt"];
                 retention_seconds?: components["schemas"]["SafeUInt"];
             };
+            subscriptions?: components["schemas"]["HonkSubscriptionSettings"];
             geodata?: components["schemas"]["GeoDataSettingsPatch"];
         };
         /**
@@ -3607,6 +4086,32 @@ export interface components {
             };
             content: {
                 "application/json": components["schemas"]["OperationAccepted"];
+            };
+        };
+        /** @description Published runtime mode and target identity */
+        HonkRuntimeMode: {
+            headers: {
+                "Cache-Control": components["headers"]["NoStore"];
+                "X-Content-Type-Options": components["headers"]["NoSniff"];
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": {
+                    mode: components["schemas"]["HonkMode"];
+                    /** @enum {string} */
+                    source: "config" | "runtime";
+                    revision: number;
+                    writable: boolean;
+                    target: {
+                        /** @enum {string} */
+                        kind: "group" | "node";
+                        id: string;
+                        /** @description Display name with listener secrets masked. */
+                        name: string;
+                        /** @description The pinned identity exists in the active configuration. */
+                        available: boolean;
+                    } | null;
+                };
             };
         };
         /** @description Malformed parameters or request shape */
@@ -3781,15 +4286,15 @@ export interface components {
     parameters: {
         0: "tcp" | "udp" | "all";
         /**
-         * @description Exact source IP literal, without a port; applied with type before limit. Totals and truncated describe only matching visible entries.
+         * @description Exact source IP literal without a port, combined with type and mac.
          * @example 192.168.1.100
          */
         1: components["schemas"]["IpAddress"];
         /**
-         * @description Source MAC address, six colon-separated hex octets, matched case-insensitively; applied with type and src before limit. Totals and truncated describe only matching visible entries.
+         * @description Exact source MAC, case insensitive. Unknown MACs never match. Invalid values return 400 even with all=true.
          * @example aa:bb:cc:dd:ee:ff
          */
-        2: string;
+        Mac: string;
         /** @example full */
         Detail: "summary" | "full";
         /** @example 100 */
@@ -5140,7 +5645,7 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description A group or the routing final outbound still names the node, or the configuration changed while the delete was being admitted (state_conflict); nothing is removed. Filter-matched membership is not a reference. After a concurrent change, read the node back and retry. */
+            /** @description A group final or exit, another chain's hops, or the routing final outbound still references the node, or the configuration changed during deletion (state_conflict). Filter-matched membership permits deletion. */
             409: components["responses"]["Conflict"];
             413: components["responses"]["TooLarge"];
             503: components["responses"]["Unavailable"];
@@ -5440,8 +5945,19 @@ export interface operations {
             415: components["responses"]["UnsupportedMediaType"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
-            /** @description The change could not be queued (temporarily_unavailable); nothing is written. Retry after Retry-After. */
-            503: components["responses"]["Unavailable"];
+            /** @description A pre-write unavailability may be retried. If source replacement already began, details.written is true and committed is false; inspect the files instead of retrying automatically. */
+            503: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    /** @description Only when retry is safe. */
+                    "Retry-After"?: number;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
         };
     };
     selectGroupMember: {
@@ -5587,15 +6103,15 @@ export interface operations {
             query?: {
                 type?: "tcp" | "udp" | "all";
                 /**
-                 * @description Exact source IP literal, without a port; applied with type before limit. Totals and truncated describe only matching visible entries.
+                 * @description Exact source IP literal without a port. Apply type, src and mac together before totals, limit and truncated.
                  * @example 192.168.1.100
                  */
                 src?: components["schemas"]["IpAddress"];
                 /**
-                 * @description Source MAC address, six colon-separated hex octets, matched case-insensitively; applied with type and src before limit. Totals and truncated describe only matching visible entries.
+                 * @description Exact source MAC, case insensitive. Unknown MACs never match. Invalid values return 400 even with all=true.
                  * @example aa:bb:cc:dd:ee:ff
                  */
-                mac?: string;
+                mac?: components["parameters"]["Mac"];
                 /** @example 100 */
                 limit?: components["parameters"]["Limit1000"];
                 /** @example full */
@@ -5630,16 +6146,16 @@ export interface operations {
             query?: {
                 type?: components["parameters"]["0"];
                 /**
-                 * @description Exact source IP literal, without a port; applied with type before limit. Totals and truncated describe only matching visible entries.
+                 * @description Exact source IP literal without a port, combined with type and mac.
                  * @example 192.168.1.100
                  */
                 src?: components["parameters"]["1"];
                 /**
-                 * @description Source MAC address, six colon-separated hex octets, matched case-insensitively; applied with type and src before limit. Totals and truncated describe only matching visible entries.
+                 * @description Exact source MAC, case insensitive. Unknown MACs never match. Invalid values return 400 even with all=true.
                  * @example aa:bb:cc:dd:ee:ff
                  */
-                mac?: components["parameters"]["2"];
-                /** @description Explicitly permit an unfiltered close; does not override type, src, or mac. */
+                mac?: components["parameters"]["Mac"];
+                /** @description Explicitly permit an unfiltered close; does not override type, src or mac. */
                 all?: boolean;
             };
             header?: never;
@@ -6566,6 +7082,371 @@ export interface operations {
             404: components["responses"]["NotFound"];
             413: components["responses"]["TooLarge"];
             429: components["responses"]["RateLimited"];
+        };
+    };
+    getHonkNodeShareLink: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example node-hk-03 */
+                node_id: components["parameters"]["NodeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A share link for the accepted dial configuration */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        link: string;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    editHonkProvider: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @example provider-a */
+                provider_id: components["parameters"]["ProviderId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name?: string;
+                    /** @description Null restores the configured default. */
+                    user_agent?: string | null;
+                    /** @description Seconds between refreshes. Zero disables periodic refresh. */
+                    update_interval?: number;
+                    cache?: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The committed provider. A changed fetch identity can receive a new ID. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        provider: components["schemas"]["Provider"];
+                        /** @description The previous identity had nodes and its replacement has none. */
+                        nodes_cleared: boolean;
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    exportHonkConfig: {
+        parameters: {
+            query?: {
+                /** @description Portable strips listener secret declarations and masks copies. Archive preserves accepted file sources or restores the effective listener secrets stored with the configuration database. An archive containing listener secrets requires an authenticated administrator. */
+                kind?: "portable" | "archive";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description UTF-8 dae configuration with a strong SHA-256 ETag over the response body */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    ETag: components["headers"]["ETag"];
+                    "Content-Disposition": string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": string;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    importHonkConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description Required replay key for re-importing the startup configuration tree. */
+                "Idempotency-Key": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    replace: boolean;
+                };
+            };
+        };
+        responses: {
+            202: components["responses"]["OperationAccepted"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    listHonkRevisions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Current head and revision metadata from one database snapshot */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HonkRevisionList"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getHonkRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revision metadata and original files in loader preorder */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HonkRevisionDetail"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    renameHonkRevision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    name: null | string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated metadata of the same revision */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HonkRevision"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    activateHonkRevision: {
+        parameters: {
+            query?: never;
+            header?: {
+                /**
+                 * @description Replay key for this operation, scoped to the running instance, caller,
+                 *     method and path. A byte-identical body returns the original response; a
+                 *     different body returns 409 idempotency_conflict. Only operations that list
+                 *     this header replay.
+                 */
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path: {
+                number: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            202: components["responses"]["OperationAccepted"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getHonkRuntimeMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: components["responses"]["HonkRuntimeMode"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    setHonkRuntimeMode: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mode: components["schemas"]["HonkMode"];
+                    /** @description An explicit target updates the pinned Global target in the same write even when switching to rule or direct. An omitted or null target retains the pin; Global without a previous pin selects the first available group, then the first node if there are no groups. */
+                    target?: {
+                        /** @enum {string} */
+                        kind: "group" | "node";
+                        id: string;
+                    } | null;
+                };
+            };
+        };
+        responses: {
+            200: components["responses"]["HonkRuntimeMode"];
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
+        };
+    };
+    getHonkTrafficUsage: {
+        parameters: {
+            query?: {
+                granularity?: "hour" | "day";
+                /** @description A day contains each whole UTC hour whose start falls on that local date. */
+                tz_offset_minutes?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ascending nonempty buckets including pending samples */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HonkUsage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
         };
     };
 }

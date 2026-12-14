@@ -30,6 +30,19 @@ function streamTransport(link: string, protocol: string) {
   return null;
 }
 
+// The endpoint a share link names; a link that does not parse names none, as honk reports for an unreadable one.
+function endpoint(link: string): Pick<Node, 'server' | 'port' | 'tls'> {
+  try {
+    const url = new URL(link);
+    const port = url.port ? Number(url.port) : null;
+    const security = url.searchParams.get('security');
+    const tls = security ? security !== 'none' : ['trojan:', 'anytls:', 'hysteria2:', 'tuic:'].includes(url.protocol);
+    return {server: url.hostname || null, port, tls};
+  } catch {
+    return {server: null, port: null, tls: null};
+  }
+}
+
 export function activateInventory(
   text: string,
   revision: string,
@@ -44,16 +57,27 @@ export function activateInventory(
   const providerIds = new Set(subscriptions.map(entry => entry.tag));
   const inline = fields('node');
   const inlineNames = new Set(inline.map(field => field.name));
-  const chains = new Set(readChainEntries(text).map(chain => chain.name));
+  const chains = new Map(readChainEntries(text).map(chain => [chain.name, chain.hops.map(hop => hop.name)]));
   const nextNodes = nodes.filter(node => (node.provider_id === 'inline' ? inlineNames.has(node.name) : providerIds.has(node.provider_id!)));
   for (const field of inline) {
     const link = unquote(field.value);
     const protocol = chains.has(field.name) ? 'chain' : link.split(':')[0];
     const stream_transport = streamTransport(link, protocol);
+    const reach = chains.has(field.name) ? {server: null, port: null, tls: null, hops: chains.get(field.name)!} : {...endpoint(link), hops: null};
     const existing = nextNodes.find(node => node.provider_id === 'inline' && node.name === field.name);
-    if (existing) Object.assign(existing, {protocol, stream_transport});
+    if (existing) Object.assign(existing, {protocol, stream_transport, ...reach});
     else
-      nextNodes.push({id: field.name, name: field.name, protocol, stream_transport, provider_id: 'inline', subscription_tag: null, group_ids: [], health: []});
+      nextNodes.push({
+        id: field.name,
+        name: field.name,
+        protocol,
+        ...reach,
+        stream_transport,
+        provider_id: 'inline',
+        subscription_tag: null,
+        group_ids: [],
+        health: []
+      });
   }
   const nextProviders = providers.filter(provider => provider.kind === 'inline' || providerIds.has(provider.name));
   for (const entry of subscriptions) {
@@ -68,6 +92,8 @@ export function activateInventory(
       name: entry.tag,
       kind: 'subscription',
       url_redacted,
+      format: null,
+      user_agent: null,
       node_count: 0,
       updated_at: null,
       expires_at: null,
@@ -94,6 +120,7 @@ export function activateInventory(
     const native = entry.policy ?? 'fixed(0)';
     const kind = policyKind(native) ?? 'selector';
     const config = groupConfig(kind);
+    config.member_ids = members.map(member => member.id);
     const block = blocks
       .filter(block => block.name === 'group')
       .flatMap(block => block.children)

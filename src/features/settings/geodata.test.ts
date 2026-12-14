@@ -36,7 +36,13 @@ const asset = (kind: 'geosite' | 'geoip', over: Partial<GeoData['assets'][number
   download_route: {route: 'direct', group_id: null},
   ...over
 });
-const status = (over: Partial<GeoData> = {}): GeoData => ({observed_at: '', assets: [asset('geosite'), asset('geoip')], last_updated_at: at, ...over});
+const status = (over: Partial<GeoData> = {}): GeoData => ({
+  observed_at: '',
+  updating: false,
+  assets: [asset('geosite'), asset('geoip')],
+  last_updated_at: at,
+  ...over
+});
 
 describe('preset matching', () => {
   it('names each preset from its direct links, raw first then jsDelivr fastly', () => {

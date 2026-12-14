@@ -9,7 +9,9 @@ const rule: RoutingRule = {
   expression: 'l4proto(<redacted>)',
   outbound: 'mix',
   must: false,
-  source: {file: '<redacted>', source_id: 'source', line: 2, column: 3}
+  source: {file: '<redacted>', source_id: 'source', line: 2, column: 3},
+  upload_bytes: '0',
+  download_bytes: '0'
 };
 const text = 'routing {\n  l4proto(tcp, udp) -> mix # keep\n  fallback: direct\n}\n';
 const source = {id: 'source', content: text} as ConfigSource;

@@ -28,6 +28,8 @@ function connection(
   const seed: ConnectionSeed = {
     id,
     flow_id: ['1', '2', '5'].includes(id) ? 'flow-' + id : null,
+    // A named process runs as the demo user; a flow with no process has no owner.
+    owner_uid: pname ? 1000 : null,
     pname,
     state: outbound === 'block' ? 'blocked' : 'active',
     src,
@@ -195,6 +197,7 @@ function retained(id: string, domain: string, outbound: string, network: 'tcp' |
   const seed: ConnectionSeed = {
     id,
     flow_id: 'flow-' + id,
+    owner_uid: null,
     pname: null,
     state: outbound === 'block' ? 'blocked' : 'closed',
     src: '10.0.0.' + (10 + (Number(id.replace(/\D/g, '')) % 40)) + ':' + (40000 + Number(id.replace(/\D/g, ''))),
@@ -278,6 +281,8 @@ export function connectionFixtures() {
   snapshot.total_udp = snapshot.udp.length;
   return {connections: snapshot, flows: recorded};
 }
+// The cache keeps each answer as the resolver gave it, without the address-family preference of the winning view.
+const winning_view = {prefer: 'off' as const, project: false};
 export const dnsCache: DnsCacheList = {
   observed_at: observedAt,
   coverage: {positive: true, negative: true, persistent: false},
@@ -286,6 +291,8 @@ export const dnsCache: DnsCacheList = {
   entries: [
     {
       entry_id: 'c1',
+      resolver: 'cloudflare',
+      winning_view,
       domain: 'api.telegram.org.',
       type: 'A',
       class: 'IN',
@@ -296,6 +303,8 @@ export const dnsCache: DnsCacheList = {
     },
     {
       entry_id: 'c2',
+      resolver: 'alidns',
+      winning_view,
       domain: 'cdn.bilibili.com.',
       type: 'A',
       class: 'IN',
@@ -304,9 +313,21 @@ export const dnsCache: DnsCacheList = {
       expires_at: ahead(60),
       stale_until: ahead(120)
     },
-    {entry_id: 'c3', domain: 'cdn.bilibili.com.', type: 'AAAA', class: 'IN', status: 'NXDOMAIN', expires_at: ahead(60), stale_until: null},
+    {
+      entry_id: 'c3',
+      resolver: 'alidns',
+      winning_view,
+      domain: 'cdn.bilibili.com.',
+      type: 'AAAA',
+      class: 'IN',
+      status: 'NXDOMAIN',
+      expires_at: ahead(60),
+      stale_until: null
+    },
     {
       entry_id: 'c4',
+      resolver: 'cloudflare',
+      winning_view,
       domain: 'doubleclick.net.',
       type: 'A',
       class: 'IN',
@@ -315,9 +336,21 @@ export const dnsCache: DnsCacheList = {
       expires_at: ahead(3600),
       stale_until: null
     },
-    {entry_id: 'c5', domain: 'discord.com.', type: 'HTTPS', class: 'IN', status: 'NXDOMAIN', expires_at: ahead(540), stale_until: null},
+    {
+      entry_id: 'c5',
+      resolver: 'cloudflare',
+      winning_view,
+      domain: 'discord.com.',
+      type: 'HTTPS',
+      class: 'IN',
+      status: 'NXDOMAIN',
+      expires_at: ahead(540),
+      stale_until: null
+    },
     {
       entry_id: 'c6',
+      resolver: 'cloudflare',
+      winning_view,
       domain: 'github.com.',
       type: 'A',
       class: 'IN',
@@ -335,6 +368,8 @@ for (const [index, domain] of demoDomains.entries()) {
     const negative = type === 'AAAA' && index % 9 === 0;
     dnsCache.entries.push({
       entry_id: `demo-${index}-${type}`,
+      resolver: 'cloudflare',
+      winning_view,
       domain: name,
       type,
       class: 'IN',

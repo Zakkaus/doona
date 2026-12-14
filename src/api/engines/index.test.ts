@@ -50,6 +50,7 @@ describe('dae', () => {
   const source = (kind: 'include' | 'main', content: string): ConfigSource => ({
     kind,
     id: kind,
+    parent_source_id: kind === 'main' ? null : 'main',
     path: kind === 'main' ? 'config.dae' : 'config.d/policy.dae',
     writable: kind === 'include',
     content,
