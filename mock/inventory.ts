@@ -110,7 +110,8 @@ export function createInventory(
       const result = nodePage(query?.group_id ? nodes.filter(n => n.group_ids.includes(query.group_id!)) : nodes, query);
       // Each read is a fresh probe round, as each runtime read is a fresh sample, so a latency line keeps moving.
       const probed = new Date().toISOString();
-      const items = result.items.map(item => ({...item, health: item.health.map(row => ({...row, observed_at: probed}))}));
+      // DNS probes run on a slower round of their own, so their rows keep the time they were last probed.
+      const items = result.items.map(item => ({...item, health: item.health.map(row => (row.purpose === 'dns' ? row : {...row, observed_at: probed}))}));
       return {observed_at: observedAt, nodes: items, next_cursor: result.next_cursor};
     },
     // The node detail adds each health row's last successful samples (embed-v2), oldest first.
@@ -476,6 +477,7 @@ export function createInventory(
   };
   return {
     api,
+    leaves: () => ({nodes, groups}),
     groupNames: () => new Set(groups.map(group => group.name)),
     groupIds: () => new Set(groups.map(group => group.id)),
     activate: (text: string, revision: string) => activateInventory(text, revision, nodes, groups, providers)

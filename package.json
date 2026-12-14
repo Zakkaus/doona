@@ -50,7 +50,7 @@
     "route": 76000,
     "routePart": 17000,
     "routeConfig": 206000,
-    "mock": 44400
+    "mock": 45300
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",

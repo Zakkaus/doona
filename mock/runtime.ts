@@ -1,5 +1,5 @@
 import type {Api} from '../src/api/api';
-import type {Capabilities, HonkResources, HonkRuntimeMode, RecorderState} from '../src/api/model';
+import type {Capabilities, Group, HonkResources, HonkRuntimeMode, Node, RecorderState, RuntimeOutbounds} from '../src/api/model';
 import {ApiError} from '../src/api/error';
 import * as fixtures from './fixtures/runtime';
 import {exitIp, usage} from './usage';
@@ -29,7 +29,61 @@ function memoryValues(at: number) {
     cgroup_current_bytes: String(Math.round(Number(fixtures.runtimeMemory.cgroup!.current_bytes) * drift))
   };
 }
-export function createRuntime(capabilities: Capabilities, big: boolean, flowRecorder: () => RecorderState | undefined, faults = false) {
+// Each node's counters, drawn from the groups' rows: a group's current leaf carries four fifths of it and the members
+// that answer probes share the rest. A node no group sends anything through reads zero, as honk lists it.
+function nodeCounters(rows: RuntimeOutbounds['outbounds'], nodes: Node[], groups: Group[]): RuntimeOutbounds['outbounds'] {
+  const sums = new Map(nodes.map(node => [node.id, {up: 0n, down: 0n, total: 0n, active: 0, errors: 0n}]));
+  for (const row of rows) {
+    const group = groups.find(group => group.name === row.name);
+    const leaf = group?.runtime.selection.tcp?.resolved_leaf_node_id;
+    const others = (group?.members ?? []).filter(
+      m => m.id !== leaf && sums.has(m.id) && nodes.find(n => n.id === m.id)!.health.some(h => h.state === 'healthy')
+    );
+    if (!leaf || !sums.has(leaf)) continue;
+    const part = (value: string, id: string) => (id === leaf ? (BigInt(value) * 4n) / 5n : BigInt(value) / 5n / BigInt(others.length));
+    for (const id of [leaf, ...others.map(m => m.id)]) {
+      const sum = sums.get(id)!;
+      sum.up += part(row.upload_bytes, id);
+      sum.down += part(row.download_bytes, id);
+      sum.total += part(row.total_connections, id);
+      if (id === leaf) Object.assign(sum, {active: sum.active + row.active_connections, errors: sum.errors + BigInt(row.errors)});
+    }
+  }
+  // honk lists every group it loaded, an idle one with zeros.
+  const idle = groups
+    .filter(group => !rows.some(row => row.name === group.name))
+    .map(group => ({
+      name: group.name,
+      kind: 'group' as const,
+      active_connections: 0,
+      total_connections: '0',
+      upload_bytes: '0',
+      download_bytes: '0',
+      errors: '0'
+    }));
+  return [
+    ...idle,
+    ...nodes.map(node => {
+      const sum = sums.get(node.id)!;
+      return {
+        name: node.name,
+        kind: 'node' as const,
+        active_connections: sum.active,
+        total_connections: String(sum.total),
+        upload_bytes: String(sum.up),
+        download_bytes: String(sum.down),
+        errors: String(sum.errors)
+      };
+    })
+  ];
+}
+export function createRuntime(
+  capabilities: Capabilities,
+  big: boolean,
+  flowRecorder: () => RecorderState | undefined,
+  faults = false,
+  inventory?: () => {nodes: Node[]; groups: Group[]}
+) {
   const runtime = structuredClone(fixtures.runtime);
   const datapath = structuredClone(fixtures.datapath);
   if (faults) {
@@ -144,7 +198,10 @@ export function createRuntime(capabilities: Capabilities, big: boolean, flowReco
     runtimeOutbounds: async signal => {
       signal?.throwIfAborted();
       if (!capabilities.resources.runtime_outbounds.available) throw new ApiError(404, 'capability_not_supported', 'Outbound counters unavailable');
-      return structuredClone(outbounds);
+      const leaves = inventory?.();
+      return structuredClone(
+        leaves ? {...outbounds, outbounds: [...outbounds.outbounds, ...nodeCounters(outbounds.outbounds, leaves.nodes, leaves.groups)]} : outbounds
+      );
     },
     trafficHistory: async (query, signal) => {
       signal?.throwIfAborted();
