@@ -46,9 +46,13 @@ export const exit = body<Exit>({
     return {
       // The mode is a control drawn at once; the node and the rule groups wait for the reads the backend offers, and
       // what one it does not offer would fill reads a dash.
+      // A configuration that cannot be read is the card's failure, shown with its retry.
       state: readState(
-        [nodes, groups].filter(read => !read.state.unavailable),
-        {unavailable: nodes.state.unavailable && groups.state.unavailable}
+        [
+          ...[nodes, groups].filter(read => !read.state.unavailable),
+          {data: mode.error ? undefined : null, loading: false, error: mode.error, refetch: mode.retry}
+        ],
+        {unavailable: nodes.state.unavailable && groups.state.unavailable && !mode.error}
       ),
       data: {mode, node, facts: nodeHealthFacts(current, t), rules, exitIp}
     };
