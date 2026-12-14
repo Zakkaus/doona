@@ -6,7 +6,6 @@ import {csvLine} from '../../ui/ui';
 import type {Key} from '../../i18n';
 import {dnsTabs} from './nav';
 import {sourceIp, ipLiteral} from '../../api/selectors';
-import {isPublicIp} from '../shared/ipLookup';
 import {answerAddresses, type QuickRuleSeed} from '../shared/rule';
 import {dnsUpstreamNames} from '../../dae/ruleText';
 import {unquote} from '../../dae/text';
@@ -55,7 +54,8 @@ export function dnsAnswerView(result: Result, name: string, t: LabelFn) {
         name: sameName(answer.name, name) ? null : answer.name,
         type: answer.type,
         ttl: t('dns.ttl', {ttl: answer.ttl}),
-        lookup: ip && isPublicIp(ip) ? ip : null
+        // Any address opens its menu; the menu offers the lookup sites only for a public one.
+        ip: ip ?? null
       };
     }),
     cacheText: t(result.cached ? 'dns.hit' : 'dns.miss'),

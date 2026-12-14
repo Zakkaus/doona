@@ -1,6 +1,7 @@
-import {Button, Header, Menu, MenuItem, MenuSection, MenuTrigger, Text} from 'react-aria-components';
+import {Header, Menu, MenuItem, MenuSection, MenuTrigger, Text} from 'react-aria-components';
 import {useT} from '../i18n';
 import LinkOut from './icons/LinkOut';
+import {LinkButton} from './LinkButton';
 import {Popover} from './Popover';
 import './styles/ip-lookup.css';
 
@@ -12,10 +13,10 @@ export function IpLookup({ip, address, sites = [], actions = []}: {ip: string; a
   const title = t('ip.lookupTitle', {ip});
   return (
     <MenuTrigger>
-      <Button className="rp-link rp-ip-lookup" data-layout="inline">
+      <LinkButton>
         {address}
         {sites.length > 0 && <LinkOut />}
-      </Button>
+      </LinkButton>
       <Popover className="rp-list-popover rp-ip-lookup-menu">
         <Menu onAction={key => actions.find(action => action.id === key)?.onAction()}>
           {actions.length > 0 && (

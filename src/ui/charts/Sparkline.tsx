@@ -9,7 +9,8 @@ import {Curve, Gradient} from './AreaCurve';
 
 // A tile's trend line. It stays hidden from assistive technology, since the tile's number carries the value; with
 // `fmt` and `locale` a pointer over it shows the hovered sample's value (or `lines`) and time, and `onRead` hears which
-// sample the pointer is on, so the tile's number can read it out, and null when it leaves.
+// sample the pointer is on, so the tile's number can read it out, and null when it leaves. A line with `onRead` shows
+// no tip: the tile reads the sample beside its number, where a tip would cover it.
 export function SparkPlot({
   values,
   timestamps,
@@ -54,7 +55,7 @@ export function SparkPlot({
   const read = selected !== null && values[selected] != null ? selected : null;
   useEffect(() => onRead?.(read), [read, onRead]);
   useLayoutEffect(() => {
-    if (selected === null || values[selected] == null || !fmt || !locale || !ref.current || !size) {
+    if (onRead || selected === null || values[selected] == null || !fmt || !locale || !ref.current || !size) {
       hide();
       return;
     }

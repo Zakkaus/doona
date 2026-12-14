@@ -446,23 +446,26 @@ for (const lang of ['zh-TW', 'zh-CN']) {
   });
 }
 
-test('a sparkline shows the hovered sample in a tip and stays out of the focus order', async ({page}) => {
+// A tile whose figure reads the hovered sample shows no tip over it: the figure and the time beside it follow the pointer.
+test('a sparkline reads the hovered sample into its tile and stays out of the focus order', async ({page}) => {
   await page.goto('/#/activity');
   const tile = page.locator('.rp-card').filter({has: page.locator('.rp-spark'), hasText: 'Download'});
   const spark = tile.locator('.rp-spark svg');
+  const time = tile.locator('.rp-tile-time');
+  await expect(time).toHaveText('Now');
   await spark.hover();
   await expect(spark.locator('circle')).toHaveAttribute('r', '4');
   await expect(spark).not.toHaveAttribute('tabindex');
-  const tip = tile.locator('.rp-charttip-bounded');
-  await expect(tip).toBeVisible();
-  await expect(tip.locator('li')).toHaveText(/^[\d.,]+ [KMGT]?B\/s$/);
-  await expect(tip.locator('p')).toHaveText(/\d{1,2}:\d{2}:\d{2}/);
+  await expect(time).toHaveText(/^\d{1,2}:\d{2}:\d{2}/);
+  await expect(tile.locator('.rp-big')).toHaveText(/^[\d.,]+ [KMGT]?B\/s$/);
+  await expect(tile.locator('.rp-charttip-bounded')).toHaveCount(0);
   await page.mouse.move(0, 0);
   await expect(spark.locator('circle')).toHaveCount(0);
-  await expect(tip).toHaveCount(0);
+  await expect(time).toHaveText('Now');
 });
 
-// The card clips what overflows it, so the tip has to open inwards at both ends of the line.
+// The card clips what overflows it, so the tip has to open inwards at both ends of the line. The latency tile's line
+// keeps its tip; the rate tiles read the sample into their figure.
 for (const [name, storage] of [
   ['on a phone', {}],
   ['mirrored on a phone', {'doona-mirror': 'on'}]
@@ -471,7 +474,7 @@ for (const [name, storage] of [
     test.use({storage, viewport: {width: 320, height: 800}});
     test('stays inside its card at both ends', async ({page}) => {
       await page.goto('/#/activity');
-      const tile = page.locator('.rp-card').filter({has: page.locator('.rp-spark'), hasText: 'Download'});
+      const tile = page.locator('[data-module=latency] > .rp-card');
       const spark = tile.locator('.rp-spark svg');
       await tile.scrollIntoViewIfNeeded();
       await expect(spark).toBeVisible();
@@ -496,7 +499,7 @@ for (const [name, storage] of [
     test('wraps inside its card when wider than it', async ({page}) => {
       await page.goto('/#/activity');
       await page.addStyleTag({content: '.rp-charttip-bounded [role=status] { padding-inline: 48px !important; }'});
-      const tile = page.locator('.rp-card').filter({has: page.locator('.rp-spark'), hasText: 'Download'});
+      const tile = page.locator('[data-module=latency] > .rp-card');
       const spark = tile.locator('.rp-spark svg');
       await tile.scrollIntoViewIfNeeded();
       await expect(spark).toBeVisible();

@@ -19,6 +19,7 @@ export function useSelection(count: number, select: (index: number, y?: number) 
   // A poll can leave fewer samples than the stored index; the keys then start over as if nothing were chosen.
   const current = keyboardIndex !== null && keyboardIndex < count ? keyboardIndex : null;
   return {
+    'data-chart-keys': '',
     onFocus: () => {
       setFocused(true);
       if (current === null && count) {

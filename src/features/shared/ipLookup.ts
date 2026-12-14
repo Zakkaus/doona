@@ -27,8 +27,10 @@ export function isPublicIp(ip: string): boolean {
     !(a === 192 && b === 168)
   );
 }
+// The third-party sites that look an address up; a private or reserved one never leaves the page, so it has none.
 export function ipLookupSites(address: string) {
   const ip = ipLiteral(address);
+  if (!ip || !isPublicIp(ip)) return [];
   return [
     {name: 'ipinfo.io', href: `https://ipinfo.io/${ip}`},
     {name: 'ipapi.is', href: `https://ipapi.is/?q=${ip}`},

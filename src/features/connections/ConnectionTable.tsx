@@ -1,7 +1,7 @@
 import {useLayoutEffect, useMemo, useRef, type ComponentProps, type ReactNode} from 'react';
 import {useT} from '../../i18n';
 import {Badge, DataTable, TextTooltip, TimeCell, useFillHeight, type TableColumn} from '../../ui/ui';
-import {columns, connectionId, connectionKey, isCollapsed, type ConnectionView, type GroupCollapse} from './viewState';
+import {columns, connectionId, groupRowId, connectionKey, isCollapsed, type ConnectionView, type GroupCollapse} from './viewState';
 import type {ConnectionRowView, ConnectionTableRow} from './tableRows';
 import {RuleHit} from './RuleHit';
 import {NodePath} from '../shared/NodePath';
@@ -81,8 +81,8 @@ export function ConnectionTable({collection, view, collapse, onToggleGroup, load
         getTextValue={target}
         stream
         tree={tree}
-        // A row's key names its connection among the groups.
-        rowMenu={rowMenu && {...rowMenu, actions: key => rowMenu.actions(connectionId(key))}}
+        // A row's key names its connection among the groups; a group's own row has no menu.
+        rowMenu={rowMenu && {...rowMenu, actions: key => (key.startsWith(groupRowId('')) ? [] : rowMenu.actions(connectionId(key)))}}
       />
     </div>
   );

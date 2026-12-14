@@ -12,8 +12,9 @@ const rowOf = (target: EventTarget | null) => (target as Element | null)?.closes
 
 // A row's own menu, a second way to the actions its page already offers: right-click, the ContextMenu key, Shift+F10 or
 // a touch held for half a second on a row of `host` opens it beside the row. Every action is bound to the row it opened
-// on, never to the selected one. A long press cancels the row's own press, as React Aria's useLongPress does, so it
-// opens no detail. Closing returns focus to the row, or to the list when the row has gone. `host` takes the element
+// on, never to the selected one. A long press, held by the timer or reported by the browser's own contextmenu, opens the
+// menu once per touch and cancels the row's own press, as React Aria's useLongPress does, so it opens no detail. Once
+// the menu has gone, focus returns to the row while it is in view, otherwise to the list. `host` takes the element
 // holding the rows; the menu is rendered beside it.
 export function useRowMenu(menu: RowMenuActions | undefined): {host: (element: HTMLElement | null) => void; menu: ReactNode} {
   const [el, setEl] = useState<HTMLElement | null>(null);
@@ -37,8 +38,23 @@ export function useRowMenu(menu: RowMenuActions | undefined): {host: (element: H
       setOpen({id: id!, at: (target as Element).closest('[role="gridcell"], [role="rowheader"]') ?? row, items, keyboard});
       return true;
     };
+    // The touch in progress: where it started, and whether its long press has opened the menu.
+    let timer = 0;
+    let touch: {x: number; y: number; target: EventTarget | null; pointerId: number; held: boolean} | null = null;
+    const cancel = () => {
+      clearTimeout(timer);
+      timer = 0;
+    };
+    const hold = () => {
+      cancel();
+      if (!touch || touch.held) return !!touch;
+      touch.held = true;
+      if (!show(touch.target)) return false;
+      touch.target?.dispatchEvent(new PointerEvent('pointercancel', {bubbles: true, pointerId: touch.pointerId, pointerType: 'touch'}));
+      return true;
+    };
     const context = (e: MouseEvent) => {
-      if (show(e.target)) e.preventDefault();
+      if (touch ? hold() : show(e.target)) e.preventDefault();
     };
     const key = (e: KeyboardEvent) => {
       if ((e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) && show(e.target, true)) {
@@ -46,32 +62,30 @@ export function useRowMenu(menu: RowMenuActions | undefined): {host: (element: H
         e.stopPropagation();
       }
     };
-    let timer = 0;
-    let start = {x: 0, y: 0};
-    const cancel = () => {
-      clearTimeout(timer);
-      timer = 0;
-    };
     const down = (e: PointerEvent) => {
       cancel();
-      if (e.pointerType !== 'touch') return;
-      start = {x: e.clientX, y: e.clientY};
-      const {target, pointerId} = e;
-      timer = window.setTimeout(() => {
-        timer = 0;
-        if (show(target)) target?.dispatchEvent(new PointerEvent('pointercancel', {bubbles: true, pointerId, pointerType: 'touch'}));
-      }, holdMs);
+      touch = e.pointerType === 'touch' ? {x: e.clientX, y: e.clientY, target: e.target, pointerId: e.pointerId, held: false} : null;
+      if (touch) timer = window.setTimeout(hold, holdMs);
     };
     const move = (e: PointerEvent) => {
-      if (timer && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 10) cancel();
+      if (touch && !touch.held && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) {
+        cancel();
+        touch = null;
+      }
+    };
+    // The touch ends with the browser's own pointerup or pointercancel, not with the one `hold` sends.
+    const end = (e: PointerEvent) => {
+      if (!e.isTrusted) return;
+      cancel();
+      touch = null;
     };
     const listeners = [
       ['contextmenu', context],
       ['keydown', key],
       ['pointerdown', down],
       ['pointermove', move],
-      ['pointerup', cancel],
-      ['pointercancel', cancel],
+      ['pointerup', end],
+      ['pointercancel', end],
       ['scroll', cancel]
     ] as const;
     for (const [type, listener] of listeners) el.addEventListener(type, listener as EventListener, true);
@@ -80,10 +94,24 @@ export function useRowMenu(menu: RowMenuActions | undefined): {host: (element: H
       for (const [type, listener] of listeners) el.removeEventListener(type, listener as EventListener, true);
     };
   }, [el, on]);
+  // The row the closed menu belongs to: focus goes back once the menu has unmounted and React Aria has lifted `inert`.
+  const closed = useRef<string | null>(null);
+  useEffect(() => {
+    const id = closed.current;
+    if (id === null || open || !el) return;
+    closed.current = null;
+    // An action that moved focus on, as into a dialog it opened, keeps it there.
+    const active = document.activeElement;
+    if (active && active !== document.body && !el.contains(active)) return;
+    const list = el.matches('[role="grid"], [role="treegrid"]') ? el : el.querySelector<HTMLElement>('[role="grid"], [role="treegrid"]');
+    const row = el.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(id)}"]`);
+    const at = row?.getBoundingClientRect();
+    const box = (list ?? el).getBoundingClientRect();
+    (at && at.bottom > box.top && at.top < box.bottom ? row : list)?.focus({preventScroll: true});
+  }, [open, el]);
   if (!open || !menu) return {host, menu: null};
   const close = () => {
-    const row = el?.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(open.id)}"]`);
-    (row ?? el?.querySelector<HTMLElement>('[role="grid"], [role="treegrid"]'))?.focus({preventScroll: true});
+    closed.current = open.id;
     setOpen(null);
   };
   return {

@@ -79,7 +79,8 @@ const TOAST_ICON = {positive: CheckmarkCircle, negative: AlertTriangle, warning:
 export type ToastPlacement = 'top' | 'top end' | 'bottom' | 'bottom end';
 // The stack's height, published while toasts show so a modal dialog starts below it (--rp-modal-top). The region is
 // not rendered without toasts, which clears the property, and an expanded list fills the window, so it publishes none.
-// A floating panel at the stack's edge that it crosses pushes the stack past it (--rp-toast-clear).
+// A floating panel at the stack's edge that it crosses pushes the stack past it (--rp-toast-clear), never so far that
+// the stack leaves the window: with a panel as tall as the window the toasts stay in view over it.
 function useToastBand(expanded: boolean, edge: 'top' | 'bottom') {
   const [region, setRegion] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -90,14 +91,16 @@ function useToastBand(expanded: boolean, edge: 'top' | 'bottom') {
       const zone = panelZone.get();
       const at = region.getBoundingClientRect();
       const clear = zone?.edge === edge && at.left < zone.right && at.right > zone.left ? (edge === 'top' ? zone.bottom : innerHeight - zone.top) + 8 : 0;
-      region.style.setProperty('--rp-toast-clear', `${clear}px`);
+      region.style.setProperty('--rp-toast-clear', `${Math.max(0, Math.min(clear, innerHeight - region.offsetHeight - 8))}px`);
     };
     const observer = new ResizeObserver(publish);
     observer.observe(region);
     const stop = panelZone.subscribe(publish);
+    addEventListener('resize', publish);
     publish();
     return () => {
       observer.disconnect();
+      removeEventListener('resize', publish);
       stop();
       root.removeProperty('--rp-toast-band');
     };

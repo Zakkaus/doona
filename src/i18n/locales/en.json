@@ -2358,6 +2358,7 @@
   "ui.nodeLatency": "Node latency",
   "ui.none": "None",
   "ui.notice": "Notice",
+  "ui.now": "Now",
   "ui.openRule": "Open {rule} in the rule list",
   "ui.operationFailed": "The operation did not succeed",
   "ui.operationUnknown": "Could not confirm the result of the operation; the data was reloaded",

@@ -292,6 +292,7 @@ export function AreaPlot({
             onFocus={selection.onFocus}
             onBlur={selection.onBlur}
             onKeyDown={selection.onKeyDown}
+            data-chart-keys={selection['data-chart-keys']}
             onPointerMove={event => {
               const {x: px, y: py} = pointerPosition(event, event.currentTarget, {width, height: h});
               if (px < left || px > right || py < top || py > bottom) {

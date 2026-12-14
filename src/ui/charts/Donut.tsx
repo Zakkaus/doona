@@ -63,6 +63,7 @@ export function DonutPlot({label, rows}: {label: string; rows: Array<{id?: strin
           onFocus={data.length ? selection.onFocus : undefined}
           onBlur={selection.onBlur}
           onKeyDown={data.length ? selection.onKeyDown : undefined}
+          data-chart-keys={selection['data-chart-keys']}
         >
           <g transform={`translate(${width / 2},${height / 2})`}>
             {sectors.map((sector, index) => (

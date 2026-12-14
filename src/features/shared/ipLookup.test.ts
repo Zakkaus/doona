@@ -86,3 +86,7 @@ it.each([
     expect(sites.find(site => site.name === name)?.href).toBe(prefix + ip);
   }
 });
+
+it('offers no lookup site for a private or invalid address', () => {
+  for (const address of ['192.168.1.1', '10.0.0.1', 'fe80::1', 'example.com']) expect(ipLookupSites(address)).toEqual([]);
+});

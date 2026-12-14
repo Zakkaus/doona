@@ -1,6 +1,6 @@
 import {useContext, useMemo, useState, type ComponentType} from 'react';
 import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
-import {formatBytes, formatBytesFraction, formatCpu, formatDuration, formatRate, localTime} from '../../../i18n/format';
+import {formatBytes, formatBytesFraction, formatCpu, formatDuration, formatRate, localClockFormat, localTime} from '../../../i18n/format';
 import {useCapabilities, useVersion} from '../../../store';
 import type {RuntimeMemory} from '../../../api/model';
 import {offered} from '../../../api/capabilities';
@@ -15,7 +15,7 @@ import {useNotices} from '../../../features/activity/widgets';
 import {href} from '../../route';
 import {FactStrip, SeriesArea, SeriesBars, SeriesLine, SeriesTable, Spark, usePalette, type SeriesData} from '../../../ui/charts';
 import {WidgetAreaChart} from '../../../ui/charts/compact';
-import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TileNote, TileNoteParts, ValueTile} from '../../../ui/ui';
+import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TileNote, TileNoteParts, TileTime, ValueTile} from '../../../ui/ui';
 import {readState} from '../../../ui/ModuleState';
 import Download from '../../../ui/icons/Download';
 import Home from '../../../ui/icons/Home';
@@ -228,15 +228,23 @@ function FigureTile({item, data, wide}: ViewProps<Figures>) {
   const locale = LOCALE[useLang()];
   const sparklines = useContext(SettingsContext)?.ap.sparklines ?? true;
   const label = t(registry[item.id].label);
-  // The sample under the pointer on the line, which the figure reads out until the pointer leaves.
+  // The sample under the pointer on the line, which the figure reads out, with its time beside it, until the pointer
+  // leaves.
   const [read, setRead] = useState<number | null>(null);
   const shown = read === null ? data.value : data.fmt(data.spark.values[read]);
+  const {timestamps} = data.spark;
+  const time = sparklines && timestamps.length > 1 && (
+    <TileTime>{read === null ? t('ui.now') : localClockFormat(locale, true).format(timestamps[read])}</TileTime>
+  );
   return (
     <ValueTile
       value={
-        <Link appearance="link" href={data.link} label={t('ui.valuePair', {label, value: data.value})}>
-          <span className="rp-big">{shown}</span>
-        </Link>
+        <>
+          <Link appearance="link" href={data.link} label={t('ui.valuePair', {label, value: data.value})}>
+            <span className="rp-big">{shown}</span>
+          </Link>
+          {time}
+        </>
       }
       spark={sparklines && <Spark {...data.spark} fmt={data.fmt} locale={locale} onRead={setRead} />}
       facts={

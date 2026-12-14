@@ -3,7 +3,7 @@ import {useT} from '../../i18n';
 import Delete from '../../ui/icons/Delete';
 import Download from '../../ui/icons/Download';
 import Refresh from '../../ui/icons/Refresh';
-import {IpLookup} from '../../ui/IpLookup';
+import {IpLookup, type IpAction} from '../../ui/IpLookup';
 import {copyAddressAction, ipLookupSites} from '../shared/ipLookup';
 import {
   ActionGroup,
@@ -46,14 +46,14 @@ type DnsLogRow = ReturnType<typeof useDnsLogTab>['rows'][number];
 type DnsAnswerRow = ReturnType<typeof dnsAnswerView>['answers'][number];
 
 // One answer: the record data first, so an address reads at a glance, then its owner when it differs from the name
-// asked, its type and TTL. A public address opens the lookup sites.
-function DnsAnswer({answer, children}: {answer: DnsAnswerRow; children?: ReactNode}) {
+// asked, its type and TTL. An address opens its menu: copy it, `actions`, and for a public one the lookup sites.
+function DnsAnswer({answer, actions = [], children}: {answer: DnsAnswerRow; actions?: IpAction[]; children?: ReactNode}) {
   const t = useT();
   return (
     <div className="rp-dns-answer">
       <span className="rp-code">
-        {answer.lookup ? (
-          <IpLookup ip={answer.lookup} address={answer.data} sites={ipLookupSites(answer.lookup)} actions={[copyAddressAction(answer.data, t)]} />
+        {answer.ip ? (
+          <IpLookup ip={answer.ip} address={answer.data} sites={ipLookupSites(answer.ip)} actions={[copyAddressAction(answer.data, t), ...actions]} />
         ) : (
           answer.data
         )}
@@ -123,9 +123,14 @@ export function Dns(props: PageProps) {
                 <div className="rp-list">
                   {card.answers.map((answer, i) => {
                     const address = card.answerSeeds[i];
+                    const canAdd = !!address && vm.rule.canAdd(address.seed);
                     return (
-                      <DnsAnswer key={i} answer={answer}>
-                        {address && vm.rule.canAdd(address.seed) && (
+                      <DnsAnswer
+                        key={i}
+                        answer={answer}
+                        actions={canAdd ? [{id: 'rule', label: t('rule.add'), onAction: () => vm.rule.open(address.seed)}] : []}
+                      >
+                        {canAdd && (
                           <Button quiet small label={t('dns.addRuleFor', {value: address.address})} onPress={() => vm.rule.open(address.seed)}>
                             {t('rule.add')}
                           </Button>

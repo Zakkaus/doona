@@ -630,7 +630,7 @@ test('the cache card meters its usage against the entry capacity', async ({page}
   await expect(meter.locator('.v')).toHaveText((await meter.getAttribute('aria-valuetext'))!);
 });
 
-test('public DNS answers open the IP site picker in query cards and record details', async ({page}) => {
+test('DNS answer addresses open their menu in query cards and record details, with lookup sites for a public one', async ({page}) => {
   const {api, handlers} = await mockBackend(page);
   const result = await api.dnsQuery('example.com', ['A']);
   const answers = [
@@ -653,7 +653,7 @@ test('public DNS answers open the IP site picker in query cards and record detai
     ['192.0.2.1', '192.0.2.1'],
     ['2001:0DB8:0:0::1', '2001:db8::1']
   ]) {
-    await expect(queryPanel.locator('button.rp-link')).toHaveCount(2);
+    await expect(queryPanel.locator('button.rp-link')).toHaveCount(3);
     expect(external).toEqual([]);
     const trigger = queryPanel.getByRole('button', {name: button, exact: true});
     await expect(trigger).toHaveCSS('border-top-width', '0px');
@@ -676,10 +676,16 @@ test('public DNS answers open the IP site picker in query cards and record detai
     await expect(menu).toHaveCount(0);
     await expect(queryPanel.getByRole('button', {name: button, exact: true})).toBeFocused();
   }
+  // A private address copies, and goes to no lookup site.
+  await queryPanel.getByRole('button', {name: '10.0.0.1', exact: true}).click();
+  const own = page.getByRole('menu');
+  await expect(own.getByRole('menuitem', {name: 'Copy address', exact: true})).toBeVisible();
+  await expect(own.getByRole('menuitem', {name: 'ipinfo.io', exact: true})).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.goto('/#/dns?tab=log');
   await page.getByRole('grid', {name: 'Resolution log', exact: true}).getByRole('rowheader').first().click();
   const detail = page.locator('.rp-panel');
-  await expect(detail.locator('button.rp-link')).toHaveCount(2);
+  await expect(detail.locator('button.rp-link')).toHaveCount(3);
   expect(external).toEqual([]);
   await detail.getByRole('button', {name: '192.0.2.1', exact: true}).click();
   const menu = page.getByRole('menu').filter({hasText: 'Look up 192.0.2.1'});

@@ -2136,6 +2136,7 @@
   "ui.nodeLatency": "節點延遲",
   "ui.none": "無",
   "ui.notice": "提示",
+  "ui.now": "現在",
   "ui.openRule": "在規則清單中檢視 {rule}",
   "ui.operationFailed": "操作未完成",
   "ui.operationUnknown": "無法確認操作結果，已重新載入資料",

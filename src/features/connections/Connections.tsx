@@ -189,7 +189,7 @@ export function Connections(props: PageProps) {
                       <IpLookup
                         ip={value.ip}
                         address={value.address}
-                        sites={value.lookup ? ipLookupSites(value.ip) : undefined}
+                        sites={ipLookupSites(value.ip)}
                         actions={[
                           copyAddressAction(value.address, t),
                           ...(vm.ruleAction.canAdd ? [{id: 'rule', label: t('rule.add'), onAction: vm.ruleAction.openAdd}] : [])

@@ -126,9 +126,10 @@ function BoundedTip({tip, bounds}: {tip: Tip; bounds: NonNullable<Tip['bounds']>
   const [ref, size] = useContentSize<HTMLDivElement>(exactSize);
   const [dismissed, setDismissed] = useState<{x: number; y: number} | null>(null);
   const shown = !(dismissed?.x === tip.x && dismissed?.y === tip.y);
-  // Escape closes the tip first, and only the tip: a dialog around the chart stays open.
+  // Escape closes the tip first, and only the tip: a dialog around the chart stays open. In a chart that takes keys the
+  // chart's own selection closes it, with the tip, so one Escape ends both and the next reaches the dialog.
   const keydown = useEffectEvent((event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !shown) return;
+    if (event.key !== 'Escape' || !shown || (event.target as Element | null)?.closest?.('[data-chart-keys]')) return;
     event.stopPropagation();
     setDismissed({x: tip.x, y: tip.y});
   });

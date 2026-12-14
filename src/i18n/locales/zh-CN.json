@@ -2136,6 +2136,7 @@
   "ui.nodeLatency": "节点延迟",
   "ui.none": "无",
   "ui.notice": "提示",
+  "ui.now": "现在",
   "ui.openRule": "在规则列表中查看 {rule}",
   "ui.operationFailed": "操作未完成",
   "ui.operationUnknown": "无法确认操作结果，已重新加载数据",
