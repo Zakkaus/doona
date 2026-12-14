@@ -25,6 +25,9 @@ test.describe('360px', () => {
   test('a range control too wide for the traffic card becomes a picker', async ({page}) => {
     await page.goto('/#/activity');
     const card = page.locator('[data-instance=history] .rp-card');
+    // The startup frame draws the page's skeleton in a shell of its own, which the signed-in frame replaces; the width is
+    // set on the card that stays, the one with the control.
+    await expect(card.getByRole('radiogroup', {name: '历史范围'})).toBeVisible();
     // Three ranges fit even the narrowest phone's card, so the card is held narrower than they are.
     await card.evaluate(el => (el.style.width = '200px'));
     const picker = card.getByRole('button', {name: /历史范围/});

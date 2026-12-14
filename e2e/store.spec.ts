@@ -81,6 +81,9 @@ for (const [route, path, most] of [
     await page.goto(`/#/${route}`);
     // The connections feed the ranking card, which reads only once it is scrolled to.
     if (path === 'connections') {
+      // The startup frame draws the page's skeleton, ranking card included, in a shell the signed-in frame replaces; the
+      // navigation is the signed-in frame's.
+      await expect(page.locator('nav.rp-side')).toBeVisible();
       await expect(page.locator('[data-instance=ranking]')).toBeAttached();
       await page.locator('[data-instance=ranking]').scrollIntoViewIfNeeded();
     }
