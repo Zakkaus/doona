@@ -6,11 +6,12 @@ import {TimeCell} from '../../ui/TimeCell';
 import {scoreFacts} from './runtimeFacts';
 import {trafficFacts, useOutboundTraffic} from '../shared/outboundTraffic';
 
-// The group's counters under its name; a card scrolled away stops reading them with the rest of its reads.
+// The group's counters under its name; a card scrolled away stops reading them with the rest of its reads and keeps
+// the last ones.
 export function GroupTraffic({name, paused}: {name: string; paused: boolean}) {
   const t = useT();
   const locale = LOCALE[useLang()];
-  const snapshot = useOutboundTraffic(!paused);
+  const snapshot = useOutboundTraffic(paused);
   return <Kv items={trafficFacts(outboundTraffic(snapshot, 'group', name), locale, t)} />;
 }
 

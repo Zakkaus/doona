@@ -6,10 +6,10 @@ import {formatBytes} from '../../i18n/format';
 import {useCapabilities, useRuntimeOutbounds} from '../../store';
 
 // The runtime's outbound counters, the read the dashboard's outbounds card polls: every card on a page shares it, and
-// a backend without them, as dae, reads none.
-export function useOutboundTraffic(enabled = true) {
+// a backend without them, as dae, reads none. A paused reader, as a card scrolled away, keeps what it last read.
+export function useOutboundTraffic(paused = false) {
   const capabilities = useCapabilities();
-  return useRuntimeOutbounds(enabled && offered(capabilities.data?.resources, 'runtime_outbounds', {whileLoading: false})).data;
+  return useRuntimeOutbounds(offered(capabilities.data?.resources, 'runtime_outbounds', {whileLoading: false}), paused).data;
 }
 
 // A count as the reader's locale writes it; a dash for none.

@@ -13,9 +13,10 @@ export function useRuntime(enabled = true) {
   const api = getApi();
   return useResource({key: ['runtime'], fetch: signal => api.runtime(signal)}, {enabled});
 }
-export function useRuntimeOutbounds(enabled: boolean) {
+// A paused reader keeps the counters it last had.
+export function useRuntimeOutbounds(enabled: boolean, paused = false) {
   const api = getApi();
-  return useResource({key: ['runtimeOutbounds'], fetch: signal => api.runtimeOutbounds(signal)}, {enabled});
+  return useResource({key: ['runtimeOutbounds'], fetch: signal => api.runtimeOutbounds(signal)}, {enabled, paused});
 }
 // The backend's ring, asked for the chart's window (or as much of it as the backend keeps) at its full
 // resolution: the live window wants every second the backend has. The runtime poll extends it between the
