@@ -175,8 +175,11 @@ export const instanceId = (item: Widget) => item.instance ?? item.id;
 export const replaceWidget = (item: Widget) => (old: Widget) => (instanceId(old) === instanceId(item) ? item : old);
 export const formsFor = (id: WidgetId, surface: Surface): ModuleForm[] => registry[id][surface === 'panel' ? 'compact' : 'forms'];
 export const onlyPanel = (id: WidgetId) => registry[id].panelOnly === true;
+// The line and bar charts draw at one height whatever the panel's size, so a large one would change nothing.
 export const sizesFor = (id: WidgetId, form: ModuleForm, surface: Surface): readonly WidgetSize[] =>
-  (surface === 'panel' && form === 'kv' && registry[id].kvSizes) || registry[id].sizes;
+  (surface === 'panel' && form === 'kv' && registry[id].kvSizes) ||
+  (surface === 'panel' && (form === 'line' || form === 'bars') && registry[id].sizes.filter(size => size !== 'large')) ||
+  registry[id].sizes;
 // A small panel widget shows its value alone, so a module with a key-value form takes that form at small and offers
 // no other there. The gallery and the inspector both shape a panel widget through this.
 export const fixesForm = (id: WidgetId, size: ModuleSize | undefined) => size === 'small' && formsFor(id, 'panel').includes('kv');
