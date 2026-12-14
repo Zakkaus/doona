@@ -50,15 +50,6 @@ export function ValueTile({
     </div>
   );
 }
-// The time a tile's figure stands for: now, or the sample under the pointer on its line. It ends the caption line over
-// the figure, out of the figure's line, so the value and sparkline columns keep the places every tile shares.
-export function TileTime({children}: {children: string}) {
-  return (
-    <span className="rp-tile-time" aria-hidden>
-      {children}
-    </span>
-  );
-}
 // A value tile's lines of caption text in its sparkline's place and box, each one line that ellipsises.
 export function TileNote({children}: {children: ReactNode}) {
   return <span className="rp-tile-note">{children}</span>;

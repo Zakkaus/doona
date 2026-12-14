@@ -630,20 +630,6 @@
 .rp-tile-note-parts > :first-child {
   flex: 0 1 auto;
 }
-/* The figure's time (TileTime): caption text at the end of the tile's caption line, in the card's padding box, which a
-   figure that opens a page makes the positioning box (interaction-states.css). */
-.rp-tile-time {
-  position: absolute;
-  inset-block-start: var(--rp-space-4);
-  inset-inline-end: var(--rp-space-4);
-  display: flex;
-  align-items: center;
-  height: var(--rp-control);
-  font-size: var(--rp-text-xs);
-  line-height: var(--rp-line-caption);
-  font-variant-numeric: tabular-nums;
-  color: var(--rp-subtle);
-}
 /* A value that opens what it measures is a link only as tall as the value, so the tile keeps its height. */
 .rp-tile-val > .rp-link {
   min-height: 0;

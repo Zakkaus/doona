@@ -464,22 +464,18 @@ for (const lang of ['zh-TW', 'zh-CN']) {
   });
 }
 
-// A tile whose figure reads the hovered sample shows no tip over it: the figure and the time beside it follow the pointer.
+// A tile whose figure reads the hovered sample shows no tip over it: the figure follows the pointer.
 test('a sparkline reads the hovered sample into its tile and stays out of the focus order', async ({page}) => {
   await page.goto('/#/activity');
   const tile = page.locator('.rp-card').filter({has: page.locator('.rp-spark'), hasText: 'Download'});
   const spark = tile.locator('.rp-spark svg');
-  const time = tile.locator('.rp-tile-time');
-  await expect(time).toHaveText('Now');
   await spark.hover();
   await expect(spark.locator('circle')).toHaveAttribute('r', '4');
   await expect(spark).not.toHaveAttribute('tabindex');
-  await expect(time).toHaveText(/^\d{1,2}:\d{2}:\d{2}/);
   await expect(tile.locator('.rp-big')).toHaveText(/^[\d.,]+ [KMGT]?B\/s$/);
   await expect(tile.locator('.rp-charttip-bounded')).toHaveCount(0);
   await page.mouse.move(0, 0);
   await expect(spark.locator('circle')).toHaveCount(0);
-  await expect(time).toHaveText('Now');
 });
 
 // The card clips what overflows it, so the tip has to open inwards at both ends of the line. The latency tile's line
