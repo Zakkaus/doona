@@ -166,10 +166,13 @@ test('overview cards keep readable summaries and fill their rows at 1024 px', as
   for (const lang of ['zh-TW', 'en']) {
     for (const scheme of ['light', 'dark']) {
       await setAppearance(page, lang, scheme);
+      // One settle and reload per language and scheme: each reload restarts the idle warm-up, so repeating it for every
+      // width spent the test's whole budget warming the same app. The page is resized for each width instead.
+      await page.setViewportSize({width: 1024, height: 900});
+      await settle(page);
+      await page.reload();
       for (const width of [1024, 1280, 1440]) {
         await page.setViewportSize({width, height: 900});
-        await settle(page);
-        await page.reload();
         await expect(page.locator('.rp-capability').first()).toBeVisible();
         const columns = await page.locator('.rp-capability').evaluateAll(rows => new Set(rows.map(row => Math.round(row.getBoundingClientRect().left))).size);
         expect(columns, `${lang} ${scheme} ${width}px capability columns`).toBeGreaterThanOrEqual(2);
