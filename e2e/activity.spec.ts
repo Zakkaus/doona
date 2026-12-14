@@ -166,9 +166,9 @@ test('the compact group menu selects by keyboard and returns focus to its trigge
   await page.keyboard.press('End');
   await page.keyboard.press('Enter');
   await expect(menu).toHaveCount(0);
-  expect(
-    await page.evaluate(() => JSON.parse(localStorage.getItem('doona-dashboard')!).items.find((item: {id: string}) => item.id === 'latency').group)
-  ).toBe(name);
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('doona-dashboard')!).items.find((item: {id: string}) => item.id === 'latency').group)).toBe(
+    name
+  );
   await expect(trigger).toBeFocused();
 });
 
@@ -734,9 +734,7 @@ test.describe('many outbounds', () => {
     await page.keyboard.press('Enter');
     await expect(menu).toHaveCount(0);
     expect(
-      await page.evaluate(
-        () => JSON.parse(localStorage.getItem('doona-dashboard')!).items.find((item: {id: string}) => item.id === 'latency').group
-      )
+      await page.evaluate(() => JSON.parse(localStorage.getItem('doona-dashboard')!).items.find((item: {id: string}) => item.id === 'latency').group)
     ).toBe(name);
     await expect(trigger).toBeFocused();
     await trigger.click();
@@ -941,7 +939,7 @@ test.describe(() => {
   test.use({storage: faults});
   test('the status card reports a degraded datapath as the Overview header does', async ({page}) => {
     await page.goto('/#/activity');
-    const status = page.locator("[data-instance=status] .rp-light");
+    const status = page.locator('[data-instance=status] .rp-light');
     await expect(status).toHaveText('Running, datapath degraded');
     await expect(status).toHaveClass(/\bwarn\b/);
   });
@@ -949,7 +947,10 @@ test.describe(() => {
 
 test('the active connections tile opens the connection list', async ({page}) => {
   await page.goto('/#/activity');
-  await page.getByRole('link', {name: /^Active connections/}).first().click();
+  await page
+    .getByRole('link', {name: /^Active connections/})
+    .first()
+    .click();
   await expect(page).toHaveURL(/#\/connections\?tab=list$/);
   await expect(page.getByRole('tab', {name: 'List', exact: true})).toHaveAttribute('aria-selected', 'true');
 });

@@ -228,7 +228,9 @@ test('a mode draft still warns before leaving once a refused read shows the sign
   });
   await page.goto('/#/activity');
   await page.getByRole('radio', {name: 'Global', exact: true}).click();
-  await expect(page.locator('[data-instance="exit"] .rp-widget-row').filter({hasText: 'Outbound mode'}).getByRole('button', {name: 'Apply', exact: true})).toBeEnabled();
+  await expect(
+    page.locator('[data-instance="exit"] .rp-widget-row').filter({hasText: 'Outbound mode'}).getByRole('button', {name: 'Apply', exact: true})
+  ).toBeEnabled();
   await page.route('**/api/v1/**', route =>
     route.fulfill({status: 401, json: {error: {code: 'authentication_required', message: 'Token required', details: null}, request_id: 'r'}})
   );
