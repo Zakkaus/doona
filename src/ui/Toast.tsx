@@ -18,13 +18,13 @@ import InfoCircle from './icons/InfoCircle';
 import ChevronDown from './icons/ChevronDown';
 import {useT, type Translator} from '../i18n';
 import {errorText, failureNotice, requestIdOf} from '../api/error';
-import {recordDiagnostic, type Diagnostic} from '../api/diagnostics';
+import {recordDiagnostic, recordNotice, type Diagnostic, type NoticeKind} from '../api/diagnostics';
 import {cx} from './cx';
 import {escapeLayers} from './hooks';
 import {panelZone} from './panelZone';
 
 // Toasts: react-aria's queue rendered like S2's ToastContainer; timers pause while hovered, focused or listed.
-type ToastKind = 'positive' | 'negative' | 'neutral' | 'info' | 'warning';
+type ToastKind = NoticeKind;
 // A button in the toast, as S2's actionLabel / onAction / shouldCloseOnAction. A toast with one, or with an error to copy,
 // stays until closed: the person needs time to reach the button (WCAG 2.2.1).
 type ToastAction = {label: string; onAction: () => void; closeOnAction?: boolean};
@@ -43,6 +43,7 @@ export const toast = (kind: ToastKind, text: string, {detail, action, requestId,
   const diagnostic = error === undefined ? undefined : recordDiagnostic(error);
   if (requestId) console.warn(`${text}${detail ? `\n${detail}` : ''} (request_id: ${requestId})`);
   const id = about ?? [kind, text, detail ?? ''].join('\n');
+  recordNotice({about: id, kind, text, detail, diagnostic});
   const earlier = queued.get(id);
   if (earlier) toasts.close(earlier);
   const key = toasts.add(

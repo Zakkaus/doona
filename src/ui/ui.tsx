@@ -41,6 +41,7 @@ export {Empty, Loading, ChartWait, WaitScope} from './Empty';
 export {Skeleton, SkeletonBody, SkeletonBar, SkeletonCard, SkeletonGroup} from './Skeleton';
 export {ErrorMessage, InlineAlert, ProblemAlert, type Problem} from './Alert';
 export {toast, closeToast, toastFailure, toastErrorDetail, Toasts, type ToastPlacement} from './Toast';
+export {NoticeLog} from './NoticeLog';
 export {Light, Lights, Note, Badge} from './Badge';
 export {Bar, Meter} from './Meter';
 export {Kv, KvSections, type KvItem} from './Kv';
