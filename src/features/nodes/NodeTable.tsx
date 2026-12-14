@@ -139,14 +139,19 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
         sortable: true,
         render: row => <span className={row.latencyClass}>{row.latency}</span>
       },
-      {
-        id: 'traffic',
-        label: t('obs.traffic'),
-        minWidth: 112,
-        grow: 0,
-        drop: 1,
-        render: row => <TrafficCell id={row.id} />
-      },
+      // A phone list leaves traffic to the details, so the columns that matter on a phone stay within reach.
+      ...(phone
+        ? []
+        : [
+            {
+              id: 'traffic',
+              label: t('obs.traffic'),
+              minWidth: 112,
+              grow: 0,
+              drop: 1,
+              render: (row: NodeTableView['rows'][number]) => <TrafficCell id={row.id} />
+            }
+          ]),
       {
         id: 'groups',
         drop: 1,
