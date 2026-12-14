@@ -594,8 +594,9 @@
   padding-inline-start: 0;
   text-align: start;
 }
+/* The last column keeps clear of the scrollbar, which macOS overlays on the rows' end. */
 .rp-numtable :is(th, td):last-child {
-  padding-inline-end: 0;
+  padding-inline-end: var(--rp-space-3);
 }
 .rp-numtable thead th {
   position: sticky;

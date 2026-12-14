@@ -109,17 +109,37 @@ export function SeriesBars(data: SeriesData) {
     </>
   );
 }
-// The periods that have begun, the latest first; one with no value yet lists its dashes.
+// A series by clock time ends in the live sample, read seconds after the history's last step; live samples between
+// the two would list that step again under a second time. They are left out, so the rows keep the history's step.
+function foldLive(data: SeriesData): SeriesData {
+  const {timestamps} = data;
+  if (data.periods || timestamps.length < 3) return data;
+  const gaps = timestamps.slice(1).map((time, i) => time - timestamps[i]);
+  const step = [...gaps].sort((a, b) => a - b)[Math.floor(gaps.length / 2)];
+  let last = timestamps.length - 2;
+  while (last > 0 && gaps[last - 1] < step * 0.75) last--;
+  if (last >= timestamps.length - 2) return data;
+  const keep = (_: unknown, i: number) => i <= last || i === timestamps.length - 1;
+  return {
+    ...data,
+    timestamps: timestamps.filter(keep),
+    series: data.series.map(s => ({...s, values: s.values.filter(keep)})),
+    begun: data.begun?.filter(keep),
+    titles: data.titles?.filter(keep)
+  };
+}
+// The periods that have begun, the latest first; one with no value yet lists its dashes. In a series by clock time the
+// latest row is the live sample and reads as now.
 export function SeriesTable(data: SeriesData) {
   const t = useT();
-  const rows = periodsOf(data)
+  const rows = periodsOf(foldLive(data))
     .map((period, i) => ({period, id: String(i)}))
     .filter(({period}) => period.begun)
     .reverse()
-    .map(({period, id}) => ({
+    .map(({period, id}, i) => ({
       id,
       cells: [
-        period.label,
+        i === 0 && !data.periods ? t('ui.now') : period.label,
         ...period.values.map(value => data.fmt(value)),
         ...(data.total ? [data.fmt(period.values.reduce<number>((sum, value) => sum + (value ?? 0), 0))] : [])
       ]
