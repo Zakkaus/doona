@@ -218,7 +218,7 @@ export function chosen(sections: ChoiceSection[], t: Translator) {
   return '';
 }
 
-const ActionItem = ({label, icon, onAction}: ChoiceAction) => (
+export const ActionItem = ({label, icon, onAction}: ChoiceAction) => (
   <MenuItem className="rp-item rp-subitem" textValue={label} onAction={onAction} shouldCloseOnSelect>
     <span className="ic">{icon}</span>
     <TextTooltip>{label}</TextTooltip>

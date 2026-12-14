@@ -7,7 +7,7 @@ import {NodePath} from '../shared/NodePath';
 import {QuickRuleButton} from '../shared/RuleDialog';
 import type {ConnectionRowRule} from './useConnectionRule';
 
-type Props = Pick<ComponentProps<typeof DataTable<ConnectionRowView>>, 'loading' | 'selected' | 'onSelect' | 'selectOnFocus' | 'onSort'> & {
+type Props = Pick<ComponentProps<typeof DataTable<ConnectionRowView>>, 'loading' | 'selected' | 'onSelect' | 'selectOnFocus' | 'onSort' | 'rowMenu'> & {
   view: ConnectionView;
   collection: ConnectionTableRow[];
   collapse: GroupCollapse;
@@ -16,7 +16,7 @@ type Props = Pick<ComponentProps<typeof DataTable<ConnectionRowView>>, 'loading'
 };
 const target = (c: ConnectionRowView) => c.target;
 
-export function ConnectionTable({collection, view, collapse, onToggleGroup, loading, selected, onSelect, selectOnFocus, onSort, rule}: Props) {
+export function ConnectionTable({collection, view, collapse, onToggleGroup, loading, selected, onSelect, selectOnFocus, onSort, rule, rowMenu}: Props) {
   const t = useT();
   const [ref, height] = useFillHeight<HTMLDivElement>(442);
   const latest = useRef(rule);
@@ -80,6 +80,8 @@ export function ConnectionTable({collection, view, collapse, onToggleGroup, load
         getTextValue={target}
         stream
         tree={tree}
+        // A row's key names its connection among the groups.
+        rowMenu={rowMenu && {...rowMenu, actions: key => rowMenu.actions(connectionId(key))}}
       />
     </div>
   );

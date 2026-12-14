@@ -117,6 +117,7 @@ export function Connections(props: PageProps) {
           onToggleGroup={vm.toggleCollapse}
           onSort={sort => vm.updateView({sort})}
           rule={vm.ruleAction.row}
+          rowMenu={vm.rowMenu}
         />
         <DetailPanel open={!!cur} title={vm.detailTitle} onClose={() => vm.select(null)}>
           {cur && (

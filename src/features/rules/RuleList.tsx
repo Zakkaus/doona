@@ -202,6 +202,23 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
     ],
     [t, canWrite, editable, busy, target, hits]
   );
+  // The row's menu offers the actions its buttons do, for that row.
+  const rowMenu = useMemo(
+    () => ({
+      label: t('ui.actions'),
+      actions: (id: string) => {
+        const row = latest.current.table.rows.find(row => row.id === id);
+        if (!row) return [];
+        const view = latest.current;
+        return [
+          ...(editable && !row.modeManaged && !busy && row.editReason === null ? [{label: t('rule.edit'), onAction: () => view.openEdit?.(row.id)}] : []),
+          ...(row.sourceQuery ? [{label: t('rule.openSource'), onAction: () => view.openSource(row.sourceQuery!)}] : []),
+          ...(canWrite && !row.modeManaged && row.removable && !busy ? [{label: t('rule.remove'), onAction: () => view.openRemove(row.id)}] : [])
+        ];
+      }
+    }),
+    [t, canWrite, editable, busy]
+  );
   return (
     <div className="rp-col">
       <ActionHelp reason={view.canWrite ? view.addReason : null}>
@@ -270,6 +287,7 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
         fit
         empty={view.copy.empty}
         cols={columns}
+        rowMenu={rowMenu}
       />
       <RuleDialogs view={view} />
     </div>

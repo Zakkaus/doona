@@ -7,6 +7,7 @@ import {SkeletonBody} from './Skeleton';
 import {Kv} from './Kv';
 import type {TableColumn} from './Table';
 import {selectedRow} from './tableHooks';
+import {useRowMenu, type RowMenuActions} from './RowMenu';
 import './styles/table-cards.css';
 
 // A table's rows on a phone, one S2 card each, for a table whose columns cannot share a phone's width: the row header
@@ -23,7 +24,8 @@ export function TableCards<T extends {id: string}>({
   selected,
   onSelect,
   loading,
-  empty
+  empty,
+  rowMenu
 }: {
   label: string;
   cols: TableColumn<T>[];
@@ -34,13 +36,18 @@ export function TableCards<T extends {id: string}>({
   onSelect?: (id: string | null) => void;
   loading?: boolean;
   empty?: string;
+  // A menu of the card's own actions, opened by a long press as on a table row (RowMenu.tsx).
+  rowMenu?: RowMenuActions;
 }) {
   const t = useT();
   const keys: Selection = useMemo(() => (selected ? new Set([selected]) : new Set()), [selected]);
+  const {host, menu} = useRowMenu(rowMenu);
   if (loading && !rows.length) return <SkeletonBody shape="cards" count={2} height={cardHeight} />;
   return (
     <Virtualizer layout={ListLayout} layoutOptions={{estimatedRowSize: cardHeight, gap: 8}}>
+      {menu}
       <GridList
+        ref={host}
         className="rp-table-cards"
         aria-label={label}
         items={rows}

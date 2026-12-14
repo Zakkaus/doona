@@ -107,6 +107,22 @@ export function connectionStateHelp(state: Connection['state'], t: LabelFn): Hel
   return {title: t('ui.state'), text: Object.values(pendingStates).map(([label, help]) => t('ui.valuePair', {label: t(label), value: t(help)}))};
 }
 
+export const closableState = (state: Connection['state']) => state === 'active' || state === 'dialing' || state === 'routing';
+
+// The trace of a connection's target, from its source and process; null when it has neither a domain nor an address.
+export const connectionTrace = (current: Connection & {network: string}) =>
+  current.domain || sourceIp(current.dst)
+    ? traceQuery({
+        network: current.network === 'udp' ? 'udp' : 'tcp',
+        domain: current.domain ?? '',
+        dst_ip: sourceIp(current.dst),
+        dst_port: addressPort(current.dst),
+        src_ip: sourceIp(current.src),
+        src_port: addressPort(current.src),
+        pname: current.pname ?? ''
+      })
+    : null;
+
 export function connectionDetail(
   current: (Connection & {network: string}) | undefined,
   locale: string,
@@ -141,23 +157,10 @@ export function connectionDetail(
           provenance: sections.provenance.map(([key, value]) => [t(key), typeof value === 'string' ? value : t(value.key, value.params)] as [string, string])
         },
         flowQuery: within('', {tab: 'records', ...(current.flow_id ? {id: current.flow_id} : {connection_id: current.id})}),
-        // The trace of this connection's target, from its source and process; null when it has neither a domain nor an
-        // address.
-        traceQuery:
-          current.domain || sourceIp(current.dst)
-            ? traceQuery({
-                network: current.network === 'udp' ? 'udp' : 'tcp',
-                domain: current.domain ?? '',
-                dst_ip: sourceIp(current.dst),
-                dst_port: addressPort(current.dst),
-                src_ip: sourceIp(current.src),
-                src_port: addressPort(current.src),
-                pname: current.pname ?? ''
-              })
-            : null,
+        traceQuery: connectionTrace(current),
         source: current.src ? (sourceIp(current.src) ?? current.src) : null,
         mac: current.src_mac ?? null,
-        closable: current.state === 'active' || current.state === 'dialing' || current.state === 'routing',
+        closable: closableState(current.state),
         // An ebpf-only observation is kernel-forwarded: the backend has no userspace transport to cancel.
         closeReason: current.observed_by === 'ebpf' ? t('conn.notClosable') : null,
         stateHelp: connectionStateHelp(current.state, t)
