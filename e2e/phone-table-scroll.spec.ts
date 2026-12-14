@@ -36,11 +36,25 @@ test.describe('390px', () => {
     const rect = await box(grid);
     await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
     await page.mouse.wheel(2000, 0);
-    await expect.poll(async () => (await scroll()).left).toBeGreaterThan(0);
+    // WebKit keeps the grid scrolling after the first movement, so sampling waits for two equal offsets in a row.
+    let last = -1;
+    await expect
+      .poll(async () => {
+        const {left} = await scroll();
+        const settled = left > 0 && left === last;
+        last = left;
+        return settled;
+      })
+      .toBe(true);
     const cell = grid.getByRole('rowheader');
     await expect(cell).toContainText(message.slice(0, 20));
     // The message cell and its header sit wholly inside the scrolled grid, the header over its column.
-    const [cellBox, gridBox, headerBox] = [await box(cell), await box(grid), await box(grid.getByRole('columnheader', {name: /^Message /}))];
+    const header = grid.getByRole('columnheader', {name: /^Message /});
+    // One evaluation reads the three boxes at the same instant, so none is measured at a different scroll offset.
+    const [cellBox, gridBox, headerBox] = await page.evaluate(
+      nodes => nodes.map(node => ({x: node.getBoundingClientRect().x, width: node.getBoundingClientRect().width})),
+      [(await cell.elementHandle())!, (await grid.elementHandle())!, (await header.elementHandle())!]
+    );
     expect(cellBox.x).toBeGreaterThanOrEqual(gridBox.x);
     expect(cellBox.x + cellBox.width).toBeLessThanOrEqual(gridBox.x + gridBox.width + 1);
     expect(Math.round(headerBox.x)).toBe(Math.round(cellBox.x));
