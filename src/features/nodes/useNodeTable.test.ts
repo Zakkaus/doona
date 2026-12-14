@@ -19,7 +19,7 @@ vi.mock('react-aria-components', async original => ({
   ...(await original<typeof import('react-aria-components')>()),
   useFilter: () => ({contains: (value: string, query: string) => value.includes(query)})
 }));
-vi.mock('../../store', () => ({useNodeProbe: () => probe}));
+vi.mock('../../store', () => ({useNodeProbe: () => probe, useCapabilities: () => ({data: undefined}), useRuntimeOutbounds: () => ({data: undefined})}));
 vi.mock('../../ui/ui', async original => ({...(await original<typeof import('../../ui/ui')>()), toast: vi.fn(), useLinked: () => undefined}));
 vi.mock('../../i18n', async original => {
   const actual = await original<typeof import('../../i18n')>();

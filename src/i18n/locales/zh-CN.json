@@ -1098,6 +1098,8 @@
   "obs.switch.reload": "重载时移除",
   "obs.switch.slow": "慢速逃离",
   "obs.switch.wave": "评估后换用",
+  "obs.tested": "上次测试",
+  "obs.traffic": "流量",
   "obs.trials": "试用结果",
   "obs.trials.value": "成功 {succeeded}%，失败 {failed}%，取消 {cancelled}%",
   "ov.attachments": "挂载点",

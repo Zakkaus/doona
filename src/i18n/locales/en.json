@@ -1257,6 +1257,8 @@
   "obs.switch.reload": "Removed on reload",
   "obs.switch.slow": "Slow escape",
   "obs.switch.wave": "Promoted after evaluation",
+  "obs.tested": "Last tested",
+  "obs.traffic": "Traffic",
   "obs.trials": "Trials",
   "obs.trials.value": "Succeeded {succeeded}%, failed {failed}%, cancelled {cancelled}%",
   "ov.attachments": "Attachments",
