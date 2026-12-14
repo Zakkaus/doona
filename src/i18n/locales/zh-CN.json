@@ -407,8 +407,6 @@
   "conn.stateHelp.dialing": "正在建立出站连接。",
   "conn.stateHelp.observed": "已接收连接，尚未开始匹配规则。",
   "conn.stateHelp.routing": "正在匹配路由规则。",
-  "conn.summary.listed": "列出的连接",
-  "conn.summary.total": "后端总数",
   "conn.tab.list": "列表",
   "conn.trace": "追踪此连接",
   "conn.truncated": "连接列表已截断，仅显示部分记录。",

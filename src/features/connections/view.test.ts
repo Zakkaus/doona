@@ -1,6 +1,6 @@
 import {expect, it} from 'vitest';
 import {connections} from '../../../mock/fixtures';
-import {closeSelection, connectionDetail, connectionDetails, connectionStateHelp, connectionsExport, connectionsSummary, filterMenu} from './view';
+import {closeSelection, connectionDetail, connectionDetails, connectionStateHelp, connectionsExport, filterMenu} from './view';
 import {connectionsView} from './tableRows';
 import {translate, type Translator} from '../../i18n';
 const t: Translator = (key, params) => translate('en', key, params);
@@ -98,25 +98,6 @@ it.each([
 ])('gives an address its menu: %s', (dst, value) => {
   const detail = connectionDetail({...connections.tcp[0], network: 'tcp', dst}, 'en-US', t, new Map(), false);
   expect(detail?.sections.connection.find(([label]) => label === t('conn.f.dst'))?.[1]).toEqual(value);
-});
-
-it('sums the listed traffic beside the backend total, and only counts when the list is truncated', () => {
-  const c = connections.tcp[0];
-  const rows = [
-    {...c, id: 'a', upload_bytes: '1000', download_bytes: '4000', upload_bytes_per_second: '10', download_bytes_per_second: null},
-    {...c, id: 'b', upload_bytes: '24', download_bytes: '96', upload_bytes_per_second: '0', download_bytes_per_second: null}
-  ];
-  const data = {...connections, truncated: false, total_tcp: 30, total_udp: 12};
-  const facts = Object.fromEntries(connectionsSummary(rows, data, 'en-US', t).map(fact => [fact.id, fact]));
-  expect(facts.listed.value).toBe('2');
-  expect(facts.total).toMatchObject({value: '42', caption: 'TCP 30, UDP 12'});
-  // A rate the backend did not report adds nothing; when none is reported the sum is unknown.
-  expect(facts.up).toMatchObject({value: '1 KB', caption: '10 B/s'});
-  expect(facts.down).toMatchObject({value: '4.1 KB', caption: '—'});
-  // An unknown byte count leaves the sum unknown rather than short.
-  expect(connectionsSummary([...rows, {...c, id: 'c', upload_bytes: null}], data, 'en-US', t).find(fact => fact.id === 'up')?.value).toBe('—');
-  expect(connectionsSummary(rows, {...data, truncated: true}, 'en-US', t).map(fact => fact.id)).toEqual(['listed', 'total']);
-  expect(connectionsSummary([], undefined, 'en-US', t).map(fact => fact.value)).toEqual(['—', '—', '—', '—']);
 });
 
 it('lists the owner UID only when the backend reports one, zero included', () => {

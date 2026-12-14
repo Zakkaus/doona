@@ -470,8 +470,6 @@
   "conn.stateHelp.dialing": "Opening the outbound connection.",
   "conn.stateHelp.observed": "The connection was accepted and rule matching has not started.",
   "conn.stateHelp.routing": "Matching the routing rules.",
-  "conn.summary.listed": "Listed",
-  "conn.summary.total": "Backend total",
   "conn.tab.list": "List",
   "conn.trace": "Trace this connection",
   "conn.truncated": "The connection list is truncated; only some records are shown.",
