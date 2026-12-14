@@ -2,8 +2,7 @@ import {useCallback, useEffect, useRef, useState, type ReactNode} from 'react';
 import {Menu} from 'react-aria-components';
 import {useT} from '../i18n';
 import {Popover} from './Popover';
-import {ActionItem, type ChoiceAction} from './Menu';
-import {Button} from './Button';
+import {ActionItem, MenuButton, type ChoiceAction} from './Menu';
 import MoreHorizontal from './icons/MoreHorizontal';
 
 // What a row's menu offers: its name, and the actions for one row, by the row's id. A table whose row press opens a
@@ -17,9 +16,10 @@ const rowOf = (target: EventTarget | null) => (target as Element | null)?.closes
 // A row's own menu, a second way to the actions its page already offers: right-click, the ContextMenu key, Shift+F10 or
 // a touch held for half a second on a row of `host` opens it beside the row. Every action is bound to the row it opened
 // on, never to the selected one. A long press, held by the timer or reported by the browser's own contextmenu, opens the
-// menu once per touch and cancels the row's own press, as React Aria's useLongPress does, so it opens no detail. Once
-// the menu has gone, focus returns to the row while it is in view, otherwise to the list. `host` takes the element
-// holding the rows; the menu is rendered beside it.
+// menu once per touch and cancels the row's own press, as React Aria's useLongPress does, so it opens no detail; a touch
+// that moved, ended or was cancelled first opens nothing, even when the browser reports its contextmenu after. Once the
+// menu has gone, focus returns to the row while it shows, otherwise to the list. `host` takes the element holding the
+// rows; the menu is rendered beside it.
 export function useRowMenu(menu: RowMenuActions | undefined): {
   host: (element: HTMLElement | null) => void;
   menu: ReactNode;
@@ -36,16 +36,10 @@ export function useRowMenu(menu: RowMenuActions | undefined): {
     latest.current = menu;
   });
   const on = !!menu;
-  // The row's ⋯ button: it opens the same menu beside itself.
+  // The row's ⋯ button: a menu button of its own, which opens the same actions beside itself and takes focus back. The
+  // table keeps a row's cells while the row is unchanged, so the actions are read as the menu opens, not as it draws.
   const trigger = useCallback(
-    (id: string) => (
-      <RowMenuButton
-        onOpen={at => {
-          const items = latest.current?.actions(id) ?? [];
-          if (items.length) setOpen({id, at, items});
-        }}
-      />
-    ),
+    (id: string) => <RowMenuButton label={() => latest.current?.label ?? ''} actions={() => latest.current?.actions(id) ?? []} />,
     []
   );
   useEffect(() => {
@@ -58,17 +52,23 @@ export function useRowMenu(menu: RowMenuActions | undefined): {
       setOpen({id: id!, at: (target as Element).closest('[role="gridcell"], [role="rowheader"]') ?? row, items, keyboard});
       return true;
     };
-    // The touch in progress: where it started, and whether its long press has opened the menu.
+    // The last touch, until the next pointer goes down: where it started, and whether its long press still waits, has
+    // been held, or was given up by moving, ending or a scroll.
     let timer = 0;
-    let touch: {x: number; y: number; target: EventTarget | null; pointerId: number; held: boolean} | null = null;
+    let touch: {x: number; y: number; target: EventTarget | null; pointerId: number; state: 'waiting' | 'held' | 'given up'} | null = null;
     const cancel = () => {
       clearTimeout(timer);
       timer = 0;
     };
+    const giveUp = () => {
+      cancel();
+      if (touch?.state === 'waiting') touch.state = 'given up';
+    };
+    // Whether the touch's long press holds the menu, opening it if it still waits.
     const hold = () => {
       cancel();
-      if (!touch || touch.held) return !!touch;
-      touch.held = true;
+      if (!touch || touch.state !== 'waiting') return touch?.state === 'held';
+      touch.state = 'held';
       if (!show(touch.target)) return false;
       touch.target?.dispatchEvent(new PointerEvent('pointercancel', {bubbles: true, pointerId: touch.pointerId, pointerType: 'touch'}));
       return true;
@@ -82,22 +82,19 @@ export function useRowMenu(menu: RowMenuActions | undefined): {
         e.stopPropagation();
       }
     };
+    // A second finger gives the first one's press up, as a pinch.
     const down = (e: PointerEvent) => {
+      if (e.pointerType === 'touch' && !e.isPrimary) return giveUp();
       cancel();
-      touch = e.pointerType === 'touch' ? {x: e.clientX, y: e.clientY, target: e.target, pointerId: e.pointerId, held: false} : null;
+      touch = e.pointerType === 'touch' ? {x: e.clientX, y: e.clientY, target: e.target, pointerId: e.pointerId, state: 'waiting'} : null;
       if (touch) timer = window.setTimeout(hold, holdMs);
     };
     const move = (e: PointerEvent) => {
-      if (touch && !touch.held && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) {
-        cancel();
-        touch = null;
-      }
+      if (e.pointerId === touch?.pointerId && Math.hypot(e.clientX - touch.x, e.clientY - touch.y) > 10) giveUp();
     };
     // The touch ends with the browser's own pointerup or pointercancel, not with the one `hold` sends.
     const end = (e: PointerEvent) => {
-      if (!e.isTrusted) return;
-      cancel();
-      touch = null;
+      if (e.isTrusted && e.pointerId === touch?.pointerId) giveUp();
     };
     const listeners = [
       ['contextmenu', context],
@@ -106,7 +103,7 @@ export function useRowMenu(menu: RowMenuActions | undefined): {
       ['pointermove', move],
       ['pointerup', end],
       ['pointercancel', end],
-      ['scroll', cancel]
+      ['scroll', giveUp]
     ] as const;
     for (const [type, listener] of listeners) el.addEventListener(type, listener as EventListener, true);
     return () => {
@@ -125,9 +122,7 @@ export function useRowMenu(menu: RowMenuActions | undefined): {
     if (active && active !== document.body && !el.contains(active)) return;
     const list = el.matches('[role="grid"], [role="treegrid"]') ? el : el.querySelector<HTMLElement>('[role="grid"], [role="treegrid"]');
     const row = el.querySelector<HTMLElement>(`[role="row"][data-key="${CSS.escape(id)}"]`);
-    const at = row?.getBoundingClientRect();
-    const box = (list ?? el).getBoundingClientRect();
-    (at && at.bottom > box.top && at.top < box.bottom ? row : list)?.focus({preventScroll: true});
+    (row && shows(row) ? row : list)?.focus({preventScroll: true});
   }, [open, el]);
   const button = menu?.button ? trigger : null;
   if (!open || !menu) return {host, menu: null, trigger: button};
@@ -151,15 +146,35 @@ export function useRowMenu(menu: RowMenuActions | undefined): {
   };
 }
 
-// A row's ⋯ button, with its name as its tip; the menu opens beside it.
-function RowMenuButton({onOpen}: {onOpen: (at: Element) => void}) {
+// Whether some of the element shows: inside the viewport and every box around it that clips or scrolls.
+function shows(element: Element) {
+  let {top, bottom} = element.getBoundingClientRect();
+  top = Math.max(top, 0);
+  bottom = Math.min(bottom, window.innerHeight);
+  for (let box = element.parentElement; box && bottom > top; box = box.parentElement) {
+    if (getComputedStyle(box).overflowY === 'visible') continue;
+    const rect = box.getBoundingClientRect();
+    top = Math.max(top, rect.top);
+    bottom = Math.min(bottom, rect.bottom);
+  }
+  return bottom > top;
+}
+
+// A row's ⋯ button, with its name as its tip: it reads the row's actions once it opens.
+function RowMenuButton({label, actions}: {label: () => string; actions: () => ChoiceAction[]}) {
   const t = useT();
-  const ref = useRef<HTMLSpanElement>(null);
   return (
-    <span ref={ref} className="rp-row-menu">
-      <Button small quiet icon label={t('ui.moreActions')} onPress={() => ref.current && onOpen(ref.current.querySelector('button') ?? ref.current)}>
-        <MoreHorizontal />
-      </Button>
-    </span>
+    <MenuButton small quiet chevron={false} label={t('ui.moreActions')} content={<RowActions label={label} actions={actions} />}>
+      <MoreHorizontal />
+    </MenuButton>
+  );
+}
+function RowActions({label, actions}: {label: () => string; actions: () => ChoiceAction[]}) {
+  return (
+    <Menu aria-label={label()} aria-labelledby="">
+      {actions().map(action => (
+        <ActionItem key={action.label} {...action} />
+      ))}
+    </Menu>
   );
 }
