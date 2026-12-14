@@ -20,7 +20,21 @@ test('a backend without outbound traffic does not ask for it for connection stat
 
 test('a dashboard key-value metric two thirds wide or wider lists its statistics beside its readings', async ({page}) => {
   await page.setViewportSize({width: 1280, height: 1000});
-  await mockBackend(page);
+  const backend = await mockBackend(page);
+  // Alternating rates give the polls a known peak and average: 1 and 3 MB/s down, 2 MB/s up.
+  let polls = 0;
+  backend.handlers['GET runtime'] = async () => {
+    const runtime = await backend.api.runtime();
+    const down = polls++ % 2 ? '3000000' : '1000000';
+    return {
+      ...runtime,
+      traffic: {
+        ...runtime.traffic,
+        sampled_at: new Date().toISOString(),
+        rates: {...runtime.traffic.rates!, download_bytes_per_second: down, upload_bytes_per_second: '2000000'}
+      }
+    };
+  };
   const items = [
     {id: 'speed', form: 'kv', size: 'medium', width: 12},
     {id: 'resources', instance: 'memory', form: 'kv', size: 'medium', width: 8},
@@ -39,6 +53,12 @@ test('a dashboard key-value metric two thirds wide or wider lists its statistics
     const readings = await cell(id).locator('.rp-chart-stats > :first-child').boundingBox();
     expect((await strip.boundingBox())!.x).toBeGreaterThanOrEqual(readings!.x + readings!.width);
   }
+  // The statistics come from the session's own polls, not the backend's history.
+  const facts = cell('speed').locator('.rp-facts');
+  await expect(facts.locator('dd').filter({hasText: '—'})).toHaveCount(0);
+  await expect(facts.getByText('3 MB/s', {exact: true})).toBeVisible();
+  await expect(facts.getByText('2 MB/s', {exact: true})).toHaveCount(2);
+  expect(backend.requests.filter(request => /traffic\/history/.test(request.url()))).toHaveLength(0);
   await expect(cell('memory').getByRole('meter')).toBeVisible();
   // Half a row keeps the readings alone.
   await expect(cell('cpu').locator('.rp-kv')).toBeVisible();
@@ -63,8 +83,8 @@ test('metric forms change the renderer without acquiring history for key-value c
   const preview = dialog.locator('.rp-widget-canvas');
   await expect(preview.locator('.rp-compact-chart')).toBeVisible();
   await expect(preview.locator('.rp-kv')).toHaveCount(0);
-  // The canvas uses cached live readings, not gallery samples; an uncharted key-value card has no history to draw.
-  await expect(preview.locator('.rp-compact-chart svg')).toHaveCount(0);
+  // The canvas draws the session's own polls, which a key-value card keeps for its statistics, not gallery samples.
+  await expect(preview.locator('.rp-compact-chart svg')).toBeVisible();
   expect(backend.requests.filter(request => /traffic\/history/.test(request.url()))).toHaveLength(0);
   await dialog.getByRole('button', {name: 'Save', exact: true}).click();
   await expect(panel(page).locator('.rp-compact-chart svg').first()).toBeVisible();

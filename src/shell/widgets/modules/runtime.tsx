@@ -64,8 +64,8 @@ function useTraffic(
   const t = useT();
   const locale = LOCALE[useLang()];
   const p = usePalette();
-  // Only a form that draws a line keeps the series: the backend's history and the session's samples. The key-value list reads the current figures.
-  const read = useTrafficRead(live, {drawn: canonicalForm(item, useContext(WidgetSurface)) !== 'kv'});
+  // Only a form that draws a line reads the backend's history; the key-value list keeps the session's samples for its statistics.
+  const read = useTrafficRead(live, {history: canonicalForm(item, useContext(WidgetSurface)) !== 'kv'});
   const {lines, count} = pick(t, locale, p.cat);
   // The tile's line is thinned from the same rings as the chart.
   const thinned = useMemo(() => trafficWindow(read.rings, read.samples, live, undefined, sparkPoints), [read.rings, read.samples]);
