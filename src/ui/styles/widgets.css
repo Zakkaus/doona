@@ -231,8 +231,10 @@
     border-inline-start: 1px solid var(--rp-line);
     padding-inline-start: var(--rp-space-4);
   }
+  /* Three columns give the library the room the preview and the inspector leave, and the inspector no more than its
+     controls need, so no column stands mostly empty. */
   .rp-widget-editor-grid[data-three-columns] {
-    grid-template-columns: 320px minmax(0, var(--rp-panel-width)) minmax(240px, 1fr);
+    grid-template-columns: minmax(320px, 1fr) minmax(0, var(--rp-panel-width)) minmax(240px, 320px);
     grid-template-rows: auto;
   }
   .rp-widget-editor-grid[data-three-columns] > .rp-widget-gallery {
@@ -242,11 +244,13 @@
   .rp-widget-editor-grid[data-three-columns] > .rp-widget-inspector {
     grid-column: 3;
   }
+  /* Beside the preview the library lists its items in as many columns of a panel's width as it has room for, each item
+     as tall as its content. */
   .rp-widget-gallery-list > .rp-widget-body-content {
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   }
   .rp-widget-gallery-list .rp-widget-gallery-tile {
-    flex-basis: auto;
     min-inline-size: 0;
   }
   .rp-widget-panel[data-kind='gallery'] > .rp-widget-body {

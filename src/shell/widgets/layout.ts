@@ -51,7 +51,7 @@ const metric = (label: Key, resource: Definition['resource']): Definition => ({
   label,
   resource,
   forms: ['area', 'sparkline', 'line', 'bars', 'table', 'kv'],
-  compact: ['sparkline', 'kv'],
+  compact: ['sparkline', 'line', 'bars', 'kv'],
   sizes: ['small', 'medium', 'large'],
   kvSizes: ['small', 'medium']
 });
@@ -101,8 +101,8 @@ const definitions = {
   // The current node: its latency, ten-probe average, stability and recent samples.
   latency: tile({...list('act.currentNode', 'nodes'), forms: ['area', 'line', 'bars', 'table', 'kv']}, {sizes: ['medium'], groupChoice: 'act.groupFollow'}),
   history: {...metric('act.traffic', 'runtime'), rate: true, hold: 'stacked'},
-  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
-  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars'], sizes: ['medium'], width: 6},
+  usageToday: {...list('widgets.usageToday', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars', 'line'], sizes: ['medium'], width: 6},
+  usageDaily: {...list('widgets.usageDaily', 'runtime'), forms: ['bars', 'area', 'line', 'table'], compact: ['bars', 'line'], sizes: ['medium'], width: 6},
   usageHours: {
     ...list('widgets.usageHours', 'runtime'),
     forms: ['heatmap', 'bars', 'area', 'line', 'table'],

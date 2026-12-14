@@ -1,4 +1,4 @@
-import {panel, editPanel, pickWidget} from './widget-helpers';
+import {panel, editPanel, chooseOption, pickWidget} from './widget-helpers';
 import {test, expect, mockBackend, expectLoadFailures} from './fixtures';
 import {defaults, defaultWidget} from '../src/shell/widgets/layout';
 import {readMode, writeMode} from '../src/dae/outboundMode';
@@ -59,7 +59,7 @@ test('metric forms change the renderer without acquiring history for key-value c
   await editPanel(page);
   const dialog = page.getByRole('dialog', {name: 'Edit widgets'});
   await pickWidget(page);
-  await dialog.locator('.rp-widget-inspector').getByRole('radio', {name: 'Sparkline', exact: true}).click();
+  await chooseOption(dialog.locator('.rp-widget-inspector'), 'Sparkline');
   const preview = dialog.locator('.rp-widget-canvas');
   await expect(preview.locator('.rp-compact-chart')).toBeVisible();
   await expect(preview.locator('.rp-kv')).toHaveCount(0);
