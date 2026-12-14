@@ -82,11 +82,12 @@ export type Preset = {width: DashboardWidth; height?: DashboardHeight; rows?: nu
 // A preset sets the card's whole size, so one without a height or row count gives the standard one.
 export const withPreset = (item: Widget, preset: Preset): Widget => ({...withWidth(item, preset.width), height: preset.height, rows: preset.rows});
 // The gallery's sizes for a card in its form: its narrowest width, a half and full width, then a half at its tallest
-// height, when it has one. A quarter of a row is a value tile's alone, so a value tile card in another form starts at a
-// third.
+// height, when it has one. A card narrower than half a row offers its narrowest and widest widths. A quarter of a row
+// is a value tile's alone, so a value tile card in another form starts at a third.
 export function presetsFor(item: Widget): Preset[] {
   const allowed = widthsFor(item.id).filter(width => width > 3 || item.form === 'tile' || !registry[item.id].tile);
-  const presets: Preset[] = [...new Set([allowed[0], 6 as const, 12 as const])].filter(width => allowed.includes(width)).map(width => ({width}));
+  const usual = [allowed[0], 6 as const, 12 as const].filter(width => allowed.includes(width));
+  const presets: Preset[] = [...new Set(usual.length > 1 ? usual : [allowed[0], allowed.at(-1)!])].map(width => ({width}));
   const kind = heightKind(item);
   if (kind === 'chart') presets.push({width: 6, height: 'tall'});
   if (kind === 'rows') presets.push({width: 6, rows: rowChoices.at(-1)});

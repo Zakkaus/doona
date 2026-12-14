@@ -1,4 +1,4 @@
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {expect, moreAction} from './fixtures';
 
 export const panel = (page: Page) => page.locator('.rp-floating-panel');
@@ -9,4 +9,12 @@ export async function pickWidget(page: Page, index = 0) {
   await row.click();
   await expect(row).toHaveAttribute('data-selected', 'true');
   await expect(page.locator('.rp-widget-inspector button').first()).toBeVisible();
+}
+// Chooses an option of a segmented choice in `scope`: its radio, or where the row is too narrow for it, the option of the
+// picker it folds into.
+export async function chooseOption(scope: Locator, name: string) {
+  const fit = scope.locator('.rp-segfit', {has: scope.page().getByRole('radio', {name, exact: true, includeHidden: true})});
+  if ((await fit.getAttribute('data-collapsed')) === null) return fit.getByRole('radio', {name, exact: true}).click();
+  await fit.locator('.rp-segpick button').click();
+  await scope.page().getByRole('option', {name, exact: true}).click();
 }

@@ -156,6 +156,7 @@
   padding: var(--rp-space-1) var(--rp-space-1) var(--rp-space-6);
   display: flex;
   flex-direction: row;
+  align-items: flex-start;
   gap: var(--rp-space-4);
 }
 .rp-widget-gallery-list .rp-widget-gallery-tile {
