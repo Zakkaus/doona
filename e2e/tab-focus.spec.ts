@@ -112,6 +112,8 @@ test('focus rings clear field, picker, button, list, legend and table content wi
   ];
   for (const [route, selector, owner] of samples) {
     await page.goto(`/#/${route}`);
+    // The ranking lists devices first, which the mock has none of; its domains are bars.
+    if (selector.startsWith('.rp-bar')) await page.locator('[data-instance=ranking]').getByRole('radio', {name: 'Domains', exact: true}).click();
     const target = page.locator(`${selector}:visible`).first();
     await expect(target).toBeVisible();
     await page.evaluate(() => document.fonts.ready);

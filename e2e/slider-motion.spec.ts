@@ -7,7 +7,7 @@ const cases: Array<{name: string; route: string; marker: string; pick: (page: Pa
   {
     name: 'segmented control',
     route: 'activity',
-    marker: '[data-instance="mode"] .rp-seg > .rp-slider',
+    marker: '[data-instance="exit"] .rp-seg > .rp-slider',
     pick: page => page.getByRole('radiogroup', {name: 'Outbound mode'}).getByRole('radio', {name: 'Global', exact: true}),
     axis: 'x'
   },
