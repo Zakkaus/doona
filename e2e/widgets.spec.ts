@@ -490,7 +490,7 @@ test.describe('mode writes beside a wide panel', () => {
     await widget.getByRole('button', {name: 'Apply', exact: true}).click();
     await page.getByRole('alertdialog', {name: 'Apply Direct mode?'}).getByRole('button', {name: 'Apply', exact: true}).click();
     await expect(page.locator('.rp-toast.positive', {hasText: 'reloaded: Direct'})).toBeVisible();
-    await expect(page.locator('main [data-instance="mode"] .rp-segpick')).toContainText('Direct');
+    await expect(page.locator('main [data-instance="exit"] .rp-segpick')).toContainText('Direct');
     expect(backend.requests.filter(r => r.method() === 'PUT' && r.url().includes('/config/sources/'))).toHaveLength(1);
     await page.reload();
     await expect(widget.getByRole('radio', {name: 'Direct', exact: true})).toBeChecked();
@@ -516,12 +516,12 @@ test.describe('mode writes beside a wide panel', () => {
     await page.getByRole('alertdialog', {name: 'Apply Direct mode?'}).getByRole('button', {name: 'Apply', exact: true}).click();
     await request;
     await expect(widget.getByRole('radio', {name: 'Direct', exact: true})).toBeDisabled();
-    await expect(page.locator('main [data-instance="mode"] .rp-segpick').getByRole('button')).toBeDisabled();
-    await expect(page.locator('[data-instance="mode"]').getByRole('button', {name: 'Apply', exact: true})).toBeDisabled();
+    await expect(page.locator('main [data-instance="exit"] .rp-segpick').getByRole('button')).toBeDisabled();
+    await expect(page.locator('[data-instance="exit"]').getByRole('button', {name: 'Apply', exact: true})).toBeDisabled();
     release();
     await expect(page.locator('.rp-toast.negative', {hasText: 'Mode storage unavailable'})).toBeVisible();
     await expect(widget.getByRole('radio', {name: 'Direct', exact: true})).toBeEnabled();
-    await expect(page.locator('main [data-instance="mode"] .rp-segpick')).toContainText('Direct');
+    await expect(page.locator('main [data-instance="exit"] .rp-segpick')).toContainText('Direct');
     expect(backend.requests.filter(r => r.method() === 'PUT' && r.url().includes('/config/sources/'))).toHaveLength(1);
     expect((await backend.api.config()).sources.find(source => source.kind === 'main')!.content).not.toContain('-> direct # doona: outbound mode');
   });
