@@ -22,7 +22,8 @@ test('a backend without outbound traffic does not ask for it for connection stat
 test('a dashboard key-value metric two thirds wide or wider lists its statistics beside its readings', async ({page}) => {
   await page.setViewportSize({width: 1280, height: 1000});
   const backend = await mockBackend(page);
-  // Alternating rates give the polls a known peak and average: 1 and 3 MB/s down, 2 MB/s up.
+  // Alternating rates give the polls a known peak: 1 and 3 MB/s down, whose average moves with the number of polls, and a
+  // steady 7 MB/s up, whose peak and average are always 7.
   let polls = 0;
   backend.handlers['GET runtime'] = async () => {
     const runtime = await backend.api.runtime();
@@ -32,7 +33,7 @@ test('a dashboard key-value metric two thirds wide or wider lists its statistics
       traffic: {
         ...runtime.traffic,
         sampled_at: new Date().toISOString(),
-        rates: {...runtime.traffic.rates!, download_bytes_per_second: down, upload_bytes_per_second: '2000000'}
+        rates: {...runtime.traffic.rates!, download_bytes_per_second: down, upload_bytes_per_second: '7000000'}
       }
     };
   };
@@ -58,7 +59,7 @@ test('a dashboard key-value metric two thirds wide or wider lists its statistics
   const facts = cell('speed').locator('.rp-facts');
   await expect(facts.locator('dd').filter({hasText: '—'})).toHaveCount(0);
   await expect(facts.getByText('3 MB/s', {exact: true})).toBeVisible();
-  await expect(facts.getByText('2 MB/s', {exact: true})).toHaveCount(2);
+  await expect(facts.getByText('7 MB/s', {exact: true})).toHaveCount(2);
   expect(backend.requests.filter(request => /traffic\/history/.test(request.url()))).toHaveLength(0);
   await expect(cell('memory').getByRole('meter')).toBeVisible();
   // Half a row keeps the readings alone.

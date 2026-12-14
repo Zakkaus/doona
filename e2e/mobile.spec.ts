@@ -74,6 +74,9 @@ test('another page opens at its top, while a change within the page keeps the sc
     };
   }
   await page.goto('/#/activity');
+  // The page's own reads add cards above the reader's place, and WebKit moves the offset with them; the change under test
+  // starts from the settled page.
+  if (!isLive) await expect(page.getByRole('region', {name: 'Getting started'})).toBeVisible();
   // The tiles fill in as their reads arrive, so the page may not reach 400 px on the first try.
   await expect.poll(() => page.evaluate(() => (scrollTo(0, 400), scrollY))).toBe(400);
   await page.evaluate(() => {

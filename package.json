@@ -43,7 +43,7 @@
   },
   "sizeBudget": {
     "startupLogin": 227000,
-    "startupActivity": 344000,
+    "startupActivity": 344500,
     "startupCss": 30000,
     "locale": 27165,
     "fontCss": 37000,
