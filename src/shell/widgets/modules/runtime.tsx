@@ -1,4 +1,4 @@
-import {useContext, useMemo, useState, type ComponentType} from 'react';
+import {useContext, useMemo, useState, type ComponentType, type ReactNode} from 'react';
 import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
 import {formatBytes, formatBytesFraction, formatCpu, formatDuration, formatRate, localTime} from '../../../i18n/format';
 import {useCapabilities, useVersion} from '../../../store';
@@ -16,7 +16,7 @@ import {href} from '../../route';
 import {FactStrip, SeriesArea, SeriesBars, SeriesLine, SeriesTable, Spark, usePalette, type SeriesData} from '../../../ui/charts';
 import {WidgetAreaChart} from '../../../ui/charts/compact';
 import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TileNote, TileNoteParts, ValueTile} from '../../../ui/ui';
-import {readState} from '../../../ui/ModuleState';
+import {MissingDash, missingFrom, readState, type MissingReason} from '../../../ui/ModuleState';
 import Download from '../../../ui/icons/Download';
 import Home from '../../../ui/icons/Home';
 import LinkIcon from '../../../ui/icons/Link';
@@ -45,7 +45,13 @@ type Figures = {
   since?: string;
   // The tile lists the readings after its value, as the connections' TCP and UDP counts.
   split?: true;
+  // Why the value reads a dash, when the backend answered without it.
+  missing?: MissingReason;
 };
+// The readings with the value's dash saying why it is missing.
+function shownReadings({readings, missing}: Figures): Array<[string, ReactNode]> {
+  return missing ? readings.map(([label, value], i): [string, ReactNode] => [label, i ? value : <MissingDash reason={missing} />]) : readings;
+}
 const live = trafficRanges.live.seconds;
 const rateText =
   (locale: string): Format =>
@@ -86,7 +92,8 @@ const rateModule = (direction: 'download' | 'upload') =>
         ]
       }));
       const rates = read.runtime.data?.traffic.rates;
-      const value = formatRate((direction === 'download' ? rates?.download_bytes_per_second : rates?.upload_bytes_per_second) ?? null, locale);
+      const rate = (direction === 'download' ? rates?.download_bytes_per_second : rates?.upload_bytes_per_second) ?? null;
+      const value = formatRate(rate, locale);
       return {
         state: read.runtime.state,
         data: {
@@ -98,7 +105,9 @@ const rateModule = (direction: 'download' | 'upload') =>
           fmt,
           locale,
           widest: formatRate(888e6, locale),
-          spark: {timestamps: spark.timestamps, values: spark.lines[0].values, color: lines[0].color, floor: 100}
+          spark: {timestamps: spark.timestamps, values: spark.lines[0].values, color: lines[0].color, floor: 100},
+          // A runtime read that answered without the rate (`rates: null`) lacks it; a zero rate is a value.
+          ...(read.runtime.data && rate === null && {missing: 'unsupported' as const})
         }
       };
     },
@@ -241,9 +250,16 @@ function FigureTile({item, data, wide}: ViewProps<Figures>) {
   return (
     <ValueTile
       value={
-        <Link appearance="link" href={data.link} label={t('ui.valuePair', {label, value: data.value})}>
-          <span className="rp-big">{shown}</span>
-        </Link>
+        // A missing value is its dash, whose tooltip says why, not a link to a figure there is not.
+        data.missing && read === null ? (
+          <span className="rp-big">
+            <MissingDash reason={data.missing} />
+          </span>
+        ) : (
+          <Link appearance="link" href={data.link} label={t('ui.valuePair', {label, value: data.value})}>
+            <span className="rp-big">{shown}</span>
+          </Link>
+        )
       }
       spark={sparklines && <Spark {...data.spark} fmt={data.fmt} locale={locale} onRead={setRead} />}
       facts={
@@ -262,7 +278,7 @@ function FigureArea(props: ViewProps<Figures>) {
   const {item, form, data} = props;
   return (
     <>
-      {!chartedRates(item, form) && <Kv compact row items={data.readings} />}
+      {!chartedRates(item, form) && <Kv compact row items={shownReadings(data)} />}
       <SeriesArea {...figureSeries(props, t)} />
     </>
   );
@@ -274,7 +290,7 @@ function FigureChart({item, form, data, wide}: ViewProps<Figures>) {
   const small = item.size === 'small';
   return (
     <>
-      {!chartedRates(item, form) && <Kv compact row={!small} items={small ? data.readings.slice(0, 1) : data.readings} />}
+      {!chartedRates(item, form) && <Kv compact row={!small} items={small ? shownReadings(data).slice(0, 1) : shownReadings(data)} />}
       {drawsChart(item.size, form) && (
         <div className="rp-chart-stats">
           <WidgetAreaChart
@@ -300,7 +316,7 @@ function FigureChart({item, form, data, wide}: ViewProps<Figures>) {
 function FigureList({item, data, wide}: ViewProps<Figures>) {
   const t = useT();
   const small = item.size === 'small';
-  const readings = <Kv compact row={!small} items={small ? data.readings.slice(0, 1) : data.readings} />;
+  const readings = <Kv compact row={!small} items={small ? shownReadings(data).slice(0, 1) : shownReadings(data)} />;
   return (
     <>
       {wide && data.lines.length ? (
@@ -347,7 +363,7 @@ export const history = body<History>({
     const kept = offered(resources, 'traffic_history', {whileLoading: false});
     return {
       state: readState(kept ? [read.runtime, read.history] : read.runtime, {
-        unavailable: read.runtime.state.unavailable,
+        missing: read.runtime.state.missing === 'unsupported' ? 'unsupported' : null,
         empty: recorded ? null : t(kept || resources?.runtime.available ? 'act.emptyHistory' : 'act.noHistory')
       }),
       data: {
@@ -447,6 +463,8 @@ type Memory = {
   fmt: Format;
   locale: string;
   cpu: string;
+  // Why CPU reads a dash, when its runtime read is not offered, has failed or was refused.
+  cpuMissing: MissingReason | null;
 };
 export const resources = body<Memory>({
   use: () => {
@@ -468,11 +486,15 @@ export const resources = body<Memory>({
     );
     return {
       // The history's failure is the chart's, over the polls it still draws. Without the runtime read, CPU is the only
-      // figure lost, so it is not waited for.
+      // figure lost, so it is not waited for, and a runtime read that fails or is refused dashes CPU alone.
       state: readState(
-        [read, ...(runtime.state.unavailable ? [] : [runtime]), {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}],
+        [
+          read,
+          ...(runtime.state.missing === 'unsupported' ? [] : [{...runtime, optional: true}]),
+          {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}
+        ],
         {
-          unavailable: read.state.unavailable
+          missing: read.state.missing === 'unsupported' ? 'unsupported' : null
         }
       ),
       data: {
@@ -486,7 +508,8 @@ export const resources = body<Memory>({
         window: {since: series.since, until: series.until},
         fmt: value => formatBytes(value ?? null, locale),
         locale,
-        cpu: formatCpu(runtime.data?.process.cpu_percent, t)
+        cpu: formatCpu(runtime.data?.process.cpu_percent, t),
+        cpuMissing: runtime.data === undefined ? (runtime.state.missing ?? missingFrom(runtime.error)) : null
       }
     };
   },
@@ -530,7 +553,7 @@ function MemoryFigures({item, data, meter, legend = false}: {item: Widget; data:
         compact
         row={!narrow}
         items={[
-          [t('act.cpu'), data.cpu] as [string, string],
+          [t('act.cpu'), data.cpuMissing ? <MissingDash reason={data.cpuMissing} /> : data.cpu] as [string, ReactNode],
           ...(data.rss && !legend ? [[t('act.rss'), bytes(data.memory?.process?.rss_bytes ?? null)] as [string, string]] : []),
           ...(data.cgroup && !legend && share === null && (!narrow || !data.rss)
             ? [[t('act.cgroup'), !narrow && limited ? formatBytesFraction(used, limit, locale, t) : bytes(used)] as [string, string]]

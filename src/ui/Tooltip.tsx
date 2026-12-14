@@ -109,7 +109,13 @@ function Reveals({target, nested}: {target: RefObject<HTMLSpanElement | null>; n
   return null;
 }
 
-// `cut="start"` drops the start of a value whose end matters more, as a host name's registrable domain.
+// A tip whose words are worked out as it opens, such as how long ago something happened.
+function Computed({text}: {text: () => string}) {
+  return text();
+}
+
+// `cut="start"` drops the start of a value whose end matters more, as a host name's registrable domain. A `text`
+// function is called when the tip opens, not on every render.
 export function TextTooltip({
   children,
   text,
@@ -118,7 +124,7 @@ export function TextTooltip({
   cut
 }: {
   children: ReactNode;
-  text?: string;
+  text?: string | (() => string);
   tooltipText?: string;
   className?: string;
   cut?: 'start';
@@ -127,11 +133,12 @@ export function TextTooltip({
   const [overflow, setOverflow] = useState(false);
   // Not a tab stop until measured: a focusable span inside a row would swallow the row's own press.
   const [nested, setNested] = useState(true);
-  const active = overflow || !!text;
+  const textual = !!text;
+  const active = overflow || textual;
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
-    if (text) {
+    if (textual) {
       setNested(!!el.closest(STOPS));
       return;
     }
@@ -148,12 +155,12 @@ export function TextTooltip({
       queue.delete(measure);
     };
     // The span remounts when the trigger wraps it, so the observer follows `active` too.
-  }, [text, active]);
+  }, [textual, active]);
   // New content can overflow without resizing the box, so it is measured again; the observer stays attached.
   useEffect(() => {
     const measure = ref.current && measures.get(ref.current);
     if (measure) enqueue(measure);
-  }, [children, text, active]);
+  }, [children, textual, active]);
   const span = (
     <span
       ref={ref}
@@ -170,7 +177,7 @@ export function TextTooltip({
     <TooltipTrigger delay={400}>
       <Focusable>{span}</Focusable>
       <Reveals target={ref} nested={nested} />
-      <Tip>{text ?? tooltipText ?? children}</Tip>
+      <Tip>{typeof text === 'function' ? <Computed text={text} /> : (text ?? tooltipText ?? children)}</Tip>
     </TooltipTrigger>
   );
 }

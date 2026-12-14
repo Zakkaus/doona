@@ -2569,6 +2569,10 @@
   "widgets.large": "Large",
   "widgets.medium": "Medium",
   "widgets.member": "Selected member",
+  "widgets.missing.failed": "Could not be read",
+  "widgets.missing.forbidden": "No permission to read this",
+  "widgets.missing.notQueried": "Not queried yet",
+  "widgets.missing.unsupported": "Not provided by the backend",
   "widgets.movePanel": "Move panel",
   "widgets.network": "Network scope",
   "widgets.noManualGroup": "No manual policy group",
@@ -2618,6 +2622,9 @@
   "widgets.undocked": "Widgets floating",
   "widgets.unpin": "Unpin panel",
   "widgets.up": "Move up",
+  "widgets.updated": "Updated {ago}, every {every}",
+  "widgets.updatedLive": "Updated live",
+  "widgets.updatedOnChange": "Updated {ago}, then on each change",
   "widgets.usageConnections": {
     "one": "{n} connection",
     "other": "{n} connections"

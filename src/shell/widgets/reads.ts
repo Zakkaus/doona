@@ -28,7 +28,7 @@ function useOffer(key: Key) {
   return {on: offered(resources, key, {whileLoading: false}), off: resources?.[key].available === false};
 }
 function shared<T extends {data: unknown; loading: boolean; error: Error | null; refetch: () => unknown}>(read: T, off: boolean, empty?: string | null) {
-  return {...read, state: readState(read, {unavailable: off, empty})};
+  return {...read, state: readState(read, {missing: off ? 'unsupported' : null, empty})};
 }
 export function useRuntimeRead() {
   const {on, off} = useOffer('runtime');

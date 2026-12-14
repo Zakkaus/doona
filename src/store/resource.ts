@@ -6,7 +6,17 @@ import type {Capabilities} from '../api/model';
 import {ApiError} from '../api/error';
 import {normalizeResourceKey} from '../api/inflight';
 import {subscribeEvents} from './events';
-import {initialState, refetchResource, retainInactive, snapshot, watchResource, type EventFeed, type Resource, type ResourceState} from './resourceCore';
+import {
+  freshness,
+  initialState,
+  refetchResource,
+  retainInactive,
+  snapshot,
+  watchResource,
+  type EventFeed,
+  type Resource,
+  type ResourceState
+} from './resourceCore';
 
 // A resource follows the event stream unless it says otherwise.
 type WatchedResource<T> = Omit<Resource<T>, 'events'> & {followEvents?: boolean};
@@ -42,10 +52,12 @@ export function useResource<T>(
     return preview && state === initialState ? disabledState : state;
   }, [api, name, enabled, pending, preview]);
   const refetch = useCallback(() => (enabled ? refetchResource(api, name) : undefined), [api, name, enabled]);
+  // When the data was last read and how often it is read, worked out when asked; a preview reads nothing, so has none.
+  const fresh = useCallback(() => (enabled && !preview ? freshness(api, name) : null), [api, name, enabled, preview]);
   const state = useSyncExternalStore(subscribe, getSnapshot);
   const sample = preview ? samples?.get(resource.key[0], state.data) : undefined;
   const sampled = sample !== undefined;
-  return {...state, ...(sampled ? {data: sample as T, loading: false, error: null} : {}), refetch};
+  return {...state, ...(sampled ? {data: sample as T, loading: false, error: null} : {}), refetch, fresh};
 }
 // Walks a cursor-paged list to its end. A cursor the backend no longer honours (400 for an unknown or expired
 // cursor, 410 for a gone snapshot) restarts the walk once from the head, which is what the contract asks for.

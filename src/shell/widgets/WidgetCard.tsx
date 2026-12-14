@@ -1,10 +1,10 @@
 import {useContext} from 'react';
-import {useT} from '../../i18n';
+import {useLang, useT, LOCALE} from '../../i18n';
 import {ResourcePreview} from '../../store/preview';
 import {Card, ChoiceMenu, useNearViewport} from '../../ui/ui';
 import MoreHorizontal from '../../ui/icons/MoreHorizontal';
 import {HeldCard} from '../../ui/Card';
-import {ModuleState} from '../../ui/ModuleState';
+import {freshnessText, missingText, ModuleState} from '../../ui/ModuleState';
 import {WidgetSection} from '../../ui/WidgetPanel';
 import {CellHold, WideCell} from '../../ui/DashboardTile';
 import {modules} from './modules';
@@ -27,8 +27,19 @@ function useModule(item: Widget, surface: Surface, onChange: ((item: Widget) => 
 // card holds its cell's height, as its Skeleton did, so the page keeps its shape while it loads.
 export function WidgetCard({item, onChange}: {item: Widget; onChange?: (item: Widget) => void}) {
   const t = useT();
+  const locale = LOCALE[useLang()];
   const quiet = useContext(ResourcePreview);
   const {body, state, View, props} = useModule(item, 'dashboard', onChange, useContext(WideCell));
+  // The title's tooltip says when the card's data was read and how often, worked out as it opens. An inert preview
+  // reads nothing, and a card drawn as a dash says why in the dash's own tooltip, so neither has one.
+  const fresh = state.fresh;
+  const titleTip =
+    fresh && !quiet && !state.missing
+      ? () => {
+          const at = fresh();
+          return at ? freshnessText(at, t, locale) : missingText('notQueried', t);
+        }
+      : undefined;
   const head = body.head?.({...props, t}) ?? {};
   const title = t(registry[item.id].label);
   const header = head.tile ? {tile: head.tile, title, 'aria-label': title} : {title};
@@ -60,6 +71,7 @@ export function WidgetCard({item, onChange}: {item: Widget; onChange?: (item: Wi
             )
           }
           help={head.help}
+          titleTip={titleTip}
           reason={head.reason}
           className={head.className}
         >

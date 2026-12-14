@@ -651,6 +651,11 @@
 .rp-qlabel > svg {
   flex: none;
 }
+/* A narrow responsive tile's icon carries the hidden caption's tooltip, at the icon's own size. */
+.rp-tile-head > .rp-tile-icon {
+  display: flex;
+  flex: none;
+}
 /* Role colours on icons, nav groups, rankings, and the wordmark; each palette supplies its own categorical set
    --rp-c1..c8. */
 .rp-tint-c1 > svg {

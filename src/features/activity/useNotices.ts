@@ -32,6 +32,8 @@ export function useNotices() {
     // A failed stream reopens once the capabilities are read again.
     retry: () => void refetchAll().then(() => reopenEvents(api)),
     loading: !feed.error && feed.available === null,
+    // The rows follow the event stream as it arrives only while the stream is offered and connected.
+    live: feed.available === true && feed.connected && !feed.error,
     empty: t(feed.available === false ? 'event.unavailable' : 'act.noIssues')
   };
 }

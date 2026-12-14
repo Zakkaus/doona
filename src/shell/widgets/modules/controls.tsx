@@ -11,7 +11,7 @@ import {body, type ViewProps} from '../module';
 import {useGroupsRead} from '../reads';
 
 // A control's state: it is drawn at once, and a failed read of what it edits shows above it.
-const control = (error: Error | null, retry: () => unknown): ReadState => ({loading: false, error, retry, stale: false, unavailable: false});
+const control = (error: Error | null, retry: () => unknown): ReadState => ({loading: false, error, retry, stale: false, missing: null});
 
 // Works without setup: the first manual group until the card picks another; with none, one jump to create a group.
 export const cardGroup = <G extends {id: string; policy: {kind: string}}>(groups: readonly G[] | undefined, chosen: string | undefined) =>
@@ -117,7 +117,17 @@ export const notices = body<Notices>({
   use: () => {
     const vm = useNotices();
     return {
-      state: {loading: vm.loading, error: vm.error, retry: vm.retry, stale: false, unavailable: false, empty: vm.rows.length ? null : vm.empty},
+      // The notices follow the event stream, so their data time is live while it is connected; a stream not offered or
+      // down has no data time to give, and the body says why.
+      state: {
+        loading: vm.loading,
+        error: vm.error,
+        retry: vm.retry,
+        stale: false,
+        missing: null,
+        empty: vm.rows.length ? null : vm.empty,
+        fresh: vm.live ? () => 'live' as const : undefined
+      },
       data: vm
     };
   },

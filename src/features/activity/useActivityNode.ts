@@ -38,6 +38,8 @@ export function useActivityNode({chosen: saved, setChosen}: {chosen: string; set
     ...view,
     nodes: nodes.data,
     refetchNodes: nodes.refetch,
+    // When the node list was last read, for a card that draws from it.
+    nodesFresh: nodes.fresh,
     href,
     setChosen,
     loading: capabilities.loading || (nodes.loading && !nodes.data) || (groups.loading && !groups.data),

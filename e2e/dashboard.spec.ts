@@ -140,6 +140,64 @@ test('a first visit lays the overview preset on a 12-column grid, wider cards in
   expect(Math.abs(upload.x + upload.width - (outbounds.x + outbounds.width))).toBeLessThanOrEqual(1);
 });
 
+test('a dash says why its value is missing, and a card title says when its data was read', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const backend = await mockBackend(page);
+  // A backend without the usage extension, as dae: today's usage has nothing to read.
+  (backend.capabilities.extensions!['x-honk'] as {runtime_usage: {available: boolean}}).runtime_usage.available = false;
+  // The clock runs until the data time is checked, then stands still so the read times are exact.
+  const start = Date.parse('2026-12-15T00:00:00Z');
+  await page.clock.install({time: start});
+  await page.goto('/#/activity');
+  const usage = tile(page, 'usageToday');
+  await expect(usage.locator('.rp-card')).toBeVisible();
+  const dash = usage.locator('.rp-card [data-tip]').filter({hasText: /^—$/});
+  await expect(dash).toHaveCount(1);
+  // A pointer move first puts react-aria in pointer modality, where hovering opens a tip.
+  await page.mouse.move(0, 0);
+  await dash.hover();
+  await expect(page.getByRole('tooltip')).toHaveText('Not provided by the backend');
+  await page.mouse.move(0, 0);
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  // The outbound usage card has read, so its title names when and how often; the words are worked out as it opens.
+  const outbounds = tile(page, 'outbounds');
+  await outbounds.scrollIntoViewIfNeeded();
+  await expect(outbounds.locator('.rp-skeleton-group')).toHaveCount(0);
+  const title = outbounds.locator('.rp-card .rp-h3 [data-tip]');
+  await expect(title).toHaveText('Outbound usage');
+  const read = () => page.waitForResponse(response => response.url().includes('/api/v1/runtime/outbounds'));
+  // Opens the title's tip on a stopped clock, whose hover delay passes only as the clock is moved on by `wait`. The
+  // stopped clock holds animation frames too, so the hover does not wait for the title to settle across frames.
+  const tip = async (wait: number) => {
+    await page.mouse.move(0, 0);
+    await title.hover({force: true});
+    await page.clock.fastForward(wait);
+    return page.getByRole('tooltip');
+  };
+  const shut = async () => {
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('tooltip')).toHaveCount(0);
+    await page.mouse.move(0, 0);
+  };
+  // Right after a poll answers none is due for five seconds, so stopping the clock a minute on brings exactly one, which
+  // answers at that minute: the outbounds read every 5 s.
+  await read();
+  const minute = read();
+  await page.clock.pauseAt(start + 60_000);
+  await minute;
+  await expect(await tip(1000)).toHaveText('Updated 1 second ago, every 5 sec');
+  await shut();
+  // Opened again later, the tip works its words out anew.
+  await page.clock.fastForward(2000);
+  await expect(await tip(1000)).toHaveText('Updated 4 seconds ago, every 5 sec');
+  await shut();
+  // The next poll answers the same figures at 1:06; the tip takes that read's time.
+  const next = read();
+  await page.clock.fastForward(2000);
+  await next;
+  await expect(await tip(1000)).toHaveText('Updated 1 second ago, every 5 sec');
+});
+
 test('the layout control swaps the preset in the draft; Cancel drops it and Done keeps it through a reload', async ({page}) => {
   await edit(page);
   await page.getByRole('radio', {name: 'Traffic first', exact: true}).click();

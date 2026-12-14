@@ -58,7 +58,15 @@ export const latency = body<Current>({
       ? {values: recent.map(sample => sample.latency_ms), timestamps: recent.map(sample => Date.parse(sample.observed_at))}
       : session;
     return {
-      state: {loading: vm.loading, error: vm.error, retry: vm.retry, stale: !!vm.error && !vm.loading, unavailable: false},
+      // The data time is that of the source drawn: the detail's samples when it keeps some, else the node list.
+      state: {
+        loading: vm.loading,
+        error: vm.error,
+        retry: vm.retry,
+        stale: !!vm.error && !vm.loading,
+        missing: null,
+        fresh: recent?.length ? detail.fresh : vm.nodesFresh
+      },
       data: {...vm, samples, color: p.cat[4], locale}
     };
   },
@@ -177,7 +185,10 @@ export const nodeLatency = body<Latencies>({
       [nodes.data, groups.data, item.group, locale]
     );
     return {
-      state: readState([nodes, groups], {unavailable: nodes.state.unavailable, empty: nodes.data && !view.length ? t('dashboard.noNodes') : null}),
+      state: readState([nodes, groups], {
+        missing: nodes.state.missing === 'unsupported' ? 'unsupported' : null,
+        empty: nodes.data && !view.length ? t('dashboard.noNodes') : null
+      }),
       data: {view, preview}
     };
   },
@@ -373,7 +384,10 @@ export const policyGroups = body<GroupRows>({
     const nodes = useNodesRead();
     const rows = activityGroupView(groups.data ?? [], nodes.data ?? [], '', t).options.filter(group => !item.group || group.id === item.group);
     return {
-      state: readState([groups, nodes], {unavailable: groups.state.unavailable, empty: groups.data && !rows.length ? t('dashboard.noGroups') : null}),
+      state: readState([groups, nodes], {
+        missing: groups.state.missing === 'unsupported' ? 'unsupported' : null,
+        empty: groups.data && !rows.length ? t('dashboard.noGroups') : null
+      }),
       data: rows
     };
   },

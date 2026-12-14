@@ -36,6 +36,9 @@ type Store = {
   parameterised: Set<string>;
   // Paused consumers per name; their inactive snapshot does not expire.
   retained: Map<string, number>;
+  // When each resource last read successfully. Kept beside the snapshot, not in it, so an unchanged poll still
+  // renders nothing while the time moves on.
+  fetched: Map<string, number>;
 };
 const stores = new WeakMap<Api, Store>();
 export const initialState: ResourceState<never> = {data: undefined, loading: true, error: null};
@@ -61,7 +64,8 @@ export function snapshot<T>(api: Api, name: string): ResourceState<T> {
 
 function ensureStore(api: Api) {
   let store = stores.get(api);
-  if (!store) stores.set(api, (store = {active: new Map(), inactive: new Map(), expiry: new Map(), parameterised: new Set(), retained: new Map()}));
+  if (!store)
+    stores.set(api, (store = {active: new Map(), inactive: new Map(), expiry: new Map(), parameterised: new Set(), retained: new Map(), fetched: new Map()}));
   return store;
 }
 
@@ -98,6 +102,16 @@ function forget(store: Store, name: string) {
   store.expiry.delete(name);
   store.inactive.delete(name);
   store.parameterised.delete(name);
+  store.fetched.delete(name);
+}
+
+// When the named resource last read successfully, and how often it reads now: the shortest interval its watchers ask
+// for, 0 when it follows events alone. Read when asked (a card title's tooltip opening), so nothing re-renders for it.
+export function freshness(api: Api, name: string): {at: number | undefined; every: number} | null {
+  const store = stores.get(api);
+  if (!store) return null;
+  const intervals = [...(store.active.get(name)?.subscribers.values() ?? [])].map(item => item.every).filter(every => every > 0);
+  return {at: store.fetched.get(name), every: intervals.length ? Math.min(...intervals) : 0};
 }
 
 // A 401 on any read means the backend no longer accepts this tab's credentials, such as a session it revoked
@@ -124,12 +138,15 @@ export function watchResource<T>(api: Api, resource: Resource<T>, notify: () => 
   let entry = store.active.get(name);
   if (!entry) {
     const state = snapshot<T>(api, name);
+    const fetched = store.fetched.get(name);
     forget(store, name);
+    if (fetched !== undefined) store.fetched.set(name, fetched);
     const subscribers: Entry['subscribers'] = new Map();
     const shared: Entry = {
       snapshot: state,
       subscribers,
-      watcher: createWatcher(api, resource, state.data, next => {
+      watcher: createWatcher(api, resource, state.data, (next, fetched) => {
+        if (fetched) store.fetched.set(name, Date.now());
         // An unchanged poll keeps the snapshot, so subscribers do not re-render.
         const {data, loading, error} = shared.snapshot;
         if (next.data === data && next.loading === loading && next.error === error) return;
@@ -182,7 +199,8 @@ function createWatcher<T>(
   api: Api,
   {key, fetch, every = poll.live, acceptEvent, retryErrors = false, events}: Resource<T>,
   data: T | undefined,
-  publish: (state: ResourceState<T>) => void
+  // `fetched` marks a state a successful read published.
+  publish: (state: ResourceState<T>, fetched?: boolean) => void
 ) {
   const name = normalizeResourceKey(key);
   let phase: 'idle' | 'fetching' | 'backoff' = 'idle';
@@ -262,7 +280,7 @@ function createWatcher<T>(
         recovering = false;
         data = replaceEqualDeep(data, value);
         failure = null;
-        publish({data, loading: false, error: null});
+        publish({data, loading: false, error: null}, true);
         finish({key: name, ok: true});
       },
       reason => {
