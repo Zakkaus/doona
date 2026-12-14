@@ -1,21 +1,19 @@
 import {useEffect, useMemo, useState, type ReactNode} from 'react';
 import {ResourceSamples} from '../../store/preview';
-import {loadSamples, type PreviewSamples} from './samples';
+import {loadedSamples, loadSamples, type PreviewSamples} from './samples';
 import type {WidgetId} from './layout';
 import {hasModulePreviewData} from './preview';
 
 export function SamplePreview({children, id}: {children: ReactNode; id: WidgetId}) {
-  const [samples, setSamples] = useState<PreviewSamples>();
-  const [error, setError] = useState<Error>();
+  // The gallery mounts its previews once the samples have loaded (ModuleGallery), so they draw with them on first paint.
+  const [samples, setSamples] = useState<PreviewSamples | undefined>(loadedSamples);
   useEffect(() => {
     let active = true;
     loadSamples().then(
       value => {
         if (active) setSamples(value);
       },
-      reason => {
-        if (active) setError(reason instanceof Error ? reason : new Error(String(reason)));
-      }
+      () => undefined
     );
     return () => {
       active = false;
@@ -30,6 +28,5 @@ export function SamplePreview({children, id}: {children: ReactNode; id: WidgetId
     }),
     [id, samples]
   );
-  if (error) throw error;
   return <ResourceSamples value={value}>{children}</ResourceSamples>;
 }

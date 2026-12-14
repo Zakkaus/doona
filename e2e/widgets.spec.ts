@@ -2,7 +2,7 @@ import {test, expect, mockBackend, moreAction, settle, settleFrames, box} from '
 import {ApiError} from '../src/api/error';
 import {defaults, defaultWidget, type Layout, type WidgetId} from '../src/shell/widgets/layout';
 import type {Locator, Page} from '@playwright/test';
-import {chooseOption, pickWidget} from './widget-helpers';
+import {chooseOption, expectStableGallery, pickWidget} from './widget-helpers';
 
 test.use({widgets: true});
 // A fresh panel starts collapsed; these tests read its widgets, so each starts from the default layout opened.
@@ -98,6 +98,16 @@ const expectPanelPreview = async (page: Page) => {
   };
   await expect.poll(mismatch).toBeLessThanOrEqual(2);
 };
+for (const width of [393, 1440])
+  test(`the panel's gallery waits for its samples and then holds every Add button still at ${width}`, async ({page}) => {
+    await freezeRates(page);
+    await page.setViewportSize({width, height: width === 393 ? 852 : 900});
+    await page.goto(width === 393 ? '/#/overview' : '/#/settings');
+    // A phone has the panel as a sheet; the editor opens from its menu as it does from the floating panel's.
+    const header = width === 393 ? page.locator('.rp-drawer .rp-widget-header, .rp-drawer .rp-dialog > .rp-row') : page.locator('.rp-widget-header');
+    if (width === 393) await page.getByRole('button', {name: 'Show widgets', exact: true}).click();
+    await expectStableGallery(page, editor(page), () => moreAction(header.first(), 'Edit widgets', 'Panel options'));
+  });
 test('edits a draft, cancels changes, saves sizes and order, and restores defaults', async ({page}) => {
   await freezeRates(page);
   await page.goto('/#/settings');

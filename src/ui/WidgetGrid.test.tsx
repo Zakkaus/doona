@@ -16,7 +16,7 @@ it('renders widget size metadata', () => {
     )
   ).toContain('data-size="small" data-widget-id="cpu" data-module="cpu"');
 });
-it('names a gallery item above its preview and disables a placed one before the preview loads', () => {
+it('names a gallery item above its preview, which is drawn with the item, and disables a placed one', () => {
   const html = renderToStaticMarkup(
     <WidgetGalleryTile id="cpu" label="CPU" added addLabel="Add" count="3/3 placed" addedNote="Added CPU, 3/3 placed" onAdd={() => {}}>
       12%
@@ -25,7 +25,7 @@ it('names a gallery item above its preview and disables a placed one before the 
   expect(html.indexOf('<h3')).toBeLessThan(html.indexOf('rp-widget-gallery-frame'));
   expect(html).toContain('disabled');
   expect(html).toContain('3/3 placed');
-  expect(html).not.toContain('12%');
+  expect(html).toContain('12%');
 });
 it('is the default width before the reader sizes it, narrower than the default can resize, and a saved width wins', () => {
   expect([minPanelSize.width, defaultPanelWidth]).toEqual([200, 280]);
