@@ -1381,7 +1381,8 @@ for (const viewport of [
 ])
   test.describe(`tablet ${viewport.width}`, () => {
     test.use({viewport, hasTouch: true});
-    test('floats the panel and a touch drag on its header moves it', async ({page}) => {
+    test('floats the panel and a touch drag on its header moves it', async ({page, browserName}) => {
+      test.skip(browserName !== 'chromium', 'dispatches touch drags through the DevTools protocol, which only Chromium offers');
       await page.goto('/#/overview');
       await expect(floating(page).locator('.rp-widget-cell').first()).toBeVisible();
       await expect(page.locator('.rp-drawer')).toHaveCount(0);

@@ -81,7 +81,8 @@ test('the popover fits a narrow content column and dismisses on an outside press
   await expect(page.getByRole('dialog', {name: label})).toHaveCount(0);
 });
 
-test('a pen press opens the lock explanation', async ({page}) => {
+test('a pen press opens the lock explanation', async ({page, browserName}) => {
+  test.skip(browserName !== 'chromium', 'dispatches a pen pointer through the DevTools protocol, which only Chromium offers');
   const lock = page.getByRole('button', {name: label});
   const rect = await box(lock);
   const session = await page.context().newCDPSession(page);
