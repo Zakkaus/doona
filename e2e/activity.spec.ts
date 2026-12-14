@@ -927,6 +927,11 @@ test.describe(() => {
 });
 
 test('the active connections tile opens the connection list', async ({page}) => {
+  // The overview draws the connections as a sparkline; the compact preset has the tile.
+  await page.addInitScript(
+    value => localStorage.setItem('doona-dashboard', value),
+    JSON.stringify({version: 4, preset: 'compact', items: ['status', 'download', 'upload', 'connections'].map(id => ({id}))})
+  );
   await page.goto('/#/activity');
   await page
     .getByRole('link', {name: /^Active connections/})
@@ -952,7 +957,11 @@ test('the rankings, outbound usage and latency tile open the connections and nod
   // The list groups rows by default, so it is a tree grid.
   const list = page.getByRole('treegrid', {name: 'Connections'}).or(page.getByRole('grid', {name: 'Connections'}));
   const ranking = page.locator('[data-instance=ranking]');
-  await ranking.evaluate(el => el.scrollIntoView({block: 'center'}));
+  // A cell below the fold draws once it scrolls into view.
+  await expect(async () => {
+    await ranking.evaluate(el => el.scrollIntoView({block: 'center'}));
+    await expect(ranking).toHaveAttribute('data-visible', 'true', {timeout: 1000});
+  }).toPass();
   const device = ranking.getByRole('link').first();
   const address = (await device.innerText()).trim();
   await device.click();
