@@ -40,9 +40,9 @@ export type SeriesData = {
 // Bars and table rows a card shows at most: a longer series folds into this many periods, each its samples' mean.
 const maxPeriods = 30;
 type Period = {label: string; values: Array<number | null>; title?: string[]; begun: boolean};
-function periodsOf({series, timestamps, periods, titles, begun, locale}: SeriesData): Period[] {
+function periodsOf({series, timestamps, periods, titles, begun, locale}: SeriesData, max = maxPeriods): Period[] {
   const length = timestamps.length;
-  const per = Math.max(1, Math.ceil(length / maxPeriods));
+  const per = Math.max(1, Math.ceil(length / max));
   const clock = localClockFormat(locale, true);
   const out: Period[] = [];
   for (let start = 0; start < length; start += per) {
@@ -119,20 +119,37 @@ function foldLive(data: SeriesData): SeriesData {
   let last = timestamps.length - 2;
   while (last > 0 && gaps[last - 1] < step * 0.75) last--;
   if (last >= timestamps.length - 2) return data;
-  const keep = (_: unknown, i: number) => i <= last || i === timestamps.length - 1;
+  return samples(data, (_, i) => i <= last || i === timestamps.length - 1);
+}
+function samples(data: SeriesData, keep: (_: unknown, i: number) => boolean): SeriesData {
   return {
     ...data,
-    timestamps: timestamps.filter(keep),
+    timestamps: data.timestamps.filter(keep),
     series: data.series.map(s => ({...s, values: s.values.filter(keep)})),
     begun: data.begun?.filter(keep),
     titles: data.titles?.filter(keep)
   };
 }
+// The table's periods, the oldest first. A series by clock time ends in its live sample, a row of its own with its
+// values as read, missing ones as dashes; the history before it folds into the rows left, so no mean stands for now.
+export function tablePeriods(data: SeriesData): Period[] {
+  if (data.periods) return periodsOf(data);
+  const folded = foldLive(data);
+  const live = folded.timestamps.length - 1;
+  if (live < 0) return [];
+  return [
+    ...periodsOf(
+      samples(folded, (_, i) => i < live),
+      maxPeriods - 1
+    ),
+    ...periodsOf(samples(folded, (_, i) => i === live))
+  ];
+}
 // The periods that have begun, the latest first; one with no value yet lists its dashes. In a series by clock time the
 // latest row is the live sample and reads as now.
 export function SeriesTable(data: SeriesData) {
   const t = useT();
-  const rows = periodsOf(foldLive(data))
+  const rows = tablePeriods(data)
     .map((period, i) => ({period, id: String(i)}))
     .filter(({period}) => period.begun)
     .reverse()

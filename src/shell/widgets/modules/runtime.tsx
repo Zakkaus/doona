@@ -229,10 +229,11 @@ function FigureTile({item, data, wide}: ViewProps<Figures>) {
   const sparklines = useContext(SettingsContext)?.ap.sparklines ?? true;
   const label = t(registry[item.id].label);
   // The sample under the pointer on the line, which the figure reads out, with its time beside it, until the pointer
-  // leaves.
-  const [read, setRead] = useState<number | null>(null);
-  const shown = read === null ? data.value : data.fmt(data.spark.values[read]);
-  const {timestamps} = data.spark;
+  // leaves. A poll that drops the sample, or lines switched off, reads the live value again.
+  const [picked, setRead] = useState<number | null>(null);
+  const {timestamps, values} = data.spark;
+  const read = sparklines && picked !== null && values[picked] != null && Number.isFinite(timestamps[picked]) ? picked : null;
+  const shown = read === null ? data.value : data.fmt(values[read]);
   const time = sparklines && timestamps.length > 1 && (
     <TileTime>{read === null ? t('ui.now') : localClockFormat(locale, true).format(timestamps[read])}</TileTime>
   );
