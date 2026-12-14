@@ -1,4 +1,4 @@
-import {useContext, useMemo, type ComponentType} from 'react';
+import {useContext, useMemo, useState, type ComponentType} from 'react';
 import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
 import {formatBytes, formatBytesFraction, formatCpu, formatDuration, formatRate, localTime} from '../../../i18n/format';
 import {useCapabilities, useVersion} from '../../../store';
@@ -228,14 +228,17 @@ function FigureTile({item, data, wide}: ViewProps<Figures>) {
   const locale = LOCALE[useLang()];
   const sparklines = useContext(SettingsContext)?.ap.sparklines ?? true;
   const label = t(registry[item.id].label);
+  // The sample under the pointer on the line, which the figure reads out until the pointer leaves.
+  const [read, setRead] = useState<number | null>(null);
+  const shown = read === null ? data.value : data.fmt(data.spark.values[read]);
   return (
     <ValueTile
       value={
         <Link appearance="link" href={data.link} label={t('ui.valuePair', {label, value: data.value})}>
-          <span className="rp-big">{data.value}</span>
+          <span className="rp-big">{shown}</span>
         </Link>
       }
-      spark={sparklines && <Spark {...data.spark} fmt={data.fmt} locale={locale} />}
+      spark={sparklines && <Spark {...data.spark} fmt={data.fmt} locale={locale} onRead={setRead} />}
       facts={
         data.split ? (
           <FactStrip facts={data.readings.slice(1).map(([label, value]) => ({label, value}))} />
@@ -371,7 +374,8 @@ export const history = body<History>({
         onChange={range => change({...item, range: historyRanges.find(id => id === range) ?? 'live'})}
         items={historyRanges.map((id): [string, string] => [id, t(trafficRanges[id].label)])}
       />
-    )
+    ),
+    menu: surface === 'dashboard' ? {actions: [{label: t('act.viewDetails'), href: href('connections', {tab: 'traffic'})}]} : undefined
   }),
   lines: 1,
   chart: 160

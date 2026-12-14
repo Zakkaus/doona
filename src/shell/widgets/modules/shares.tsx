@@ -131,7 +131,8 @@ export const ranking = body<Shares & {truncated: boolean}>({
                 ]}
               />
             </span>
-          )
+          ),
+          menu: {actions: [{label: t('act.viewDetails'), href: href('connections', {tab: 'list'})}]}
         }
       : {},
   lines: 4

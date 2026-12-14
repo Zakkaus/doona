@@ -1,7 +1,8 @@
 import {useContext} from 'react';
 import {useT} from '../../i18n';
 import {ResourcePreview} from '../../store/preview';
-import {Card, useNearViewport} from '../../ui/ui';
+import {Card, ChoiceMenu, useNearViewport} from '../../ui/ui';
+import MoreHorizontal from '../../ui/icons/MoreHorizontal';
 import {HeldCard} from '../../ui/Card';
 import {ModuleState} from '../../ui/ModuleState';
 import {WidgetSection} from '../../ui/WidgetPanel';
@@ -32,12 +33,37 @@ export function WidgetCard({item, onChange}: {item: Widget; onChange?: (item: Wi
   const head = body.head?.({...props, t}) ?? {};
   const title = t(registry[item.id].label);
   const header = head.tile ? {tile: head.tile, title, 'aria-label': title} : {title};
+  // The card's menu ends its header, after any control of its own.
+  const menu = head.menu && (
+    <ChoiceMenu quiet small chevron={false} label={t('ui.moreActionsFor', {name: title})} sections={head.menu.sections ?? []} actions={head.menu.actions}>
+      <MoreHorizontal />
+    </ChoiceMenu>
+  );
   const hold = useContext(CellHold);
   const held = useContext(HeldCard) ?? (state.loading && !quiet ? hold : undefined);
   return (
     <WidgetSurface value="dashboard">
       <HeldCard value={held}>
-        <Card {...header} aside={head.aside} help={head.help} reason={head.reason} className={head.className}>
+        <Card
+          {...header}
+          aside={
+            menu ? (
+              head.aside ? (
+                <span className="rp-cluster nowrap">
+                  {head.aside}
+                  {menu}
+                </span>
+              ) : (
+                menu
+              )
+            ) : (
+              head.aside
+            )
+          }
+          help={head.help}
+          reason={head.reason}
+          className={head.className}
+        >
           <ModuleState state={state} quiet={quiet} held={!!held} lines={body.lines} chart={body.chart}>
             {View && <View {...props} />}
           </ModuleState>

@@ -148,8 +148,8 @@ type ChoiceSubmenu = {
   onAction?: (key: string) => void;
   actions?: ChoiceAction[];
 };
-// A command row closes the menu, including when interleaved with submenus.
-export type ChoiceAction = {label: string; icon?: ReactNode; onAction: () => void};
+// A command row closes the menu, including when interleaved with submenus; one with `href` opens that page instead.
+export type ChoiceAction = {label: string; icon?: ReactNode} & ({onAction: () => void; href?: never} | {href: string; onAction?: never});
 type SubmenuEntries = Array<ChoiceSubmenu | ChoiceAction>;
 
 function SectionMenu({
@@ -196,7 +196,7 @@ function SectionMenu({
           ))}
         </MenuSection>
       ))}
-      {actions.length > 0 && <Divider orientation="horizontal" />}
+      {sections.length > 0 && actions.length > 0 && <Divider orientation="horizontal" />}
       {actions.map(action => (
         <ActionItem key={action.label} {...action} />
       ))}
@@ -218,8 +218,8 @@ export function chosen(sections: ChoiceSection[], t: Translator) {
   return '';
 }
 
-export const ActionItem = ({label, icon, onAction}: ChoiceAction) => (
-  <MenuItem className="rp-item rp-subitem" textValue={label} onAction={onAction} shouldCloseOnSelect>
+export const ActionItem = ({label, icon, onAction, href}: ChoiceAction) => (
+  <MenuItem className="rp-item rp-subitem" textValue={label} onAction={onAction} href={href} shouldCloseOnSelect>
     <span className="ic">{icon}</span>
     <TextTooltip>{label}</TextTooltip>
   </MenuItem>
