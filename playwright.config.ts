@@ -44,7 +44,10 @@ export default defineConfig({
               'glass.spec.ts',
               'landing.spec.ts',
               'wallpaper.spec.ts',
-              'page-skeletons.spec.ts'
+              'page-skeletons.spec.ts',
+              'tab-focus.spec.ts',
+              'phone-busiest.spec.ts',
+              'folded-disclosure.spec.ts'
             ],
             use: {...devices['Desktop Safari'], serviceWorkers: 'block'}
           },
