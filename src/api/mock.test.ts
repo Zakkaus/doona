@@ -490,6 +490,21 @@ it('applies a conditional patch asynchronously and revises interrupted flows', a
   expect(afterCounters.outbounds.find(r => r.name === 'proxy')).toEqual({...beforeProxy, active_connections: 0});
 });
 
+it('holds node counters by name across a switch', async () => {
+  const api = createMockApi();
+  const nodeRows = async () => new Map((await api.runtimeOutbounds()).outbounds.filter(r => r.kind === 'node').map(r => [r.name, r]));
+  const before = await nodeRows();
+  expect([...before.values()].some(r => r.download_bytes !== '0')).toBe(true);
+  // Each node name is one row, however many nodes carry it.
+  expect(before.size).toBe(new Set((await api.nodes({limit: 1000})).nodes.map(n => n.name)).size);
+  await api.selectGroup('proxy', {member_id: 'sg-01', network: 'both'});
+  const after = await nodeRows();
+  for (const [name, row] of before) {
+    expect(BigInt(after.get(name)!.download_bytes)).toBeGreaterThanOrEqual(BigInt(row.download_bytes));
+    expect(BigInt(after.get(name)!.total_connections)).toBeGreaterThanOrEqual(BigInt(row.total_connections));
+  }
+});
+
 it('links recorded connections while retaining a blocked flow without a connection', async () => {
   const api = createMockApi();
   const connections = await api.connections();

@@ -35,54 +35,63 @@ function weight(id: string) {
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
   return BigInt(1 + (hash % 9));
 }
-// Each node's counters, drawn from the groups' rows: a group's current leaf carries four fifths of it and the members
-// that answer probes share the rest unevenly. A node no group sends anything through reads zero, as honk lists it.
-function nodeCounters(rows: RuntimeOutbounds['outbounds'], nodes: Node[], groups: Group[]): RuntimeOutbounds['outbounds'] {
-  const sums = new Map(nodes.map(node => [node.id, {up: 0n, down: 0n, total: 0n, active: 0, errors: 0n}]));
-  for (const row of rows) {
-    const group = groups.find(group => group.name === row.name);
-    const leaf = group?.runtime.selection.tcp?.resolved_leaf_node_id;
-    const others = (group?.members ?? []).filter(
-      m => m.id !== leaf && sums.has(m.id) && nodes.find(n => n.id === m.id)!.health.some(h => h.state === 'healthy')
-    );
-    if (!leaf || !sums.has(leaf)) continue;
-    const weights = others.reduce((sum, m) => sum + weight(m.id), 0n);
-    const part = (value: string, id: string) => (id === leaf ? (BigInt(value) * 4n) / 5n : (BigInt(value) * weight(id)) / 5n / weights);
-    for (const id of [leaf, ...others.map(m => m.id)]) {
-      const sum = sums.get(id)!;
-      sum.up += part(row.upload_bytes, id);
-      sum.down += part(row.download_bytes, id);
-      sum.total += part(row.total_connections, id);
-      if (id === leaf) Object.assign(sum, {active: sum.active + row.active_connections, errors: sum.errors + BigInt(row.errors)});
+// Each node's counters, drawn from the groups' rows and held by the node's name, as honk counts: what a group carries
+// since the last read goes four fifths to its current leaf, and the members that answer probes share the rest unevenly.
+// A switch moves only what comes after it, nodes that share a name share one row, and a name no node carries any more
+// keeps its row. A node no group sends anything through reads zero, as honk lists it.
+type Sums = {up: bigint; down: bigint; total: bigint; errors: bigint};
+function nodeCounters() {
+  const held = new Map<string, Sums>();
+  const seen = new Map<string, Sums>();
+  return (rows: RuntimeOutbounds['outbounds'], nodes: Node[], groups: Group[]): RuntimeOutbounds['outbounds'] => {
+    const byId = new Map(nodes.map(node => [node.id, node]));
+    for (const node of nodes) if (!held.has(node.name)) held.set(node.name, {up: 0n, down: 0n, total: 0n, errors: 0n});
+    const active = new Map<string, number>();
+    for (const row of rows) {
+      const group = groups.find(group => group.name === row.name);
+      const leaf = byId.get(group?.runtime.selection.tcp?.resolved_leaf_node_id ?? '');
+      if (!group || !leaf) continue;
+      const now = {up: BigInt(row.upload_bytes), down: BigInt(row.download_bytes), total: BigInt(row.total_connections), errors: BigInt(row.errors)};
+      const last = seen.get(row.name) ?? {up: 0n, down: 0n, total: 0n, errors: 0n};
+      seen.set(row.name, now);
+      const delta = (key: keyof Sums) => (now[key] > last[key] ? now[key] - last[key] : 0n);
+      const others = group.members.map(m => byId.get(m.id)).filter((n): n is Node => !!n && n.id !== leaf.id && n.health.some(h => h.state === 'healthy'));
+      const weights = others.reduce((sum, n) => sum + weight(n.id), 0n);
+      const part = (value: bigint, node: Node) => (node === leaf ? (value * 4n) / 5n : (value * weight(node.id)) / 5n / weights);
+      for (const node of [leaf, ...others]) {
+        const sum = held.get(node.name)!;
+        sum.up += part(delta('up'), node);
+        sum.down += part(delta('down'), node);
+        sum.total += part(delta('total'), node);
+      }
+      held.get(leaf.name)!.errors += delta('errors');
+      active.set(leaf.name, (active.get(leaf.name) ?? 0) + row.active_connections);
     }
-  }
-  // honk lists every group it loaded, an idle one with zeros.
-  const idle = groups
-    .filter(group => !rows.some(row => row.name === group.name))
-    .map(group => ({
-      name: group.name,
-      kind: 'group' as const,
-      active_connections: 0,
-      total_connections: '0',
-      upload_bytes: '0',
-      download_bytes: '0',
-      errors: '0'
-    }));
-  return [
-    ...idle,
-    ...nodes.map(node => {
-      const sum = sums.get(node.id)!;
-      return {
-        name: node.name,
+    // honk lists every group it loaded, an idle one with zeros.
+    const idle = groups
+      .filter(group => !rows.some(row => row.name === group.name))
+      .map(group => ({
+        name: group.name,
+        kind: 'group' as const,
+        active_connections: 0,
+        total_connections: '0',
+        upload_bytes: '0',
+        download_bytes: '0',
+        errors: '0'
+      }));
+    return [
+      ...idle,
+      ...[...held].map(([name, sum]) => ({
+        name,
         kind: 'node' as const,
-        active_connections: sum.active,
+        active_connections: active.get(name) ?? 0,
         total_connections: String(sum.total),
         upload_bytes: String(sum.up),
         download_bytes: String(sum.down),
         errors: String(sum.errors)
-      };
-    })
-  ];
+      }))
+    ];
+  };
 }
 export function createRuntime(
   capabilities: Capabilities,
@@ -104,6 +113,7 @@ export function createRuntime(
   const memoryFixture = structuredClone(fixtures.runtimeMemory);
   if (faults) memoryFixture.cgroup!.limit_bytes = fixtures.faultMemoryLimit;
   const outbounds = structuredClone(fixtures.runtimeOutbounds);
+  const counters = nodeCounters();
   // honk's published mode, which a write changes in the runtime's reading too.
   const owner = (capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.runtime_mode;
   const published: HonkRuntimeMode = {
@@ -207,7 +217,7 @@ export function createRuntime(
       if (!capabilities.resources.runtime_outbounds.available) throw new ApiError(404, 'capability_not_supported', 'Outbound counters unavailable');
       const leaves = inventory?.();
       return structuredClone(
-        leaves ? {...outbounds, outbounds: [...outbounds.outbounds, ...nodeCounters(outbounds.outbounds, leaves.nodes, leaves.groups)]} : outbounds
+        leaves ? {...outbounds, outbounds: [...outbounds.outbounds, ...counters(outbounds.outbounds, leaves.nodes, leaves.groups)]} : outbounds
       );
     },
     trafficHistory: async (query, signal) => {
