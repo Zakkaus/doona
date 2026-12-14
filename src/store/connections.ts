@@ -13,17 +13,18 @@ import {useAction} from './action';
 // The snapshot each connection list measures its next rates against, by resource key. A list the store no longer
 // holds, such as a source filter left a minute ago, drops its baseline rather than keeping it for the life of the tab.
 const baselines = new WeakMap<Api, Map<string, ConnectionList>>();
-// The source filters the backend applies: an IP address, a MAC address, or both.
-export type ConnectionFilter = {src?: string; mac?: string};
+// The filters the backend applies: the protocol, an IP address, a MAC address, or both addresses. A missing protocol
+// reads as both and shares the unfiltered list.
+export type ConnectionFilter = {type?: 'tcp' | 'udp'; src?: string; mac?: string};
 export function connectionsResource(api: Api, filter: ConnectionFilter = {}, every?: number) {
-  const {src, mac} = filter;
-  const key: ResourceKey = ['connections', {src, mac}];
+  const {type, src, mac} = filter;
+  const key: ResourceKey = ['connections', {type, src, mac}];
   const name = normalizeResourceKey(key);
   return {
     key,
     every,
     fetch: async (signal: AbortSignal) => {
-      const next = await api.connections({type: 'all', detail: 'full', limit: MAX_PAGE, src, mac}, signal);
+      const next = await api.connections({type: type ?? 'all', detail: 'full', limit: MAX_PAGE, src, mac}, signal);
       let held = baselines.get(api);
       if (!held) baselines.set(api, (held = new Map()));
       for (const other of held.keys()) if (other !== name && !holds(api, other)) held.delete(other);
