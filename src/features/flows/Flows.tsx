@@ -118,10 +118,9 @@ function FlowRecords(props: PageProps) {
         id: 'rule',
         label: t('ui.rule'),
         minWidth: 152,
-        // The widest column, wrapping a long expression instead of cutting it.
+        // The widest column; a long expression shortens, so a row keeps one height.
         grow: 3,
         drop: 1,
-        text: 'wrap',
         wide: true,
         render: row => (
           <span className="rp-rule">

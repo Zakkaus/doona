@@ -354,3 +354,16 @@ test.describe(() => {
     await expect(grid.getByRole('gridcell', {name: /^\d+ (sec|min)$/}).first()).toBeVisible();
   });
 });
+
+test.describe(() => {
+  test.use({viewport: {width: 1440, height: 900}, storage: {'doona-flows-columns': JSON.stringify(['duration', 'trace'])}});
+  test('records keep one row height with every optional column on', async ({page}) => {
+    await page.goto('/#/flows?tab=records');
+    const grid = page.getByRole('grid', {name: 'Flow records'});
+    await expect(grid.getByRole('columnheader', {name: 'Trace'})).toBeVisible();
+    const rows = grid.locator('[role="row"][data-key]');
+    await expect(rows.nth(3)).toBeVisible();
+    const heights = await rows.evaluateAll(list => list.map(row => Math.round(row.getBoundingClientRect().height)));
+    expect(new Set(heights).size).toBe(1);
+  });
+});

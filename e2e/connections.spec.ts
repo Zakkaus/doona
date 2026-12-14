@@ -940,3 +940,16 @@ test.describe('upload columns and owner', () => {
     await expect(panel.locator('dt', {hasText: /^Owner UID$/})).toHaveCount(0);
   });
 });
+
+test.describe(() => {
+  test.use({viewport: {width: 1920, height: 900}, storage: {'doona-connections-view': JSON.stringify({hidden: [], sort: null, group: 'none'})}});
+  test('rows keep one height with every optional column on', async ({page}) => {
+    await page.goto('/#/connections?tab=list');
+    const grid = page.getByRole('grid', {name: 'Connections'});
+    await expect(grid.locator('[role=columnheader] .rp-th', {hasText: /^Upload$/})).toBeVisible();
+    const rows = grid.locator('[role="row"][data-key]');
+    await expect(rows.nth(3)).toBeVisible();
+    const heights = await rows.evaluateAll(list => list.map(row => Math.round(row.getBoundingClientRect().height)));
+    expect(new Set(heights).size).toBe(1);
+  });
+});
