@@ -46,7 +46,7 @@ export function DonutPlot({label, rows}: {label: string; rows: Array<{id?: strin
       lines: [t('ui.valuePair', {label: row.name, value: t('ui.share', {bytes: row.text, percent: String(row.value)})})]
     });
   });
-  const selection = useSelection(data.length, select, clear);
+  const selection = useSelection(data.length, select, clear, tip);
   return (
     <div ref={ref} style={{height: '100%', width: '100%', position: 'relative'}} onPointerLeave={selection.onPointerLeave}>
       <ChartTip tip={tip} />

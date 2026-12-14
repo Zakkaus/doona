@@ -427,6 +427,24 @@ test('activity draws all six charts without loading a chart vendor', async ({pag
   await expect(overlay.getByRole('status')).toBeHidden();
   await page.keyboard.press('Enter');
   await expect(overlay.getByRole('status')).toBeVisible();
+  // The keys and the pointer share one tip: Escape closes what either opened, and with nothing shown it passes on, as
+  // to a dialog around the chart.
+  const escapePasses = () =>
+    page.evaluate(() => new Promise<boolean>(resolve => document.addEventListener('keydown', event => resolve(event.key === 'Escape'), {once: true})));
+  // Over the time axis, inside the chart but outside its plot.
+  const box = (await chart.boundingBox())!;
+  await chart.hover({position: {x: box.width / 2, y: box.height - 2}});
+  await expect(overlay.getByRole('status')).toBeHidden();
+  let passed = escapePasses();
+  await page.keyboard.press('Escape');
+  expect(await passed).toBe(true);
+  await chart.hover();
+  await expect(overlay.getByRole('status')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(overlay.getByRole('status')).toBeHidden();
+  passed = escapePasses();
+  await page.keyboard.press('Escape');
+  expect(await passed).toBe(true);
 });
 
 for (const lang of ['zh-TW', 'zh-CN']) {

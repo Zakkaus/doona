@@ -19,7 +19,8 @@ export function Heatmap({label, rows, columns, shared = false}: {label: string; 
       const row = rows[Math.floor(i / columns.length)];
       showFor(tipRef.current?.querySelectorAll('.cells .cell')[i], [row.titles[i % columns.length]]);
     },
-    hideTip
+    hideTip,
+    tipState
   );
   // Three marks keep 16px between them; where a longer time, such as one with AM or PM, leaves less, the middle mark
   // gives way, and every cell's title still tells its time.

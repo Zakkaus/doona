@@ -231,7 +231,7 @@ export function AreaPlot({
       ...(bare ? {lines: seriesTipLines(series, selected, fmt, t)} : {lines: [], table: tipTable(selected)})
     });
   });
-  const selection = useSelection(timestamps.length, select, clear);
+  const selection = useSelection(timestamps.length, select, clear, tip);
   const tickLabels = useMemo(() => ticks.map(value => clock.format(value)), [ticks, clock]);
   const xSizes = useTickSizes(tickLabels, locale);
   const xTicks =

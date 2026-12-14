@@ -9,7 +9,7 @@ export type BarColumn = {id: string; values: number[]; title: string[]};
 export function Bars({label, columns, colors, marks}: {label: string; columns: BarColumn[]; colors: readonly string[]; marks: string[]}) {
   const describedBy = useChartDescription();
   const {ref, tip, show, showFor, hide} = useChartTip();
-  const selection = useSelection(columns.length, i => showFor(ref.current?.querySelectorAll('.column')[i], columns[i].title), hide);
+  const selection = useSelection(columns.length, i => showFor(ref.current?.querySelectorAll('.column')[i], columns[i].title), hide, tip);
   const peak = Math.max(0, ...columns.map(column => column.values.reduce((sum, value) => sum + value, 0)));
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the arrow keys read the columns one at a time
