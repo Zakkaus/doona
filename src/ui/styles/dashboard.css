@@ -185,8 +185,14 @@
 [data-card='rows'] {
   --h: calc(2px + 2 * var(--rp-space-4) + 32px + var(--rp-space-3) + var(--rp-list-rows, 5) * (var(--rp-line-body) + var(--rp-space-3)));
 }
-/* On a phone a charted card's control takes a line under its title. */
+/* On a phone, or in a cell too narrow for its title and its range control on one line (356px holds the widest
+   locale's), a charted card's control takes a line under its title. */
 @media (max-width: 599.98px) {
+  [data-card='stacked'] {
+    --h: calc(var(--chart-card) + var(--rp-control) + var(--rp-space-3));
+  }
+}
+@container rp-tile (width < 356px) {
   [data-card='stacked'] {
     --h: calc(var(--chart-card) + var(--rp-control) + var(--rp-space-3));
   }
