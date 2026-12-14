@@ -25,3 +25,12 @@
 .rp-ip-lookup-menu .rp-item > .rp-link-out {
   color: var(--rp-subtle);
 }
+/* Linked text that opens a note or menu stays plain: no fill around the glyphs on hover, on press or while open. */
+.rp-link.rp-link-button {
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.rp-link.rp-link-button:is([data-hovered], [data-pressed]) {
+  background-color: transparent;
+}

@@ -1,8 +1,9 @@
 import {useLayoutEffect, useMemo, useRef, type ComponentProps, type ReactNode} from 'react';
 import {useT} from '../../i18n';
-import {Badge, DataTable, TextTooltip, TimeCell, useFillHeight, RuleRef, type TableColumn} from '../../ui/ui';
+import {Badge, DataTable, TextTooltip, TimeCell, useFillHeight, type TableColumn} from '../../ui/ui';
 import {columns, connectionId, connectionKey, isCollapsed, type ConnectionView, type GroupCollapse} from './viewState';
 import type {ConnectionRowView, ConnectionTableRow} from './tableRows';
+import {RuleHit} from './RuleHit';
 import {NodePath} from '../shared/NodePath';
 import {QuickRuleButton} from '../shared/RuleDialog';
 import type {ConnectionRowRule} from './useConnectionRule';
@@ -30,7 +31,7 @@ export function ConnectionTable({collection, view, collapse, onToggleGroup, load
       node: c => <NodePath row={c} />,
       rule: c => (
         <span className="rp-rule">
-          <RuleRef {...c.rule} />
+          <RuleHit row={c} action={latest.current} />
           {c.recomputed && <Badge tip={t('rule.sourceHelp.recomputed')}>{c.recomputed}</Badge>}
         </span>
       ),

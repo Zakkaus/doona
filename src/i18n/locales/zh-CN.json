@@ -384,6 +384,7 @@
   "conn.pick": "选择",
   "conn.recomputed": "重新评估",
   "conn.ruleBeforeMatched": "命中规则之前",
+  "conn.ruleHit": "为何走这条路由",
   "conn.ruleMoved": "命中的规则已变动，规则将插入下方所示的位置。",
   "conn.ruleNoPosition": "没有规则位于 doona 可写入的文件中，无法确定插入位置。",
   "conn.ruleNoTarget": "此连接没有可匹配的域名或 IP 地址",

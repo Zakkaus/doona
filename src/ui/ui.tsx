@@ -16,6 +16,7 @@ export {exportName, downloadFile, csvLine} from './files';
 export {ActionHelp, Button, PrimaryActions} from './Button';
 export {TextTooltip} from './Tooltip';
 export {Link, TextLink} from './Link';
+export {LinkButton} from './LinkButton';
 export {TextField, StaticField, Switch} from './Fields';
 export {Form} from './Form';
 export {NumberField, numberFromText, textFromNumber} from './NumberField';
