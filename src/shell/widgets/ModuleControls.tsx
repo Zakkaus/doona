@@ -79,6 +79,7 @@ function GalleryEntry({card, placed, surface, add}: {card: Widget; placed: numbe
       added={placed >= maxInstances}
       addLabel={t('widgets.add')}
       count={t('widgets.placedCount', {n: placed, max: maxInstances})}
+      addedNote={t('widgets.addedName', {name: label, n: placed, max: maxInstances})}
       onAdd={() => add(item)}
       options={
         <>

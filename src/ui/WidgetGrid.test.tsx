@@ -18,7 +18,7 @@ it('renders widget size metadata', () => {
 });
 it('names a gallery item above its preview and disables a placed one before the preview loads', () => {
   const html = renderToStaticMarkup(
-    <WidgetGalleryTile id="cpu" label="CPU" added addLabel="Add" count="3/3 placed" onAdd={() => {}}>
+    <WidgetGalleryTile id="cpu" label="CPU" added addLabel="Add" count="3/3 placed" addedNote="Added CPU, 3/3 placed" onAdd={() => {}}>
       12%
     </WidgetGalleryTile>
   );

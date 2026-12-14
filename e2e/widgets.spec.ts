@@ -123,7 +123,7 @@ test('edits a draft, cancels changes, saves sizes and order, and restores defaul
   await chooseOption(speed, 'Small');
   await expect(view).toHaveCount(0);
   await speed.getByRole('button', {name: 'Add Speed', exact: true}).click();
-  await expect(speed.getByRole('status')).toHaveText('2/3 placed');
+  await expect(speed.getByRole('status')).toHaveText('Added Speed, 2/3 placed');
   const added = editor(page).locator('.rp-widget-preview .rp-module-content').last();
   await expect(added).toHaveAttribute('data-size', 'small');
   await expect(added.locator('.rp-kv')).toBeVisible();
@@ -1624,6 +1624,23 @@ test.describe('small and narrow panel widgets', () => {
       expect(await body.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
       const overflow = await body.locator('.rp-legend, .rp-compact-chart').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth + 1).length);
       expect(overflow).toBe(0);
+    });
+  for (const width of [200, 280])
+    test(`bar charts at panel width ${width} keep their axis marks inside the panel`, async ({page}) => {
+      const ids = ['speed', 'history', 'connections'] as const;
+      const items = ids.map(id => ({...defaultWidget(id), form: 'bars', size: 'medium', instance: id}));
+      await save(page, {...open(), items, size: {width, height: 900}} as Layout);
+      await page.goto('/#/settings');
+      const body = floating(page).locator('.rp-widget-body');
+      await expect(body.locator('.rp-bars .marks').first()).toBeVisible();
+      expect(await body.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const overflow = await body.locator('.rp-bars, .rp-bars .marks').evaluateAll(list => list.filter(el => el.scrollWidth > el.clientWidth + 1).length);
+      expect(overflow).toBe(0);
+      const shown = await body
+        .locator('.rp-bars .marks')
+        .first()
+        .evaluate(el => [...el.children].filter(mark => getComputedStyle(mark).display !== 'none').length);
+      expect(shown).toBe(width === 200 ? 2 : 3);
     });
   test('the panel keeps memory to its readings at medium, charts it from large and never meters a limit it lacks', async ({page}) => {
     const backend = await mockBackend(page);

@@ -263,7 +263,6 @@ export function WidgetEditor({onClose, backend}: {onClose: () => void; backend: 
     const item = {...chosen, ...(added.instance && {instance: added.instance})};
     setItems([...items, item]);
     select(instanceId(item));
-    announce(t('widgets.addedName', {name: t(registry[item.id].label)}));
   };
   const active = items.find(item => instanceId(item) === selected);
   const remove = (item: Widget) => {

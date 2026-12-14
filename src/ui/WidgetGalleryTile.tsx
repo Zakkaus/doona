@@ -1,6 +1,7 @@
 import {useId, useState, type ReactNode} from 'react';
 import {useNearViewport} from './hooks';
 import {Button} from './Button';
+import {VisuallyHidden} from './ui';
 import {TitlesShown} from './Card';
 import './styles/widget-gallery.css';
 
@@ -13,6 +14,7 @@ export function WidgetGalleryTile({
   added,
   addLabel,
   count,
+  addedNote,
   onAdd,
   options,
   children
@@ -22,12 +24,15 @@ export function WidgetGalleryTile({
   added: boolean;
   addLabel: string;
   count: string;
+  // Said once when the item is added, in place of the count: the item's name and the new count.
+  addedNote: string;
   onAdd: () => void;
   options?: ReactNode;
   children?: ReactNode;
 }) {
   const [tileRef, visible] = useNearViewport(undefined, 200);
   const [loaded, setLoaded] = useState(false);
+  const [pressed, setPressed] = useState(false);
   const countId = useId();
   if (visible && !loaded) setLoaded(true);
   return (
@@ -40,13 +45,23 @@ export function WidgetGalleryTile({
         <div className="rp-widget-gallery-options">
           {options}
           <div className="rp-cluster">
-            <Button isDisabled={added} label={`${addLabel} ${label}`} describedBy={countId} onPress={onAdd}>
+            <Button
+              isDisabled={added}
+              label={`${addLabel} ${label}`}
+              describedBy={countId}
+              onPress={() => {
+                setPressed(true);
+                onAdd();
+              }}
+            >
               {addLabel}
             </Button>
-            {/* A status, so the count an addition changes is announced. */}
-            <span id={countId} className="rp-label" role="status">
+            <span id={countId} className="rp-label">
               {count}
             </span>
+            <VisuallyHidden>
+              <span role="status">{pressed ? addedNote : ''}</span>
+            </VisuallyHidden>
           </div>
         </div>
       </div>
