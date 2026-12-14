@@ -1,10 +1,11 @@
-import type {Capabilities, ConfigSource, HealthObservation, Node, Provider, ProviderCreate} from '../../api/model';
+import type {Capabilities, ConfigSource, HealthObservation, Node, Provider, ProviderCreate, RuntimeOutbounds} from '../../api/model';
 import {enumLabel} from '../../i18n/enum';
 import {
   compareLatency,
   healthMillis,
   memoryTone,
   nodeOwner,
+  outboundTraffic,
   preferredHealth,
   probeKinds,
   pseudoOwner,
@@ -82,6 +83,8 @@ export function nodeRowView(node: Node, names: OutboundNames, lang: Lang, t: Tra
       : '—',
     probeKinds: kinds,
     showProbeKinds: kinds.length > 1,
+    // With one probe kind its own time; with several the details list each kind's, and the TCP data probe stands for them.
+    testedAt: kinds.length === 1 ? kinds[0].at : (preferredHealth(node)?.observed_at ?? null),
     probeLabel: t('nodes.probe', {name: node.name}),
     removeLabel: t('nodes.remove', {name: node.name})
   };
@@ -95,6 +98,14 @@ function healthView(health: HealthObservation | undefined, t: Translator, failur
   };
 }
 
+// Each node's counters by its name. honk counts by name, so nodes that share one, as two subscriptions' `HK 01`,
+// cannot tell their traffic apart and read none.
+export function nodeTraffic(nodes: readonly Node[], snapshot: RuntimeOutbounds | undefined) {
+  const named = new Map<string, number>();
+  for (const node of nodes) named.set(node.name, (named.get(node.name) ?? 0) + 1);
+  return new Map(nodes.map(node => [node.id, named.get(node.name) === 1 ? outboundTraffic(snapshot, 'node', node.name) : null]));
+}
+
 // One line per probe kind the node reports: its latency, or why the probe failed. A kind seen over both transports
 // names the transport on each line.
 export function probeKindLines(node: Pick<Node, 'health'>, t: Translator) {
@@ -102,7 +113,8 @@ export function probeKindLines(node: Pick<Node, 'health'>, t: Translator) {
   return kinds.map(({kind, transport, observation: h}) => {
     return {
       label: kinds.some(other => other.kind === kind && other.transport !== transport) ? t('ui.aside', {text: kind, note: transport.toUpperCase()}) : kind,
-      ...healthView(h, t, h.error ? backendCode(h.error, t) : undefined)
+      ...healthView(h, t, h.error ? backendCode(h.error, t) : undefined),
+      at: h.observed_at
     };
   });
 }

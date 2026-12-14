@@ -24,6 +24,8 @@ it.each([256, 6])('probes every direct member within member and result budgets (
   expect(new Set(completed.results.map(row => row.member_id))).toEqual(new Set(group.members.map(member => member.id)));
   expect(completed.results).toHaveLength(group.members.length * 2);
   expect(completed.selection_before).toEqual(completed.selection_after);
+  // Each batch keeps the selections its own response captured.
+  expect(completed.batches).toHaveLength(Math.ceil(group.members.length / Math.min(64, Math.floor(maxResults / 2))));
 });
 
 it.each([

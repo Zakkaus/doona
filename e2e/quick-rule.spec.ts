@@ -137,6 +137,8 @@ test.describe('disabled actions on touch', () => {
     const add = table.getByRole('button', {name: 'Add routing rule for —', exact: true});
     await expect(add).toBeDisabled();
     await expect(add).toHaveAccessibleDescription('This connection has no domain or IP address to match');
+    // The list's summary sets the table below the fold; at the page's end the bottom bar no longer covers its last row.
+    await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight));
     await add.locator('..').tap();
     await expect(page.getByRole('tooltip')).toHaveText('This connection has no domain or IP address to match');
     await expect(page.locator('.rp-toolbar').getByRole('button', {name: 'Add rule', exact: true})).toHaveCount(0);

@@ -1,4 +1,5 @@
-import type {Group, Node, Provider} from '../src/api/model';
+import type {Group, HealthObservation, Node, Provider} from '../src/api/model';
+import {ago} from './fixtures/clock';
 import {uuid} from '../src/api/hash';
 import {blockFields, quote, scanConfig, unquote} from '../src/dae/text';
 import {nestedIn, nameText, readGroupEntries, writeGroupEntry} from '../src/dae/groups';
@@ -43,6 +44,28 @@ function endpoint(link: string): Pick<Node, 'server' | 'port' | 'tls'> {
   }
 }
 
+// The milliseconds a Score group adds to a member that came back from a failure not long ago: 30 on about one node in
+// seven, 12 on each region's ninth node, picked by name so a reload keeps them.
+function recoveryPenalty(name: string): number {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 7 === 0 ? 30 : / 09\b/.test(name) ? 12 : 0;
+}
+// A Score group's counters since the engine started: its trials, its last switch and how far it has evaluated its
+// candidates, scaled by its member count so each group reads its own.
+function scoreCounters(size: number): NonNullable<Group['runtime']['score']> {
+  const started = 180 * size + 412;
+  return {
+    connections_started: String(started),
+    trials_succeeded: String(Math.round(started * 0.31)),
+    trials_failed: String(Math.round(started * 0.04)),
+    trials_cancelled: String(Math.round(started * 0.02)),
+    last_switch_reason: 'slow_escape',
+    last_switch_at: ago(1260 + size * 7),
+    canary_rollbacks: String(size % 3),
+    coverage: {candidates: size, evaluated: Math.max(0, size - 3), unevaluated: Math.min(size, 2), pending: Math.min(size, 1)}
+  };
+}
 export function activateInventory(
   text: string,
   revision: string,
@@ -144,14 +167,13 @@ export function activateInventory(
       });
     }
     // Without a default, a fixed policy starts on the member it numbers.
+    // A Score group ranks its members by the moving average plus a penalty on a member that recently recovered; the
+    // other automatic policies take the lowest latest latency.
+    const sorting = (node: Node, health: HealthObservation | undefined = node.health.find(h => h.transport === 'tcp')) =>
+      kind === 'score' ? (health?.moving_avg_ms ?? Infinity) + recoveryPenalty(node.name) : (health?.latency_ms ?? Infinity);
     const fastest =
       kind !== 'selector'
-        ? memberNodes
-            .filter(node => node.health.some(h => h.transport === 'tcp' && h.state === 'healthy'))
-            .sort(
-              (a, b) =>
-                (a.health.find(h => h.transport === 'tcp')?.latency_ms ?? Infinity) - (b.health.find(h => h.transport === 'tcp')?.latency_ms ?? Infinity)
-            )[0]?.id
+        ? memberNodes.filter(node => node.health.some(h => h.transport === 'tcp' && h.state === 'healthy')).sort((a, b) => sorting(a) - sorting(b))[0]?.id
         : undefined;
     const fixed = kind === 'selector' ? members[Number(/^fixed\((\d+)\)$/.exec(native)?.[1] ?? 0)]?.id : undefined;
     const selection: Group['runtime']['selection'] = {tcp: null, udp: null};
@@ -176,10 +198,21 @@ export function activateInventory(
             ...health,
             member_id: node.id,
             resolved_leaf_node_id: node.id,
-            sorting_latency_ms: health.latency_ms,
-            ranking: null
+            ...(kind === 'score' && health.moving_avg_ms !== null
+              ? {
+                  sorting_latency_ms: sorting(node, health),
+                  ranking: {
+                    metric: 'moving_avg_ms',
+                    recovery_penalty_ms: recoveryPenalty(node.name),
+                    group_offset_ms: 0,
+                    score: null,
+                    reason: 'minimum_with_hysteresis'
+                  }
+                }
+              : {sorting_latency_ms: health.latency_ms, ranking: null})
           }))
-        )
+        ),
+        ...(kind === 'score' && {score: previous?.runtime.score ?? scoreCounters(memberNodes.length)})
       },
       capabilities: groupCapabilities(kind)
     };

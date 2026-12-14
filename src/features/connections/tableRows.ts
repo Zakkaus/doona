@@ -3,7 +3,7 @@ import type {Connection, ConnectionList} from '../../api/model';
 import {tagId} from '../shared/taggedId';
 import {ranked} from '../shared/ranked';
 import {enumLabel} from '../../i18n/enum';
-import {addU64, parseU64} from '../../api/u64';
+import {addU64, parseU64, sumKnownU64} from '../../api/u64';
 import {chainPath, connectionStates, nodeLabel, outboundLabel, type OutboundNames} from '../../api/selectors';
 import {deviceKey} from '../shared/ranking';
 import {compareNames, formatBytes, formatRate} from '../../i18n/format';
@@ -39,6 +39,10 @@ export function tableRows(rows: Connection[], view: ConnectionView, locale: stri
           return parseU64(row.download_bytes);
         case 'downRate':
           return parseU64(row.download_bytes_per_second);
+        case 'up':
+          return parseU64(row.upload_bytes);
+        case 'upRate':
+          return parseU64(row.upload_bytes_per_second);
         case 'age':
           return row.started_at ? Date.parse(row.started_at) : null;
         default:
@@ -66,7 +70,9 @@ export function tableRows(rows: Connection[], view: ConnectionView, locale: stri
     group,
     children,
     active: children.filter(c => c.state === 'active').length,
-    download: addU64(...children.map(c => c.download_bytes))
+    download: addU64(...children.map(c => c.download_bytes)),
+    upload: addU64(...children.map(c => c.upload_bytes)),
+    uploadRate: sumKnownU64(...children.map(c => c.upload_bytes_per_second))
   }));
 }
 
@@ -83,6 +89,8 @@ export type ConnectionRowView = {
   state: string;
   download: string;
   downloadRate: string;
+  upload: string;
+  uploadRate: string;
   startedAt: string | null;
 };
 type ConnectionGroupView = {id: string; group: string; children: ConnectionRowView[]; label: string; totals: Record<string, string>};
@@ -115,6 +123,8 @@ export function connectionTableView(
       state: enumLabel(connectionStates, c.state, t),
       download: formatBytes(c.download_bytes, locale),
       downloadRate: formatRate(c.download_bytes_per_second, locale),
+      upload: formatBytes(c.upload_bytes, locale),
+      uploadRate: formatRate(c.upload_bytes_per_second, locale),
       startedAt: c.started_at
     };
     projected.set(c, {locale, names, rulesListed, t, row});
@@ -128,7 +138,12 @@ export function connectionTableView(
           group: row.group,
           children: row.children.map(project),
           label: t('conn.groupCount', {name: groupName(row.group, view.group as Exclude<ConnectionView['group'], 'none'>, t, devices), n: row.children.length}),
-          totals: {down: formatBytes(row.download, locale), state: t('conn.activeCount', {n: row.active})}
+          totals: {
+            down: formatBytes(row.download, locale),
+            up: formatBytes(row.upload, locale),
+            upRate: formatRate(row.uploadRate, locale),
+            state: t('conn.activeCount', {n: row.active})
+          }
         }
   );
 }

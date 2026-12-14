@@ -54,7 +54,7 @@ it('shows an event kind from a newer backend as sent, with the resource it names
   const event = {id: 'x', event: 'policy.updated', data: {observed_at: '2026-01-01T00:00:00Z', resource_id: 'proxy'}} as unknown as ApiEvent;
   const view = eventsView([event], 'all', true, true, 200, 'en-US', t, ['policy.updated' as ApiEvent['event']]);
   expect(view.rows.map(row => [row.kindText, row.summary])).toEqual([['policy.updated', 'proxy']]);
-  expect(view.kinds.at(-1)).toEqual({id: 'policy.updated', label: 'policy.updated'});
+  expect(view.kinds.at(-1)).toEqual({id: 'policy.updated', label: 'policy.updated (1)'});
 });
 
 it('explains the gaps that lose flow records and leaves other events alone', () => {
@@ -101,4 +101,18 @@ it('rebuilds the links of an event already shown when the offered pages change',
   expect(links()).toEqual([]);
   expect(links(resources)).toEqual(['#/config']);
   expect(links({...resources, config: {...resources.config, available: false}})).toEqual([]);
+});
+
+it('counts the buffered events per kind in the filter options, and leaves heartbeats uncounted when they are not fetched', () => {
+  const data = {instance_id: 'instance', observed_at: '2026-01-01T00:00:00Z'};
+  const events: ApiEvent[] = [
+    {id: 'ready', event: 'stream.ready', data},
+    {id: 'r1', event: 'runtime.updated', data: {...data, href: '/api/v1/runtime'}},
+    {id: 'r2', event: 'runtime.updated', data: {...data, href: '/api/v1/runtime'}}
+  ];
+  const kinds = ['stream.ready', 'runtime.updated'] as ApiEvent['event'][];
+  const labels = (withRuntime: boolean) =>
+    eventsView(events, 'all', true, true, 200, 'en-US', t, kinds, false, () => false, undefined, withRuntime).kinds.map(item => item.label);
+  expect(labels(true)).toEqual(['Exclude runtime updates (1)', 'All kinds (3)', 'Stream ready (1)', 'Runtime updated (2)']);
+  expect(labels(false)).toEqual(['Exclude runtime updates (1)', 'All kinds', 'Stream ready (1)', 'Runtime updated']);
 });

@@ -120,7 +120,8 @@ export function NodeLatency() {
             onChange={value => setBy(value as LatencyBy)}
             items={[
               ['group', t('nodes.latency.byGroup')],
-              ['protocol', t('nodes.latency.byProtocol')]
+              ['protocol', t('nodes.latency.byProtocol')],
+              ['region', t('nodes.latency.byRegion')]
             ]}
           />
         }
@@ -145,7 +146,12 @@ export function NodeLatency() {
             ]}
             groups={view.map(group => ({
               id: group.id,
-              label: group.label ?? t(by === 'group' ? 'nodes.latency.noGroup' : 'nodes.latency.noProtocol'),
+              label:
+                group.label === null
+                  ? t(by === 'group' ? 'nodes.latency.noGroup' : by === 'region' ? 'nodes.latency.noRegion' : 'nodes.latency.noProtocol')
+                  : group.median !== undefined
+                    ? t('nodes.latency.regionHead', {region: group.label, n: group.rows.length, median: formatLatency(group.median, t)})
+                    : group.label,
               rows: group.rows.map(row => latencyPlotRow(row, t, hrefs.get(row.id))),
               notes: notes(group.missing)
             }))}

@@ -91,6 +91,16 @@ export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', o
         : {id: 'fallback', expression: 'fallback: ' + configRules.fallback.target});
   const expression = decided.expression;
   const leaf = flowLeaf(connection.outbound);
+  // Spreads the fixture's lookups and lifetimes over the cases a real trace shows, deterministic per connection.
+  const n = Number(connection.id.replace(/\D/g, '')) || 0;
+  // A third of the lookups are answered from the cache; the others go upstream over DoH or DoT, both carried on TCP.
+  const lookup = (
+    [
+      {source: 'cache', cache: 'hit', upstream: null, upstream_transport: null, carrier_transport: null},
+      {source: 'upstream', cache: 'miss', upstream: 'https://1.1.1.1/dns-query', upstream_transport: 'doh', carrier_transport: 'tcp'},
+      {source: 'upstream', cache: 'miss', upstream: 'tls://8.8.8.8:853', upstream_transport: 'dot', carrier_transport: 'tcp'}
+    ] as const
+  )[n % 3];
   const policy = connection.outbound === 'auto' ? 'urltest' : connection.outbound === 'gaming' ? 'urltest' : 'selector';
   const steps: FlowStep[] = [
     {...common, seq: 1, stage: 'input', data: {values: {...input, pname: connection.pname}, source: direct || blocked ? 'kernel' : 'socket'}},
@@ -162,12 +172,8 @@ export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', o
           purpose: 'dial_target',
           name: input.domain,
           qtype: 'A',
-          source: 'cache',
-          upstream_transport: null,
-          carrier_transport: null,
-          cache: 'hit',
+          ...lookup,
           cache_entry_id: null,
-          upstream: null,
           route_evaluation_ids: [],
           status: 'NOERROR',
           addresses: dst_ip ? [dst_ip] : [],
@@ -226,7 +232,8 @@ export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', o
           target: input.domain ? input.domain + ':' + dst_port : input.dst,
           target_kind: input.domain ? 'domain' : 'ip',
           dial_ip: dst_ip,
-          server_addr: '198.51.100.1:443',
+          // Each leaf node's server, from the documentation range.
+          server_addr: leaf === 'hk-01' ? '198.51.100.11:443' : leaf === 'hk-02' ? '198.51.100.12:443' : '198.51.100.21:8443',
           resolution_location: input.domain ? 'local_dns' : 'original_ip',
           status: 'succeeded',
           error: null
@@ -249,11 +256,19 @@ export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', o
       stage: 'connection',
       data: {state: 'closed', milestone: 'terminal', reason: 'peer_closed', attempt_id: null, reply_received: null, error: null}
     });
-  const timed = steps.map((step, i) => ({
-    ...step,
-    elapsed_us: i * 1200,
-    observed_at: new Date(Date.parse(connection.started_at ?? observedAt) + i * 1.2).toISOString()
-  }));
+  // A blocked flow ends at once; a closed one lasted from a few seconds to two minutes, and ended before now.
+  const start = Date.parse(connection.started_at ?? observedAt);
+  const ended = blocked
+    ? new Date(start + steps.length * 1.2).toISOString()
+    : connection.state === 'closed'
+      ? new Date(Math.min(start + (2 + ((n * 37) % 120)) * 1000, Date.parse(observedAt) - 1000)).toISOString()
+      : null;
+  // The terminal step is the flow's end: its time, its elapsed time and the flow's ended_at come from one delta.
+  const timed = steps.map((step, i) => {
+    const terminal = ended !== null && !blocked && i === steps.length - 1;
+    const offset = terminal ? Date.parse(ended) - start : i * 1.2;
+    return {...step, elapsed_us: Math.round(offset * 1000), observed_at: new Date(start + offset).toISOString()};
+  });
   const summary = {
     id: blocked && !connection.flow_id ? 'flow-blocked' : 'flow-' + connection.id,
     instance_id: instanceId,
@@ -268,7 +283,7 @@ export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', o
     rule_generation_id: timed.some(step => step.stage === 'route') ? generationId : null,
     observed_by: connection.observed_by,
     started_at: connection.started_at,
-    ended_at: blocked || connection.state === 'closed' ? timed[timed.length - 1].observed_at : null,
+    ended_at: ended,
     input
   };
   return direct

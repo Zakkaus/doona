@@ -15,10 +15,25 @@ export function useEventsPage() {
   const [kind, setKind] = useState('without-runtime');
   // Heartbeats are only fetched for a view that can show them; an unadvertised kind falls back to all.
   const single = kind !== 'all' && kind !== 'runtime.updated' && (kinds as string[] | undefined)?.includes(kind);
-  const feed = useEventFeed(kind !== 'without-runtime' && !single);
+  const withRuntime = kind !== 'without-runtime' && !single;
+  const feed = useEventFeed(withRuntime);
   const view = useMemo(
-    () => eventsView(feed.events, kind, feed.connected, feed.available, EVENT_FEED_LIMIT, locale, t, kinds ?? [], !!feed.error, historyLost, resources),
-    [feed.events, kind, feed.connected, feed.available, feed.error, locale, t, kinds, resources]
+    () =>
+      eventsView(
+        feed.events,
+        kind,
+        feed.connected,
+        feed.available,
+        EVENT_FEED_LIMIT,
+        locale,
+        t,
+        kinds ?? [],
+        !!feed.error,
+        historyLost,
+        resources,
+        withRuntime
+      ),
+    [feed.events, kind, feed.connected, feed.available, feed.error, locale, t, kinds, resources, withRuntime]
   );
   useLinked(view.kind, setKind);
   return {

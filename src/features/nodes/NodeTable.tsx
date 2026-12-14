@@ -1,7 +1,11 @@
 import {ProbeOptionsDialog} from '../shared/ProbeOptionsDialog';
-import {createContext, useContext, useLayoutEffect, useMemo, useRef, type ComponentProps} from 'react';
+import {createContext, useContext, useLayoutEffect, useMemo, useRef, type ComponentProps, type ReactNode} from 'react';
 import {copyText} from '../shared/copy';
-import {useT} from '../../i18n';
+import {LOCALE, useLang, useT} from '../../i18n';
+import {formatBytes} from '../../i18n/format';
+import {addU64} from '../../api/u64';
+import {TimeCell} from '../../ui/TimeCell';
+import {trafficFacts} from '../shared/outboundTraffic';
 import {
   Button,
   ChoiceMenu,
@@ -50,6 +54,18 @@ function ChainFacts({id}: {id: string}) {
       <Kv items={[{label: t('nodes.proxyChain.udp'), value: chain.udp, wide: true}]} />
     </>
   );
+}
+// The node's counters, read by its cell and its details without rebuilding the rows.
+const Traffic = createContext<NodeTableView['traffic']>(new Map());
+function TrafficCell({id}: {id: string}) {
+  const traffic = useContext(Traffic).get(id);
+  const locale = LOCALE[useLang()];
+  return traffic ? formatBytes(addU64(traffic.upload_bytes, traffic.download_bytes), locale) : '—';
+}
+function TrafficFacts({id}: {id: string}) {
+  const t = useT();
+  const traffic = useContext(Traffic).get(id) ?? null;
+  return <Kv detail title={t('obs.traffic')} items={trafficFacts(traffic, LOCALE[useLang()], t)} />;
 }
 function useProbeDisabled(row: NodeTableView['rows'][number]) {
   return !!useContext(ProbeBusy) || !row.canProbe;
@@ -123,6 +139,19 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
         sortable: true,
         render: row => <span className={row.latencyClass}>{row.latency}</span>
       },
+      // A phone list leaves traffic to the details, so the columns that matter on a phone stay within reach.
+      ...(phone
+        ? []
+        : [
+            {
+              id: 'traffic',
+              label: t('obs.traffic'),
+              minWidth: 112,
+              grow: 0,
+              drop: 1,
+              render: (row: NodeTableView['rows'][number]) => <TrafficCell id={row.id} />
+            }
+          ]),
       {
         id: 'groups',
         drop: 1,
@@ -212,10 +241,12 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
                   items={[
                     [t('nodes.provider'), row.source],
                     [t('ui.protocol'), row.protocol],
-                    [t('act.latency'), row.latency]
+                    [t('act.latency'), row.latency],
+                    ...(row.showProbeKinds ? [] : [[t('obs.tested'), <TimeCell at={row.testedAt} />] as [string, ReactNode]])
                   ]}
                 />
                 <ChainFacts id={row.id} />
+                <TrafficFacts id={row.id} />
                 {/* The groups take a row of their own, so their tags wrap across the card instead of stretching
                     the facts above into a narrow column. */}
                 <div className="rp-list">
@@ -235,7 +266,16 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
                 {row.showProbeKinds && (
                   <div className="rp-list">
                     <span className="rp-label">{t('nodes.probeKinds')}</span>
-                    <Kv items={row.probeKinds.map(line => [line.label, <span className={line.tone}>{line.value}</span>])} />
+                    <Kv
+                      items={row.probeKinds.map(line => [
+                        line.label,
+                        <>
+                          <span className={line.tone}>{line.value}</span>
+                          {t('ui.separator')}
+                          <TimeCell at={line.at} />
+                        </>
+                      ])}
+                    />
                   </div>
                 )}
                 <FlagField
@@ -252,57 +292,59 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
   );
   return (
     <Chains.Provider value={m.chains}>
-      {m.probeOptions && <ProbeOptionsDialog model={m.probeOptions} />}
-      {m.writable && m.sourceTip && <p className="rp-note">{m.sourceTip}</p>}
-      {m.scope ? (
-        <p className="rp-label">{m.scope}</p>
-      ) : (
-        m.scopePending && (
-          <SkeletonGroup>
-            <p className="rp-label">
-              <SkeletonBar line="caption" />
-            </p>
-          </SkeletonGroup>
-        )
-      )}
-      <Toolbar page>
-        <TextField label={t('nodes.search')} search value={m.search} width={240} onChange={m.setSearch} />
-        {m.groupSections ? (
-          <SearchSelect side label={t('ui.group')} searchLabel={t('ui.filterGroups')} value={m.group} onChange={m.setGroup} sections={m.groupSections} />
+      <Traffic.Provider value={m.traffic}>
+        {m.probeOptions && <ProbeOptionsDialog model={m.probeOptions} />}
+        {m.writable && m.sourceTip && <p className="rp-note">{m.sourceTip}</p>}
+        {m.scope ? (
+          <p className="rp-label">{m.scope}</p>
         ) : (
-          <LabeledSelect label={t('ui.group')} side value={m.group} onChange={m.setGroup} items={m.groups} />
+          m.scopePending && (
+            <SkeletonGroup>
+              <p className="rp-label">
+                <SkeletonBar line="caption" />
+              </p>
+            </SkeletonGroup>
+          )
         )}
-        <LabeledSelect label={t('ui.protocol')} side value={m.protocol} onChange={m.setProtocol} items={m.protocols} />
-        <span className="rp-label">{m.shown}</span>
-        {m.clearNodes && <Button onPress={m.clearNodes}>{t('ui.clearFilters')}</Button>}
-        <span className="rp-grow" />
-        <Button onPress={m.testAll} isDisabled={!!m.testReason} tip={m.testReason ?? undefined}>
-          <span aria-live="polite">{m.testLabel}</span>
-        </Button>
-        {m.probeBusy === '*' && <Button onPress={m.cancelTest}>{t('ui.cancel')}</Button>}
-        {m.selection.keys.size > 0 && <Button onPress={m.clearSelection}>{t('ui.clear')}</Button>}
-        {m.deleteSelectedLabel && (
-          <Button negative onPress={m.removeSelected} isDisabled={m.busy}>
-            {m.deleteSelectedLabel}
+        <Toolbar page>
+          <TextField label={t('nodes.search')} search value={m.search} width={240} onChange={m.setSearch} />
+          {m.groupSections ? (
+            <SearchSelect side label={t('ui.group')} searchLabel={t('ui.filterGroups')} value={m.group} onChange={m.setGroup} sections={m.groupSections} />
+          ) : (
+            <LabeledSelect label={t('ui.group')} side value={m.group} onChange={m.setGroup} items={m.groups} />
+          )}
+          <LabeledSelect label={t('ui.protocol')} side value={m.protocol} onChange={m.setProtocol} items={m.protocols} />
+          <span className="rp-label">{m.shown}</span>
+          {m.clearNodes && <Button onPress={m.clearNodes}>{t('ui.clearFilters')}</Button>}
+          <span className="rp-grow" />
+          <Button onPress={m.testAll} isDisabled={!!m.testReason} tip={m.testReason ?? undefined}>
+            <span aria-live="polite">{m.testLabel}</span>
           </Button>
-        )}
-        {m.canManage && <Button onPress={m.onAdd}>{t('nodes.addNode')}</Button>}
-      </Toolbar>
-      <ProbeBusy.Provider value={m.probeBusy}>
-        <DataTable
-          label={m.label}
-          loading={m.loading}
-          rows={m.rows}
-          selection={m.selection}
-          height={520}
-          empty={m.empty}
-          sort={m.sort}
-          onSort={m.setSort}
-          cols={cols}
-          detail={detail}
-          rowMenu={rowMenu}
-        />
-      </ProbeBusy.Provider>
+          {m.probeBusy === '*' && <Button onPress={m.cancelTest}>{t('ui.cancel')}</Button>}
+          {m.selection.keys.size > 0 && <Button onPress={m.clearSelection}>{t('ui.clear')}</Button>}
+          {m.deleteSelectedLabel && (
+            <Button negative onPress={m.removeSelected} isDisabled={m.busy}>
+              {m.deleteSelectedLabel}
+            </Button>
+          )}
+          {m.canManage && <Button onPress={m.onAdd}>{t('nodes.addNode')}</Button>}
+        </Toolbar>
+        <ProbeBusy.Provider value={m.probeBusy}>
+          <DataTable
+            label={m.label}
+            loading={m.loading}
+            rows={m.rows}
+            selection={m.selection}
+            height={520}
+            empty={m.empty}
+            sort={m.sort}
+            onSort={m.setSort}
+            cols={cols}
+            detail={detail}
+            rowMenu={rowMenu}
+          />
+        </ProbeBusy.Provider>
+      </Traffic.Provider>
     </Chains.Provider>
   );
 }

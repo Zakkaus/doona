@@ -447,3 +447,21 @@ test('a loading card holds its loaded height with a skeleton', async ({page}) =>
   const loaded = await card.evaluate(element => element.getBoundingClientRect().height);
   expect(Math.abs(loaded - waiting)).toBeLessThan(1);
 });
+
+test('the engine card shows the build time and the datapath card the eBPF check time', async ({page}) => {
+  await mockBackend(page);
+  await page.goto('/#/overview');
+  const row = (card: string, label: string) =>
+    page
+      .getByRole('region', {name: card, exact: true})
+      .locator('.rp-kv > div')
+      .filter({hasText: new RegExp(`^${label}`)});
+  for (const [card, label] of [
+    ['Engine', 'Built'],
+    ['Datapath', 'Checked']
+  ]) {
+    await expect(row(card, label)).toHaveCount(1);
+    await expect(row(card, label)).toContainText(/\d/);
+    await expect(row(card, label)).not.toContainText('—');
+  }
+});

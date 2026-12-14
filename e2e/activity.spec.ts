@@ -442,7 +442,7 @@ test('notices hide housekeeping and stream lifecycle events while the Events pag
   await expect(notices.getByRole('listitem').filter({hasText: /runtime\.updated|flow\.updated/})).toHaveCount(0);
   await page.goto('/#/events');
   await expect(page.getByRole('gridcell', {name: 'Stream ready', exact: true})).toBeVisible();
-  await page.getByRole('button', {name: 'Exclude runtime updates Kind', exact: true}).click();
+  await page.getByRole('button', {name: /^Exclude runtime updates \(\d+\) Kind$/}).click();
   await page.getByRole('option', {name: 'Runtime updated', exact: true}).click();
   await page.clock.fastForward(5100);
   await expect(page.getByRole('row').filter({hasText: 'Runtime updated'}).first()).toContainText('/api/v1/runtime');

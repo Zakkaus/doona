@@ -83,15 +83,20 @@ export function probeResult(request: ProbeRequest, nodes: Node[], groups: Group[
           else node.health[index] = observation;
         }
         if (group) {
-          // honk keeps averages to node rows; a group's own samples carry none.
+          // honk keeps averages to node rows; a group's own samples carry none. A Score group keeps ranking the member
+          // by its moving average and penalty, which the new sample moves.
+          const ranking = group.runtime.health.find(h => h.member_id === member_id && h.transport === transport && h.ranking)?.ranking ?? null;
           const health = {
             ...observation,
             moving_avg_ms: null,
             avg10_ms: null,
             member_id,
             resolved_leaf_node_id: node?.id ?? null,
-            sorting_latency_ms: latency_ms,
-            ranking: null
+            sorting_latency_ms:
+              ranking && observation.moving_avg_ms !== null
+                ? observation.moving_avg_ms + (ranking.recovery_penalty_ms ?? 0) + (ranking.group_offset_ms ?? 0)
+                : latency_ms,
+            ranking: latency_ms === null ? null : ranking
           };
           const index = group.runtime.health.findIndex(
             h =>
@@ -121,7 +126,25 @@ export function probeResult(request: ProbeRequest, nodes: Node[], groups: Group[
         });
       }
     }
-  return {target, results, selection_before: selection, selection_after: {...selection}, selection_changed: {tcp: false, udp: false}};
+  const after = {...selection};
+  // A Score group not pinned moves to the member its ranking now puts first.
+  if (group?.policy.kind === 'score' && group.runtime.selection.tcp?.source !== 'override') {
+    const best = group.runtime.health
+      .filter(h => h.transport === 'tcp' && h.ranking && h.sorting_latency_ms !== null)
+      .sort((a, b) => a.sorting_latency_ms! - b.sorting_latency_ms!)[0]?.member_id;
+    for (const network of ['tcp', 'udp'] as const)
+      if (best && selection[network] === selection.tcp) {
+        after[network] = best;
+        group.runtime.selection[network] = {member_id: best, resolved_leaf_node_id: best, source: 'policy'};
+      }
+  }
+  return {
+    target,
+    results,
+    selection_before: selection,
+    selection_after: after,
+    selection_changed: {tcp: after.tcp !== selection.tcp, udp: after.udp !== selection.udp}
+  };
 }
 
 export function patchGroupConfig(group: Group, ops: JsonPatch): Pick<Group, 'policy' | 'config'> {

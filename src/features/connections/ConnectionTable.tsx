@@ -40,6 +40,8 @@ export function ConnectionTable({collection, view, collapse, onToggleGroup, load
       state: c => c.state,
       down: c => c.download,
       downRate: c => c.downloadRate,
+      up: c => c.upload,
+      upRate: c => c.uploadRate,
       age: c => <TimeCell at={c.startedAt} />
     };
     return [

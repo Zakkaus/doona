@@ -7,6 +7,7 @@ import {
   Badge,
   Button,
   Card,
+  ChoiceMenu,
   DataTable,
   DetailPanel,
   ErrorMessage,
@@ -117,10 +118,9 @@ function FlowRecords(props: PageProps) {
         id: 'rule',
         label: t('ui.rule'),
         minWidth: 152,
-        // The widest column, wrapping a long expression instead of cutting it.
+        // The widest column; a long expression shortens, so a row keeps one height.
         grow: 3,
         drop: 1,
-        text: 'wrap',
         wide: true,
         render: row => (
           <span className="rp-rule">
@@ -133,6 +133,22 @@ function FlowRecords(props: PageProps) {
       {id: 'network', label: t('ui.protocol'), minWidth: 96, grow: 0, drop: 3, render: row => row.network},
       {id: 'state', label: t('ui.state'), minWidth: 112, grow: 0, drop: 5, render: row => row.state},
       {id: 'started', label: t('ui.started'), minWidth: 140, grow: 0, drop: 4, render: row => <TimeCell at={row.startedAt} />},
+      // Picked from the column menu, so they give way last.
+      ...(view.shownColumns.includes('duration')
+        ? [{id: 'duration', label: t('flow.duration'), minWidth: 104, grow: 0, drop: 6, render: (row: FlowRow) => row.duration}]
+        : []),
+      ...(view.shownColumns.includes('trace')
+        ? [
+            {
+              id: 'trace',
+              label: t('flow.traceStatus'),
+              minWidth: 120,
+              grow: 0,
+              drop: 7,
+              render: (row: FlowRow) => <Badge tone={row.trace.tone}>{row.trace.label}</Badge>
+            }
+          ]
+        : []),
       {
         id: 'actions',
         actions: true,
@@ -146,7 +162,7 @@ function FlowRecords(props: PageProps) {
         }
       }
     ],
-    [t, view.rulesListed]
+    [t, view.rulesListed, view.shownColumns]
   );
   return (
     <>
@@ -163,6 +179,9 @@ function FlowRecords(props: PageProps) {
           ]}
         />
         <LabeledSelect label={t('ui.state')} side value={view.state} onChange={view.setState} items={view.stateOptions} />
+        <ChoiceMenu label={t('conn.columns')} selectionMode="multiple" items={view.optionalColumns} value={view.shownColumns} onAction={view.toggleColumn}>
+          {t('conn.columns')}
+        </ChoiceMenu>
         {view.pinLabel && (
           <Button label={t('ui.valuePair', {label: t('flow.clearMapFilter'), value: view.pinLabel})} onPress={view.clearPin}>
             {view.pinLabel}

@@ -22,7 +22,7 @@ function health(transport: 'tcp' | 'udp', latency: number | null, drift: [number
     // honk leaves both averages null on an unavailable row, and names a failed probe with this code.
     moving_avg_ms: average(drift[0]),
     avg10_ms: average(drift[1]),
-    observed_at: observedAt,
+    observed_at: transport === 'tcp' ? observedAt : ago(140),
     error: latency === null ? 'probe_failed' : null,
     // embed-v2 (src/api/embedv2.ts): the last ten probes; a node that drifts from its average lost some of them.
     stability: {

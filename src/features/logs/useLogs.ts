@@ -41,6 +41,8 @@ export function useLogs({go}: Pick<PageProps, 'go'>) {
     // The records the list shows, and the levels the backend offers, for the activity heatmap.
     records: feed.records,
     offered: resource?.levels ?? noLevels,
+    limit: LOG_FEED_LIMIT,
+    replay: settings?.log?.buffered_records,
     level: level ?? '',
     setLevel,
     filtersTarget,

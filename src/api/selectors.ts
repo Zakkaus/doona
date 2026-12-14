@@ -50,8 +50,11 @@ const observationRank = (h: HealthObservation) => (warmthRank[h.warmth] ?? 1) * 
 // server endpoint of its own, so the row measured nothing and is not a failure.
 export const measured = (h: Pick<HealthObservation, 'error'>) => h.error !== 'no_node_address';
 const measurementOrder = (h: HealthObservation) => measurementRank[h.measurement] ?? 5;
-export function preferredObservation<T extends HealthObservation>(health: T[]): T | undefined {
-  const data = health.filter(h => h.transport === 'tcp' && h.purpose === 'data' && measured(h));
+export const preferredObservation = <T extends HealthObservation>(health: T[]): T | undefined =>
+  preferredMeasurement(health.filter(h => h.transport === 'tcp' && h.purpose === 'data'));
+// The latest result of the best measurement among rows the caller has already narrowed to one kind of probe.
+export function preferredMeasurement<T extends HealthObservation>(rows: T[]): T | undefined {
+  const data = rows.filter(measured);
   const best = Math.min(...data.map(measurementOrder));
   return latestObservation(data.filter(h => measurementOrder(h) === best));
 }
@@ -100,9 +103,35 @@ export const healthMillis = (health: Pick<HealthObservation, 'state' | 'latency_
   health?.state === 'healthy' && health.latency_ms != null ? health.latency_ms : undefined;
 export const compareLatency = (a: number | undefined, b: number | undefined) => (a ?? Infinity) - (b ?? Infinity) || 0;
 
+// One outbound's counters since the snapshot's `counter_since`. honk counts by the outbound's name and keeps a name's
+// counters across reloads, so a renamed group or node starts again under its new name and the old row stays.
+export type OutboundTraffic = Pick<
+  RuntimeOutbounds['outbounds'][number],
+  'upload_bytes' | 'download_bytes' | 'active_connections' | 'total_connections' | 'errors'
+>;
+const trafficIndex = new WeakMap<RuntimeOutbounds, Map<string, OutboundTraffic | null>>();
+// The counters a group or a node reads by its name, built once per snapshot for every card that asks. A name the
+// snapshot lists twice under one kind has no counters of its own, so it reads none.
+export function outboundTraffic(snapshot: RuntimeOutbounds | undefined, kind: 'group' | 'node', name: string): OutboundTraffic | null {
+  if (!snapshot) return null;
+  let index = trafficIndex.get(snapshot);
+  if (!index) {
+    index = new Map();
+    for (const row of snapshot.outbounds) {
+      const key = row.kind + ':' + row.name;
+      index.set(key, index.has(key) ? null : row);
+    }
+    trafficIndex.set(snapshot, index);
+  }
+  return index.get(kind + ':' + name) ?? null;
+}
+
+// The shares by the outbound a route names. honk also counts each connection under the node its group dialled, so the
+// node rows repeat the groups' bytes and stay out of the shares.
 export function outboundUsage(snapshot: RuntimeOutbounds | undefined) {
-  const total = snapshot ? addU64(...snapshot.outbounds.map(row => row.download_bytes)) : null;
-  const rows = (snapshot?.outbounds ?? []).map(row => ({
+  const routed = (snapshot?.outbounds ?? []).filter(row => row.kind !== 'node');
+  const total = snapshot ? addU64(...routed.map(row => row.download_bytes)) : null;
+  const rows = routed.map(row => ({
     name: row.name,
     kind: row.kind,
     bytes: parseU64(row.download_bytes),

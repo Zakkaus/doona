@@ -9,6 +9,7 @@ import {groupConflict, useGroupControl} from '../../store';
 import type {GroupSummary, HealthObservation, Node, Provider} from '../../api/model';
 import type {MainSourceEdit} from '../../store/mainSource';
 import {memberHealth} from './health';
+import {probeSwitch} from './runtimeFacts';
 import {actionErrorText, groupActionsReason, groupReferenceLines, memberViews, policyCardView, selectionSummary, probeSummary, untestedHelp} from './view';
 import {useGroupDialog, type PolicyDeclaration} from './group/useGroupDialog';
 import {routeValue, type OutboundCatalogue} from '../shared/groupText';
@@ -148,8 +149,12 @@ export function usePolicyGroup(input: PolicyGroupInput) {
   const conflict = groupConflict(control.actionError);
   const check = useCheckEdit(g, control.patchConfig, !!control.busy, conflict);
   const memberName = (id: string) => members.find(member => member.id === id)?.name ?? id;
-  const probe = (options?: ProbeOptions) =>
+  // What the last speed test switched, kept on the card until the next one.
+  const [switched, setSwitched] = useState<string[] | null>(null);
+  const probe = (options?: ProbeOptions) => {
+    setSwitched(null);
     void control.probe(options).then(result => {
+      if (result) setSwitched(probeSwitch(result.batches, memberName, t));
       if (result && g) {
         toast(
           probeLevel(foldFamilies(result.results.filter(measured))),
@@ -157,6 +162,7 @@ export function usePolicyGroup(input: PolicyGroupInput) {
         );
       }
     });
+  };
   const release = () =>
     void control.clearOverride(card?.automatic && !expanded ? 'both' : control.network).then(result => {
       if (!result || !g) return;
@@ -216,6 +222,8 @@ export function usePolicyGroup(input: PolicyGroupInput) {
   return {
     includes,
     card,
+    group: g,
+    switched,
     summary: g
       ? selectionSummary(g, members, t, id => {
           const index = members.findIndex(member => member.id === id);

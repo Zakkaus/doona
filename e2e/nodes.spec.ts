@@ -709,7 +709,7 @@ test('a node can be tested on its own', async ({page}) => {
   await expect(page.locator('.rp-toast.positive')).toContainText(/hk-01: \d+ ms/);
 });
 
-test('node details list multiple probe kinds, and hide the list for a node with a single kind', async ({page}) => {
+test('node details list multiple probe kinds with when each was tested, and hide the list for a node with a single kind', async ({page}) => {
   const {api, handlers} = await mockBackend(page);
   handlers['GET nodes'] = async request => {
     const list = await api.nodes(query(request));
@@ -729,11 +729,26 @@ test('node details list multiple probe kinds, and hide the list for a node with 
     ['sg-01', ['TCP63 ms', 'UDP76 ms', 'DNS70 ms']]
   ] as const) {
     await page.getByRole('rowheader', {name, exact: true}).click();
-    await expect(kinds.locator('.rp-kv > div')).toHaveText([...lines]);
+    // Each kind names its own test time: DNS runs on a slower round than the data probes.
+    await expect(kinds.locator('.rp-kv > div')).toHaveText(lines.map(line => new RegExp(`^${line}, ${line.startsWith('DNS') ? '\\d+ minutes ago' : '.+'}$`)));
   }
   await page.getByRole('rowheader', {name: 'hk-02', exact: true}).click();
   await expect(details.getByText('hk-02', {exact: true})).toBeVisible();
   await expect(details.getByText('Probe kinds', {exact: true})).toHaveCount(0);
+  // A single kind names its test time among the facts instead.
+  await expect(details.locator('.rp-kv > div').filter({has: page.getByText('Last tested', {exact: true})})).toContainText(/ago|now|in \d+ (seconds?|minutes?)/);
+});
+
+test('a node shows its traffic in the table and its counters in its details', async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  await page.goto('/#/nodes?provider=inline');
+  const table = page.locator('.rp-table').first();
+  await expect(table.getByRole('columnheader', {name: 'Traffic'})).toBeVisible();
+  await page.getByRole('rowheader', {name: 'hk-02', exact: true}).click();
+  const details = page.getByRole('region', {name: 'Node details', exact: true});
+  const traffic = details.locator('.rp-list').filter({has: page.getByText('Traffic', {exact: true})});
+  for (const label of ['Upload', 'Download', 'Active connections', 'Total connections', 'Failures'])
+    await expect(traffic.getByText(label, {exact: true})).toBeVisible();
 });
 
 test('node details give many groups a row as wide as the card, and keep the other facts on one line at 1440 px', async ({page}) => {

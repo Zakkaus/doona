@@ -26,7 +26,7 @@ test('DNS opens on its statistics, with each figure labelled and its sample coun
   await expect(page.getByRole('tab', {name: 'Resolution log'})).toHaveAttribute('aria-selected', 'true');
 });
 
-test('node latency groups two ways, shortens long groups and shows a tip on hover', async ({page}) => {
+test('node latency groups three ways, shortens long groups and shows a tip on hover', async ({page}) => {
   await page.goto('/#/nodes?tab=latency');
   await expect(page.getByRole('tab', {name: 'Latency'})).toHaveAttribute('aria-selected', 'true');
   await expect(fact(page, 'Lowest').locator('.rp-big')).toHaveText(/.+/);
@@ -48,6 +48,12 @@ test('node latency groups two ways, shortens long groups and shows a tip on hove
   await expect.poll(() => plot.getByRole('img').count()).toBeGreaterThan(before);
   await page.getByRole('radio', {name: 'Protocol'}).click();
   await expect(plot.getByRole('region', {name: 'shadowsocks'})).toBeVisible();
+  // By region, each region heads its nodes with their count and median, fastest region first, the unknown one last.
+  await page.getByRole('radio', {name: 'Region'}).click();
+  const regions = plot.getByRole('region', {name: /: \d+ nodes?, median \d+ ms$/});
+  await expect(regions.first()).toBeVisible();
+  const medians = await regions.evaluateAll(list => list.map(region => Number(/median (\d+) ms$/.exec(region.getAttribute('aria-label') ?? '')?.[1])));
+  expect(medians).toEqual([...medians].sort((a, b) => a - b));
 });
 
 test('a long latency group keeps the focus on its node when new data reorders it, and the tip still works', async ({page}) => {

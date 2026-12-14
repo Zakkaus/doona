@@ -206,3 +206,18 @@ it.each([
   expect(latencyAverage(row)).toBe(average);
   expect(latencyRange(row)).toEqual(range);
 });
+
+it('groups by the region a name gives, regions by median and the unknown region last', () => {
+  const nodes = [
+    node('HK 01', [], [observation({latency_ms: 40})]),
+    node('HK 02', [], [observation({latency_ms: 60})]),
+    node('JP 01', [], [observation({latency_ms: 30})]),
+    node('relay', [], [observation({latency_ms: 10})])
+  ];
+  const groups = latencyGroups(nodes, [], 'region', locale);
+  expect(groups.map(group => [group.label, group.median, group.rows.map(row => row.id)])).toEqual([
+    ['Japan', 30, ['JP 01']],
+    ['Hong Kong', 40, ['HK 01', 'HK 02']],
+    [null, 10, ['relay']]
+  ]);
+});

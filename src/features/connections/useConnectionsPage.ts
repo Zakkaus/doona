@@ -91,7 +91,10 @@ export function useConnectionsPage({go, query}: PageProps) {
   const macQuery = q.get('mac') || undefined;
   const mac = macQuery && (macLiteral(macQuery) ?? macQuery);
   const src = mac ? undefined : ipLiteral(q.get('src') ?? '');
-  const resource = useConnections({src, mac});
+  // The list asks the backend for the chosen protocol so its totals and its row cap follow it; the traffic tab keeps
+  // both protocols. With both chosen the two share one list.
+  const type = network === 'tcp' || network === 'udp' ? network : undefined;
+  const resource = useConnections({type, src, mac});
   const aliases = useDeviceAliases();
   const capabilities = useCapabilities();
   const canClose = capabilities.data?.resources.connections.can_close === true;
@@ -106,7 +109,8 @@ export function useConnectionsPage({go, query}: PageProps) {
   const fallback = connectionsFallback(query);
   const tab = pickTab(query, connectionTabs, fallback);
   const listData = useWhileShown(resource.data, tab === 'list');
-  const trafficData = useWhileShown(resource.data, tab === 'traffic');
+  const traffic = useConnections({src, mac}, tab === 'traffic');
+  const trafficData = useWhileShown(traffic.data, tab === 'traffic');
   const rows = useMemo(() => connectionRows(listData), [listData]);
   const trafficRows = useMemo(() => connectionRows(trafficData), [trafficData]);
   // The node list the names above already read; a backend without it gets no latency card.

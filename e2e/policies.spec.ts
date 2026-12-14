@@ -213,6 +213,73 @@ test('a group card mounted on screen shows its members in the first frame', asyn
   await expect(page.locator('html')).not.toHaveAttribute('data-waited');
 });
 
+test('a Score group shows its counters, last switch, trials and coverage', async ({page}) => {
+  await mockBackend(page);
+  await page.setViewportSize({width: 1440, height: 1000});
+  await page.goto('/#/policies');
+  const auto = page.getByRole('region', {name: 'auto', exact: true});
+  await auto.scrollIntoViewIfNeeded();
+  // The facts fold under one disclosure; the counters are read from the outbounds the dashboard polls.
+  const stats = auto.getByRole('button', {name: 'Run statistics', exact: true});
+  await expect(stats).toHaveAttribute('aria-expanded', 'false');
+  await expect(auto.getByText('Total connections', {exact: true})).toBeHidden();
+  await stats.click();
+  const fact = (label: string) => auto.locator('.rp-kv > div').filter({has: page.getByText(label, {exact: true})});
+  for (const label of ['Upload', 'Download', 'Total connections', 'Failures']) await expect(fact(label)).toHaveCount(1);
+  await expect(fact('Last switch')).toContainText(/Slow escape, .+ ago/);
+  await expect(fact('Canary rollbacks')).toHaveText(/\d+$/);
+  await expect(auto.getByRole('meter', {name: 'Trials'})).toBeVisible();
+  await expect(fact('Evaluation coverage')).toContainText(/\d+ of \d+ evaluated/);
+});
+
+test('a Score group folds its selection basis until opened, then ranks its members in a table', async ({page}) => {
+  await mockBackend(page);
+  await page.setViewportSize({width: 1440, height: 1000});
+  await page.goto('/#/policies');
+  const auto = page.getByRole('region', {name: 'auto', exact: true});
+  await auto.scrollIntoViewIfNeeded();
+  await auto.getByRole('button', {name: /^Current/}).click();
+  const basis = auto.getByRole('button', {name: 'Selection basis', exact: true});
+  await expect(basis).toHaveAttribute('aria-expanded', 'false');
+  await expect(auto.getByRole('grid', {name: 'Selection basis'})).toHaveCount(0);
+  await basis.click();
+  const table = auto.getByRole('grid', {name: 'Selection basis'});
+  await expect(table.getByRole('row')).not.toHaveCount(0);
+  await expect(table.getByRole('columnheader', {name: 'Sorting latency'})).toBeVisible();
+  await expect(auto.getByText(/, ranked \d+$/)).toBeVisible();
+});
+
+test('a speed test that moves a Score group lists the members before and after on the card', async ({page}) => {
+  const {api} = await mockBackend(page);
+  // The mock keeps its best member in place, so the first probe's response reports the group was on hk-01 before it,
+  // with what changed to match; the second answers as the mock does, with nothing switched.
+  const done = new Set<string>();
+  let first: string | null = null;
+  await page.route('**/api/v1/operations/*', async route => {
+    const operation = await api.operation(decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!));
+    if (operation.status === 'succeeded' && operation.kind === 'probe') {
+      done.add(operation.operation_id);
+      first ??= operation.operation_id;
+      if (operation.operation_id === first) {
+        const after = operation.result.selection_after;
+        operation.result.selection_before = {tcp: 'hk-01', udp: 'hk-01'};
+        operation.result.selection_changed = {tcp: after.tcp !== 'hk-01', udp: after.udp !== 'hk-01'};
+      }
+    }
+    await route.fulfill({json: operation, headers: {'Cache-Control': 'no-store'}});
+  });
+  await page.goto('/#/policies');
+  const auto = page.getByRole('region', {name: 'auto', exact: true});
+  await auto.scrollIntoViewIfNeeded();
+  const hint = auto.locator('.rp-cluster').getByText(/^Switched from hk-01 to .+$/);
+  await moreAction(auto, 'Test all');
+  await expect(hint).toBeVisible();
+  // A test that switches nothing leaves no line once its result is in.
+  await moreAction(auto, 'Test all');
+  await expect.poll(() => done.size).toBe(2);
+  await expect(hint).toHaveCount(0);
+});
+
 test('a group whose networks use different members marks each with its network', async ({page}) => {
   await mockBackend(page);
   await page.goto('/#/policies');

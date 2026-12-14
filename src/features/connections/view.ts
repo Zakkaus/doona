@@ -3,7 +3,7 @@ import {tagId} from '../shared/taggedId';
 import {enumLabel} from '../../i18n/enum';
 import {chainLabel, chainNames, connectionStates, nodeSubscription, sourceIp, addressPort, type MessageRef, type OutboundNames} from '../../api/selectors';
 import {localTime, formatBytes, formatRate} from '../../i18n/format';
-import type {Key, Translator as LabelFn} from '../../i18n';
+import {type Key, type Translator as LabelFn} from '../../i18n';
 import {word} from '../../api/labels';
 import type {Help} from '../../ui/ui';
 import {csvLine} from '../../ui/ui';
@@ -43,6 +43,8 @@ export function connectionDetails(c: Connection, locale: string) {
       ['ui.device', c.src || null],
       ['conn.f.mac', c.src_mac ? {mac: c.src_mac} : null],
       ['ui.process', c.pname || null],
+      // A local process's owner; forwarded traffic has none. A UID is an identifier, so it takes no digit grouping.
+      ['conn.f.ownerUid', c.owner_uid == null ? null : String(c.owner_uid)],
       ['conn.f.ingress', c.ingress ? word(c.ingress) : null],
       ['conn.f.started', c.started_at ? localTime(c.started_at, locale) : null]
     ]),

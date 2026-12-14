@@ -452,3 +452,50 @@ test('without configurable sources the Geodata card keeps its files, config note
   expect(sent).toEqual(['update']);
   await expect(page.locator('#settings-actions')).toHaveCount(0);
 });
+
+test('an update running elsewhere shows the update button pending until the backend reports it done', async ({page}) => {
+  const {handlers, api} = await traffic(page);
+  let running = true;
+  handlers['GET geodata'] = async () => ({...(await api.geodata()), updating: running});
+  await page.goto('/#/settings');
+  const update = section(page).getByRole('button', {name: t('settings.geodataUpdateNow'), exact: true});
+  await expect(update).toBeDisabled();
+  await expect(section(page)).toContainText(t('settings.geodataUpdating'));
+  running = false;
+  await expect(update).toBeEnabled({timeout: 15000});
+});
+
+test('an update that starts elsewhere while the page is open disables the update button', async ({page}) => {
+  const {handlers, api} = await traffic(page);
+  let running = false;
+  handlers['GET geodata'] = async () => ({...(await api.geodata()), updating: running});
+  await page.clock.install();
+  await page.goto('/#/settings');
+  const update = section(page).getByRole('button', {name: t('settings.geodataUpdateNow'), exact: true});
+  await expect(update).toBeEnabled();
+  running = true;
+  await page.clock.runFor(35000);
+  await expect(update).toBeDisabled();
+  await expect(section(page)).toContainText(t('settings.geodataUpdating'));
+});
+
+test('a failed geodata read stops the update polling and frees the button', async ({page}) => {
+  const {handlers, api} = await traffic(page);
+  let reads = 0;
+  let failing = false;
+  handlers['GET geodata'] = async () => {
+    reads++;
+    if (failing) throw new ApiError(400, 'invalid_request', 'Rejected');
+    return {...(await api.geodata()), updating: true};
+  };
+  await page.clock.install();
+  await page.goto('/#/settings');
+  const update = section(page).getByRole('button', {name: t('settings.geodataUpdateNow'), exact: true});
+  await expect(update).toBeDisabled();
+  failing = true;
+  await page.clock.runFor(12000);
+  await expect(update).toBeEnabled({timeout: 15000});
+  const seen = reads;
+  await page.clock.runFor(20000);
+  expect(reads).toBe(seen);
+});

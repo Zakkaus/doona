@@ -197,7 +197,7 @@ export function formatUnit(value: number | bigint, locale: string, unit: UnitKey
 // Decimal units, scaled in bigint so counters above 2^53 stay exact: one decimal below ten of a unit, whole numbers
 // above. A number (a chart value) is rounded to whole bytes. A value that rounds up to 1000 of a unit takes the next.
 // Null for a missing or negative value.
-function scaleBytes(input: string | bigint | number | null, units: readonly UnitKey[]) {
+function scaleBytes(input: string | bigint | number | null | undefined, units: readonly UnitKey[]) {
   const value =
     typeof input === 'number' ? (Number.isFinite(input) && input >= 0 ? BigInt(Math.round(input)) : null) : typeof input === 'bigint' ? input : parseU64(input);
   if (value === null || value < 0n) return null;
@@ -212,11 +212,11 @@ function scaleBytes(input: string | bigint | number | null, units: readonly Unit
     ? {value: Number(tenths) / 10, digits: 1, unit: units[unit]}
     : {value: (value + scale / 2n) / scale, digits: 0, unit: units[unit]};
 }
-function scaledBytes(input: string | bigint | number | null, locale: string, units: readonly UnitKey[]): string {
+function scaledBytes(input: string | bigint | number | null | undefined, locale: string, units: readonly UnitKey[]): string {
   const scaled = scaleBytes(input, units);
   return scaled ? formatUnit(scaled.value, locale, scaled.unit, scaled.digits) : '—';
 }
-export function formatBytes(input: string | bigint | number | null, locale: string): string {
+export function formatBytes(input: string | bigint | number | null | undefined, locale: string): string {
   return scaledBytes(input, locale, byteUnits);
 }
 // Used bytes out of a whole, the unit written once when both sides share it: 70 / 268 MB, but 461 GB / 1.1 TB.

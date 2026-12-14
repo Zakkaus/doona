@@ -6,7 +6,7 @@ import type {Key} from '../../i18n';
 import {formatList, formatNumber, LOCALE, type Lang, type Translator} from '../../i18n';
 import {chainPath, connectionStates, nodeLabel, outboundLabel, sourceIp, type MessageRef, type OutboundNames} from '../../api/selectors';
 import {word} from '../../api/labels';
-import {localTime, formatLatency} from '../../i18n/format';
+import {formatDuration, localTime, formatLatency} from '../../i18n/format';
 import {coverageView, type CoverageView} from '../shared/coverageView';
 import {latencyTone} from '../../ui/ui';
 import {groupPolicyText} from '../shared/policyText';
@@ -37,6 +37,9 @@ const inputLabels: Record<string, Key | string> = {
   uid: 'UID',
   pid: 'PID'
 };
+// DNS transports by their protocol names, which stay untranslated.
+const transports: Record<string, string> = {udp: 'UDP', tcp: 'TCP', dot: 'DoT', doh: 'DoH', doq: 'DoQ', doh3: 'DoH3'};
+const transport = (value: string | null) => (value == null ? '—' : (transports[value] ?? value));
 const yesNo = (value: boolean | null | undefined): string | MessageRef => (value == null ? '—' : {key: value ? 'ui.yes' : 'ui.no'});
 const errorRow = (error: string | null): Array<[Key, string]> => (error ? [['ui.error', error]] : []);
 
@@ -78,6 +81,8 @@ function flowStepFields(step: FlowStep): Array<[Key | MessageRef, string | Messa
         ['ui.source', word(step.data.source)],
         ['ui.cache', word(step.data.cache)],
         ['ui.upstream', text(step.data.upstream)],
+        ['flow.f.upstreamTransport', transport(step.data.upstream_transport)],
+        ['flow.f.carrierTransport', transport(step.data.carrier_transport)],
         ['flow.f.selectedIp', text(step.data.selected_ip)],
         ['ui.state', step.data.status],
         ...errorRow(step.data.error)
@@ -88,6 +93,10 @@ function flowStepFields(step: FlowStep): Array<[Key | MessageRef, string | Messa
         ['flow.f.selectionPath', step.data.selection_path.map(p => p.group_id + ' → ' + text(p.member_name ?? p.member_id)).join(' / ') || '—'],
         ['flow.f.leafNode', text(step.data.leaf_node_id)],
         ['ui.target', text(step.data.target)],
+        ['flow.f.dialIp', text(step.data.dial_ip)],
+        ['nodes.manual.host', text(step.data.server_addr)],
+        ['flow.f.resolution', word(step.data.resolution_location)],
+        ['dns.routeSource', word(step.data.routing_source)],
         ['ui.state', word(step.data.status)],
         ...errorRow(step.data.error)
       ];
@@ -195,6 +204,18 @@ const stages: Record<string, Key> = {
   reroute: 'flow.stage.reroute'
 };
 const traceStates: Record<string, Key> = {complete: 'flow.status.complete', partial: 'flow.status.partial', disabled: 'flow.status.disabled'};
+// A trace short of complete is flagged, as the detail flags it.
+const traceBadge = (status: FlowSummary['trace_status'], t: Translator) => ({
+  label: enumLabel(traceStates, status, t),
+  tone: status === 'complete' ? undefined : ('warn' as const)
+});
+// How long an ended flow lasted; one still open, or with either end unknown, has no duration yet. A flow under a
+// second reads in milliseconds, so it differs from one that began and ended together, which lasted zero.
+function flowDuration(flow: Pick<FlowSummary, 'started_at' | 'ended_at'>, locale: string, t: Translator): string {
+  const span = flow.started_at && flow.ended_at ? Date.parse(flow.ended_at) - Date.parse(flow.started_at) : NaN;
+  if (!Number.isFinite(span) || span < 0) return '—';
+  return span > 0 && span < 1000 ? formatLatency(span, t) : formatDuration(String(Math.floor(span / 1000)), locale);
+}
 type FlowRow = {
   id: string;
   target: string;
@@ -207,6 +228,8 @@ type FlowRow = {
   network: string;
   state: string;
   startedAt: string | null;
+  duration: string;
+  trace: {label: string; tone: 'warn' | undefined};
   seed: QuickRuleSeed;
 };
 type FlowDetailView = {
@@ -228,6 +251,7 @@ export function flowRecordsView(
   t: Translator,
   lang: Lang
 ): FlowRecordsView {
+  const locale = LOCALE[lang];
   return {
     rows: flows.map(flow => ({
       id: flow.id,
@@ -241,6 +265,8 @@ export function flowRecordsView(
       network: flow.network.toUpperCase(),
       state: enumLabel(connectionStates, flow.state, t),
       startedAt: flow.started_at,
+      duration: flowDuration(flow, locale, t),
+      trace: traceBadge(flow.trace_status, t),
       seed: {
         domain: flow.input?.domain ?? null,
         dip: sourceIp(flow.input?.dst ?? undefined) ?? null,
@@ -264,10 +290,11 @@ export function flowDetailView(
 ): FlowDetailView | null {
   if (!detail) return null;
   const locale = LOCALE[lang];
+  const trace = traceBadge(detail.trace.status, t);
   return {
     title: detail.input.domain || detail.input.dst || detail.id,
-    status: enumLabel(traceStates, detail.trace.status, t),
-    tone: detail.trace.status === 'complete' ? undefined : 'warn',
+    status: trace.label,
+    tone: trace.tone,
     revision: t('flow.revision', {n: detail.revision}),
     fields: [
       [t('ui.state'), enumLabel(connectionStates, detail.state, t)],

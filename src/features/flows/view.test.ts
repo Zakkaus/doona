@@ -165,6 +165,49 @@ it('shows the DNS answer status and query type, and a step error only when one i
   expect(fields(datapath)).toContainEqual([t('ui.error'), 'map full']);
 });
 
+it('shows where an outbound dialled and how a DNS lookup travelled, with protocol names as they are', async () => {
+  const api = createMockApi();
+  const detail = await api.flow((await api.flows()).flows[0].id);
+  const dns = detail.trace.steps.find(step => step.stage === 'dns')!;
+  const outbound = detail.trace.steps.find(step => step.stage === 'outbound')!;
+  dns.data = {...dns.data, upstream_transport: 'doh3', carrier_transport: 'udp'};
+  outbound.data = {...outbound.data, dial_ip: '203.0.113.53', server_addr: '198.51.100.11:443', resolution_location: 'local_dns', routing_source: 'forced'};
+  const fields = (step: {seq: number}) => flowDetailView(detail, t, 'en')!.steps.find(row => row.id === step.seq)!.fields!;
+  expect(fields(dns)).toEqual(
+    expect.arrayContaining([
+      [t('flow.f.upstreamTransport'), 'DoH3'],
+      [t('flow.f.carrierTransport'), 'UDP']
+    ])
+  );
+  expect(fields(outbound)).toEqual(
+    expect.arrayContaining([
+      [t('flow.f.dialIp'), '203.0.113.53'],
+      [t('nodes.manual.host'), '198.51.100.11:443'],
+      [t('flow.f.resolution'), t('flow.v.localDns')],
+      [t('dns.routeSource'), t('dns.route.forced')]
+    ])
+  );
+  dns.data = {...dns.data, upstream_transport: null, carrier_transport: null};
+  outbound.data = {...outbound.data, dial_ip: null, server_addr: null};
+  expect(fields(dns)).toContainEqual([t('flow.f.upstreamTransport'), '—']);
+  expect(fields(outbound)).toContainEqual([t('flow.f.dialIp'), '—']);
+});
+
+it('reads how long an ended flow lasted and how complete its trace is', async () => {
+  const flow = (await createMockApi().flows()).flows[0];
+  const row = (patch: Partial<typeof flow>) => flowRecordsView([{...flow, ...patch}], undefined, undefined, new Map(), t, 'en').rows[0];
+  const started_at = '2026-08-15T10:00:00Z';
+  expect(row({started_at, ended_at: '2026-08-15T10:02:05Z', trace_status: 'complete'})).toMatchObject({
+    duration: t('ui.duration.minute', {n: 2}),
+    trace: {label: t('flow.status.complete'), tone: undefined}
+  });
+  // A flow that ended with its start lasted zero seconds, one within its first second reads in milliseconds; one still open has no duration yet.
+  expect(row({started_at, ended_at: '2026-08-15T10:00:00Z'}).duration).toBe(t('ui.duration.second', {n: 0}));
+  expect(row({started_at, ended_at: '2026-08-15T10:00:00.400Z'}).duration).toBe('400 ms');
+  expect(row({started_at, ended_at: null, trace_status: 'partial'})).toMatchObject({duration: '—', trace: {label: t('flow.status.partial'), tone: 'warn'}});
+  expect(row({started_at: null, ended_at: '2026-08-15T10:02:05Z'}).duration).toBe('—');
+});
+
 it('opens on the map and offers the records beside it', async () => {
   const {resources} = await createMockApi().capabilities();
   const view = flowsView(resources, '', t);

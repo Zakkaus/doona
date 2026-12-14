@@ -87,7 +87,15 @@ for (const width of [320, 360, 390])
           if (await grid.locator('[role=columnheader][data-key="kind"]').count()) {
             await grid.locator('[role=columnheader][data-key="kind"]').scrollIntoViewIfNeeded();
           } else {
-            await expect(header).toHaveCount(1);
+            // The traffic and group columns after it can hold the protocol column out of the end view, so step back until
+            // it materialises.
+            await expect
+              .poll(async () => {
+                if (await header.count()) return 1;
+                await grid.evaluate(el => ((el.tagName === 'TABLE' ? el.parentElement! : el).scrollLeft -= 100));
+                return 0;
+              })
+              .toBe(1);
             await header.scrollIntoViewIfNeeded();
           }
           await expect.poll(() => fits(header)).toBe(true);

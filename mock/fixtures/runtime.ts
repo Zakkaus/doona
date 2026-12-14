@@ -78,7 +78,7 @@ export const runtimeOutbounds: RuntimeOutbounds = {
 export const version: Version = {
   api: {name: 'daeuniverse/native', major: 1, status: 'draft'},
   engine: {name: 'honk', version: 'v0.1.0-beta.6'},
-  build: {revision: '697ac9ea5e82bc120ed942943fe0cafbdd7bf423', target: null, built_at: null}
+  build: {revision: '697ac9ea5e82bc120ed942943fe0cafbdd7bf423', target: null, built_at: ago(1209600)}
 };
 export const runtime: Runtime = {
   observed_at: observedAt,
@@ -98,7 +98,7 @@ export const runtime: Runtime = {
       routing: {state: 'published', generation_id: '40'},
       health: 'healthy',
       last_error: null,
-      checked_at: observedAt
+      checked_at: ago(8)
     }
   },
   traffic: {

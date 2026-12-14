@@ -81,19 +81,29 @@ export function eventsView(
   advertised: EventKind[],
   failed = false,
   lost: (event: ApiEvent) => boolean = () => false,
-  resources?: Resources
+  resources?: Resources,
+  // Whether the buffer takes runtime heartbeats; when it does not, their count would read as a false zero.
+  withRuntime = true
 ) {
   const kind = selected === 'without-runtime' || advertised.includes(selected as EventKind) ? selected : 'all';
   const shown = events
     .filter(event => kind === 'all' || (kind === 'without-runtime' ? event.event !== 'runtime.updated' : event.event === kind))
     .slice(0, limit);
+  // What the buffer holds now, per kind, shown in the filter's options.
+  const counts = new Map<string, number>();
+  for (const event of events) counts.set(event.event, (counts.get(event.event) ?? 0) + 1);
+  const counted = (label: string, n: number) => t('event.kindCount', {label, n});
+  const heartbeats = counts.get('runtime.updated') ?? 0;
   return {
     kind,
     rows: shown.map(event => eventRow(event, locale, t, lost(event), resources)),
     kinds: [
-      {id: 'without-runtime', label: t('event.withoutRuntime')},
-      {id: 'all', label: t('event.allKinds')},
-      ...advertised.map(id => ({id, label: enumLabel(eventKindLabels, id, t)}))
+      {id: 'without-runtime', label: counted(t('event.withoutRuntime'), events.length - heartbeats)},
+      {id: 'all', label: withRuntime ? counted(t('event.allKinds'), events.length) : t('event.allKinds')},
+      ...advertised.map(id => {
+        const label = enumLabel(eventKindLabels, id, t);
+        return {id, label: id !== 'runtime.updated' || withRuntime ? counted(label, counts.get(id) ?? 0) : label};
+      })
     ],
     // Before capabilities answer nothing has failed yet; a warning only fits a stream that was expected. A failed
     // stream waits for a retry, so it is not reconnecting.

@@ -5,6 +5,9 @@ import {translate, type Translator} from '../../i18n';
 import {ApiError, LocalError} from '../../api/error';
 import type {ConfigSource, Group, Node, Provider} from '../../api/model';
 import {readSubscriptionEntries} from '../../dae/subscriptions';
+import {trafficFacts} from '../shared/outboundTraffic';
+import {probeSwitch, scoreFacts} from './runtimeFacts';
+import {scoreLimit, scoreRanking} from './scoreBasis';
 import {
   actionErrorText,
   checkDraft,
@@ -660,4 +663,123 @@ it('keeps the card being edited after the list drops its group, until the editor
   // Closing the editor lets the card go.
   expect(editedCard([other], null, office)).toEqual({kept: null, gone: null});
   expect(editedCard([other], 'other', office)).toEqual({kept: other, gone: null});
+});
+
+const locale = 'en-US';
+
+it('reads an outbound counters as facts, and dashes without them', () => {
+  const facts = trafficFacts({upload_bytes: '2048', download_bytes: '3145728', active_connections: 3, total_connections: '1200', errors: '4'}, locale, t);
+  expect(facts.map(([, value]) => value)).toEqual(['2 KB', '3.1 MB', '3', '1,200', '4']);
+  expect(trafficFacts(null, locale, t).every(([, value]) => value === '—')).toBe(true);
+  const partial = {upload_bytes: '0', active_connections: 0} as unknown as Parameters<typeof trafficFacts>[0];
+  expect(trafficFacts(partial, locale, t).map(([, value]) => value)).toEqual(['0 B', '—', '0', '—', '—']);
+});
+
+it('reads a Score group switch, trials and coverage', () => {
+  const score: NonNullable<Group['runtime']['score']> = {
+    connections_started: '1000',
+    trials_succeeded: '80',
+    trials_failed: '15',
+    trials_cancelled: '5',
+    last_switch_reason: 'slow_escape',
+    last_switch_at: '2026-12-01T00:00:00Z',
+    canary_rollbacks: '2',
+    coverage: {candidates: 12, evaluated: 9, unevaluated: 2, pending: 1}
+  };
+  const facts = scoreFacts(score, locale, t);
+  expect(facts).toMatchObject({reason: 'Slow escape', rollbacks: '2', started: '1,000', switchedAt: '2026-12-01T00:00:00Z'});
+  expect(facts.trials).toEqual({value: 80, label: 'Succeeded 80.0%, failed 15.0%, cancelled 5.0%', tone: 'ok'});
+  expect(facts.coverage).toBe('9 of 12 evaluated, 2 not evaluated, 1 pending');
+  const idle = scoreFacts(
+    {...score, trials_succeeded: '0', trials_failed: '0', trials_cancelled: '0', last_switch_reason: null, last_switch_at: null},
+    locale,
+    t
+  );
+  expect(idle).toMatchObject({trials: null, reason: '—', switchedAt: null});
+  expect(scoreFacts({...score, trials_failed: '30'}, locale, t).trials?.tone).toBe('warn');
+  // A missing count leaves the share unknown instead of reading as zero.
+  const missing = {...score, trials_failed: null, canary_rollbacks: undefined} as unknown as typeof score;
+  expect(scoreFacts(missing, locale, t)).toMatchObject({trials: null, rollbacks: '—'});
+});
+
+it('lists what a speed test switched from the selections it captured', () => {
+  const name = (id: string) => id.toUpperCase();
+  const pair = (before: [string | null, string | null], after: [string | null, string | null]) => ({
+    selection_before: {tcp: before[0], udp: before[1]},
+    selection_after: {tcp: after[0], udp: after[1]}
+  });
+  expect(probeSwitch([pair(['a', 'a'], ['a', 'a'])], name, t)).toBeNull();
+  expect(probeSwitch([pair(['a', 'a'], ['b', 'b'])], name, t)).toEqual(['Switched from A to B']);
+  expect(probeSwitch([pair(['a', 'c'], ['b', 'c'])], name, t)).toEqual(['TCP switched from A to B']);
+  expect(probeSwitch([pair([null, 'c'], ['b', 'd'])], name, t)).toEqual(['TCP switched from no member selected yet to B', 'UDP switched from C to D']);
+  // A switch between two batches, by a background evaluation, is no batch's own.
+  expect(probeSwitch([pair(['a', 'a'], ['a', 'a']), pair(['b', 'b'], ['b', 'b'])], name, t)).toBeNull();
+  expect(probeSwitch([pair(['a', 'a'], ['a', 'a']), pair(['b', 'b'], ['c', 'c'])], name, t)).toEqual(['Switched from B to C']);
+});
+
+const row = (member_id: string, sorting: number | null, penalty: number | null = 0, transport: 'tcp' | 'udp' = 'tcp', purpose = 'data') => ({
+  member_id,
+  transport,
+  purpose,
+  ip_version: 'ipv4',
+  state: 'healthy',
+  measurement: 'http_round_trip',
+  warmth: 'warm',
+  latency_ms: 50,
+  moving_avg_ms: 45,
+  avg10_ms: null,
+  error: null,
+  observed_at: '2026-12-01T00:00:00Z',
+  sorting_latency_ms: sorting,
+  ranking: sorting === null ? null : {metric: 'moving_avg_ms', recovery_penalty_ms: penalty, group_offset_ms: 0, score: null, reason: 'minimum_with_hysteresis'}
+});
+const group = (kind: string, ids: string[], health: ReturnType<typeof row>[], selected: string, source = 'policy') =>
+  ({
+    policy: {kind},
+    members: ids.map(id => ({id, name: id, kind: 'node'})),
+    runtime: {selection: {tcp: {member_id: selected, source}, udp: null}, health}
+  }) as unknown as Group;
+
+it('ranks a Score group by sorting latency and reads its metric as reported', () => {
+  const ranking = scoreRanking(group('score', ['a', 'b', 'c'], [row('a', 80, 30), row('b', 60), row('c', 70, 0, 'udp')], 'b'))!;
+  expect(ranking.metric).toBe('moving_avg_ms');
+  expect(ranking.rows.map(r => [r.id, r.rank, r.base, r.sorting, r.selected])).toEqual([
+    ['b', 1, 45, 60, true],
+    ['a', 2, 45, 80, false],
+    ['c', null, null, null, false]
+  ]);
+  expect(ranking).toMatchObject({more: 0, current: {id: 'b', rank: 1}, pinned: false, reason: 'minimum_with_hysteresis'});
+});
+
+it('ranks only members with a sorting latency and keeps an unknown adjustment unknown', () => {
+  const ranking = scoreRanking(group('score', ['a', 'b'], [row('a', 70, null), row('b', null)], 'b', 'override'))!;
+  expect(ranking.rows.map(r => [r.id, r.rank, r.penalty, r.sorting])).toEqual([
+    ['a', 1, null, 70],
+    ['b', null, null, null]
+  ]);
+  expect(ranking).toMatchObject({current: {id: 'b', rank: null}, pinned: true, reason: null});
+});
+
+it('reads a ranking from shared observations over an unranked data one', () => {
+  const ranking = scoreRanking(group('score', ['a'], [row('a', null), row('a', 72.5, 10, 'tcp', 'shared')], 'a'))!;
+  expect(ranking.rows).toMatchObject([{id: 'a', rank: 1, sorting: 72.5, penalty: 10, base: 45}]);
+});
+
+it('keeps the member in place past the limit and counts the rest', () => {
+  const ids = Array.from({length: scoreLimit + 3}, (_, i) => 'n' + i);
+  const ranking = scoreRanking(
+    group(
+      'score',
+      ids,
+      ids.map((id, i) => row(id, 10 + i)),
+      ids.at(-1)!
+    )
+  )!;
+  expect(ranking.rows.map(r => r.id)).toEqual([...ids.slice(0, scoreLimit), ids.at(-1)]);
+  expect(ranking.more).toBe(2);
+});
+
+it('has no ranking for other policies or without the engine reporting one', () => {
+  expect(scoreRanking(group('min', ['a'], [row('a', 10)], 'a'))).toBeNull();
+  expect(scoreRanking(group('score', ['a'], [row('a', null)], 'a'))).toBeNull();
 });
