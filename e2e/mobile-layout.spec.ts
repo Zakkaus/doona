@@ -11,6 +11,8 @@ for (const width of [1280, 1024, 390, 320]) {
         await expect(page.locator(`.rp-content ${loadingState}`)).toHaveCount(0);
 
         const check = async () => {
+          // A tab press or a first paint can leave a toolbar mid-reflow in WebKit under load; measure once frames are still.
+          await settleFrames(page);
           const layout = await page.evaluate(() => {
             const facts = [...document.querySelectorAll<HTMLElement>('.rp-facts .rp-big')].map(value => ({
               text: value.textContent,
