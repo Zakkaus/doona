@@ -965,7 +965,9 @@ browserTest('configuration read failures are shown instead of write restrictions
     return route.fulfill({json: responses[path]});
   });
   await page.goto('/#/activity');
-  await expect(page.locator('main').getByRole('alert').filter({hasText: 'Configuration storage failed'})).toBeVisible();
+  const row = page.locator('main .rp-widget-row').filter({hasText: 'Outbound mode'});
+  await expect(row.getByText('Configuration storage failed')).toBeVisible();
+  await expect(row.getByRole('button', {name: 'Retry', exact: true})).toBeVisible();
   await expect(page.getByText('Needs a writable main configuration', {exact: true})).toHaveCount(0);
   expect(errors).toEqual([]);
 });

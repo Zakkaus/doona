@@ -1,6 +1,7 @@
 import {panel, editPanel, pickWidget} from './widget-helpers';
-import {test, expect, mockBackend, expectLoadFailures} from './fixtures';
+import {test, expect, mockBackend, expectLoadFailures, query} from './fixtures';
 import {defaults, defaultWidget} from '../src/shell/widgets/layout';
+import {ApiError} from '../src/api/error';
 import {readMode, writeMode} from '../src/dae/outboundMode';
 
 test.use({widgets: true, serviceWorkers: 'block'});
@@ -259,4 +260,31 @@ test('the panel overlays Activity and Overview and reserves space on Settings', 
     else expect(after.width).toBe(before.width);
     await panel(page).getByRole('button', {name: 'Collapse widgets', exact: true}).click();
   }
+});
+
+test('the exit card keeps the mode retry when cached nodes fail to refresh with the configuration unread', async ({page}) => {
+  const backend = await mockBackend(page);
+  let nodesFail = false;
+  let configReads = 0;
+  backend.handlers['GET nodes'] = async request => {
+    if (nodesFail) throw new ApiError(500, 'internal_error', 'Nodes refresh failed');
+    return backend.api.nodes(query(request));
+  };
+  backend.handlers['GET config'] = async () => {
+    configReads++;
+    throw new ApiError(500, 'internal_error', 'Configuration storage failed');
+  };
+  await page.clock.install();
+  await page.addInitScript(value => localStorage.setItem('doona-dashboard', value), JSON.stringify({version: 4, preset: 'overview', items: [{id: 'exit'}]}));
+  await page.goto('/#/activity');
+  const card = page.locator('[data-instance="exit"]');
+  const row = card.locator('.rp-widget-row').filter({hasText: 'Outbound mode'});
+  await expect(row.getByText('Configuration storage failed')).toBeVisible();
+  nodesFail = true;
+  await page.clock.fastForward(120000);
+  await expect(card.getByText('Out of date', {exact: true})).toBeVisible();
+  // The nodes failure keeps the card's figures; the mode row still offers its own retry.
+  const reads = configReads;
+  await row.getByRole('button', {name: 'Retry', exact: true}).click();
+  await expect.poll(() => configReads).toBeGreaterThan(reads);
 });

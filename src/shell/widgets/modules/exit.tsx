@@ -2,6 +2,7 @@ import {useMemo, useRef, useState} from 'react';
 import {useT, useLang, LOCALE} from '../../../i18n';
 import {formatBytes, localTime} from '../../../i18n/format';
 import {getApi} from '../../../api';
+import {errorLines} from '../../../api/error';
 import type {ExitIpRequest, ExitIpResult} from '../../../api/embedv2';
 import {outboundLabel, outboundUsage} from '../../../api/selectors';
 import {useMode} from '../../../features/shared/useMode';
@@ -46,12 +47,9 @@ export const exit = body<Exit>({
     return {
       // The mode is a control drawn at once; the node and the rule groups wait for the reads the backend offers, and
       // what one it does not offer would fill reads a dash.
-      // A configuration that cannot be read is the card's failure, shown with its retry.
+      // A configuration that cannot be read fails the mode row with its own retry, whatever the card's reads show.
       state: readState(
-        [
-          ...[nodes, groups].filter(read => !read.state.unavailable),
-          {data: mode.error ? undefined : null, loading: false, error: mode.error, refetch: mode.retry}
-        ],
+        [nodes, groups].filter(read => !read.state.unavailable),
         {unavailable: nodes.state.unavailable && groups.state.unavailable && !mode.error}
       ),
       data: {mode, node, facts: nodeHealthFacts(current, t), rules, exitIp}
@@ -68,7 +66,16 @@ function ExitView({item, data}: ViewProps<Exit>) {
   return (
     <div className="rp-exit-rows">
       <WidgetRow label={t('act.mode')}>
-        <ModeSwitch model={mode} />
+        {mode.error ? (
+          <span className="rp-cluster">
+            <span className="rp-label">{errorLines(mode.error, t).summary}</span>
+            <Button small quiet onPress={mode.retry}>
+              {t('ui.retry')}
+            </Button>
+          </span>
+        ) : (
+          <ModeSwitch model={mode} />
+        )}
       </WidgetRow>
       {global ? (
         <WidgetRow label={t('act.global')}>
