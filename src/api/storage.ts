@@ -28,6 +28,8 @@ export const storageKeys = {
   // One key per backend and ring; see store/rings.ts.
   ringsPrefix: 'doona-rings-',
   connectionsView: 'doona-connections-view',
+  // The optional flow record columns the reader picked; see features/flows/useFlowRecords.ts.
+  flowsColumns: 'doona-flows-columns',
   // Each backend's policy groups folded or opened against their default; see features/policies/folds.ts.
   policyFolds: 'doona-policy-folds',
   // Whether the node grids list only available nodes, for every group; see features/policies/aliveOnly.ts.

@@ -320,12 +320,21 @@ test('the flow records open the recording settings', async ({page}) => {
   await expect(page.getByRole('heading', {name: 'Temporary runtime overrides', exact: true})).toBeInViewport();
 });
 
-test('the records show how long a flow lasted and how complete its trace is, and its steps where it dialled', async ({page}) => {
+test('the column menu adds how long a flow lasted and how complete its trace is, and its steps show where it dialled', async ({page}) => {
   await page.goto('/#/flows?tab=records');
   const grid = page.getByRole('grid', {name: 'Flow records'});
-  await expect(grid.locator('[role=columnheader] .rp-th', {hasText: /^Duration$/})).toBeVisible();
-  await expect(grid.locator('[role=columnheader] .rp-th', {hasText: /^Trace$/})).toBeVisible();
+  const header = (name: string) => grid.locator('[role=columnheader] .rp-th', {hasText: new RegExp(`^${name}$`)});
+  await expect(grid.locator('[role=row][data-key]').first()).toBeVisible();
+  await expect(header('Duration')).toHaveCount(0);
+  await page.getByRole('button', {name: 'Columns', exact: true}).click();
+  await page.getByRole('menuitemcheckbox', {name: 'Duration', exact: true}).click();
+  await page.getByRole('menuitemcheckbox', {name: 'Trace', exact: true}).click();
+  await page.keyboard.press('Escape');
+  await expect(header('Duration')).toBeVisible();
+  await expect(header('Trace')).toBeVisible();
   await expect(grid.locator('.rp-badge', {hasText: /^Complete$/}).first()).toBeVisible();
+  await page.reload();
+  await expect(header('Trace')).toBeVisible();
   await page.goto('/#/flows?tab=records&id=flow-1');
   const panel = page.locator('.rp-panel:visible');
   const step = (stage: string) => panel.locator('.rp-step').filter({has: page.locator('.rp-badge', {hasText: new RegExp(`^${stage}$`)})});
@@ -337,8 +346,11 @@ test('the records show how long a flow lasted and how complete its trace is, and
   await expect(step('DNS')).toContainText('Carrier transportTCP');
 });
 
-test('a retained flow that ended reads its duration', async ({page}) => {
-  await page.goto('/#/flows?tab=records&state=closed');
-  const grid = page.getByRole('grid', {name: 'Flow records'});
-  await expect(grid.getByRole('gridcell', {name: /^\d+ (sec|min)$/}).first()).toBeVisible();
+test.describe(() => {
+  test.use({storage: {'doona-flows-columns': JSON.stringify(['duration'])}});
+  test('a retained flow that ended reads its duration', async ({page}) => {
+    await page.goto('/#/flows?tab=records&state=closed');
+    const grid = page.getByRole('grid', {name: 'Flow records'});
+    await expect(grid.getByRole('gridcell', {name: /^\d+ (sec|min)$/}).first()).toBeVisible();
+  });
 });

@@ -1,4 +1,4 @@
-import {useMemo} from 'react';
+import {useMemo, useState} from 'react';
 import {useCapabilities, useFlow, useFlows, useGroups, useOutboundNames, useRules, type FlowFilter} from '../../store';
 import {connectionStates, outboundLabel} from '../../api/selectors';
 import {useLang, useT} from '../../i18n';
@@ -10,6 +10,18 @@ import {flowDetailView, flowRecordsView} from './view';
 import {offered} from '../../api/capabilities';
 import {outboundTag, recordingSettingsHref} from '../shared/link';
 import {useQuickRule} from '../shared/useQuickRule';
+import {storageKeys} from '../../api/storage';
+
+// The record columns a reader may add from the column menu; the table starts without them.
+export const optionalColumns = ['duration', 'trace'] as const;
+function readPicked(): string[] {
+  try {
+    const saved: unknown = JSON.parse(localStorage.getItem(storageKeys.flowsColumns) ?? '[]');
+    return Array.isArray(saved) ? optionalColumns.filter(id => saved.includes(id)) : [];
+  } catch {
+    return [];
+  }
+}
 
 export function useFlowRecords({go, query}: PageProps) {
   const t = useT();
@@ -45,7 +57,19 @@ export function useFlowRecords({go, query}: PageProps) {
     return shown && {...shown, outboundTag: outboundTag(detail.data!.outbound, groups, t)};
   }, [detail.data, t, lang, row, groups]);
   const quick = useQuickRule(go);
+  const [picked, setPicked] = useState(readPicked);
   return {
+    optionalColumns: optionalColumns.map(id => ({id, label: t(id === 'duration' ? 'flow.duration' : 'flow.traceStatus')})),
+    shownColumns: picked,
+    toggleColumn: (key: string | number) => {
+      const next = picked.includes(String(key)) ? picked.filter(id => id !== String(key)) : optionalColumns.filter(id => id === key || picked.includes(id));
+      setPicked(next);
+      try {
+        localStorage.setItem(storageKeys.flowsColumns, JSON.stringify(next));
+      } catch {
+        /* Retain this session's choice. */
+      }
+    },
     ...view,
     detail: detailView,
     rule: {
