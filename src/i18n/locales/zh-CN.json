@@ -1109,6 +1109,7 @@
   "obs.probeSwitchedOn": "{network} 已从 {from} 切换到 {to}",
   "obs.rollbacks": "金丝雀回退",
   "obs.started": "发起连接",
+  "obs.stats": "执行统计",
   "obs.switch.canary": "金丝雀回退",
   "obs.switch.dial": "按连接结果换用",
   "obs.switch.failover": "故障转移",

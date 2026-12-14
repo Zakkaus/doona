@@ -244,8 +244,12 @@ function PolicyDetail(props: PolicyGroupInput) {
               </ConfirmDialog>
             </div>
           </ActionHelp>
-          <GroupTraffic name={g.name} paused={paused} />
           {m.switched && <Lights tone="info" lines={m.switched} />}
+          {/* The group's counters and a Score group's runtime facts stay folded until opened. */}
+          <Disclosure flush title={t('obs.stats')}>
+            <GroupTraffic name={g.name} paused={paused} />
+            {m.group?.runtime.score && <ScoreFacts score={m.group.runtime.score} />}
+          </Disclosure>
           {/* Members and what the group includes fold under a one-line summary of the current one; a pinned member shows
               its light with the health lights on the title row, so the summary keeps its line to itself. */}
           <Disclosure
@@ -282,7 +286,6 @@ function PolicyDetail(props: PolicyGroupInput) {
             {m.includes.filters && <FilterSummary filters={m.includes.filters} />}
             {network && <Toolbar>{network}</Toolbar>}
             {grid}
-            {m.group?.runtime.score && <ScoreFacts score={m.group.runtime.score} />}
             {m.group && <ScoreRanking g={m.group} />}
           </Disclosure>
         </>

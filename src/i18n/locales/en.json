@@ -1271,6 +1271,7 @@
   "obs.probeSwitchedOn": "{network} switched from {from} to {to}",
   "obs.rollbacks": "Canary rollbacks",
   "obs.started": "Connections started",
+  "obs.stats": "Run statistics",
   "obs.switch.canary": "Canary rollback",
   "obs.switch.dial": "Promoted by connection results",
   "obs.switch.failover": "Failover",

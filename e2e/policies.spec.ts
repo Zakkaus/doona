@@ -219,10 +219,13 @@ test('a Score group shows its counters, last switch, trials and coverage', async
   await page.goto('/#/policies');
   const auto = page.getByRole('region', {name: 'auto', exact: true});
   await auto.scrollIntoViewIfNeeded();
-  // The counters sit on the card itself, read from the outbounds the dashboard polls.
+  // The facts fold under one disclosure; the counters are read from the outbounds the dashboard polls.
+  const stats = auto.getByRole('button', {name: 'Run statistics', exact: true});
+  await expect(stats).toHaveAttribute('aria-expanded', 'false');
+  await expect(auto.getByText('Total connections', {exact: true})).toBeHidden();
+  await stats.click();
   const fact = (label: string) => auto.locator('.rp-kv > div').filter({has: page.getByText(label, {exact: true})});
   for (const label of ['Upload', 'Download', 'Total connections', 'Failures']) await expect(fact(label)).toHaveCount(1);
-  await auto.getByRole('button', {name: /^Current/}).click();
   await expect(fact('Last switch')).toContainText(/Slow escape, .+ ago/);
   await expect(fact('Canary rollbacks')).toHaveText(/\d+$/);
   await expect(auto.getByRole('meter', {name: 'Trials'})).toBeVisible();
