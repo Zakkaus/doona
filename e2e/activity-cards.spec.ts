@@ -67,6 +67,18 @@ for (const width of [1440, 768, 390])
           await document.fonts.ready;
         });
         await expect.soft(setup.getByRole('heading')).toHaveCount(0);
+        // The setup card names itself in a caption, not a heading; its type matches a sibling card's title.
+        const setupTitle = setup
+          .locator('[id]')
+          .filter({hasText: translate(lang, 'act.setup.title')})
+          .first();
+        const siblingTitle = page.locator('[data-instance=exit]').getByRole('heading', {name: translate(lang, 'widgets.exit'), exact: true});
+        const typeRole = (el: Element) => {
+          const style = getComputedStyle(el);
+          return {size: style.fontSize, weight: style.fontWeight, color: style.color};
+        };
+        expect.soft(await setupTitle.evaluate(typeRole)).toEqual(await siblingTitle.evaluate(typeRole));
+        expect.soft(await setupTitle.evaluate(el => el.tagName)).toBe('SPAN');
         const descriptions = await setup
           .locator('.rp-setup-copy > .rp-note')
           .evaluateAll(elements => elements.map(el => ({whiteSpace: getComputedStyle(el).whiteSpace, clipped: el.scrollWidth > el.clientWidth + 1})));

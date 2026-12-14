@@ -5,6 +5,69 @@ import {sha256} from '../src/api/hash';
 import {scanConfig} from '../src/dae/text';
 import {demoRouting} from '../src/dae/startingRouting';
 
+test('home charts collect memory polls and change the traffic history range', async ({page}) => {
+  const api = createMockApi();
+  const capabilities = await api.capabilities();
+  capabilities.resources.events.available = false;
+  // Without a producer-side ring the curve is built from this session's polls.
+  capabilities.resources.memory_history = {available: false};
+  const responses: Record<string, unknown> = {
+    '/version': await api.version(),
+    '/capabilities': capabilities,
+    '/runtime': await api.runtime(),
+    '/runtime/outbounds': await api.runtimeOutbounds(),
+    '/connections': await api.connections({detail: 'full', limit: 1000}),
+    '/nodes': await api.nodes({limit: 1000}),
+    '/groups': await api.groups()
+  };
+  let memoryPoll = 0;
+  await page.clock.install();
+  await page.addInitScript(() => {
+    localStorage.setItem('doona-api', location.origin);
+    // The resources card draws its memory as an area chart; its default form is the key-value list.
+    localStorage.setItem('doona-dashboard', JSON.stringify({version: 4, preset: 'overview', items: [{id: 'history'}, {id: 'resources', form: 'area'}]}));
+  });
+  await page.route('**/api/v1/**', async route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.replace('/api/v1', '');
+    if (path === '/runtime/memory') {
+      const memory = await api.runtimeMemory();
+      memory.observed_at = new Date(Date.parse(memory.observed_at) + memoryPoll++ * 5000).toISOString();
+      memory.process = {rss_bytes: String(memoryPoll * 1000000)};
+      return route.fulfill({json: memory});
+    }
+    if (path === '/runtime/traffic/history')
+      return route.fulfill({json: await api.trafficHistory({window_seconds: Number(url.searchParams.get('window_seconds'))})});
+    await route.fulfill({json: responses[path]});
+  });
+  const memoryRead = page.waitForEvent('requestfinished', request => new URL(request.url()).pathname === '/api/v1/runtime/memory');
+  await page.goto('/#/activity');
+  const memory = page.locator('[data-instance=resources]');
+  await memory.evaluate(el => el.scrollIntoView({block: 'center'}));
+  const traffic = page.getByRole('region', {name: 'Traffic', exact: true});
+  await expect(traffic.locator('.rp-activity-surface')).toBeVisible();
+  // One sample is not a curve yet; a later poll draws it.
+  await expect.poll(() => memoryPoll).toBeGreaterThan(0);
+  await memoryRead;
+  // The handler counts requests before the browser consumes them. Tick through frames and timers so the first
+  // sample can settle and schedule its next poll, rather than jumping past a timer that does not exist yet.
+  await page.clock.runFor(5100);
+  await expect(memory.locator('.rp-activity-surface')).toBeVisible();
+  // The legend reads the latest poll; how many polls ran before the card came into view depends on its place.
+  await expect.poll(async () => (await memory.locator('.rp-legend').textContent())?.includes(`Resident memory ${memoryPoll} MB`)).toBe(true);
+  await expect(memory.locator('.rp-area-curve').first()).toHaveAttribute('d', /L|C/);
+  const memoryCurve = await memory.locator('.rp-area-curve').first().getAttribute('d');
+  const request = page.waitForRequest(
+    request => request.url().includes('/runtime/traffic/history?') && new URL(request.url()).searchParams.get('window_seconds') === '3600'
+  );
+  await traffic.getByRole('radio', {name: '1 h', exact: true}).click();
+  await request;
+  await expect(traffic.locator('.rp-activity-surface')).toBeVisible();
+  await expect(memory.locator('.rp-area-curve').first()).toHaveAttribute('d', memoryCurve!);
+  await traffic.getByRole('radio', {name: '10 min', exact: true}).click();
+  await expect(memory.locator('.rp-area-curve').first()).toHaveAttribute('d', memoryCurve!);
+});
+
 test('the traffic figures stay while the runtime read fails, marked out of date until it recovers', async ({page}) => {
   await mockBackend(page);
   const runtime = /\/api\/v1\/runtime$/;
@@ -527,7 +590,18 @@ for (const width of [390, 1440]) {
               parseFloat(style.paddingLeft) + parseFloat(style.paddingRight) + parseFloat(style.borderLeftWidth) + parseFloat(style.borderRightWidth);
             const value = tile.querySelector('.rp-big')!.getBoundingClientRect();
             const spark = tile.querySelector('.rp-spark')?.getBoundingClientRect();
+            // A sparkline beside the value takes the body's room less the widest value and the gap (dashboard.css, cards-dashboard.css).
+            const length = (name: string) => {
+              const probe = document.body.appendChild(document.createElement('i'));
+              probe.style.width = `var(${name})`;
+              const width = probe.getBoundingClientRect().width;
+              probe.remove();
+              return width;
+            };
+            const short = tile.closest('.rp-dashboard-cell')?.getAttribute('data-height') === 'short';
+            const room = tile.querySelector('.rp-tile-body')!.clientWidth - length('--rp-tile-value') - length(short ? '--rp-space-2' : '--rp-space-3');
             return {
+              room,
               label: tile.querySelector('.rp-tile-head')!.textContent,
               head: tile.querySelector('.rp-tile-head')!.getBoundingClientRect().height,
               line: tile.querySelector('.rp-tile-body')!.getBoundingClientRect().top - box.top,
@@ -545,7 +619,7 @@ for (const width of [390, 1440]) {
       // One plot height; under the value every plot spans the tile, beside it each fills the room up to the same cap.
       expect(new Set(tiles.map(tile => tile.spark!.height)).size, 'plot heights').toBe(1);
       expect(new Set(tiles.filter(tile => tile.spark!.below).map(tile => Math.round(tile.spark!.width))).size, 'stacked plot widths').toBeLessThanOrEqual(1);
-      for (const tile of tiles.filter(tile => !tile.spark!.below)) expect(tile.spark!.width, `${tile.label}: plot width`).toBeLessThanOrEqual(124);
+      for (const tile of tiles.filter(tile => !tile.spark!.below)) expect(tile.spark!.width, `${tile.label}: plot width`).toBeLessThanOrEqual(tile.room + 0.5);
       for (const tile of tiles) {
         const row = tiles.filter(other => other.top === tile.top);
         for (const other of row) expect(other.height, `${tile.label} and ${other.label} share a row`).toBeCloseTo(tile.height, 0);
@@ -565,8 +639,37 @@ for (const width of [390, 1440]) {
   });
 }
 
-// A restored session loads the Activity chunk with the shell; a tab without a profile first asks whether it is hosted,
-// and the page would suspend on the chunk behind a paused clock.
+test('the latency sparkline restarts when the tile picks another group', async ({page}) => {
+  const {api} = await mockBackend(page);
+  // The line is the session's own readings only for a backend that keeps no node samples.
+  await page.route(/\/api\/v1\/nodes\/[^/?]+$/, async route => {
+    const node = await api.node(decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!));
+    await route.fulfill({json: {...node, health: node.health.map(row => ({...row, history: undefined}))}});
+  });
+  await page.clock.install({time: new Date('2026-09-16T00:00:00Z')});
+  await page.goto('/#/activity');
+  await expect(page.locator('.rp-latency .rp-tile-val .rp-big')).toHaveText(/ms/);
+  // Hold time between reads: a menu can pause and resume the tile, and events can bring a read forward.
+  await expect(async () => page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 50))).toPass();
+  const curve = page.locator('.rp-latency .rp-spark .rp-area-curve');
+  await page.clock.runFor(61000);
+  await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(3);
+  await page.locator('.rp-latency .rp-select').click();
+  const group = page.getByRole('menuitemradio', {name: 'proxy', exact: true});
+  // The virtual menu restores pointer events on a timer after scrolling; let it run while picking.
+  await page.clock.resume();
+  await scrollIntoList(group);
+  await group.click();
+  await expect(page.getByRole('menu')).toBeHidden();
+  await expect(async () => page.clock.pauseAt(new Date((await page.evaluate(() => Date.now())) + 50))).toPass();
+  // One sample is no line; the box stays.
+  await expect(curve).toHaveCount(0);
+  await expectNoLoneSample(page);
+  await expect(page.locator('.rp-latency .rp-spark')).toBeVisible();
+  await page.clock.runFor(31000);
+  await expect.poll(() => curve.evaluate(pointCount)).toBeGreaterThanOrEqual(2);
+});
+
 // The picker stays inside the tile; phones keep two tiles per row and truncate long node names.
 for (const [width, lang] of [
   [320, 'en'],
@@ -655,6 +758,24 @@ async function mockManyGroups(page: Page) {
 
 test.describe('many outbounds', () => {
   test.use({storage: {'doona-mock-big': '3000'}});
+
+  test('the outbound usage legend scrolls instead of growing the card', async ({page}) => {
+    // A narrow card puts the legend under the ring, and its largest size lists eight outbounds (contentLimit), more than six one-line rows.
+    await page.addInitScript(
+      value => localStorage.setItem('doona-dashboard', value),
+      JSON.stringify({version: 4, preset: 'overview', items: [{id: 'outbounds', form: 'donut', size: 'large', width: 3}]})
+    );
+    await page.goto('/#/activity');
+    const legend = page.locator('[data-module=outbounds] .rp-donut .lst');
+    await expect(legend.locator('.r')).toHaveCount(8);
+    expect(
+      await legend.evaluate(el => {
+        const style = getComputedStyle(el);
+        const height = el.getBoundingClientRect().height + parseFloat(style.marginTop) + parseFloat(style.marginBottom);
+        return el.scrollHeight > el.clientHeight && height <= 170;
+      })
+    ).toBe(true);
+  });
 
   test.describe('without the service worker', () => {
     // Request interception does not see what a service worker fetches.
@@ -853,11 +974,16 @@ test('optional runtime does not block independent activity sections or poll an u
   const {capabilities, requests} = await mockBackend(page);
   capabilities.resources.runtime.available = false;
   await page.clock.install();
+  // The resources card draws its memory as an area chart; its default form is the key-value list.
+  await page.addInitScript(
+    value => localStorage.setItem('doona-dashboard', value),
+    JSON.stringify({version: 4, preset: 'overview', items: [{id: 'latency'}, {id: 'outbounds'}, {id: 'resources', form: 'area'}]})
+  );
   await page.goto('/#/activity');
   await expect(page.getByRole('button', {name: /^Groups: /})).toBeVisible();
   await page.locator('[data-instance=resources]').evaluate(el => el.scrollIntoView({block: 'center'}));
   await page.clock.runFor(100);
-  await expect(page.locator('[data-instance=resources]').locator('.rp-kv, .rp-activity-surface').first()).toBeVisible();
+  await expect(page.locator('[data-instance=resources] .rp-activity-surface')).toBeVisible();
   await expect(page.getByRole('heading', {name: 'Outbound usage', exact: true})).toBeVisible();
   await expect(page.getByText('Not provided by this backend', {exact: true})).toBeVisible();
   await page.clock.fastForward(10100);
@@ -1023,8 +1149,11 @@ test('the getting-started card says what is missing to route through a proxy unt
   await page.goto('/#/activity');
   await settle(page);
   await page.reload();
-  await expect(card.getByRole('link', {name: 'Choose rules', exact: true})).toHaveCount(0);
-  await expect(card.getByRole('link', {name: 'Add subscription', exact: true})).toHaveCount(0);
+  // The card leaves once its reads are in and both steps are done; wait for that before its actions can count as gone.
+  await expect.poll(() => page.evaluate(() => localStorage.getItem('doona-getting-started'))).toBe('complete');
+  await expect(card).toHaveCount(0);
+  await expect(page.getByRole('link', {name: 'Choose rules', exact: true})).toHaveCount(0);
+  await expect(page.getByRole('link', {name: 'Add subscription', exact: true})).toHaveCount(0);
 });
 
 test('the latency picker shows the resolved node on a phone', async ({page}) => {
