@@ -2,7 +2,7 @@ import {useEffect, useState} from 'react';
 import {useCapabilities, useConfig, useGroups, useNodes, useProviders} from '../../store';
 import {offered} from '../../api/capabilities';
 import {storageKeys} from '../../api/storage';
-import {setupCompletion} from './gettingStarted';
+import {setupCompletion} from './setupCompletion';
 
 type Stopped = 'complete' | 'dismissed';
 let sessionState: Stopped | null = null;

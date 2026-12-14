@@ -24,7 +24,7 @@ import {localTime, formatLatency} from '../../i18n/format';
 import {outboundLabel, preferredHealth, simulatedAddress} from '../../api/selectors';
 import {conditionKinds, type RuleConditionKind} from '../../dae/groups';
 import {fileName} from '../../dae/sources';
-import {coverageView, type CoverageView} from '../shared/coverage';
+import {coverageView, type CoverageView} from '../shared/coverageView';
 import {word} from '../../api/labels';
 import {dnsListEnd, dnsRuleAnchor, dnsRuleTarget, ruleAnchor, sourceFor, type DnsRuleListId, type RuleAnchor} from '../../dae/ruleText';
 import type {SearchSection} from '../../ui/SearchSelect';

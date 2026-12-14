@@ -160,6 +160,8 @@ export function Subscriptions({connection, setBusy}: {connection: Connection; se
           name: entry.tag,
           kind: 'subscription',
           url_redacted: entry.url,
+          format: null,
+          user_agent: null,
           node_count: 0,
           updated_at: null,
           expires_at: null,

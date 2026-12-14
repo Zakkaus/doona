@@ -21,7 +21,7 @@ const shellForFeatures = [
   './preferences.ts',
   './install.ts',
   './About.tsx',
-  './shortcuts.ts',
+  './shortcutEvents.ts',
   './wallpaper.ts',
   './swatches.ts'
 ];
@@ -133,7 +133,7 @@ export default [
               target: './src/features',
               from: './src/shell',
               except: shellForFeatures,
-              message: 'From src/shell, features use only route, routes, draft, preferences, install, About, shortcuts, wallpaper and swatches.'
+              message: 'From src/shell, features use only route, routes, draft, preferences, install, About, shortcutEvents, wallpaper and swatches.'
             },
             {
               target: './src/shell',

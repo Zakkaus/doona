@@ -47,6 +47,11 @@ const activity = lazyPage(withCatalogue('activity', () => import('./widgets/Dash
 export const preloadActivity = () => void activity.preload().catch(() => undefined);
 if (holdsCredential()) preloadActivity();
 
+// The form the demo's sign-in page connects to a visitor's own backend with.
+export const BackendConnect = preloadable<object>(
+  withCatalogue('rest', () => import('../features/settings/BackendConnect').then(m => ({default: m.BackendConnect})))
+).Component;
+
 type Feature = {
   id: string;
   path: RoutePath;
