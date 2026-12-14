@@ -388,7 +388,8 @@ test.describe('regex worker', () => {
     // A worker that reports ready and never answers: the deadline is the page's, so the check does not depend on how the
     // engine runs a backtracking pattern, which JavaScriptCore can reject without backtracking.
     const worker = '**/assets/match.worker-*.js';
-    const silent = (route: Route) => route.fulfill({contentType: 'text/javascript', headers: {'cache-control': 'no-store'}, body: "postMessage('ready'); onmessage = () => {};"});
+    const silent = (route: Route) =>
+      route.fulfill({contentType: 'text/javascript', headers: {'cache-control': 'no-store'}, body: "postMessage('ready'); onmessage = () => {};"});
     await page.route(worker, silent);
     await pattern.fill('^(.+\\.)*example\\.com$');
     await expect(page.getByText('Regex matching timed out. Use a simpler pattern.', {exact: true})).toBeVisible();

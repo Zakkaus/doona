@@ -452,8 +452,7 @@ for (const mode of ['floating', 'docked'] as const) {
       // The scaled drag lands within one CSS pixel of 360 in WebKit.
       await expect.poll(width).toBeGreaterThanOrEqual(359);
       expect(await width()).toBeLessThanOrEqual(361);
-    }
-    else await expect.poll(width).toBeGreaterThan(Math.max(200, opened));
+    } else await expect.poll(width).toBeGreaterThan(Math.max(200, opened));
     const target = await width();
     await editor(page).getByRole('button', {name: 'Cancel', exact: true}).click();
     await page.getByRole('alertdialog').getByRole('button', {name: 'Discard changes', exact: true}).click();
