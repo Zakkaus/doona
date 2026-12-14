@@ -1,4 +1,4 @@
-import {createContext, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref} from 'react';
+import {createContext, useContext, useId, useLayoutEffect, useRef, useState, type ReactNode, type Ref, type RefObject} from 'react';
 import {flushSync} from 'react-dom';
 import {ChartDescription} from './charts/description';
 import {cx} from './cx';
@@ -23,7 +23,9 @@ export type TileHeader = {icon: ReactNode; tint: Tint; kind: 'metric' | 'control
 
 // A dashboard tile's caption: an icon in a role colour, the label, then any control the caption holds. A control
 // card's label that shows only its icon (`tip`) keeps its words for assistive technology and shows them over the icon.
-// `labelTip` is a tooltip on the label, worked out as it opens.
+// `labelTip` is a tooltip on the label, worked out as it opens. A hidden label is no tab stop: while a control card shows
+// its icon alone the tip is left out, and while a narrow responsive tile hides its caption (cards-dashboard.css) the tip
+// moves to the icon, never onto the control that takes the caption's place.
 export function TileHead({
   icon,
   tint,
@@ -35,16 +37,20 @@ export function TileHead({
   children
 }: TileHeader & {label: string; tip?: boolean; labelTip?: () => string; children?: ReactNode}) {
   const caption = kind === 'metric' ? 'rp-tile-caption' : undefined;
+  const head = useRef<HTMLSpanElement>(null);
+  const watch = layout === 'responsive' && !!labelTip;
+  const hidden = useHiddenCaption(head, watch) && watch;
+  const iconTip = tip ? label : hidden ? labelTip : undefined;
   return (
-    <span className={`${kind === 'metric' ? 'rp-tile-head' : 'rp-qlabel'} rp-tint-c${tint}`} data-layout={layout}>
-      {tip ? (
-        <TextTooltip text={label} className={`rp-qicon rp-tint-c${tint}`}>
+    <span ref={head} className={`${kind === 'metric' ? 'rp-tile-head' : 'rp-qlabel'} rp-tint-c${tint}`} data-layout={layout}>
+      {iconTip ? (
+        <TextTooltip text={iconTip} className={`${tip ? 'rp-qicon' : 'rp-tile-icon'} rp-tint-c${tint}`}>
           {icon}
         </TextTooltip>
       ) : (
         icon
       )}
-      {labelTip ? (
+      {labelTip && !tip && !hidden ? (
         <TextTooltip text={labelTip} className={caption}>
           {label}
         </TextTooltip>
@@ -54,6 +60,23 @@ export function TileHead({
       {kind === 'metric' && children ? <span className="rp-tile-controls">{children}</span> : children}
     </span>
   );
+}
+// Whether a responsive tile's caption is hidden by its container query, measured as the head resizes with the tile.
+function useHiddenCaption(head: RefObject<HTMLSpanElement | null>, watch: boolean) {
+  const [hidden, setHidden] = useState(false);
+  useLayoutEffect(() => {
+    const el = head.current;
+    if (!watch || !el) return;
+    const measure = () => {
+      const caption = el.querySelector<HTMLElement>('.rp-tile-caption');
+      setHidden(!!caption && getComputedStyle(caption).position === 'absolute');
+    };
+    const resized = new ResizeObserver(measure);
+    resized.observe(el);
+    measure();
+    return () => resized.disconnect();
+  }, [head, watch]);
+  return hidden;
 }
 
 // A control card's line never wraps: by the card's own width it shows its label whole, then without the label's icon,

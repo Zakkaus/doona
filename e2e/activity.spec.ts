@@ -1173,7 +1173,9 @@ test('the latency picker shows the resolved node on a phone', async ({page}) => 
   // A phone tile hides the caption from view, so the picker on its line keeps room for the name; the caption still names the tile.
   expect(await picker.locator('.rp-truncate').evaluate(el => el.getBoundingClientRect().width)).toBeGreaterThan(0);
   expect(await page.locator('.rp-latency').ariaSnapshot()).toMatch(/region "当前节点"/);
-  const icon = await page.locator('.rp-latency .rp-tile-head > svg').boundingBox();
+  // The hidden caption is no tab stop: a title tooltip moves to the icon.
+  await expect(page.locator('.rp-latency .rp-tile-caption')).not.toHaveAttribute('tabindex', '0');
+  const icon = await page.locator('.rp-latency .rp-tile-head > :is(svg, .rp-tile-icon)').boundingBox();
   const controls = await page.locator('.rp-latency .rp-tile-controls').boundingBox();
   expect(controls!.y).toBeLessThan(icon!.y + icon!.height);
 });
@@ -1191,7 +1193,7 @@ for (const [lang, scheme, width] of [
       const picker = card.locator('.rp-select');
       const value = card.locator('.rp-tile-val .rp-big');
       // A phone tile shows the clock icon in the caption's place.
-      const title = card.locator(width < 600 ? '.rp-tile-head > svg' : '.rp-tile-caption');
+      const title = card.locator(width < 600 ? '.rp-tile-head > :is(svg, .rp-tile-icon)' : '.rp-tile-caption');
       await expect(picker).toHaveText('hk-01');
       await expect(value).toHaveText('84 ms');
       await page.evaluate(() => document.fonts.ready);
