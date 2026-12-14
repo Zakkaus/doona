@@ -201,8 +201,9 @@ it('reads how long an ended flow lasted and how complete its trace is', async ()
     duration: t('ui.duration.minute', {n: 2}),
     trace: {label: t('flow.status.complete'), tone: undefined}
   });
-  // A flow ended within its first second lasted zero seconds; one still open has no duration yet.
-  expect(row({started_at, ended_at: '2026-08-15T10:00:00.400Z'}).duration).toBe(t('ui.duration.second', {n: 0}));
+  // A flow that ended with its start lasted zero seconds, one within its first second reads in milliseconds; one still open has no duration yet.
+  expect(row({started_at, ended_at: '2026-08-15T10:00:00Z'}).duration).toBe(t('ui.duration.second', {n: 0}));
+  expect(row({started_at, ended_at: '2026-08-15T10:00:00.400Z'}).duration).toBe('400 ms');
   expect(row({started_at, ended_at: null, trace_status: 'partial'})).toMatchObject({duration: '—', trace: {label: t('flow.status.partial'), tone: 'warn'}});
   expect(row({started_at: null, ended_at: '2026-08-15T10:02:05Z'}).duration).toBe('—');
 });

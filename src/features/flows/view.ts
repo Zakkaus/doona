@@ -209,10 +209,12 @@ const traceBadge = (status: FlowSummary['trace_status'], t: Translator) => ({
   label: enumLabel(traceStates, status, t),
   tone: status === 'complete' ? undefined : ('warn' as const)
 });
-// How long an ended flow lasted; one still open, or with either end unknown, has no duration yet.
-function flowDuration(flow: Pick<FlowSummary, 'started_at' | 'ended_at'>, locale: string): string {
+// How long an ended flow lasted; one still open, or with either end unknown, has no duration yet. A flow under a
+// second reads in milliseconds, so it differs from one that began and ended together, which lasted zero.
+function flowDuration(flow: Pick<FlowSummary, 'started_at' | 'ended_at'>, locale: string, t: Translator): string {
   const span = flow.started_at && flow.ended_at ? Date.parse(flow.ended_at) - Date.parse(flow.started_at) : NaN;
-  return Number.isFinite(span) && span >= 0 ? formatDuration(String(Math.floor(span / 1000)), locale) : '—';
+  if (!Number.isFinite(span) || span < 0) return '—';
+  return span > 0 && span < 1000 ? formatLatency(span, t) : formatDuration(String(Math.floor(span / 1000)), locale);
 }
 type FlowRow = {
   id: string;
@@ -263,7 +265,7 @@ export function flowRecordsView(
       network: flow.network.toUpperCase(),
       state: enumLabel(connectionStates, flow.state, t),
       startedAt: flow.started_at,
-      duration: flowDuration(flow, locale),
+      duration: flowDuration(flow, locale, t),
       trace: traceBadge(flow.trace_status, t),
       seed: {
         domain: flow.input?.domain ?? null,
