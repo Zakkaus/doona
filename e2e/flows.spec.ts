@@ -319,3 +319,26 @@ test('the flow records open the recording settings', async ({page}) => {
   await expect(page).toHaveURL(/#\/settings\?card=runtime$/);
   await expect(page.getByRole('heading', {name: 'Temporary runtime overrides', exact: true})).toBeInViewport();
 });
+
+test('the records show how long a flow lasted and how complete its trace is, and its steps where it dialled', async ({page}) => {
+  await page.goto('/#/flows?tab=records');
+  const grid = page.getByRole('grid', {name: 'Flow records'});
+  await expect(grid.locator('[role=columnheader] .rp-th', {hasText: /^Duration$/})).toBeVisible();
+  await expect(grid.locator('[role=columnheader] .rp-th', {hasText: /^Trace$/})).toBeVisible();
+  await expect(grid.locator('.rp-badge', {hasText: /^Complete$/}).first()).toBeVisible();
+  await page.goto('/#/flows?tab=records&id=flow-1');
+  const panel = page.locator('.rp-panel:visible');
+  const step = (stage: string) => panel.locator('.rp-step').filter({has: page.locator('.rp-badge', {hasText: new RegExp(`^${stage}$`)})});
+  await expect(step('Outbound')).toContainText('Dial IP149.154.167.220');
+  await expect(step('Outbound')).toContainText('Server address198.51.100.11:443');
+  await expect(step('Outbound')).toContainText('Name resolved atLocal DNS');
+  await expect(step('Outbound')).toContainText('Route sourceRule evaluation');
+  await expect(step('DNS')).toContainText('Upstream transportDoH');
+  await expect(step('DNS')).toContainText('Carrier transportTCP');
+});
+
+test('a retained flow that ended reads its duration', async ({page}) => {
+  await page.goto('/#/flows?tab=records&state=closed');
+  const grid = page.getByRole('grid', {name: 'Flow records'});
+  await expect(grid.getByRole('gridcell', {name: /^\d+ (sec|min)$/}).first()).toBeVisible();
+});

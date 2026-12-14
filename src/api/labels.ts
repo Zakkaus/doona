@@ -44,6 +44,13 @@ const flowWords: Record<string, Key> = {
   http_host: 'flow.v.httpHost',
   quic_sni: 'flow.v.quicSni',
   dns_mapping: 'flow.v.dnsMapping',
-  explicit: 'flow.v.explicit'
+  explicit: 'flow.v.explicit',
+  original_ip: 'flow.v.originalIp',
+  local_dns: 'flow.v.localDns',
+  outbound_remote: 'flow.v.outboundRemote',
+  not_applicable: 'flow.v.notApplicable',
+  evaluation: 'flow.v.evaluation',
+  forced: 'dns.route.forced',
+  builtin: 'nodes.kind.builtin'
 };
 export const word = (value: string | null | undefined): string | MessageRef => (value == null ? '—' : flowWords[value] ? {key: flowWords[value]} : value);
