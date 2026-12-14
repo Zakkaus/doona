@@ -27,6 +27,15 @@ export function addU64(...values: U64[]): bigint | null {
   return total;
 }
 
+/** Sums the counters that are known and skips the rest; null only when none is known. */
+export function sumKnownU64(...values: U64[]): bigint | null {
+  const known = values.flatMap(value => {
+    const parsed = valueOf(value);
+    return parsed === null ? [] : [parsed];
+  });
+  return known.length ? known.reduce((a, b) => a + b, 0n) : null;
+}
+
 /** Only the bounded percentage is converted to Number. */
 export function pctU64(part: U64, whole: U64): number | null {
   const p = valueOf(part),

@@ -27,6 +27,19 @@ it('groups by client address without losing IPv6 hosts or UInt64 precision', () 
   ]);
 });
 
+it('sums the known upload rates of a group and leaves an unknown one a dash', () => {
+  const c = connections.tcp[0];
+  const view: ConnectionView = {hidden: [], sort: null, group: 'source'};
+  const rates = (list: Array<string | null>) => {
+    const rows = list.map((rate, i) => ({...c, id: 'r' + i, src: '10.0.0.7:' + i, upload_bytes_per_second: rate}));
+    const [group] = connectionTableView(rows, view, 'en-US', new Map(), false, t);
+    return 'totals' in group ? group.totals.upRate : null;
+  };
+  expect(rates(['10', null, '5'])).toBe('15 B/s');
+  expect(rates([null, null])).toBe('—');
+  expect(rates(['0', null])).toBe('0 B/s');
+});
+
 it('keys groups by their name so a reorder keeps each id', () => {
   const c = connections.tcp[0];
   const view: ConnectionView = {hidden: [], sort: {column: 'src', direction: 'ascending'}, group: 'source'};
