@@ -464,3 +464,24 @@ test('an update running elsewhere shows the update button pending until the back
   running = false;
   await expect(update).toBeEnabled({timeout: 15000});
 });
+
+test('a failed geodata read stops the update polling and frees the button', async ({page}) => {
+  const {handlers, api} = await traffic(page);
+  let reads = 0;
+  let failing = false;
+  handlers['GET geodata'] = async () => {
+    reads++;
+    if (failing) throw new ApiError(400, 'invalid_request', 'Rejected');
+    return {...(await api.geodata()), updating: true};
+  };
+  await page.clock.install();
+  await page.goto('/#/settings');
+  const update = section(page).getByRole('button', {name: t('settings.geodataUpdateNow'), exact: true});
+  await expect(update).toBeDisabled();
+  failing = true;
+  await page.clock.runFor(12000);
+  await expect(update).toBeEnabled({timeout: 15000});
+  const seen = reads;
+  await page.clock.runFor(20000);
+  expect(reads).toBe(seen);
+});
