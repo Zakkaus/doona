@@ -263,11 +263,12 @@ export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', o
     : connection.state === 'closed'
       ? new Date(Math.min(start + (2 + ((n * 37) % 120)) * 1000, Date.parse(observedAt) - 1000)).toISOString()
       : null;
-  const timed = steps.map((step, i) => ({
-    ...step,
-    elapsed_us: i * 1200,
-    observed_at: ended && !blocked && i === steps.length - 1 ? ended : new Date(start + i * 1.2).toISOString()
-  }));
+  // The terminal step is the flow's end: its time, its elapsed time and the flow's ended_at come from one delta.
+  const timed = steps.map((step, i) => {
+    const terminal = ended !== null && !blocked && i === steps.length - 1;
+    const offset = terminal ? Date.parse(ended) - start : i * 1.2;
+    return {...step, elapsed_us: Math.round(offset * 1000), observed_at: new Date(start + offset).toISOString()};
+  });
   const summary = {
     id: blocked && !connection.flow_id ? 'flow-blocked' : 'flow-' + connection.id,
     instance_id: instanceId,
