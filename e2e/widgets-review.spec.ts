@@ -1,7 +1,7 @@
 import {panel, editPanel, pickWidget} from './widget-helpers';
 import {test, expect, mockBackend, expectLoadFailures} from './fixtures';
 import {defaults, defaultWidget} from '../src/shell/widgets/layout';
-import {readMode} from '../src/dae/outboundMode';
+import {readMode, writeMode} from '../src/dae/outboundMode';
 
 test.use({widgets: true, serviceWorkers: 'block'});
 
@@ -10,7 +10,7 @@ test('a backend without outbound traffic does not ask for it for connection stat
   capabilities.resources.runtime_outbounds.available = false;
   await page.addInitScript(value => localStorage.setItem('doona-widgets', JSON.stringify(value)), {
     ...defaults(),
-    items: [{...defaultWidget('connectionOutbounds'), form: 'kv'}]
+    items: [{...defaultWidget('connectionOutbounds'), form: 'list'}]
   });
   await page.goto('/#/settings');
   await panel(page).getByRole('button', {name: 'Expand widgets', exact: true}).click();
@@ -22,11 +22,11 @@ test('a dashboard key-value metric two thirds wide or wider lists its statistics
   await page.setViewportSize({width: 1280, height: 1000});
   await mockBackend(page);
   const items = [
-    {id: 'speed', form: 'kv', size: 'medium', width: 'full'},
-    {id: 'memory', form: 'kv', size: 'medium', width: '2/3'},
-    {id: 'cpu', form: 'kv', size: 'medium', width: '1/2'}
+    {id: 'speed', form: 'kv', size: 'medium', width: 12},
+    {id: 'resources', instance: 'memory', form: 'kv', size: 'medium', width: 8},
+    {id: 'resources', instance: 'cpu', form: 'kv', size: 'medium', width: 6}
   ];
-  await page.addInitScript(value => localStorage.setItem('doona-dashboard', value), JSON.stringify({version: 3, sections: [{id: 'extensions', items}]}));
+  await page.addInitScript(value => localStorage.setItem('doona-dashboard', value), JSON.stringify({version: 4, preset: 'overview', items}));
   await page.goto('/#/activity');
   const cell = (id: string) => page.locator(`.rp-dashboard-cell[data-instance="${id}"]`);
   for (const [id, facts] of [
@@ -93,31 +93,32 @@ test('panel mode stages a draft until Apply and writes the chosen mode', async (
 
 for (const host of ['panel', 'dashboard'] as const) {
   for (const width of [1280, 390]) {
-    test(`standalone Global outbound in the ${host} at ${width}px applies without reflow and clears its draft`, async ({page}) => {
+    test(`the Global outbound row in the ${host} at ${width}px applies without reflow and clears its draft`, async ({page}) => {
       await page.setViewportSize({width, height: 844});
       const backend = await mockBackend(page);
+      // Start in Global mode, so the card holds its target row from the first frame.
+      const main = (await backend.api.config()).sources.find(source => source.kind === 'main')!;
+      const write = await backend.api.replaceConfigSource(main.id, writeMode(main.content!, {mode: 'global', target: 'proxy'}), `"${main.content_sha256}"`);
+      await expect.poll(async () => (await backend.api.operation(write.operation_id)).status).toBe('succeeded');
       await page.addInitScript(
-        ({host, layout, item}) => {
-          localStorage.setItem('doona-widgets', JSON.stringify({...layout, visible: host === 'panel', items: [item]}));
-          localStorage.setItem('doona-dashboard', JSON.stringify({version: 2, sections: [{id: 'quick', items: [item]}]}));
-        },
+        ({host, layout, item}) => localStorage.setItem('doona-widgets', JSON.stringify({...layout, visible: host === 'panel', items: [item]})),
         {host, layout: defaults(), item: defaultWidget('exit')}
       );
       await page.goto(host === 'panel' ? '/#/settings' : '/#/activity');
       if (host === 'panel' && width === 1280) await panel(page).getByRole('button', {name: 'Expand widgets', exact: true}).click();
       if (host === 'panel' && width === 390) await page.getByRole('button', {name: 'Show widgets', exact: true}).click();
-      const widget = host === 'panel' ? page.locator('.rp-widget[aria-label="Global outbound"]') : page.locator('[data-instance="global"] .rp-card');
-      // A dashboard card's label gives way to its icon when its third is too narrow, so its caption box is measured.
-      const label = host === 'panel' ? widget.getByText('Global outbound', {exact: true}) : widget.locator('.rp-qlabel');
-      const target = widget.getByRole('button', {name: 'Global outbound', exact: true});
-      const apply = widget.getByRole('button', {name: 'Apply', exact: true});
+      const widget = host === 'panel' ? page.locator('.rp-widget[aria-label="Outbound"]') : page.locator('[data-instance="exit"] .rp-card');
+      const row = widget.locator('.rp-widget-row').filter({hasText: 'Global outbound'});
+      const label = row.locator('.rp-kv-label');
+      const target = row.getByRole('button', {name: 'Global outbound', exact: true});
+      const apply = row.getByRole('button', {name: 'Apply', exact: true});
       await expect(target).toBeEnabled();
       await expect(apply).toBeVisible();
       await expect(apply).toBeDisabled();
       await page.evaluate(() => document.fonts.ready);
       const before = (await widget.boundingBox())!;
-      // The picker is as wide as its widest outbound, so the line is settled before a draft: the title, the M picker and
-      // Apply share one line, the dashboard card's title down to its icon in its narrow third.
+      // The picker is as wide as its widest outbound, so the line is settled before a draft: the label, the M picker and
+      // Apply share one line.
       const line = async () => {
         const boxes = await Promise.all([label, target, apply].map(control => control.boundingBox()));
         const centers = boxes.map(box => box!.y + box!.height / 2);
@@ -202,11 +203,11 @@ test('ranking instances retain independent device and domain selections', async 
     localStorage.setItem(
       'doona-dashboard',
       JSON.stringify({
-        version: 1,
-        original: false,
+        version: 4,
+        preset: 'overview',
         items: [
-          {id: 'ranking', size: 'medium', form: 'ranked', by: 'domain'},
-          {id: 'ranking', instance: 'second', size: 'medium', form: 'ranked', by: 'dev'}
+          {id: 'ranking', size: 'medium', form: 'ranked', by: 'domain', width: 6},
+          {id: 'ranking', instance: 'second', size: 'medium', form: 'ranked', by: 'dev', width: 6}
         ]
       })
     );

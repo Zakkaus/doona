@@ -177,16 +177,17 @@ test('the latency card follows the busiest group, remembers a choice and resolve
   await page.setViewportSize({width: 1280, height: 3000});
   const backend = await mockBackend(page);
   backend.capabilities.resources.events.available = false;
-  const snapshot = await backend.api.connections({detail: 'full', limit: 1000});
+  const outbounds = await backend.api.runtimeOutbounds();
   let groups = (await backend.api.groups()).filter(group => ['proxy', 'auto', 'gaming', 'backup'].includes(group.name));
   groups[1].selection.tcp_member_id = 'sg-01';
   groups[0].selection.tcp_member_id = groups[1].id;
   let busiest = 'proxy';
   let reads = 0;
   backend.handlers['GET groups'] = async () => groups;
-  backend.handlers['GET connections'] = async () => {
+  // Automatic follows the group the runtime counts the most active connections on.
+  backend.handlers['GET runtime/outbounds'] = async () => {
     reads++;
-    return {...snapshot, tcp: [{...snapshot.tcp[0], state: 'active', outbound: busiest, chain: ['gaming', 'jp-01']}], udp: []};
+    return {...outbounds, outbounds: outbounds.outbounds.map(outbound => ({...outbound, active_connections: outbound.name === busiest ? 9 : 0}))};
   };
   // A saved node choice belongs to the old picker and must be ignored.
   await page.addInitScript(() => localStorage.setItem('doona-activity-node', 'jp-01'));
@@ -203,7 +204,7 @@ test('the latency card follows the busiest group, remembers a choice and resolve
   await page.clock.fastForward(30100);
   await expect(trigger).toHaveText('hk-02');
   await expect(tile).toContainText('hk-02');
-  await expect(tile.locator('.rp-big')).toHaveText('91 ms');
+  await expect(tile.locator('.rp-tile-val')).toHaveText('91 ms');
   expect(reads).toBe(2);
   await trigger.click();
   const follow = menu.getByRole('menuitemradio', {name: 'Automatic', exact: true});
@@ -267,14 +268,19 @@ test('group latency shares connection demand and manual choices stop following t
   await page.clock.install();
   await page.goto('/#/activity');
   const ranking = page.locator('[data-instance=ranking]');
-  await ranking.evaluate(el => el.scrollIntoView({block: 'center'}));
-  await page.clock.runFor(100);
+  // The cards below the fold lay out after the first frames, so the scroll repeats until the ranking card is on screen.
+  const reveal = () =>
+    expect(async () => {
+      await ranking.evaluate(el => el.scrollIntoView({block: 'center'}));
+      await page.clock.runFor(100);
+      await expect(ranking).toHaveAttribute('data-visible', 'true', {timeout: 500});
+    }).toPass();
+  await reveal();
   await expect(ranking.getByRole('link').first()).toBeVisible();
   await page.clock.runFor(100);
   // Returning from off screen can refresh the list before the timed poll.
   const initialReads = reads;
-  await ranking.evaluate(el => el.scrollIntoView({block: 'center'}));
-  await page.clock.runFor(100);
+  await reveal();
   await expect(ranking.getByRole('link').first()).toBeVisible();
   await page.clock.runFor(100);
   await page.clock.fastForward(20100);
@@ -285,7 +291,8 @@ test('group latency shares connection demand and manual choices stop following t
   await expect.poll(async () => (await box(ranking)).y).toBeGreaterThan(1000);
   await page.clock.runFor(100);
   await page.clock.fastForward(1000);
-  for (const id of ['ranking', 'latency', 'connectionOutbounds']) {
+  // The latency card sits near the top and follows the runtime's counters now, so only the ranking card, the one connection read here, leaves the screen.
+  for (const id of ['ranking']) {
     await expect(page.locator(`.rp-dashboard-cell[data-module="${id}"]`)).toHaveAttribute('data-visible', 'false');
   }
   await page.clock.runFor(100);
@@ -300,8 +307,7 @@ test('group latency shares connection demand and manual choices stop following t
   await page.clock.fastForward(40100);
   await page.clock.runFor(100);
   expect(reads).toBe(manuallyChosenReads);
-  await ranking.evaluate(el => el.scrollIntoView({block: 'center'}));
-  await page.clock.runFor(100);
+  await reveal();
   await page.clock.fastForward(20100);
   await expect.poll(() => reads).toBeGreaterThan(pausedReads);
 });
