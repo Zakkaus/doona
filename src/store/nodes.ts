@@ -212,8 +212,12 @@ export function useNodeProbe(refetch: () => void) {
 }
 export function useGeodata(enabled = true) {
   const api = getApi();
-  const resource = useResource({key: ['geodata'], every: 0, fetch: signal => api.geodata(signal)}, {enabled});
+  // Events do not announce an update started elsewhere or by the schedule, so a read that finds one running polls until it ends.
+  const [following, setFollowing] = useState(false);
+  const resource = useResource({key: ['geodata'], every: following ? poll.live : 0, fetch: signal => api.geodata(signal)}, {enabled});
   const {refetch} = resource;
+  const reported = !!resource.data?.updating;
+  if (reported !== following) setFollowing(reported);
   // One update per backend: the Settings card and a refused write's repair show the same one busy, and it outlives
   // the page that started it.
   const {busy, run} = useAction<'update'>({rethrow: true, shared: 'geodata-update'});
@@ -227,5 +231,5 @@ export function useGeodata(enabled = true) {
       }),
     [api, run, refetch]
   );
-  return {...resource, busy: busy !== null, update};
+  return {...resource, busy: busy !== null || reported, update};
 }

@@ -452,3 +452,15 @@ test('without configurable sources the Geodata card keeps its files, config note
   expect(sent).toEqual(['update']);
   await expect(page.locator('#settings-actions')).toHaveCount(0);
 });
+
+test('an update running elsewhere shows the update button pending until the backend reports it done', async ({page}) => {
+  const {handlers, api} = await traffic(page);
+  let running = true;
+  handlers['GET geodata'] = async () => ({...(await api.geodata()), updating: running});
+  await page.goto('/#/settings');
+  const update = section(page).getByRole('button', {name: t('settings.geodataUpdateNow'), exact: true});
+  await expect(update).toBeDisabled();
+  await expect(section(page)).toContainText(t('settings.geodataUpdating'));
+  running = false;
+  await expect(update).toBeEnabled({timeout: 15000});
+});
