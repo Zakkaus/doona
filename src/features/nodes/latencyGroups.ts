@@ -3,11 +3,13 @@ import {preferredHealth} from '../../api/selectors';
 import {percentile} from '../../ui/charts/layout';
 import type {Translator} from '../../i18n';
 import {compareNames, formatLatency} from '../../i18n/format';
+import {regionOf} from '../shared/geo';
+import {flagChoices} from '../../dae/flags';
 
-export type LatencyBy = 'group' | 'protocol';
+export type LatencyBy = 'group' | 'protocol' | 'region';
 export type LatencyRow = {id: string; name: string; latest: number; moving: number | null; avg10: number | null};
 export type LatencyMissing = {id: string; name: string; state: 'unavailable' | 'unmeasured'};
-type LatencyGroup = {id: string; label: string | null; rows: LatencyRow[]; missing: LatencyMissing[]};
+type LatencyGroup = {id: string; label: string | null; rows: LatencyRow[]; missing: LatencyMissing[]; median?: number};
 
 export function latencySummary(view: LatencyGroup[]): {measured: LatencyRow[]; missing: LatencyMissing[]; down: number} {
   const measured = [...new Map(view.flatMap(group => group.rows).map(row => [row.id, row])).values()].sort((a, b) => a.latest - b.latest);
@@ -38,7 +40,8 @@ export function latencyPlotRow(row: LatencyRow, t: Translator, href?: string) {
 }
 
 // Each node's latest latency and its two averages, from the same preferred observation the node table shows,
-// grouped by policy group (a node in several groups appears in each) or by protocol; fastest first.
+// grouped by policy group (a node in several groups appears in each), by protocol or by the region its name gives;
+// fastest first.
 export function latencyGroups(nodes: Node[], groups: GroupSummary[] | undefined, by: LatencyBy, locale: string): LatencyGroup[] {
   const byName = compareNames(locale);
   const names = new Map((groups ?? []).map(group => [group.id, group.name]));
@@ -53,9 +56,11 @@ export function latencyGroups(nodes: Node[], groups: GroupSummary[] | undefined,
     const keys: Array<[string, string | null]> =
       by === 'protocol'
         ? [['protocol:' + (node.protocol ?? ''), node.protocol ?? null]]
-        : node.group_ids.length
-          ? node.group_ids.map(id => ['group:' + id, names.get(id) ?? id])
-          : [['group:', null]];
+        : by === 'region'
+          ? [['region:' + (regionOf(node.name) ?? ''), regionOf(node.name)]]
+          : node.group_ids.length
+            ? node.group_ids.map(id => ['group:' + id, names.get(id) ?? id])
+            : [['group:', null]];
     for (const [id, label] of keys) {
       const target = bucket(id, label);
       if (health?.state === 'healthy' && health.latency_ms !== null)
@@ -67,6 +72,19 @@ export function latencyGroups(nodes: Node[], groups: GroupSummary[] | undefined,
   for (const group of list) {
     group.rows.sort((a, b) => a.latest - b.latest || byName(a.name, b.name));
     group.missing.sort((a, b) => byName(a.name, b.name));
+  }
+  // Regions read by their name and go fastest first by median, so the regions compare down the chart.
+  if (by === 'region') {
+    const names = new Map(flagChoices(locale).map(choice => [choice.id, choice.label]));
+    for (const group of list) {
+      if (group.label !== null) group.label = names.get(group.label) ?? group.label;
+      group.median =
+        percentile(
+          group.rows.map(row => row.latest),
+          50
+        ) ?? undefined;
+    }
+    return list.sort((a, b) => (a.label === null ? 1 : 0) - (b.label === null ? 1 : 0) || (a.median ?? Infinity) - (b.median ?? Infinity));
   }
   // Named groups in name order; the unnamed bucket (no group, unknown protocol) last.
   return list.sort((a, b) => (a.label === null ? 1 : 0) - (b.label === null ? 1 : 0) || byName(a.label ?? '', b.label ?? ''));

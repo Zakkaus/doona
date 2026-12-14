@@ -7,6 +7,7 @@ import type {ConfigSource, Group, Node, Provider} from '../../api/model';
 import {readSubscriptionEntries} from '../../dae/subscriptions';
 import {trafficFacts} from '../shared/outboundTraffic';
 import {probeSwitch, scoreFacts} from './runtimeFacts';
+import {scoreLimit, scoreRanking} from './scoreBasis';
 import {
   actionErrorText,
   checkDraft,
@@ -705,4 +706,52 @@ it('lists what a speed test switched from the selections it captured', () => {
     'TCP switched from no member selected yet to B',
     'UDP switched from C to D'
   ]);
+});
+
+const row = (member_id: string, sorting: number | null, penalty = 0, transport: 'tcp' | 'udp' = 'tcp') => ({
+  member_id,
+  transport,
+  purpose: 'data',
+  ip_version: 'ipv4',
+  state: 'healthy',
+  latency_ms: 50,
+  observed_at: '2026-12-01T00:00:00Z',
+  sorting_latency_ms: sorting,
+  ranking: sorting === null ? null : {metric: 'moving_avg_ms', recovery_penalty_ms: penalty, group_offset_ms: 0, score: null, reason: null}
+});
+const group = (kind: string, ids: string[], health: ReturnType<typeof row>[], selected: string) =>
+  ({
+    policy: {kind},
+    members: ids.map(id => ({id, name: id, kind: 'node'})),
+    runtime: {selection: {tcp: {member_id: selected, source: 'policy'}, udp: null}, health}
+  }) as unknown as Group;
+
+it('ranks a Score group by sorting latency and splits out what the group adds', () => {
+  const ranking = scoreRanking(group('score', ['a', 'b', 'c'], [row('a', 80, 30), row('b', 60), row('c', 70, 0, 'udp')], 'b'))!;
+  expect(ranking.metric).toBe('moving_avg_ms');
+  expect(ranking.rows.map(r => [r.id, r.rank, r.base, r.sorting, r.selected])).toEqual([
+    ['b', 1, 60, 60, true],
+    ['a', 2, 50, 80, false],
+    ['c', 3, null, null, false]
+  ]);
+  expect(ranking.more).toBe(0);
+});
+
+it('keeps the member in place past the limit and counts the rest', () => {
+  const ids = Array.from({length: scoreLimit + 3}, (_, i) => 'n' + i);
+  const ranking = scoreRanking(
+    group(
+      'score',
+      ids,
+      ids.map((id, i) => row(id, 10 + i)),
+      ids.at(-1)!
+    )
+  )!;
+  expect(ranking.rows.map(r => r.id)).toEqual([...ids.slice(0, scoreLimit), ids.at(-1)]);
+  expect(ranking.more).toBe(2);
+});
+
+it('has no ranking for other policies or without the engine reporting one', () => {
+  expect(scoreRanking(group('min', ['a'], [row('a', 10)], 'a'))).toBeNull();
+  expect(scoreRanking(group('score', ['a'], [row('a', null)], 'a'))).toBeNull();
 });

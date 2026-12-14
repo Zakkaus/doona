@@ -47,6 +47,7 @@ import {NodeName} from '../../ui/NodeName';
 import {NodeText} from './group/NodeText';
 import {NodeGrid} from './Nodes';
 import {GroupTraffic, ScoreFacts} from './GroupFacts';
+import {ScoreRanking} from './ScoreRanking';
 import {GroupDialog} from './group/GroupDialog';
 import {CheckEdit} from './CheckEdit';
 import type {PageProps} from '../../shell/routes';
@@ -289,6 +290,7 @@ function PolicyDetail(props: PolicyGroupInput) {
             {network && <Toolbar>{network}</Toolbar>}
             {grid}
             {m.group?.runtime.score && <ScoreFacts score={m.group.runtime.score} />}
+            {m.group && <ScoreRanking g={m.group} />}
           </Disclosure>
         </>
       )}

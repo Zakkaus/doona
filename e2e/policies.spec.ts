@@ -229,6 +229,23 @@ test('a Score group shows its counters, last switch, trials and coverage', async
   await expect(fact('Evaluation coverage')).toContainText(/\d+ of \d+ evaluated/);
 });
 
+test('a Score group folds its selection basis until opened, then ranks its members in a table', async ({page}) => {
+  await mockBackend(page);
+  await page.setViewportSize({width: 1440, height: 1000});
+  await page.goto('/#/policies');
+  const auto = page.getByRole('region', {name: 'auto', exact: true});
+  await auto.scrollIntoViewIfNeeded();
+  await auto.getByRole('button', {name: /^Current/}).click();
+  const basis = auto.getByRole('button', {name: 'Selection basis', exact: true});
+  await expect(basis).toHaveAttribute('aria-expanded', 'false');
+  await expect(auto.getByRole('grid', {name: 'Selection basis'})).toHaveCount(0);
+  await basis.click();
+  const table = auto.getByRole('grid', {name: 'Selection basis'});
+  await expect(table.getByRole('row')).not.toHaveCount(0);
+  await expect(table.getByRole('columnheader', {name: 'Sorting latency'})).toBeVisible();
+  await expect(auto.getByText(/, the member in place, ranks \d+/)).toBeVisible();
+});
+
 test('a speed test that moves a Score group lists the members before and after on the card', async ({page}) => {
   const {api} = await mockBackend(page);
   // The mock keeps its best member in place, so the probe reports the group was on hk-01 before it.

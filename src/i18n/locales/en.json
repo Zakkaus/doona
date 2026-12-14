@@ -1086,6 +1086,7 @@
   "nodes.latency.by": "Group by",
   "nodes.latency.byGroup": "Group",
   "nodes.latency.byProtocol": "Protocol",
+  "nodes.latency.byRegion": "Region",
   "nodes.latency.count": {
     "one": "{n} node",
     "other": "{n} nodes"
@@ -1097,7 +1098,12 @@
   "nodes.latency.moving": "Moving average",
   "nodes.latency.noGroup": "No group",
   "nodes.latency.noProtocol": "Unknown protocol",
+  "nodes.latency.noRegion": "Unknown region",
   "nodes.latency.range": "Range",
+  "nodes.latency.regionHead": {
+    "one": "{region}: {n} node, median {median}",
+    "other": "{region}: {n} nodes, median {median}"
+  },
   "nodes.latency.sample": {
     "one": "From the latest measurement of {n} node",
     "other": "From the latest measurement of {n} nodes"
@@ -1598,6 +1604,20 @@
   "policy.probing": "Testing…",
   "policy.purpose.data": "data",
   "policy.purpose.shared": "shared",
+  "policy.rank.adjust": "Added by the group",
+  "policy.rank.current": "{name}, the member in place, ranks {rank}",
+  "policy.rank.measured": "Measured latency",
+  "policy.rank.member": "Member",
+  "policy.rank.more": {
+    "one": "{n} more member ranks lower",
+    "other": "{n} more members rank lower"
+  },
+  "policy.rank.note": "Score picks the member with the lowest sorting latency, which is {metric} plus the recovery penalty and the group offset",
+  "policy.rank.offsetBy": "group offset +{value}",
+  "policy.rank.penaltyBy": "recovery penalty +{value}",
+  "policy.rank.rank": "Rank",
+  "policy.rank.sorting": "Sorting latency",
+  "policy.rank.title": "Selection basis",
   "policy.region": "Region",
   "policy.regions": "Regions",
   "policy.releaseOverride": "Back to automatic",
