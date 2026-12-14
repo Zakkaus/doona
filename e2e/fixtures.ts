@@ -64,6 +64,16 @@ export const test = base.extend<{storage: Record<string, string>; signedIn: stri
         } else await route.continue();
       });
     }
+    // WebKit words a blocked module import without its URL, so the rejection is expected only once a failed load of a
+    // registered URL has been seen on this page.
+    let expectedFailureSeen = false;
+    const seeFailure = (url: string) => {
+      if (expectedLoadFailures.get(page)?.test(url)) expectedFailureSeen = true;
+    };
+    page.on('response', response => {
+      if (response.status() >= 400) seeFailure(response.url());
+    });
+    page.on('requestfailed', request => seeFailure(request.url()));
     page.on('console', message => {
       // The first-visit discovery request is expected to 404 on a static host.
       const discovery = /\/api$/.test(message.location().url) && message.text().includes('404');
@@ -71,7 +81,9 @@ export const test = base.extend<{storage: Record<string, string>; signedIn: stri
       const expectedHttp =
         failedLoad && (expectedHttpErrors.get(page)?.has(message.location().url) || expectedLoadFailures.get(page)?.test(message.location().url));
       // React logs the rejection of a blocked lazy chunk that a load boundary caught.
-      const rejectedImport = /dynamically imported module/.test(message.text()) && expectedLoadFailures.get(page)?.test(message.text());
+      const rejectedImport =
+        (/dynamically imported module/.test(message.text()) && expectedLoadFailures.get(page)?.test(message.text())) ||
+        (/^TypeError: Importing a module script failed\.$/.test(message.text()) && expectedFailureSeen);
       // Firefox reports a font request that a reload cancels as a failed download (NS_BINDING_ABORTED); the page did nothing wrong.
       const abortedFont = /downloadable font: download failed .* status=2152398850 /.test(message.text());
       if (message.type() === 'error' && !discovery && !expectedHttp && !rejectedImport && !abortedFont) errors.push(`console: ${message.text()}`);
@@ -195,8 +207,35 @@ export async function moreItem(scope: Locator, name: string | RegExp, menu = 'Mo
 }
 // Opens a panel's More menu and chooses an item.
 export const moreAction = async (scope: Locator, name: string | RegExp, menu?: string) => (await moreItem(scope, name, menu)).click();
+// A computed font-family as its ordered family names: engines differ in whether they quote a multi-word name, so the
+// names are compared, not the serialisation.
+export const fontFamilies = (css: string) => css.split(',').map(name => name.trim().replace(/^["']|["']$/g, ''));
+// Grants the page a clipboard it can write and read back. Chromium takes the permissions and keeps its real clipboard.
+// Other engines reject those permission names, so they get an in-page clipboard instead: `writeText` and `readText`
+// share one value, and a copy the page performs fills it from the data the page set on the event, or else the selection.
+export async function grantClipboard(page: Page) {
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+    return;
+  }
+  const install = () => {
+    let held = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (text: string) => void (held = text),
+        readText: async () => held
+      }
+    });
+    document.addEventListener('copy', event => {
+      held = event.clipboardData?.getData('text/plain') || window.getSelection()?.toString() || '';
+    });
+  };
+  await page.addInitScript(install);
+  if (page.url() !== 'about:blank') await page.evaluate(install);
+}
 export async function editorText(page: Page) {
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await grantClipboard(page);
   await page.locator('.cm-content').click();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('ControlOrMeta+C');
@@ -567,3 +606,7 @@ export async function tableGeometry(page: Page) {
       return {header: header.top - table.getBoundingClientRect().top, top: header.top + scrollY, height: table.getBoundingClientRect().height, row: row.height};
     });
 }
+
+// Headers for a deliberately failed chunk: WebKit keeps a failed module URL in its memory cache across a reload unless the
+// response varies on everything, and `no-store` alone does not stop it.
+export const uncachedFailure = {'cache-control': 'no-store', vary: '*'};

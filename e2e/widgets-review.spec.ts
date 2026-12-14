@@ -1,5 +1,5 @@
 import {panel, editPanel, chooseOption, pickWidget} from './widget-helpers';
-import {test, expect, mockBackend, expectLoadFailures, query} from './fixtures';
+import {test, expect, mockBackend, expectLoadFailures, query, uncachedFailure} from './fixtures';
 import {defaults, defaultWidget} from '../src/shell/widgets/layout';
 import {ApiError} from '../src/api/error';
 import {readMode, writeMode} from '../src/dae/outboundMode';
@@ -204,7 +204,7 @@ test('a failed editor chunk keeps the application shell available', async ({page
   expectLoadFailures(page, failed);
   await page.addInitScript(() => sessionStorage.setItem('doona-stale-reload', String(Date.now())));
   let missing = true;
-  await page.route(failed, route => (missing ? route.abort() : route.continue()));
+  await page.route(failed, route => (missing ? route.fulfill({status: 503, headers: uncachedFailure}) : route.continue()));
   await page.goto('/#/settings');
   await panel(page).getByRole('button', {name: 'Expand widgets', exact: true}).click();
   await editPanel(page);

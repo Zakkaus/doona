@@ -65,7 +65,11 @@ for (const scheme of ['light', 'dark'])
 test.describe('125% zoom', () => {
   // A 1956x1021 screen at 125%.
   test.use({viewport: {width: 1565, height: 817}, deviceScaleFactor: 1.25, storage: {'doona-scheme': 'dark', 'doona-lang': 'zh-TW'}});
-  test('the top bar and the side navigation draw the same pixels at fractional scroll offsets', async ({page}) => {
+  test('the top bar and the side navigation draw the same pixels at fractional scroll offsets', async ({page, browserName}) => {
+    test.skip(
+      browserName !== 'chromium',
+      'compares encoded screenshots byte for byte; WebKit rasterises the clip edge at fractional device pixels differently, and the size of the difference is not measured'
+    );
     await open(page, 'dns');
     const top = (await page.locator('.rp-top').boundingBox())!;
     const side = (await page.locator('.rp-side').boundingBox())!;

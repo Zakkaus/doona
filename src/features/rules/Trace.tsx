@@ -74,7 +74,7 @@ export function Trace({form: state, go}: {form: TraceForm; go: PageProps['go']})
         }}
       >
         <ActionHelp reason={trace.reason}>
-          <Toolbar className="top">
+          <Toolbar className="top rp-trace-bar">
             <LabeledSelect
               label={t('ui.network')}
               value={form.network}

@@ -23,7 +23,7 @@ for (const touch of [false, true]) {
       test.describe(scheme, () => {
         test.use({storage: {'doona-scheme': scheme}});
 
-        test('press opens the reason inside the content area; Escape restores focus', async ({page}) => {
+        test('press opens the reason inside the content area; Escape restores focus', async ({page}, testInfo) => {
           const lock = page.getByRole('button', {name: label});
           const dialog = page.getByRole('dialog', {name: label});
           await expect(dialog).toHaveCount(0);
@@ -36,7 +36,7 @@ for (const touch of [false, true]) {
           expect(bubble.x + bubble.width).toBeLessThanOrEqual(content.x + content.width);
           expect(bubble.y).toBeGreaterThanOrEqual(content.y);
           expect(bubble.y + bubble.height).toBeLessThanOrEqual(content.y + content.height);
-          await page.screenshot({path: `shots/after-lock-tip-${touch ? 'phone' : 'desktop'}-${scheme}.png`});
+          await page.screenshot({path: testInfo.outputPath(`after-lock-tip-${touch ? 'phone' : 'desktop'}-${scheme}.png`)});
           await page.keyboard.press('Escape');
           await expect(dialog).toHaveCount(0);
           await expect(lock).toBeFocused();
@@ -81,7 +81,8 @@ test('the popover fits a narrow content column and dismisses on an outside press
   await expect(page.getByRole('dialog', {name: label})).toHaveCount(0);
 });
 
-test('a pen press opens the lock explanation', async ({page}) => {
+test('a pen press opens the lock explanation', async ({page, browserName}) => {
+  test.skip(browserName !== 'chromium', 'dispatches a pen pointer through the DevTools protocol, which only Chromium offers');
   const lock = page.getByRole('button', {name: label});
   const rect = await box(lock);
   const session = await page.context().newCDPSession(page);

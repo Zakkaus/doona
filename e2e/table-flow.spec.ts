@@ -154,7 +154,8 @@ test('events retain prepend anchoring while a box that scrolls on its own takes 
 test.describe('touch flow', () => {
   test.use({viewport: {width: 390, height: 844}, hasTouch: true});
 
-  test('events retain prepend anchoring during a sideways swipe and yield to a vertical one', async ({page}) => {
+  test('events retain prepend anchoring during a sideways swipe and yield to a vertical one', async ({page, browserName}) => {
+    test.skip(browserName !== 'chromium', 'dispatches touch swipes through the DevTools protocol, which only Chromium offers');
     const {grid, frame} = await feed(page, 'events', 200);
     await page.evaluate(() => window.scrollTo(0, 4000));
     await settleFrames(page);

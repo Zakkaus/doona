@@ -1,4 +1,4 @@
-import {downloadText, expect, expectLoadFailures, fulfillStream, mockBackend, scrollTableToEnd, test, box} from './fixtures';
+import {downloadText, expect, expectLoadFailures, fulfillStream, mockBackend, scrollTableToEnd, test, box, grantClipboard} from './fixtures';
 
 test('event kind selection exports only the visible records', async ({page}) => {
   const {api, capabilities} = await mockBackend(page);
@@ -142,8 +142,8 @@ test('an event row links the flow it names, the configuration and the recording 
   await expect(page).toHaveURL(/#\/settings\?card=runtime$/);
 });
 
-test('an event row copies its record as the export writes it without opening the detail', async ({page, context}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('an event row copies its record as the export writes it without opening the detail', async ({page}) => {
+  await grantClipboard(page);
   const {api, capabilities} = await mockBackend(page);
   capabilities.resources.events.available = true;
   capabilities.resources.events.kinds = ['stream.ready', 'runtime.updated'];

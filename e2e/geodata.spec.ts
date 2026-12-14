@@ -1,6 +1,6 @@
-import {expect, expectLoadFailures, loadCatalogues, mockBackend, test} from './fixtures';
+import {expect, expectLoadFailures, loadCatalogues, mockBackend, test, grantClipboard} from './fixtures';
 import {ApiError} from '../src/api/error';
-import type {Page} from '@playwright/test';
+import type {Locator, Page} from '@playwright/test';
 import {geodataPreset} from '../src/dae/geodata';
 import {translate} from '../src/i18n';
 import type {RuntimeSettings} from '../src/api/model';
@@ -91,7 +91,7 @@ test('a failed update keeps the old files and shows the reason in the status row
   await expect(page.locator('.rp-toast.negative', {hasText: t('ui.backend.assetValidationFailed')})).toBeVisible();
   expect(sent).toEqual(['patch', 'update']);
   // The failure toast copies its error for a bug report, and Settings copies the same entry later.
-  await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+  await grantClipboard(page);
   const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
   await page
     .locator('.rp-toast.negative')
@@ -291,19 +291,23 @@ test('a backend without a download route shows no route control', async ({page})
   await expect(row(page, 'settings.geodataRoute')).toHaveCount(0);
 });
 
+// The switch's input is hidden behind its painted track, which is what a person presses: a forced click on the input
+// reaches nothing in WebKit, while a click on the track toggles it as it does for a person.
+const switchTrack = (input: Locator) => input.locator('xpath=ancestor::label[1]');
+
 test('checksum verification is on by default, and turning it off saves and survives a reload', async ({page}) => {
   const {bodies} = await traffic(page);
   await page.goto('/#/settings');
   const verify = row(page, 'settings.geodataVerifyChecksum').getByRole('switch', {name: t('settings.geodataVerifyChecksum')});
   await expect(verify).toBeChecked();
   await expect(row(page, 'settings.geodataVerifyChecksum')).toContainText(t('settings.geodataVerifyChecksumHelp'));
-  await verify.click({force: true});
+  await switchTrack(verify).click();
   await expect(page.locator('.rp-toast.positive', {hasText: t('settings.geodataVerifyChecksumSaved')})).toBeVisible();
   expect(bodies).toEqual([{geodata: {verify_checksum: false}}]);
   await expect(verify).not.toBeChecked();
   await page.reload();
   await expect(verify).not.toBeChecked();
-  await verify.click({force: true});
+  await switchTrack(verify).click();
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1]).toEqual({geodata: {verify_checksum: true}});
   await expect(verify).toBeChecked();
@@ -331,7 +335,7 @@ test('automatic updates run daily at an hour that saves as it changes, and the s
   await pick(page, 'settings.geodataDailyHour', '05:00');
   await expect.poll(() => bodies).toEqual([{geodata: {auto_update: {cron: '0 5 * * *'}}}]);
   await expect(hour).toContainText('05:00');
-  await auto.getByRole('switch', {name: t('settings.geodataAutoUpdate')}).click({force: true});
+  await switchTrack(auto.getByRole('switch', {name: t('settings.geodataAutoUpdate')})).click();
   await expect.poll(() => bodies.length).toBe(2);
   expect(bodies[1]).toEqual({geodata: {auto_update: {enabled: false}}});
   await expect(hour).toHaveCount(0);

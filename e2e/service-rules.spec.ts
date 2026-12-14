@@ -3,6 +3,7 @@ import {translate, type Translator} from '../src/i18n';
 import {scanConfig} from '../src/dae/text';
 import {geodataPreset} from '../src/dae/geodata';
 import {expect, loadCatalogues, mockBackend, test} from './fixtures';
+import {chooseOption} from './widget-helpers';
 
 const t: Translator = (key, params, pluralParam, precision) => translate('en', key, params, pluralParam, precision);
 const services = ['Steam', 'Telegram', 'GitHub'];
@@ -50,10 +51,7 @@ test('hold selected service rules, apply them from review, and show skipped serv
     .locator('.rp-toast.positive', {hasText: t('rule.held')})
     .getByRole('button', {name: t('rule.reviewHeld'), exact: true})
     .click();
-  await page
-    .getByRole('radiogroup', {name: t('rule.viewMode')})
-    .getByRole('radio', {name: t('rule.viewAdvanced'), exact: true})
-    .click();
+  await chooseOption(page.locator('.rp-content'), t('rule.viewAdvanced'));
   const held = page.getByRole('region', {name: t('rule.pending', {n: 4}), exact: true});
   for (const line of lines) await expect(held).toContainText(line);
   await expect(held).toContainText(t('rule.pendingElsewhere', {n: 1}));

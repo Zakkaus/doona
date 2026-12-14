@@ -1,4 +1,4 @@
-import {test, expect, expectLoadFailures, mockBackend, query} from './fixtures';
+import {test, expect, expectLoadFailures, fontFamilies, mockBackend, query} from './fixtures';
 
 for (const lang of ['zh-TW', 'zh-CN', 'en']) {
   test(`Noto slices are self-hosted and retain the ${lang} font stack`, async ({page}) => {
@@ -11,9 +11,10 @@ for (const lang of ['zh-TW', 'zh-CN', 'en']) {
     await page.goto('/#/settings');
     await expect(page.locator('#settings-backend')).toBeVisible();
     await page.evaluate(() => document.fonts.ready.then(() => true));
-    const family = lang === 'zh-CN' ? '"Noto Sans SC", "Noto Sans TC"' : '"Noto Sans TC"';
+    const family = lang === 'zh-CN' ? ['Noto Sans SC', 'Noto Sans TC'] : ['Noto Sans TC'];
     const stacks = await page.locator('body, h1, h2, h3').evaluateAll(nodes => nodes.map(node => getComputedStyle(node).fontFamily));
-    expect(stacks.every(stack => stack === `"Twemoji Country Flags", ${family}, system-ui, sans-serif`)).toBe(true);
+    const expected = ['Twemoji Country Flags', ...family, 'system-ui', 'sans-serif'];
+    expect(stacks.every(stack => fontFamilies(stack).join('|') === expected.join('|'))).toBe(true);
     const faces = await page.evaluate(() =>
       [...document.fonts]
         .filter(face => face.family.includes('Noto Sans'))
@@ -52,11 +53,12 @@ for (const lang of ['zh-TW', 'en']) {
     const faces = await page.evaluate(() => [...document.fonts].filter(face => face.family.includes('Noto Sans')).length);
     expect(faces).toBe(0);
     const stack = await page.locator('body').evaluate(node => getComputedStyle(node).fontFamily);
-    expect(stack).toBe('"Twemoji Country Flags", "Noto Sans TC", system-ui, sans-serif');
+    expect(fontFamilies(stack)).toEqual(['Twemoji Country Flags', 'Noto Sans TC', 'system-ui', 'sans-serif']);
   });
 }
 
-test('Chromium renders regional indicators with the self-hosted colour flag font', async ({page, context}) => {
+test('Chromium renders regional indicators with the self-hosted colour flag font', async ({page, context, browserName}) => {
+  test.skip(browserName !== 'chromium', 'reads the platform font behind the node through the DevTools protocol, which only Chromium offers');
   const {api, handlers} = await mockBackend(page);
   handlers['GET nodes'] = async request => {
     const list = await api.nodes(query(request));
@@ -90,7 +92,8 @@ test('Chromium renders regional indicators with the self-hosted colour flag font
 });
 
 for (const lang of ['zh-TW', 'zh-CN']) {
-  test(`late ${lang} subsets render every title weight without system-font glyphs`, async ({page, context}) => {
+  test(`late ${lang} subsets render every title weight without system-font glyphs`, async ({page, context, browserName}) => {
+    test.skip(browserName !== 'chromium', 'reads the platform font behind each title through the DevTools protocol, which only Chromium offers');
     await mockBackend(page);
     await page.addInitScript(lang => localStorage.setItem('doona-lang', lang), lang);
     // Longer than optional's block period: declaring a face alone must not release translated content.

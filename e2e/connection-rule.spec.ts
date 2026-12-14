@@ -203,9 +203,10 @@ test('the held toast opens the held rules, which apply from their own section', 
 
 test('refresh re-reads the data and writes nothing, even with rules held', async ({page}) => {
   const {requests} = await mockBackend(page);
+  // The held queue lives in this document, so hold() leaves its page open and nothing navigates before Refresh.
   await hold(page, '1');
-  await page.goto('/#/connections?id=1');
   await expect(detail(page).getByRole('heading', {name: 'api.telegram.org'})).toBeVisible();
+  await expect(top(page).locator('.rp-held-count')).toHaveText('1');
   const before = requests.length;
   await top(page).getByRole('button', {name: 'Refresh', exact: true}).click();
   await expect(page.locator('.rp-toast.positive', {hasText: 'Data refreshed.'})).toBeVisible();

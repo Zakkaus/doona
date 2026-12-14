@@ -5,6 +5,7 @@ import {writeTemplate} from '../src/dae/setup';
 import {scanConfig} from '../src/dae/text';
 import legacy from '../src/dae/templates.legacy.json' with {type: 'json'};
 import {box, expect, expectLoadFailures, test, mockBackend, loadCatalogues} from './fixtures';
+import {chooseOption} from './widget-helpers';
 
 const templateShots = (globalThis as {process?: {env: Record<string, string | undefined>}}).process?.env.DOONA_TEMPLATE_SHOTS;
 const t: Translator = (key, params) => translate('en', key, params);
@@ -711,11 +712,12 @@ test('on a phone the dialog content scrolls between a title and a footer that st
 test('the view switch ends the toolbar row beside the rule count, in the same place in both views', async ({page}) => {
   await backend(page);
   await page.goto('/#/rules?tab=list&view=simple');
-  const views = page.getByRole('radiogroup', {name: 'Rules view'});
+  // The segmented control folds into a picker where the row is narrow, so the box is that of its wrapper in either form.
+  const views = page.locator('.rp-segfit', {has: page.getByRole('radiogroup', {name: 'Rules view', includeHidden: true})});
   const simple = await box(views);
   const caption = await box(page.locator('.rp-toolbar > .rp-label').first());
   expect(Math.abs(simple.y + simple.height / 2 - (caption.y + caption.height / 2))).toBeLessThan(4);
-  await views.getByText('Advanced', {exact: true}).click();
+  await chooseOption(page.locator('.rp-content'), 'Advanced');
   await expect(page.getByRole('button', {name: 'Add rule'})).toBeVisible();
   expect(await box(views)).toEqual(simple);
 });

@@ -1,4 +1,4 @@
-import {downloadText, expect, expectLoadFailures, fulfillStream, mockBackend, scrollTableToEnd, tableGeometry, test} from './fixtures';
+import {downloadText, expect, expectLoadFailures, fulfillStream, mockBackend, scrollTableToEnd, tableGeometry, test, grantClipboard} from './fixtures';
 
 test('logs filter the stream, pause incoming rows, export and clear', async ({page}) => {
   const {api} = await mockBackend(page);
@@ -205,8 +205,8 @@ test('the log toolbar opens the recording settings', async ({page}) => {
   await expect(page).toHaveURL(/#\/logs$/);
 });
 
-test('a log row copies its record as the export writes it without opening the detail', async ({page, context}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('a log row copies its record as the export writes it without opening the detail', async ({page}) => {
+  await grantClipboard(page);
   const {api} = await mockBackend(page);
   const runtime = await api.runtime();
   await page.route('**/api/v1/logs?*', route =>

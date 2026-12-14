@@ -1,4 +1,4 @@
-import {detail, expect, mockBackend, test, pickOutbound, scrollTableToEnd} from './fixtures';
+import {detail, expect, mockBackend, test, pickOutbound, scrollTableToEnd, grantClipboard} from './fixtures';
 
 test.use({viewport: {width: 1440, height: 900}});
 const dialogOf = (page: import('@playwright/test').Page) => page.getByRole('dialog', {name: 'Add rule', exact: true});
@@ -103,8 +103,8 @@ test('a rule already listed or held with the same condition and outbound is name
   await expect(dialog.getByRole('button', {name: 'Apply', exact: true})).toBeEnabled();
 });
 
-test('without a writable configuration the dialog still opens and copies the rule', async ({page, context}) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('without a writable configuration the dialog still opens and copies the rule', async ({page}) => {
+  await grantClipboard(page);
   const {capabilities} = await mockBackend(page);
   capabilities.resources.config.writable = false;
   await page.goto('/#/connections?tab=list&id=1');

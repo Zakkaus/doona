@@ -1,6 +1,6 @@
 import {test, expect} from './fixtures';
 const environment = (globalThis as {process?: {env: Record<string, string | undefined>}}).process?.env;
-const shots = environment?.DOONA_SHOT_DIR ?? 'shots';
+const shotDir = environment?.DOONA_SHOT_DIR;
 // The overview preset: the cards that answer the four first-screen questions on a wide screen, and on a phone its
 // first row two tiles to a line, then the outbound card.
 const wideFirst = ['status', 'latency', 'download', 'upload', 'exit', 'outbounds', 'history', 'usageToday'];
@@ -15,7 +15,7 @@ for (const lang of ['en', 'zh-TW'])
       [768, 1024],
       [390, 844]
     ]) {
-      test(`lays out the overview preset at ${width}`, async ({page}) => {
+      test(`lays out the overview preset at ${width}`, async ({page}, testInfo) => {
         await page.setViewportSize({width, height});
         await page.goto('/#/activity');
         const cells = page.locator('.rp-dash-section > .rp-dashboard-cell');
@@ -42,7 +42,8 @@ for (const lang of ['en', 'zh-TW'])
           await expect(card.locator('.rp-chart-wait')).toHaveCount(0);
         }
         await page.evaluate(() => window.scrollTo(0, 0));
-        await page.screenshot({path: `${shots}/activity-default-${lang}-${width}.png`, fullPage: true});
+        const shot = `activity-default-${lang}-${width}.png`;
+        await page.screenshot({path: shotDir ? `${shotDir}/${shot}` : testInfo.outputPath(shot), fullPage: true});
         const measure = () =>
           cards.evaluateAll(nodes =>
             nodes.map(node => {
