@@ -1,9 +1,10 @@
-Pin: honk ea137e95d fixture + group delete from honk #597
+Pin: honk ea7a33b93 fixture + group delete from honk #597
 
 SHA-256: c156bfabf1b70903ea2cb39b1ac1bd0b5fb77504dae95f53366a71e6651c086b
 
 openapi.yaml is `crates/honk-core/tests/fixtures/native_api_openapi.yaml` from
-Glassyiris/honk `feat/netstack` at commit ea137e95d (honk pull request 483),
+daeuniverse/honk `main` at commit ea7a33b93, the merge of honk pull request 483
+(byte-identical to the fixture at its earlier head ea137e95d),
 with the deviations below. The hash above identifies this local bundle, not a
 honk fixture commit or the contract shipped in a doona release.
 

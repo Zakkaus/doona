@@ -62,7 +62,7 @@ doona 是用于监控代理流量、管理节点、组、规则与配置的静�
 
 - 编辑配置文件，并通过诊断结果定位校验错误。
 - 通过表单修改全局设置。
-- 查看修订并导出配置。
+- 备份、比较与切换配置，并可导出。
 
 ![显示校验错误的配置文件编辑器](https://daeuniverse.org/doona/screenshots/zh-CN/config-diagnostics.webp)
 
@@ -91,7 +91,7 @@ doona 是用于监控代理流量、管理节点、组、规则与配置的静�
 | 项目     | 标准版                               | doona lite（预览版）     |
 | -------- | ------------------------------------ | ------------------------ |
 | 流量监控 | 活动、连接、分流、DNS、日志与事件    | 不含监控页面             |
-| 配置     | 配置文件编辑器、诊断、全局设置与修订 | 节点、订阅与全局设置表单 |
+| 配置     | 配置文件编辑器、诊断、全局设置与备份 | 节点、订阅与全局设置表单 |
 | 组与规则 | 编辑器、模板与路由追踪               | 组、路由与 DNS 编辑器    |
 | 用途     | 用于日常管理的完整界面               | 体积更小的配置编辑器     |
 | 状态     | 候选版本                             | 仍在测试的预览版         |
@@ -107,6 +107,8 @@ doona 是用于监控代理流量、管理节点、组、规则与配置的静�
 [标准版](https://demo.daeuniverse.org/)
 
 [doona lite（预览版）](https://demo.daeuniverse.org/lite/)
+
+标准版的登录页默认连接自己的 honk，选择“查看演示”可查看示例数据。连接前，请将 `https://demo.daeuniverse.org` 加入 honk 的 [`native_api.allow_origins`](https://github.com/daeuniverse/honk/blob/main/doc/zh/reference/experimental.md#native_apiallow_origins)，再重启 honk。请使用 Chrome 或 Edge，并允许网站访问本地网络。
 
 以 [`?scenario=faults`](https://demo.daeuniverse.org/?scenario=faults) 打开可查看错误状态，以 `?scenario=` 打开则恢复正常的演示版。
 

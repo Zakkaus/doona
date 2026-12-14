@@ -1,6 +1,6 @@
 import {modeRuleLines, readMode, writeMode} from '../../../src/dae/outboundMode';
 import {conditionValues, parseConditionValues} from '../../../src/dae/groupConditions';
-import {lineDiff} from '../../../src/features/rules/diff';
+import {lineDiff} from '../../../src/features/shared/diff';
 import {parseConditions, serializeConditions, type RuleConditionRow} from '../../../src/dae/conditions';
 import {conditionKinds, dnsConditionKinds, type RuleConditionKind} from '../../../src/dae/groups';
 import {replaceRule, ruleLine, type RuleAnchor} from '../../../src/dae/ruleText';

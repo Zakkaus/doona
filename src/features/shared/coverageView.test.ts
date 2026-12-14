@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
 import {createMockApi} from '../../../mock';
 import {translate, type Translator} from '../../i18n';
-import {coverageView} from './coverage';
+import {coverageView} from './coverageView';
 
 const t: Translator = (key, params) => translate('en', key, params);
 

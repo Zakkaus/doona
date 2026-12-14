@@ -45,6 +45,7 @@ export const honkConfig: EngineConfig = {
     export: '/api/v1/x-honk/config/export',
     import: '/api/v1/x-honk/config/import',
     revisions: '/api/v1/x-honk/config/revisions',
+    revision: '/api/v1/x-honk/config/revisions/{revision}',
     activate: '/api/v1/x-honk/config/revisions/{revision}/activate'
   },
   exportFilename

@@ -1,10 +1,16 @@
+import {lazy, Suspense, useState} from 'react';
 import {useT, type Lang} from '../i18n';
 import {useLogin} from './useLogin';
 import {Button, Card, ErrorMessage, Form, InlineAlert, Link, Loading, TextField} from '../ui/ui';
 import LinkOut from '../ui/icons/LinkOut';
 import logo from '../logo.svg';
+import {LoadBoundary} from '../ui/LoadBoundary';
+import {BackendConnect} from './registry';
 import {href} from './route';
 import {LanguageMenu, PaletteMenu, SchemeToggle, type PaletteMenuProps} from './AppearanceControls';
+
+// Only the demo's card draws it, so the sign-in page of any other backend does without its picker.
+const Segmented = lazy(() => import('../ui/Segmented').then(module => ({default: module.Segmented})));
 
 type LoginProps = {
   profileId: string;
@@ -44,12 +50,18 @@ export function Login({
 }: LoginProps) {
   const t = useT();
   const view = useLogin(profileId, api, backend, rejected, missingApi);
+  // The demo offers a visitor's own backend first, unless a demo scenario was asked for; any other backend is the one to
+  // sign in to.
+  const [choice, setChoice] = useState<'own' | 'demo'>(() => (new URLSearchParams(location.search).has('scenario') ? 'demo' : 'own'));
+  const connecting = view.demo && choice === 'own';
   const reveal = {shown: view.secretType === 'text', label: view.toggleText, onToggle: view.toggle};
   const links = (
     <div className="rp-login-links">
-      <Link appearance="link" href={href('settings')}>
-        {t('login.settings')}
-      </Link>
+      {!view.demo && (
+        <Link appearance="link" href={href('settings')}>
+          {t('login.settings')}
+        </Link>
+      )}
       <Link appearance="link" href={view.guideHref} external>
         {t('shell.guide')}
         <LinkOut />
@@ -71,12 +83,37 @@ export function Login({
               <span>{wordmark}</span>
             </span>
           </div>
+          {view.demo && (
+            <div className="rp-login-choice">
+              <LoadBoundary>
+                <Segmented
+                  fill
+                  label={t('settings.backend')}
+                  value={choice}
+                  onChange={value => setChoice(value === 'own' ? 'own' : 'demo')}
+                  items={[
+                    ['own', t('login.connectOwn')],
+                    ['demo', t('login.viewDemo')]
+                  ]}
+                />
+              </LoadBoundary>
+            </div>
+          )}
           <div className="rp-login-head">
-            <h1 className="rp-h1">{view.title}</h1>
-            {view.note && <p className="rp-login-note">{view.note}</p>}
+            <h1 className="rp-h1">{connecting ? t('settings.connectTitle') : view.title}</h1>
+            {!connecting && view.note && <p className="rp-login-note">{view.note}</p>}
           </div>
           <ErrorMessage error={error} onRetry={onRetry} />
-          {view.kind === null ? (
+          {connecting ? (
+            <>
+              <LoadBoundary>
+                <Suspense fallback={<Loading />}>
+                  <BackendConnect />
+                </Suspense>
+              </LoadBoundary>
+              {links}
+            </>
+          ) : view.kind === null ? (
             view.discoveryError ? (
               <>
                 <ErrorMessage error={view.discoveryError} onRetry={view.retryDiscovery} />

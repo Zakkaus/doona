@@ -62,7 +62,7 @@ doona 是用於監控代理流量、管理節點、群組、規則與組態的�
 
 - 編輯設定檔，並透過診斷結果定位驗證錯誤。
 - 透過表單修改全域設定。
-- 檢視修訂並匯出組態。
+- 備份、比較與切換組態，並可匯出。
 
 ![顯示驗證錯誤的設定檔編輯器](https://daeuniverse.org/doona/screenshots/zh-TW/config-diagnostics.webp)
 
@@ -91,7 +91,7 @@ doona 是用於監控代理流量、管理節點、群組、規則與組態的�
 | 項目       | 標準版                             | doona lite（預覽版）     |
 | ---------- | ---------------------------------- | ------------------------ |
 | 流量監控   | 活動、連線、分流、DNS、日誌與事件  | 不含監控頁面             |
-| 組態       | 設定檔編輯器、診斷、全域設定與修訂 | 節點、訂閱與全域設定表單 |
+| 組態       | 設定檔編輯器、診斷、全域設定與備份 | 節點、訂閱與全域設定表單 |
 | 群組與規則 | 編輯器、範本與路由追蹤             | 群組、路由與 DNS 編輯器  |
 | 用途       | 用於日常管理的完整介面             | 體積更小的設定檔編輯器   |
 | 狀態       | 候選版本                           | 仍在測試的預覽版         |
@@ -107,6 +107,8 @@ doona 是用於監控代理流量、管理節點、群組、規則與組態的�
 [標準版](https://demo.daeuniverse.org/)
 
 [doona lite（預覽版）](https://demo.daeuniverse.org/lite/)
+
+標準版的登入頁預設連線到自己的 honk，選擇「檢視示範」可查看範例資料。連線前，請將 `https://demo.daeuniverse.org` 加入 honk 的 [`native_api.allow_origins`](https://github.com/daeuniverse/honk/blob/main/doc/zh-TW/reference/experimental.md#native_apiallow_origins)，再重新啟動 honk。請使用 Chrome 或 Edge，並允許網站存取區域網路。
 
 以 [`?scenario=faults`](https://demo.daeuniverse.org/?scenario=faults) 開啟可檢視錯誤狀態，以 `?scenario=` 開啟則恢復正常的示範版。
 

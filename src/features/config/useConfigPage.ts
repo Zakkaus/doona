@@ -16,16 +16,15 @@ import {
   saveView,
   validateReason,
   sourceView,
-  diagnosticRows,
   diagnosticSummary,
   filterDiagnostics,
   type DiagnosticLevel,
   diagnosticsOpen,
   sourceMarks,
   readOnlyBadge,
-  type DiagnosticRow,
   type DiagnosticsChoice
 } from './view';
+import {diagnosticRows, type DiagnosticRow} from '../shared/diagnosticRows';
 import {configTabs} from './nav';
 import {useDraftGuard} from '../../shell/draft';
 import {useValidationSources} from './useValidationSources';
