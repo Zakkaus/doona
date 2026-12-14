@@ -29,6 +29,7 @@ import {
   ErrorMessage,
   IconTip,
   Light,
+  Lights,
   Segmented,
   PageSkeleton,
   SkeletonBar,
@@ -244,15 +245,7 @@ function PolicyDetail(props: PolicyGroupInput) {
             </div>
           </ActionHelp>
           <GroupTraffic name={g.name} paused={paused} />
-          {m.switched && (
-            <div className="rp-cluster">
-              {m.switched.map(line => (
-                <Light key={line} small tone="info">
-                  {line}
-                </Light>
-              ))}
-            </div>
-          )}
+          {m.switched && <Lights tone="info" lines={m.switched} />}
           {/* Members and what the group includes fold under a one-line summary of the current one; a pinned member shows
               its light with the health lights on the title row, so the summary keeps its line to itself. */}
           <Disclosure

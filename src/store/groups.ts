@@ -13,13 +13,18 @@ import {engineOf} from '../api/engines';
 import {useCapabilities, useVersion} from './runtime';
 // A probe refused after some batches finished: the batches that did finish, and the error that stopped the rest.
 export type PartialProbeError = LocalError & {cause: unknown; partialResult: ProbeResult; completed: number; total: number};
+// The selections each batch's response captured around it, in order. A switch between two batches, as a background
+// evaluation makes, falls outside every pair, so it is not taken for the test's.
+type ProbeSelections = Pick<ProbeResult, 'selection_before' | 'selection_after'>;
+export type GroupProbeResult = ProbeResult & {batches: ProbeSelections[]};
+const selections = ({selection_before, selection_after}: ProbeResult): ProbeSelections => ({selection_before, selection_after});
 export async function probeGroup(
   api: Api,
   capabilities: Capabilities,
   group: Group,
   signal: AbortSignal,
   request: ProbeRequest | null = optionsProbe(capabilities, {type: 'group', group_id: group.id})
-): Promise<ProbeResult> {
+): Promise<GroupProbeResult> {
   const limits = capabilities.resources.probes.limits;
   if (!request || !limits || request.transport.some(transport => !group.capabilities.probe_transports.includes(transport)))
     throw new LocalError('ui.probeUnsupported');
@@ -27,17 +32,20 @@ export async function probeGroup(
   const size = Math.min(limits.max_members_per_job, Math.floor(limits.max_results_per_job / dimensions));
   if (size < 1 || !group.members.length) throw new LocalError('ui.probeUnsupported');
   // honk cannot filter descendant IDs; flat groups can use direct IDs for the same leaves.
-  if (request.members === 'leaves' && (group.members.length <= size || group.members.some(member => member.kind === 'group')))
-    return finished(await settle(api, await api.startProbe(request, signal), signal), 'probe');
-  let result: ProbeResult | undefined;
+  if (request.members === 'leaves' && (group.members.length <= size || group.members.some(member => member.kind === 'group'))) {
+    const result = finished(await settle(api, await api.startProbe(request, signal), signal), 'probe');
+    return {...result, batches: [selections(result)]};
+  }
+  let result: GroupProbeResult | undefined;
   try {
     for (let offset = 0; offset < group.members.length; offset += size) {
       signal.throwIfAborted();
       const members = group.members.slice(offset, offset + size).map(member => member.id);
       const accepted = await api.startProbe({...request, members}, signal);
       const batch = finished(await settle(api, accepted, signal), 'probe');
-      if (!result) result = batch;
+      if (!result) result = {...batch, batches: [selections(batch)]};
       else {
+        result.batches.push(selections(batch));
         result.results.push(...batch.results);
         result.selection_after = batch.selection_after;
         result.selection_changed.tcp ||= batch.selection_changed.tcp;

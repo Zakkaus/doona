@@ -248,20 +248,33 @@ test('a Score group folds its selection basis until opened, then ranks its membe
 
 test('a speed test that moves a Score group lists the members before and after on the card', async ({page}) => {
   const {api} = await mockBackend(page);
-  // The mock keeps its best member in place, so the probe reports the group was on hk-01 before it.
+  // The mock keeps its best member in place, so the first probe's response reports the group was on hk-01 before it,
+  // with what changed to match; the second answers as the mock does, with nothing switched.
+  const done = new Set<string>();
+  let first: string | null = null;
   await page.route('**/api/v1/operations/*', async route => {
     const operation = await api.operation(decodeURIComponent(new URL(route.request().url()).pathname.split('/').pop()!));
-    if (operation.status === 'succeeded' && operation.kind === 'probe') operation.result.selection_before = {tcp: 'hk-01', udp: 'hk-01'};
+    if (operation.status === 'succeeded' && operation.kind === 'probe') {
+      done.add(operation.operation_id);
+      first ??= operation.operation_id;
+      if (operation.operation_id === first) {
+        const after = operation.result.selection_after;
+        operation.result.selection_before = {tcp: 'hk-01', udp: 'hk-01'};
+        operation.result.selection_changed = {tcp: after.tcp !== 'hk-01', udp: after.udp !== 'hk-01'};
+      }
+    }
     await route.fulfill({json: operation, headers: {'Cache-Control': 'no-store'}});
   });
   await page.goto('/#/policies');
   const auto = page.getByRole('region', {name: 'auto', exact: true});
   await auto.scrollIntoViewIfNeeded();
+  const hint = auto.locator('.rp-cluster').getByText(/^Switched from hk-01 to .+$/);
   await moreAction(auto, 'Test all');
-  await expect(auto.locator('.rp-cluster').getByText(/^Switched from hk-01 to .+$/)).toBeVisible();
-  // The next test clears the line until its own result.
+  await expect(hint).toBeVisible();
+  // A test that switches nothing leaves no line once its result is in.
   await moreAction(auto, 'Test all');
-  await expect(auto.locator('.rp-cluster').getByText(/^Switched from hk-01 to .+$/)).toHaveCount(1);
+  await expect.poll(() => done.size).toBe(2);
+  await expect(hint).toHaveCount(0);
 });
 
 test('a group whose networks use different members marks each with its network', async ({page}) => {

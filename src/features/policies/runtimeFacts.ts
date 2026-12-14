@@ -46,13 +46,17 @@ export function scoreFacts(score: Score, locale: string, t: Translator) {
   };
 }
 
-// What a speed test changed, from the selections the response captured around it rather than the group's selection
-// now, which a later switch may have moved again: one line per network whose member changed, or one for both when
-// they changed alike. Null when nothing changed.
-export function probeSwitch(result: Pick<ProbeResult, 'selection_before' | 'selection_after'>, memberName: (id: string) => string, t: Translator) {
+// What a speed test changed, from the selections each batch's response captured around it rather than the group's
+// selection now, which a later switch may have moved again; a switch between two batches is no batch's. One line per
+// network whose member changed, or one for both when they changed alike. Null when nothing changed.
+type Selections = Pick<ProbeResult, 'selection_before' | 'selection_after'>;
+export function probeSwitch(batches: Selections[], memberName: (id: string) => string, t: Translator) {
+  const lines = [...new Set(batches.flatMap(batch => batchSwitch(batch, memberName, t)))];
+  return lines.length ? lines : null;
+}
+function batchSwitch(result: Selections, memberName: (id: string) => string, t: Translator) {
   const name = (id: string | null) => (id === null ? t('policy.noneSelected') : memberName(id));
   const changed = (['tcp', 'udp'] as const).filter(network => result.selection_before[network] !== result.selection_after[network]);
-  if (!changed.length) return null;
   const line = (network?: 'tcp' | 'udp') => {
     const from = name(result.selection_before[network ?? changed[0]]),
       to = name(result.selection_after[network ?? changed[0]]);

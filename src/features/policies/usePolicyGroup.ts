@@ -154,7 +154,7 @@ export function usePolicyGroup(input: PolicyGroupInput) {
   const probe = (options?: ProbeOptions) => {
     setSwitched(null);
     void control.probe(options).then(result => {
-      if (result) setSwitched(probeSwitch(result, memberName, t));
+      if (result) setSwitched(probeSwitch(result.batches, memberName, t));
       if (result && g) {
         toast(
           probeLevel(foldFamilies(result.results.filter(measured))),

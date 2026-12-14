@@ -699,13 +699,17 @@ it('reads a Score group switch, trials and coverage', () => {
 
 it('lists what a speed test switched from the selections it captured', () => {
   const name = (id: string) => id.toUpperCase();
-  expect(probeSwitch({selection_before: {tcp: 'a', udp: 'a'}, selection_after: {tcp: 'a', udp: 'a'}}, name, t)).toBeNull();
-  expect(probeSwitch({selection_before: {tcp: 'a', udp: 'a'}, selection_after: {tcp: 'b', udp: 'b'}}, name, t)).toEqual(['Switched from A to B']);
-  expect(probeSwitch({selection_before: {tcp: 'a', udp: 'c'}, selection_after: {tcp: 'b', udp: 'c'}}, name, t)).toEqual(['TCP switched from A to B']);
-  expect(probeSwitch({selection_before: {tcp: null, udp: 'c'}, selection_after: {tcp: 'b', udp: 'd'}}, name, t)).toEqual([
-    'TCP switched from no member selected yet to B',
-    'UDP switched from C to D'
-  ]);
+  const pair = (before: [string | null, string | null], after: [string | null, string | null]) => ({
+    selection_before: {tcp: before[0], udp: before[1]},
+    selection_after: {tcp: after[0], udp: after[1]}
+  });
+  expect(probeSwitch([pair(['a', 'a'], ['a', 'a'])], name, t)).toBeNull();
+  expect(probeSwitch([pair(['a', 'a'], ['b', 'b'])], name, t)).toEqual(['Switched from A to B']);
+  expect(probeSwitch([pair(['a', 'c'], ['b', 'c'])], name, t)).toEqual(['TCP switched from A to B']);
+  expect(probeSwitch([pair([null, 'c'], ['b', 'd'])], name, t)).toEqual(['TCP switched from no member selected yet to B', 'UDP switched from C to D']);
+  // A switch between two batches, by a background evaluation, is no batch's own.
+  expect(probeSwitch([pair(['a', 'a'], ['a', 'a']), pair(['b', 'b'], ['b', 'b'])], name, t)).toBeNull();
+  expect(probeSwitch([pair(['a', 'a'], ['a', 'a']), pair(['b', 'b'], ['c', 'c'])], name, t)).toEqual(['Switched from B to C']);
 });
 
 const row = (member_id: string, sorting: number | null, penalty: number | null = 0, transport: 'tcp' | 'udp' = 'tcp', purpose = 'data') => ({

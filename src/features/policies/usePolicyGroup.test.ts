@@ -65,6 +65,7 @@ it.each([
     selection_changed: {tcp: false, udp: false},
     selection_before: {tcp: null, udp: null},
     selection_after: {tcp: null, udp: null},
+    batches: [{selection_before: {tcp: null, udp: null}, selection_after: {tcp: null, udp: null}}],
     results
   } as unknown as ProbeResult;
   hookHarness.render(() => usePolicyGroup(input)).probe();
