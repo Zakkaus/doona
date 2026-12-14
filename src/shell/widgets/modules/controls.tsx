@@ -117,7 +117,8 @@ export const notices = body<Notices>({
   use: () => {
     const vm = useNotices();
     return {
-      // The notices follow the event stream, so their data time is live.
+      // The notices follow the event stream, so their data time is live while it is connected; a stream not offered or
+      // down has no data time to give, and the body says why.
       state: {
         loading: vm.loading,
         error: vm.error,
@@ -125,7 +126,7 @@ export const notices = body<Notices>({
         stale: false,
         missing: null,
         empty: vm.rows.length ? null : vm.empty,
-        fresh: () => 'live' as const
+        fresh: vm.live ? () => 'live' as const : undefined
       },
       data: vm
     };
