@@ -391,21 +391,18 @@ for (const width of [1440, 390]) {
   });
 }
 
-test('activity draws all eight charts without loading a chart vendor', async ({page}) => {
+test('activity draws all six charts without loading a chart vendor', async ({page}) => {
   const requests: string[] = [];
   page.on('request', request => requests.push(request.url()));
   await page.clock.install();
   await page.goto('/#/activity');
   await expect(page.getByRole('application', {name: 'Traffic', exact: true})).toBeVisible();
   expect(requests.filter(url => /vendor-charts/.test(url))).toEqual([]);
-  // The CPU and latency lines draw from their second sample, the latency one after the next node list read.
+  // The latency line draws from its second sample, after the next node list read.
   await page.clock.runFor(61000);
-  // Activity's own eight, the memory card under the fold once it comes into view, as a widget card further down does.
-  await page.locator("main [data-module='memory']").scrollIntoViewIfNeeded();
-  const own = ['download', 'upload', 'connections', 'latency', 'cpu', 'history', 'outbounds', 'memory'].map(
-    id => `main [data-module='${id}'] .rp-activity-surface`
-  );
-  await expect(page.locator(own.join(', '))).toHaveCount(8);
+  // Activity's own six; the usage cards and the lists draw no chart in their default forms.
+  const own = ['download', 'upload', 'connections', 'latency', 'history', 'outbounds'].map(id => `main [data-module='${id}'] .rp-activity-surface`);
+  await expect(page.locator(own.join(', '))).toHaveCount(6);
   const traffic = page.getByRole('region', {name: 'Traffic', exact: true});
   const chart = traffic.getByRole('application');
   // The tip opens over the page, outside the card that clips the chart.
@@ -437,10 +434,10 @@ for (const lang of ['zh-TW', 'zh-CN']) {
     test.use({storage: {'doona-lang': lang}});
     test('lists translated series in the legend order', async ({page}) => {
       await page.goto('/#/activity');
-      const memory = page.locator('[data-module=memory]');
-      await memory.scrollIntoViewIfNeeded();
-      await memory.getByRole('application').focus();
-      const first = (await memory
+      const history = page.locator('[data-module=history]');
+      await history.scrollIntoViewIfNeeded();
+      await history.getByRole('application').focus();
+      const first = (await history
         .locator('.rp-legend .it')
         .first()
         .evaluate(entry => entry.childNodes[1].textContent))!;

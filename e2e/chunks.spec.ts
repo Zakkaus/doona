@@ -18,7 +18,7 @@ for (const route of routes) {
     page.on('requestfailed', request => failedRequests.push(request.url()));
 
     await page.goto('/#/activity');
-    await expect(page.locator("[data-profile='metrics']")).toBeVisible();
+    await expect(page.locator("[data-instance='status']")).toBeVisible();
     await page.waitForLoadState('networkidle');
 
     await page.evaluate(route => {
@@ -26,7 +26,7 @@ for (const route of routes) {
     }, route);
     await expect(page.locator('.rp-content')).toBeVisible();
     await expect(page.locator(`.rp-nav[href="#/${route}"]`)).toHaveAttribute('aria-current', 'page');
-    const content = route === 'activity' ? "[data-profile='metrics']" : route === 'settings' ? '#settings-backend' : '.rp-content > .rp-page';
+    const content = route === 'activity' ? "[data-instance='status']" : route === 'settings' ? '#settings-backend' : '.rp-content > .rp-page';
     await expect(page.locator(content)).toBeVisible();
     await page.waitForLoadState('networkidle');
 
@@ -53,7 +53,7 @@ test('slow page chunks delay the loading treatment without hiding the frame', as
   });
   const requested = page.waitForRequest('**/assets/Policies-*.js');
   await page.goto('/#/activity');
-  await expect(page.locator("[data-profile='metrics']")).toBeVisible();
+  await expect(page.locator("[data-instance='status']")).toBeVisible();
   await requested;
   await page.clock.install();
   await page.clock.pauseAt(Date.now() + 1000);
@@ -80,8 +80,8 @@ test('slow page chunks delay the loading treatment without hiding the frame', as
   expect(await bounds()).toEqual(before);
 });
 
-// The CPU and latency lines wait for their second sample, so only these draw as the charts arrive.
-const drawnAtLoad = ['download', 'upload', 'connections', 'history', 'outbounds', 'memory'];
+// The latency line waits for its second sample, so only these draw as the charts arrive.
+const drawnAtLoad = ['download', 'upload', 'connections', 'history', 'outbounds'];
 
 test('activity keeps card geometry while its charts load', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 1100});
@@ -95,7 +95,7 @@ test('activity keeps card geometry while its charts load', async ({page}) => {
     await page.goto('/#/activity', {waitUntil: 'domcontentloaded'});
     await expect(page.locator('[data-module=outbounds] .rp-donut .center')).toBeVisible();
     await expect(page.locator('.rp-legend').first()).toBeVisible();
-    const cards = page.locator(".rp-dash-section:not([data-profile='extensions']) .rp-card");
+    const cards = page.locator('.rp-dashboard-cell');
     const before = await cards.evaluateAll(elements => elements.map(element => element.getBoundingClientRect().toJSON()));
     await expect(page.locator('main .rp-activity-surface')).toHaveCount(0);
     release();
@@ -132,9 +132,14 @@ for (const chunk of ['Policies', 'AreaChart', 'Sparkline', 'Donut']) {
       await expect(alert).toBeVisible();
       reject = false;
       await alert.getByRole('button', {name: 'Reload'}).click();
-      await expect(page.locator(chunk === 'Policies' ? '.rp-content > .rp-page' : "[data-profile='metrics']")).toBeVisible();
+      await expect(page.locator(chunk === 'Policies' ? '.rp-content > .rp-page' : "[data-instance='status']")).toBeVisible();
       await expect(page.locator('.rp-content .rp-alert')).toHaveCount(0);
-      if (chunk !== 'Policies') for (const module of drawnAtLoad) await expect(page.locator(`[data-module=${module}] .rp-activity-surface`)).toHaveCount(1);
+      if (chunk !== 'Policies')
+        for (const module of drawnAtLoad) {
+          // A card below the fold draws once it is scrolled to.
+          await page.locator(`[data-module=${module}]`).scrollIntoViewIfNeeded();
+          await expect(page.locator(`[data-module=${module}] .rp-activity-surface`)).toHaveCount(1);
+        }
       expect(uncaught).toEqual([]);
     } finally {
       await context.close();
@@ -217,7 +222,7 @@ test('a signed-in start requests the frame before the shell can render', async (
   await page.goto('/#/activity');
   await requested;
   release();
-  await expect(page.locator("[data-profile='metrics']")).toBeVisible();
+  await expect(page.locator("[data-instance='status']")).toBeVisible();
 });
 
 // Only the Glass palettes load Glass's stylesheet and wallpaper chunk: the stylesheet before the first paint when one is
@@ -402,10 +407,10 @@ test('a frame chunk that fails to load says so with Reload, and the reload recov
   // The first failure reloads the page once by itself; the second stays up with its Reload control.
   const reload = page.getByRole('button', {name: 'Reload', exact: true});
   await expect(reload).toBeVisible();
-  await expect(page.locator("[data-profile='metrics']")).toHaveCount(0);
+  await expect(page.locator("[data-instance='status']")).toHaveCount(0);
   await page.unroute(frame);
   await Promise.all([page.waitForEvent('load'), reload.click()]);
-  await expect(page.locator("[data-profile='metrics']")).toBeVisible();
+  await expect(page.locator("[data-instance='status']")).toBeVisible();
   await expect(reload).toHaveCount(0);
 });
 
@@ -456,7 +461,7 @@ for (const intent of ['hover', 'Control'] as const) {
       if (/\/assets\/[^/]+\.js$/.test(new URL(request.url()).pathname)) scripts.push(request.url());
     });
     await page.goto('/#/activity');
-    await expect(page.locator("[data-profile='metrics']")).toBeVisible();
+    await expect(page.locator("[data-instance='status']")).toBeVisible();
     await page.waitForLoadState('networkidle');
     const search = /\/SearchDialog-[^/]+\.js$/;
     expect(scripts.some(url => search.test(url))).toBe(false);
@@ -477,7 +482,7 @@ test('a search dialog that fails to load leaves nothing open and says so', async
   });
   await page.route('**/assets/SearchDialog-*.js', route => route.abort());
   await page.goto('/#/activity');
-  await expect(page.locator("[data-profile='metrics']")).toBeVisible();
+  await expect(page.locator("[data-instance='status']")).toBeVisible();
   await page.keyboard.press('Control+K');
   await expect(page.locator('.rp-toast.negative')).toContainText('Could not open search');
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -507,7 +512,7 @@ test('Escape while the search dialog loads keeps it from opening late', async ({
     await route.fallback();
   });
   await page.goto('/#/activity');
-  await expect(page.locator("[data-profile='metrics']")).toBeVisible();
+  await expect(page.locator("[data-instance='status']")).toBeVisible();
   const loaded = page.waitForResponse(/\/SearchDialog-[^/]+\.js$/);
   await page.keyboard.press('Control+K');
   await page.keyboard.press('Escape');
