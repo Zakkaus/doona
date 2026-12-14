@@ -313,6 +313,14 @@ it.each([
 });
 
 it.each([
+  ['only a UDP probe', [probe({transport: 'udp', measurement: 'quic_handshake', observed_at: '2026-12-02T00:00:00Z'})], '2026-12-02T00:00:00Z'],
+  ['only a DNS probe', [probe({purpose: 'dns', measurement: 'dns_round_trip', observed_at: '2026-12-03T00:00:00Z'})], '2026-12-03T00:00:00Z'],
+  ['no probe', [], null]
+] as const)('dates the test of a node with %s', (_, health, testedAt) => {
+  expect(nodeRowView(node('a', {health: [...health]}), new Map(), 'en', t).testedAt).toBe(testedAt);
+});
+
+it.each([
   ['an allowance', {upload_bytes: '100', download_bytes: '700', total_bytes: '1000'}, {pct: 80, tone: 'warn'}],
   ['no allowance', {upload_bytes: '1', download_bytes: '1', total_bytes: null}, null],
   ['a zero allowance', {upload_bytes: '1', download_bytes: '1', total_bytes: '0'}, null],

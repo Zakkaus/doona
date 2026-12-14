@@ -65,12 +65,7 @@ function TrafficCell({id}: {id: string}) {
 function TrafficFacts({id}: {id: string}) {
   const t = useT();
   const traffic = useContext(Traffic).get(id) ?? null;
-  return (
-    <div className="rp-list">
-      <span className="rp-label">{t('obs.traffic')}</span>
-      <Kv items={trafficFacts(traffic, LOCALE[useLang()], t)} />
-    </div>
-  );
+  return <Kv detail title={t('obs.traffic')} items={trafficFacts(traffic, LOCALE[useLang()], t)} />;
 }
 function useProbeDisabled(row: NodeTableView['rows'][number]) {
   return !!useContext(ProbeBusy) || !row.canProbe;

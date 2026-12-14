@@ -83,7 +83,8 @@ export function nodeRowView(node: Node, names: OutboundNames, lang: Lang, t: Tra
       : '—',
     probeKinds: kinds,
     showProbeKinds: kinds.length > 1,
-    testedAt: preferredHealth(node)?.observed_at ?? null,
+    // With one probe kind its own time; with several the details list each kind's, and the TCP data probe stands for them.
+    testedAt: kinds.length === 1 ? kinds[0].at : (preferredHealth(node)?.observed_at ?? null),
     probeLabel: t('nodes.probe', {name: node.name}),
     removeLabel: t('nodes.remove', {name: node.name})
   };
