@@ -254,6 +254,31 @@ test('the gallery adds a card and a removal says so and undoes it in place', asy
   await expect.poll(async () => (await stored(page))?.items.map(item => item.id)).toContain('group');
 });
 
+test('the gallery draws every preview with its tile, so no Add button moves as the list is scrolled', async ({page}) => {
+  await edit(page);
+  // A phone stacks each preview above its Add button, which a late preview then pushes down.
+  await page.setViewportSize({width: 393, height: 852});
+  await page.getByRole('button', {name: 'Widget gallery', exact: true}).click();
+  const gallery = page.getByRole('dialog', {name: 'Widget gallery'});
+  const tiles = gallery.locator('.rp-widget-gallery-tile');
+  await expect(tiles.first()).toBeVisible();
+  // Each Add button's distance from its tile's top: it grows by the preview's height if the preview arrives later.
+  const offsets = () =>
+    tiles.evaluateAll(nodes =>
+      nodes.map(tileNode =>
+        Math.round(tileNode.querySelector('.rp-widget-gallery-options .rp-cluster button')!.getBoundingClientRect().top - tileNode.getBoundingClientRect().top)
+      )
+    );
+  const before = await offsets();
+  expect(before.length).toBeGreaterThan(3);
+  await tiles.last().scrollIntoViewIfNeeded();
+  await settleFrames(page, 3);
+  expect(await offsets()).toEqual(before);
+  await tiles.first().scrollIntoViewIfNeeded();
+  await settleFrames(page, 3);
+  expect(await offsets()).toEqual(before);
+});
+
 // A phone keeps each preset's order: its first row's value tiles two to a row, status first, then the rows after it.
 for (const preset of ['overview', 'status', 'traffic', 'node', 'compact', 'usage'] as const)
   test.describe(`the ${preset} preset`, () => {
