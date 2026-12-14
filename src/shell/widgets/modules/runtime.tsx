@@ -469,10 +469,14 @@ export const resources = body<Memory>({
       [t, p, series.rss, series.cgroup, rss, cgroup]
     );
     return {
-      // The history's failure is the chart's, over the polls it still draws.
-      state: readState([read, runtime, {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}], {
-        unavailable: read.state.unavailable
-      }),
+      // The history's failure is the chart's, over the polls it still draws. Without the runtime read, CPU is the only
+      // figure lost, so it is not waited for.
+      state: readState(
+        [read, ...(runtime.state.unavailable ? [] : [runtime]), {data: read.data, loading: false, error: series.error ?? null, refetch: series.retry}],
+        {
+          unavailable: read.state.unavailable
+        }
+      ),
       data: {
         memory: read.data,
         rss,

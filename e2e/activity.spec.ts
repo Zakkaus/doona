@@ -985,7 +985,6 @@ test('optional runtime does not block independent activity sections or poll an u
   await page.clock.runFor(100);
   await expect(page.locator('[data-instance=resources] .rp-activity-surface')).toBeVisible();
   await expect(page.getByRole('heading', {name: 'Outbound usage', exact: true})).toBeVisible();
-  await expect(page.getByText('Not provided by this backend', {exact: true})).toBeVisible();
   await page.clock.fastForward(10100);
   expect(requests.filter(request => new URL(request.url()).pathname === '/api/v1/runtime')).toEqual([]);
 });
