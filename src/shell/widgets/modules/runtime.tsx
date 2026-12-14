@@ -45,7 +45,13 @@ type Figures = {
   since?: string;
   // The tile lists the readings after its value, as the connections' TCP and UDP counts.
   split?: true;
+  // Why the value reads a dash, when the backend answered without it.
+  missing?: MissingReason;
 };
+// The readings with the value's dash saying why it is missing.
+function shownReadings({readings, missing}: Figures): Array<[string, ReactNode]> {
+  return missing ? readings.map(([label, value], i): [string, ReactNode] => [label, i ? value : <MissingDash reason={missing} />]) : readings;
+}
 const live = trafficRanges.live.seconds;
 const rateText =
   (locale: string): Format =>
@@ -86,7 +92,8 @@ const rateModule = (direction: 'download' | 'upload') =>
         ]
       }));
       const rates = read.runtime.data?.traffic.rates;
-      const value = formatRate((direction === 'download' ? rates?.download_bytes_per_second : rates?.upload_bytes_per_second) ?? null, locale);
+      const rate = (direction === 'download' ? rates?.download_bytes_per_second : rates?.upload_bytes_per_second) ?? null;
+      const value = formatRate(rate, locale);
       return {
         state: read.runtime.state,
         data: {
@@ -98,7 +105,9 @@ const rateModule = (direction: 'download' | 'upload') =>
           fmt,
           locale,
           widest: formatRate(888e6, locale),
-          spark: {timestamps: spark.timestamps, values: spark.lines[0].values, color: lines[0].color, floor: 100}
+          spark: {timestamps: spark.timestamps, values: spark.lines[0].values, color: lines[0].color, floor: 100},
+          // A runtime read that answered without the rate (`rates: null`) lacks it; a zero rate is a value.
+          ...(read.runtime.data && rate === null && {missing: 'unsupported' as const})
         }
       };
     },
@@ -241,9 +250,16 @@ function FigureTile({item, data, wide}: ViewProps<Figures>) {
   return (
     <ValueTile
       value={
-        <Link appearance="link" href={data.link} label={t('ui.valuePair', {label, value: data.value})}>
-          <span className="rp-big">{shown}</span>
-        </Link>
+        // A missing value is its dash, whose tooltip says why, not a link to a figure there is not.
+        data.missing && read === null ? (
+          <span className="rp-big">
+            <MissingDash reason={data.missing} />
+          </span>
+        ) : (
+          <Link appearance="link" href={data.link} label={t('ui.valuePair', {label, value: data.value})}>
+            <span className="rp-big">{shown}</span>
+          </Link>
+        )
       }
       spark={sparklines && <Spark {...data.spark} fmt={data.fmt} locale={locale} onRead={setRead} />}
       facts={
@@ -262,7 +278,7 @@ function FigureArea(props: ViewProps<Figures>) {
   const {item, form, data} = props;
   return (
     <>
-      {!chartedRates(item, form) && <Kv compact row items={data.readings} />}
+      {!chartedRates(item, form) && <Kv compact row items={shownReadings(data)} />}
       <SeriesArea {...figureSeries(props, t)} />
     </>
   );
@@ -274,7 +290,7 @@ function FigureChart({item, form, data, wide}: ViewProps<Figures>) {
   const small = item.size === 'small';
   return (
     <>
-      {!chartedRates(item, form) && <Kv compact row={!small} items={small ? data.readings.slice(0, 1) : data.readings} />}
+      {!chartedRates(item, form) && <Kv compact row={!small} items={small ? shownReadings(data).slice(0, 1) : shownReadings(data)} />}
       {drawsChart(item.size, form) && (
         <div className="rp-chart-stats">
           <WidgetAreaChart
@@ -300,7 +316,7 @@ function FigureChart({item, form, data, wide}: ViewProps<Figures>) {
 function FigureList({item, data, wide}: ViewProps<Figures>) {
   const t = useT();
   const small = item.size === 'small';
-  const readings = <Kv compact row={!small} items={small ? data.readings.slice(0, 1) : data.readings} />;
+  const readings = <Kv compact row={!small} items={small ? shownReadings(data).slice(0, 1) : shownReadings(data)} />;
   return (
     <>
       {wide && data.lines.length ? (
