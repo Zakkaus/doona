@@ -19,8 +19,9 @@ async function backend(page: Page, includedRule = false) {
   return mocked;
 }
 // The query tab's result for example.org: one A answer, 192.0.2.14, from an upstream the configuration does not name.
-async function query(page: Page) {
-  await page.goto('/#/dns?tab=query&domain=example.org&type=A');
+async function query(page: Page, fresh = true) {
+  // Held rules live in the document, so a second query in the same test asks again without loading a new one.
+  if (fresh) await page.goto('/#/dns?tab=query&domain=example.org&type=A');
   await page.getByRole('button', {name: 'Query', exact: true}).click();
   const card = page.locator('.rp-card').filter({has: page.getByRole('heading', {name: 'example.org. A', exact: true})});
   await expect(card).toBeVisible();
@@ -222,8 +223,9 @@ test('rules held for an absent response list are written in one new block', asyn
   const source = (await api.config()).sources.find(source => source.id === 'src-main')!;
   const content = source.content!.replace(/\n {4}response \{[^}]*\}/, '');
   await api.pollOperation(await api.replaceConfigSource(source.id, content, `"${source.content_sha256}"`));
-  for (const action of [/^accept/, /^reject/]) {
-    const card = await query(page);
+  const actions = [/^accept/, /^reject/];
+  for (const action of actions) {
+    const card = await query(page, action === actions[0]);
     await card.getByRole('button', {name: 'Add a rule for 192.0.2.14', exact: true}).click();
     await expect(dialogOf(page).getByRole('group', {name: 'Insert', exact: true})).toContainText('New response block, as its first rule');
     await pick(page, /Action$/, action);

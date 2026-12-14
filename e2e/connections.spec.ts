@@ -594,7 +594,9 @@ test('connection filters live in the URL and survive a reload', async ({page}) =
   await page.getByRole('radio', {name: 'UDP', exact: true}).click();
   await expect(page).toHaveURL(/network=udp/);
   await page.reload();
-  await expect(page.getByRole('radio', {name: 'UDP', exact: true})).toHaveAttribute('aria-checked', 'true');
+  // A narrow row folds the segmented control into a picker and hides its radios, which keep the choice either way.
+  await expect(page).toHaveURL(/network=udp/);
+  await expect(page.getByRole('radio', {name: 'UDP', exact: true, includeHidden: true})).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('button', {name: 'Clear filters', exact: true}).click();
   await expect(page).not.toHaveURL(/network=/);
 });

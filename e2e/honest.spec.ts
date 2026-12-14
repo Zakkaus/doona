@@ -99,6 +99,9 @@ test('refresh remains pending until completion, refetches non-polling resources,
   release();
   await expect(refresh).not.toHaveAttribute('data-pending');
   await expect(page.locator('.rp-content').getByRole('alert')).toHaveCount(0);
+  // A success toast left under the pointer is held open by its hover and would outlast the clock fast-forward below.
+  while ((await page.locator('.rp-toast.positive .close').count()) > 0) await page.locator('.rp-toast.positive .close').first().click();
+  await expect(page.locator('.rp-toast.positive')).toHaveCount(0);
   brokenRuntime = true;
   await page.getByRole('button', {name: 'Refresh', exact: true}).click();
   // The dashboard has no page-level alert: the failed runtime read marks the status card out of date.
