@@ -1,11 +1,12 @@
-import {formatLatency} from '../../i18n/format';
+import {formatLatency, localTime} from '../../i18n/format';
 import {useMemo, useState, type ReactNode} from 'react';
 import {LOCALE, useLang, useT} from '../../i18n';
 import {useDnsCacheCard, useDnsStatsTab} from './useDns';
-import {Card, Bar, ChartWait, Empty, ErrorMessage, Link, Meter, Segmented, SkeletonBody, TextTooltip} from '../../ui/ui';
+import {Card, Bar, ChartWait, Empty, ErrorMessage, Kv, Link, Meter, Segmented, SkeletonBody, TextTooltip} from '../../ui/ui';
 import type {DnsLogRecord} from '../../api/model';
 import {usePalette, Beeswarm, FactStrip, LegendItem, Waffle, type ChartFact, type SwarmPoint} from '../../ui/charts';
 import {dnsAnalysis, dnsOutcomes, shortPage, type DnsAnalysis as Analysis, type DnsOutcome} from './stats';
+import {dnsCounters} from './counters';
 import AlertTriangle from '../../ui/icons/AlertTriangle';
 import Clock from '../../ui/icons/Clock';
 import Data from '../../ui/icons/Data';
@@ -23,7 +24,7 @@ type StatsLinks = {cache: string | null; log: (by: 'domain' | 'device', value: s
 
 export function DnsStats({enabled, links}: {enabled: boolean | undefined; links: StatsLinks}) {
   const t = useT();
-  const {log, cacheListed, configHref} = useDnsStatsTab(enabled);
+  const {log, counters, cacheListed, configHref} = useDnsStatsTab(enabled);
   if (enabled === false) return <Empty>{t('dns.logUnavailable')}</Empty>;
   // Not known yet, or capabilities failed: the page says why above the tabs.
   if (enabled === undefined) return null;
@@ -37,7 +38,14 @@ export function DnsStats({enabled, links}: {enabled: boolean | undefined; links:
     <p className="rp-note">{t('dns.chart.shortPage', {n: log.data!.records.length, limit: log.limit!})}</p>
   ) : null;
   return (
-    <DnsAnalysis records={log.data?.records ?? noRecords} pending={pending} notice={notice} cacheListed={cacheListed} links={{...links, config: configHref}} />
+    <DnsAnalysis
+      records={log.data?.records ?? noRecords}
+      pending={pending}
+      notice={notice}
+      cacheListed={cacheListed}
+      counters={counters}
+      links={{...links, config: configHref}}
+    />
   );
 }
 const noRecords: DnsLogRecord[] = [];
@@ -47,6 +55,7 @@ function DnsAnalysis({
   pending,
   notice,
   cacheListed,
+  counters,
   links
 }: {
   records: DnsLogRecord[];
@@ -54,6 +63,8 @@ function DnsAnalysis({
   pending: ReactNode | true;
   notice: ReactNode;
   cacheListed: boolean;
+  // honk's counters, when it offers them.
+  counters: ReturnType<typeof useDnsStatsTab>['counters'];
   links: StatsLinks & {config: string | null};
 }) {
   const t = useT();
@@ -162,7 +173,33 @@ function DnsAnalysis({
         <RankingCard analysis={a} standIn={standIn('bars')} logHref={links.log} />
         <CacheCard listed={cacheListed} href={links.cache} />
       </div>
+      {counters && <CountersCard read={counters} />}
     </div>
+  );
+}
+
+// What honk's DNS engine counted since it started: cache hits and misses, queries it coalesced and how they ended.
+function CountersCard({read}: {read: NonNullable<ReturnType<typeof useDnsStatsTab>['counters']>}) {
+  const t = useT();
+  const locale = LOCALE[useLang()];
+  const groups = useMemo(() => (read.data ? dnsCounters(read.data, locale, t) : null), [read.data, locale, t]);
+  return (
+    <Card title={t('dns.counters.title')} note={read.data ? t('dns.counters.since', {time: localTime(read.data.counter_since, locale)}) : undefined}>
+      {groups ? (
+        <div className="rp-g3">
+          {groups.map(group => (
+            <div key={group.id} className="rp-list">
+              <span className="rp-label">{group.title}</span>
+              <Kv items={group.rows} />
+            </div>
+          ))}
+        </div>
+      ) : read.error ? (
+        <ErrorMessage error={read.error} onRetry={read.refetch} />
+      ) : (
+        <SkeletonBody shape="rows" typical />
+      )}
+    </Card>
   );
 }
 
