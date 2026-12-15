@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
 import type {HonkNodeLinkPreview} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
-import {previewLines} from './linkPreview';
+import {previewLines} from './previewLines';
 
 const t: Translator = (key, params) => translate('en', key, params);
 
