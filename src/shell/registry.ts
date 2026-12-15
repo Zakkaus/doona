@@ -73,7 +73,7 @@ type Feature = {
   requires: {resources?: ReadonlyArray<keyof Capabilities['resources']>};
 };
 
-const dnsSkeleton: PageShape = [
+const dnsHead: PageShape = [
   {tabs: tabKeys(dnsTabs(undefined))},
   {facts: 4},
   {
@@ -82,15 +82,21 @@ const dnsSkeleton: PageShape = [
       [459, 463]
     ],
     columns: '2fr 1fr'
-  },
-  {
-    cards: [
-      [330, 334],
-      [330, 290]
-    ],
-    columns: '2fr 1fr'
   }
 ];
+
+const dnsClosing = {
+  cards: [
+    [330, 334],
+    [330, 290]
+  ],
+  columns: '2fr 1fr'
+} as const;
+
+// Before the capabilities arrive, startup cannot tell whether honk adds its counters card below the last block, so the
+// last block stands for the rest of the page (typical), as the skeleton spec reads a last typical block. Once the
+// capabilities are known the page is drawn exactly, with the counters card only where honk offers it.
+const dnsSkeleton: PageShape = [...dnsHead, {...dnsClosing, typical: true}];
 
 // Keyed by path in navigation order, so a new route without a page fails to compile.
 const definitions = {
@@ -129,8 +135,8 @@ const definitions = {
     // honk's counters card closes the statistics tab where it offers them.
     skeletonFor: (capabilities: Capabilities) =>
       (capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.dns_stats?.available === true
-        ? [...dnsSkeleton, {cards: [220], typical: true}]
-        : dnsSkeleton,
+        ? [...dnsHead, dnsClosing, {cards: [220], typical: true}]
+        : [...dnsHead, dnsClosing],
     shortcut: 'd',
     nav: {titleKey: 'nav.dns', hintKey: 'hint.dns', Icon: GlobeGrid},
     ...lazyPage(withCatalogue('rest', () => import('../features/dns/Dns').then(m => ({default: m.Dns})))),
