@@ -1051,6 +1051,7 @@
   "nodes.proxyChain.udpExit": "出口 {name} 不是 Trojan 或 VLESS",
   "nodes.proxyChain.udpHop": "{name} 不支持经由其他跃点建立连接",
   "nodes.proxyChain.unquotable": "名称含单引号",
+  "nodes.recentLatency": "最近延迟",
   "nodes.referenced": "按 {name} 筛选节点的组：{groups}。请先在策略页修改这些筛选条件。",
   "nodes.referencedBy": "{names} 仍引用 {name}。请先修改这些引用，再移除该节点。",
   "nodes.referrerDns": "DNS 上游 {name}",

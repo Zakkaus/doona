@@ -35,6 +35,7 @@ import MoreHorizontal from '../../ui/icons/MoreHorizontal';
 import {SearchSelect} from '../../ui/SearchSelect';
 import SpeedFast from '../../ui/icons/SpeedFast';
 import {primaryFirst} from './tableColumns';
+import {HealthFacts} from './HealthFacts';
 import type {NodeTableView} from './useNodeTable';
 
 // Probe controls read the running node without rebuilding the table rows or columns.
@@ -245,6 +246,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
                     ...(row.showProbeKinds ? [] : [[t('obs.tested'), <TimeCell at={row.testedAt} />] as [string, ReactNode]])
                   ]}
                 />
+                <HealthFacts id={row.id} />
                 <ChainFacts id={row.id} />
                 <TrafficFacts id={row.id} />
                 {/* The groups take a row of their own, so their tags wrap across the card instead of stretching
