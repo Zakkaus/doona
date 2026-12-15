@@ -43,11 +43,7 @@ export function LinkPreview({preview}: {preview: HonkNodeLinkPreview}) {
   return (
     <>
       <span className="rp-label">{t('nodes.preview.summary', {importable: preview.importable_count, skipped: preview.skipped_count})}</span>
-      <DataTable
-        label={t('nodes.batchPreview')}
-        rows={lines}
-        cols={phone ? phoneCols : cols}
-      />
+      <DataTable label={t('nodes.batchPreview')} rows={lines} cols={phone ? phoneCols : cols} />
       {preview.warnings_truncated && <span className="rp-label">{t('nodes.preview.truncated')}</span>}
     </>
   );
