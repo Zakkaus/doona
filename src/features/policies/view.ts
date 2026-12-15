@@ -17,7 +17,7 @@ import {subscriptionNames} from '../shared/subscriptionNames';
 import type {SubscriptionText} from '../../dae/subscriptions';
 const units: Record<string, Key> = {check_interval: 'ui.seconds', idle_timeout: 'ui.seconds', tolerance: 'ui.latency'};
 // Known fields get a label and a unit; anything the contract adds later shows its raw name.
-export function groupConfigFields(group: Group): Array<[Key | MessageRef, string | MessageRef]> {
+export function groupConfigFields(group: Group, t: Translator): Array<[Key | MessageRef, string | MessageRef]> {
   return Object.entries(group.config)
     .filter(([, value]) => value !== null)
     .map(([key, value]) => {
@@ -25,6 +25,8 @@ export function groupConfigFields(group: Group): Array<[Key | MessageRef, string
       if (typeof value === 'boolean') return [label, {key: value ? 'ui.yes' : 'ui.no'}];
       if (typeof value === 'number' && units[key]) return [label, {key: units[key], params: {n: value}}];
       if (key === 'default_member_id') return [label, group.members.find(member => member.id === value)?.name ?? String(value)];
+      if (key === 'member_ids' && Array.isArray(value))
+        return [label, value.map(id => group.members.find(member => member.id === id)?.name ?? String(id)).join(t('ui.listSeparator'))];
       return [label, typeof value === 'object' ? JSON.stringify(value) : String(value)];
     });
 }
@@ -290,7 +292,7 @@ export function policyCardView(
     healthy: t('policy.healthy', {n: healthy}),
     down: down ? t('policy.down', {n: down}) : null,
     untested: untested ? t('policy.untested', {n: untested}) : null,
-    fields: groupConfigFields(g)
+    fields: groupConfigFields(g, t)
       .filter(([key]) => !(interruptable && key === 'policy.cfg.interruptConnections'))
       .map(([key, value]): KvItem => ({
         label: typeof key === 'string' ? t(key) : t(key.key, key.params),

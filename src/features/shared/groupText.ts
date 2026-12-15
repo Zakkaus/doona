@@ -18,7 +18,10 @@ export const groupConfigLabels = {
   check_interval: 'policy.cfg.checkInterval',
   tolerance: 'policy.cfg.tolerance',
   idle_timeout: 'policy.cfg.idleTimeout',
-  interrupt_connections: 'policy.cfg.interruptConnections'
+  interrupt_connections: 'policy.cfg.interruptConnections',
+  member_ids: 'policy.cfg.members',
+  exit: 'groups.exit.label',
+  tcp_udp_affinity: 'policy.cfg.tcpUdpAffinity'
 } as const satisfies Record<string, Key>;
 // The default member and final outbound, which the edit dialog offers under the filters when the backend lists them as
 // writable. The file names both by tag: a member's name, and a node, group, direct or block. honk reads the default

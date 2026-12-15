@@ -77,10 +77,10 @@ it('keeps split network selection unset for both and omits mutable interrupt con
   expect(policyCardView(g, members, 'tcp', t).selected).toBe('hk-01');
   expect(policyCardView(g, members, 'udp', t).selected).toBe('hk-02');
   expect(policyCardView(g, members, 'both', t).fields.some(field => !Array.isArray(field) && field.label === t('policy.cfg.interruptConnections'))).toBe(false);
-  expect(groupConfigFields(g)).toContainEqual(['policy.cfg.checkInterval', {key: 'ui.seconds', params: {n: 30}}]);
-  expect(groupConfigFields(g)).toContainEqual(['policy.cfg.interruptConnections', {key: 'ui.no'}]);
+  expect(groupConfigFields(g, t)).toContainEqual(['policy.cfg.checkInterval', {key: 'ui.seconds', params: {n: 30}}]);
+  expect(groupConfigFields(g, t)).toContainEqual(['policy.cfg.interruptConnections', {key: 'ui.no'}]);
   const engine = {...g, config: {...g.config, 'x-dae': {weight: 2, tags: ['a']}, 'x-list': [1, 'b'], 'x-text': 'plain'}} as typeof g;
-  expect(groupConfigFields(engine)).toEqual(
+  expect(groupConfigFields(engine, t)).toEqual(
     expect.arrayContaining([
       [{key: 'flow.f.input', params: {name: 'x-dae'}}, '{"weight":2,"tags":["a"]}'],
       [{key: 'flow.f.input', params: {name: 'x-list'}}, '[1,"b"]'],
@@ -160,10 +160,19 @@ it('filters large grids by region and observed health without mutating member or
   expect(small.shown.map(node => node.id)).toEqual(['0', '1']);
 });
 
+it("names a group's members, exit and affinity in its running configuration", () => {
+  const g = nodeFixtures(0).groups[0];
+  const member = g.members[0];
+  const fields = groupConfigFields({...g, config: {...g.config, member_ids: [member.id, 'gone-id'], exit: 'jp 01', tcp_udp_affinity: false}}, t);
+  expect(fields).toContainEqual(['policy.cfg.members', [member.name, 'gone-id'].join(t('ui.listSeparator'))]);
+  expect(fields).toContainEqual(['groups.exit.label', 'jp 01']);
+  expect(fields).toContainEqual(['policy.cfg.tcpUdpAffinity', {key: 'ui.no'}]);
+  expect(fields.some(([label]) => typeof label !== 'string')).toBe(false);
+});
 it('names the default member and describes an observation in words', () => {
   const g = nodeFixtures(0).groups[0];
   const member = g.members[0];
-  const fields = groupConfigFields({...g, config: {...g.config, default_member_id: member.id}});
+  const fields = groupConfigFields({...g, config: {...g.config, default_member_id: member.id}}, t);
   expect(fields).toContainEqual(['policy.cfg.defaultMember', member.name]);
   const [view] = memberViews([{...member, kind: 'node', health: {...g.runtime.health[0], transport: 'udp', purpose: 'dns'}}], t);
   expect(view.description).toBe(t('policy.observedVia', {transport: 'UDP', purpose: 'DNS'}));
