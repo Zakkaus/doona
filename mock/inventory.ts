@@ -1,10 +1,11 @@
 import {nodeProbeSupport} from '../src/dae/probes';
 import type {Api} from '../src/api/api';
-import type {Capabilities, GroupSelectionResult} from '../src/api/model';
+import type {Capabilities, GroupSelectionResult, HonkResources} from '../src/api/model';
 import {ApiError} from '../src/api/error';
 import * as standardFixtures from './fixtures/inventory';
 import {observedAt} from './fixtures/clock';
 import {found, createPager} from './common';
+import {previewLinks} from './linkPreview';
 import {patchGroupConfig, probeMembers, probeResult, resolveLeaf} from './control';
 import type {MockLifecycle} from './lifecycle';
 import type {MockGeodataState} from './geodata';
@@ -60,6 +61,7 @@ type InventoryApi = Pick<
   | 'patchGroup'
   | 'deleteGroup'
   | 'startProbe'
+  | 'previewNodeLinks'
   | 'providers'
   | 'refreshProvider'
   | 'createProvider'
@@ -113,6 +115,14 @@ export function createInventory(
       // DNS probes run on a slower round of their own, so their rows keep the time they were last probed.
       const items = result.items.map(item => ({...item, health: item.health.map(row => (row.purpose === 'dns' ? row : {...row, observed_at: probed}))}));
       return {observed_at: observedAt, nodes: items, next_cursor: result.next_cursor};
+    },
+    // honk reads pasted links without importing them (embed-v2).
+    previewNodeLinks: async (text, signal) => {
+      signal?.throwIfAborted();
+      if (!(capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.node_link_preview.available)
+        throw new ApiError(404, 'capability_not_supported', 'Link preview unavailable');
+      if (new TextEncoder().encode(text).length > 65536) throw new ApiError(413, 'request_too_large', 'Request body too large');
+      return previewLinks(text);
     },
     // The node detail adds each health row's last successful samples (embed-v2), oldest first.
     node: async (id, signal) => {
