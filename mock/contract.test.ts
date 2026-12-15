@@ -183,3 +183,22 @@ it.each([
   expect(flow.trace.steps.find(step => step.stage === 'dns')?.data).toMatchObject({addresses: [dst_ip], selected_ip: dst_ip});
   expect(flow.trace.steps.find(step => step.stage === 'outbound')?.data).toMatchObject({dial_ip: dst_ip, target: 'api.telegram.org:443'});
 });
+
+// honk's embed-v2 reads, served only where the backend offers them, so only the full mock answers them.
+it('answers the embed-v2 calls of the full mock with bodies the contract lists', async () => {
+  const api = mockFor('full');
+  const id = (await api.nodes()).nodes[0].id;
+  const embedded: Call[] = [
+    ['getNode', 200, a => a.node(id)],
+    ['getHonkDnsStats', 200, a => a.dnsStats()],
+    ['getHonkDnsUpstreams', 200, a => a.dnsUpstreams()],
+    ['previewHonkNodeLinks', 200, a => a.previewNodeLinks('vless://user@a.example.net:443#a\nnot a link\nfoo://b.example.net\n\nvless://u@c.example.net:443?mode=x')],
+    ['queryHonkExitIp', 200, a => a.exitIp({target: {type: 'node', node_id: id}})],
+    ['queryHonkExitIp', 200, a => a.exitIp({target: {type: 'node', node_id: id}, ip_version: 'both'})],
+    ['queryHonkExitIp', 200, a => a.exitIp({target: {type: 'node', node_id: 'sg-02'}, ip_version: 'both'})]
+  ];
+  const failures: string[] = [];
+  for (const [operationId, status, call] of embedded)
+    failures.push(...validateBody({operationId, status, body: await call(api)}).map(error => `${operationId}: ${error}`));
+  expect(failures.join('\n')).toBe('');
+});

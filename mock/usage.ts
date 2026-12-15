@@ -43,7 +43,7 @@ export function exitIp(request: ExitIpRequest): ExitIpResult {
   const id = request.target.type === 'node' ? request.target.node_id : request.target.group_id;
   const hash = [...id].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
   const version = request.ip_version ?? 'auto';
-  const row = (target: string, ip: string | null, error: string | null) => ({ip, resolved_node_id: null, target, error});
+  const row = (target: string, ip: string | null, error: string | null) => ({ip, resolved_node_id: null, target, error, socket_error: null});
   return {
     observed_at: new Date().toISOString(),
     target: request.target,
