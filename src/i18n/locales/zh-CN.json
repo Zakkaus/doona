@@ -1365,6 +1365,8 @@
   "policy.cfg.finalOutbound": "最终出站",
   "policy.cfg.idleTimeout": "空闲超时",
   "policy.cfg.interruptConnections": "切换时中断连接",
+  "policy.cfg.members": "成员",
+  "policy.cfg.tcpUdpAffinity": "UDP 跟随 TCP 选择",
   "policy.cfg.tolerance": "容忍差值",
   "policy.checkChangedElsewhere": "打开后，此项已在后端改为 {value}。再次应用会以此处的值覆盖。",
   "policy.checkEdit": "检测设置",
