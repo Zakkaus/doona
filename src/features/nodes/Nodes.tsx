@@ -26,6 +26,7 @@ import type {PageProps} from '../../shell/routes';
 import {ProviderCards} from './ProviderCards';
 import {NodeTable} from './NodeTable';
 import {useNodesPage} from './useNodesPage';
+import {LinkPreview} from './LinkPreview';
 import type {XhttpOptions as XhttpOptionsType} from './XhttpOptions';
 import {preloadable} from '../../ui/preloadable';
 // Dialog-only fields load when their editor opens, not with the node list.
@@ -55,6 +56,7 @@ export function Nodes(props: PageProps) {
     problem,
     form,
     batch,
+    preview,
     batchErrors,
     setForm,
     removeNodes,
@@ -180,7 +182,8 @@ export function Nodes(props: PageProps) {
         placeholder="vless://…"
         onChange={setNodeLink}
       />
-      {batch && (
+      {preview && <LinkPreview preview={preview} />}
+      {batch && !preview && (
         <>
           <span className="rp-label">{t('nodes.batchExcluded', {n: batch.rows.filter(row => row.error).length})}</span>
           <DataTable
