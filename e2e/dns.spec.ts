@@ -34,6 +34,10 @@ test('all supported DNS types are queried in bounded batches and shown together'
   const api = createMockApi();
   const capabilities = await api.capabilities();
   for (const resource of Object.values(capabilities.resources)) resource.available = false;
+  // honk's own resources are nested under `x-honk`; none of them is offered here either.
+  for (const resource of Object.values((capabilities.extensions?.['x-honk'] ?? {}) as Record<string, {available?: boolean}>)) {
+    if (resource && typeof resource === 'object') resource.available = false;
+  }
   capabilities.resources.dns_query.available = true;
   capabilities.resources.dns_query.record_types = ['A', 'AAAA', 'TXT'];
   capabilities.resources.dns_query.limits!.max_types_per_request = 1;
