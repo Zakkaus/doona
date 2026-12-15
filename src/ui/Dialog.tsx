@@ -59,6 +59,8 @@ export function ModalDialog({
     <ModalOverlay
       className="rp-underlay"
       data-size={size}
+      // A narrow dialog rises from the bottom edge on a phone, its actions in thumb reach (dialogs-search.css).
+      data-sheet={narrow && !size ? '' : undefined}
       isDismissable={!alert && !locked}
       isKeyboardDismissDisabled={locked}
       isOpen={isOpen}

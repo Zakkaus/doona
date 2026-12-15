@@ -1,15 +1,20 @@
 import {useState, type ReactElement, type RefObject} from 'react';
-import {Button, Kv, Light, Link, PopoverDialog} from '../ui/ui';
+import {Button, Kv, Light, Link, NoticeLog, PopoverDialog} from '../ui/ui';
+import {useCopyDiagnostics, useNotices} from '../features/shared/useCopyDiagnostics';
 import {About} from './About';
 import type {BackendView} from './view';
 
-// A hover card of what the shell knows about the backend, then two buttons: About doona, and editing the backend in
-// Settings as the main action. The engine's project page is in About, so it is not repeated here.
+// A hover card of what the shell knows about the backend, then this session's notifications, then two buttons: About
+// doona, and editing the backend in Settings as the main action. The engine's project page is in About, so it is not
+// repeated here.
 // The About action closes the popover before the dialog opens, so focus has one place to return to.
 function BackendFacts({backend, close, openAbout}: {backend: BackendView; close: () => void; openAbout: () => void}) {
+  const notices = useNotices();
+  const copy = useCopyDiagnostics();
   return (
     <>
       <Kv row items={backend.facts} />
+      <NoticeLog entries={notices} onCopy={diagnostic => void copy([diagnostic])} />
       <div className="rp-backend-actions">
         <Button
           quiet

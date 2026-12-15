@@ -5,7 +5,7 @@ import {useContentSize} from '../hooks';
 import {usePalette} from './palette';
 import {ChartTip, tipOverlay, useChartTip} from './tip';
 import {clockLabels, linearPosition, nearestIndex, placeLabels, sampleTicks, seriesStats, valueAxis} from './layout';
-import {pointerPosition, useSelection} from './interaction';
+import {changeText, pointerPosition, usePin, useSelection} from './interaction';
 import {Curve, Gradient} from './AreaCurve';
 import {seriesTipLines, stackedPlots, type Series} from './Charts';
 // Use three to six round clock ticks, excluding marks whose labels would overhang the axis.
@@ -118,7 +118,17 @@ export function AreaPlot({
   const g = gaps ?? noGaps;
   const {tip, showAt, hide} = useChartTip();
   const [selectionPoint, setSelectionPoint] = useState<{index: number; y?: number} | null>(null);
+  // The tip over the page is placed from the plot's place in the viewport, so while it is open a scroll or a resize
+  // draws the chart again to place it anew; a pinned tip is drawn again when the pointer or focus leaves.
+  const [, place] = useReducer((n: number) => n + 1, 0);
   const selected = selectionPoint && selectionPoint.index < timestamps.length ? selectionPoint.index : null;
+  // A full chart pins a sample: a press or Enter pins it, and the hovered, chosen or pressed sample after it is compared
+  // with it until Escape or a press on the pin. A bare plot, a sparkline, does not pin.
+  const pin = usePin(timestamps);
+  const pinned = bare ? null : pin.pinned;
+  // The sample the tip shows beside the pin: the one under the pointer or the keys, else the last one pressed.
+  const other = selected ?? (pinned === null ? null : pin.marked);
+  const point = other ?? pinned;
   const span = window ? window.until - window.since : timestamps.length ? timestamps[timestamps.length - 1] - timestamps[0] : 0;
   const since = window?.since;
   const until = window?.until;
@@ -181,6 +191,7 @@ export function AreaPlot({
   const clear = () => {
     setSelectionPoint(null);
     hide();
+    if (pinned !== null) place();
   };
   // Each series' peak and average over the range, said by the tip and the chart's description rather than written on
   // the card: the plot marks them with a dot and a dashed line.
@@ -203,10 +214,15 @@ export function AreaPlot({
       return {swatch: s.color, cells: [s.label, value == null ? '—' : fmt(value), stat ? fmt(stat.peak) : '—', stat ? fmt(stat.average) : '—']};
     })
   });
-  // The tip over the page is placed from the plot's place in the viewport, so while it is open a scroll or a resize
-  // draws the chart again to place it anew.
-  const [, place] = useReducer((n: number) => n + 1, 0);
-  const open = selected !== null;
+  // With a pin and another sample: their times over a row per series, its value at each and the change between them.
+  const compareTable = (from: number, to: number) => ({
+    head: ['', localTimeFormat(locale).format(timestamps[from]), localTimeFormat(locale).format(timestamps[to]), t('ui.change')],
+    rows: series.map(s => {
+      const [a, b] = [s.values[from], s.values[to]];
+      return {swatch: s.color, cells: [s.label, a == null ? '—' : fmt(a), b == null ? '—' : fmt(b), changeText(a, b, fmt)]};
+    })
+  });
+  const open = point !== null;
   useEffect(() => {
     if (!open) return;
     globalThis.addEventListener('scroll', place, {capture: true, passive: true});
@@ -217,21 +233,23 @@ export function AreaPlot({
     };
   }, [open]);
   useLayoutEffect(() => {
-    if (selected === null || !series.some(s => s.values[selected] != null)) {
+    if (point === null || (pinned === null && !series.some(s => s.values[point] != null))) {
       hide();
       return;
     }
     showAt({
-      x: xs[selected],
-      y: selectionPoint?.y ?? (top + bottom) / 2,
+      x: xs[point],
+      y: (point === selected ? selectionPoint?.y : undefined) ?? (top + bottom) / 2,
       width,
       // The tip is drawn over the page, inside the viewport: a short plot's card would cut it off or cover its header.
       ...(ref.current ? tipOverlay(ref.current) : {bounds}),
-      label: localTimeFormat(locale).format(timestamps[selected]),
-      ...(bare ? {lines: seriesTipLines(series, selected, fmt, t)} : {lines: [], table: tipTable(selected)})
+      label: localTimeFormat(locale).format(timestamps[point]),
+      ...(bare
+        ? {lines: seriesTipLines(series, point, fmt, t)}
+        : {lines: [], table: pinned !== null && point !== pinned ? compareTable(pinned, point) : tipTable(point)})
     });
   });
-  const selection = useSelection(timestamps.length, select, clear, tip);
+  const selection = useSelection(timestamps.length, select, clear, tip, bare ? undefined : pin.keys);
   const tickLabels = useMemo(() => ticks.map(value => clock.format(value)), [ticks, clock]);
   const xSizes = useTickSizes(tickLabels, locale);
   const xTicks =
@@ -302,6 +320,18 @@ export function AreaPlot({
               const index = nearestIndex(xs, px);
               select(index, py);
             }}
+            // A press, a tap included, pins the sample under it, compares another with the pin, or unpins.
+            onClick={
+              bare
+                ? undefined
+                : event => {
+                    const {x: px, y: py} = pointerPosition(event, event.currentTarget, {width, height: h});
+                    if (px < left || px > right || py < top || py > bottom) return;
+                    const index = nearestIndex(xs, px);
+                    pin.press(index);
+                    select(index, py);
+                  }
+            }
           >
             {described && <desc id={uid + 'desc'}>{series.flatMap((_, index) => statLines(index)).join(t('ui.separator'))}</desc>}
             <g className="rp-area-grid">
@@ -339,11 +369,22 @@ export function AreaPlot({
                   </g>
                 );
               })}
-            {selected !== null &&
+            {pinned !== null &&
+              frames.map(frame => (
+                <path
+                  key={`pin-${frame.top}`}
+                  className="rp-area-pin"
+                  d={`M${xs[pinned]},${frame.top}L${xs[pinned]},${frame.bottom}`}
+                  stroke={p.text}
+                  fill="none"
+                  pointerEvents="none"
+                />
+              ))}
+            {other !== null &&
               frames.map(frame => (
                 <path
                   key={frame.top}
-                  d={`M${xs[selected]},${frame.top}L${xs[selected]},${frame.bottom}`}
+                  d={`M${xs[other]},${frame.top}L${xs[other]},${frame.bottom}`}
                   stroke={p.subtle}
                   strokeDasharray="3 3"
                   fill="none"
@@ -372,12 +413,15 @@ export function AreaPlot({
                 </g>
               </>
             )}
-            {selected !== null &&
-              series.map((s, k) =>
-                s.values[selected] == null ? null : (
-                  <circle key={s.label} cx={xs[selected]} cy={yOf(k, s.values[selected]!)} r={4} fill={s.color} stroke={p.base} strokeWidth={2} />
-                )
-              )}
+            {[...new Set([pinned, other])].map(at =>
+              at === null
+                ? null
+                : series.map((s, k) =>
+                    s.values[at] == null ? null : (
+                      <circle key={`${at}-${s.label}`} cx={xs[at]} cy={yOf(k, s.values[at]!)} r={4} fill={s.color} stroke={p.base} strokeWidth={2} />
+                    )
+                  )
+            )}
           </svg>
         </>
       )}

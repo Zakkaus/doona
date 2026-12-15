@@ -89,6 +89,34 @@ export function recordDiagnostic(error: unknown): Diagnostic {
   return entry;
 }
 
+// This session's last notifications, every kind, kept in memory beside the failures and under the same limit, so the
+// backend popover can list what scrolled away. A failure's entry carries its diagnostic, which can be copied from there.
+export type NoticeKind = 'positive' | 'negative' | 'neutral' | 'info' | 'warning';
+export type Notice = {key: number; about: string; time: string; kind: NoticeKind; text: string; detail?: string; diagnostic?: Diagnostic};
+let notices: Notice[] = [];
+let noticeKey = 0;
+const noticeListeners = new Set<() => void>();
+
+export const noticeLog = {
+  snapshot: () => notices,
+  subscribe(listener: () => void) {
+    noticeListeners.add(listener);
+    return () => void noticeListeners.delete(listener);
+  },
+  clear() {
+    notices = [];
+    noticeListeners.forEach(listener => listener());
+  }
+};
+
+// Records a notification, the newest last; one about the same thing as an earlier one replaces it, as its toast does.
+export function recordNotice(notice: Omit<Notice, 'key' | 'time'>, now = new Date()): Notice {
+  const entry = {...notice, key: ++noticeKey, time: now.toISOString()};
+  notices = [...notices.filter(earlier => earlier.about !== notice.about), entry].slice(-DIAGNOSTICS_LIMIT);
+  noticeListeners.forEach(listener => listener());
+  return entry;
+}
+
 type DiagnosticsHeader = {doona: string; engine?: string; route: string};
 
 // Plain text for a bug report: the versions and the page first, then one block per entry.
