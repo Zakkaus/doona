@@ -1,14 +1,14 @@
 import {useCallback, useEffect, useEffectEvent, useMemo, useState} from 'react';
 import {getApi} from '../../api';
-import {queryTypes, useCapabilities, useConfig, useDnsCacheUsage, useDnsControl, useDnsLog} from '../../store';
+import {queryTypes, useCapabilities, useConfig, useDnsCacheUsage, useDnsControl, useDnsLog, useDnsStats, useDnsUpstreams} from '../../store';
 import {offered} from '../../api/capabilities';
 import {useAction} from '../../store/action';
-import type {DnsQueryResponse} from '../../api/model';
+import type {DnsQueryResponse, HonkResources} from '../../api/model';
 import {ipLiteral} from '../../api/selectors';
 import {useT, useLang, LOCALE} from '../../i18n';
 import {downloadFile, exportName, panelQuery, toast, toastErrorDetail, useDebounced, useLinked, useMediaQuery, useNearViewport, useTabShown} from '../../ui/ui';
 import type {PageProps} from '../../shell/routes';
-import {appendDnsLog, dnsCacheView, dnsLogDetail, dnsLogsExport, dnsLogView, dnsLogWindow, dnsQueryUpstreams, dnsQueryView} from './view';
+import {appendDnsLog, dnsCacheView, dnsEffectiveUpstreams, dnsLogDetail, dnsLogsExport, dnsLogView, dnsLogWindow, dnsQueryUpstreams, dnsQueryView} from './view';
 import {href, pickTab, within, tabQuery} from '../../shell/route';
 import {ApiError, errorText, isSnapshotRefusal} from '../../api/error';
 import {wait} from '../../api/wait';
@@ -45,14 +45,22 @@ export function useDns({go, query}: PageProps) {
   const linked = params.has('domain') || params.has('device');
   const fallback = ids.includes('log') ? (linked ? 'log' : 'stats') : ids.includes('query') ? 'query' : (ids[0] ?? 'query');
   const tab = pickTab(query, ids, fallback);
-  // The upstreams a query can be sent to are the ones the configuration defines, read once the query tab opens.
+  // The upstreams a query can be sent to are the ones honk reports in effect, where it offers them, else the ones the
+  // configuration defines; either is read once the query tab opens, and the configuration also when honk's read fails.
   const configReadable = offered(resources, 'config', {whileLoading: false});
-  const config = useConfig(tab === 'query' && configReadable && offered(resources, 'dns_query', {whileLoading: false}));
-  const upstreams = useMemo(() => (configReadable ? dnsQueryUpstreams(config.data?.sources, t) : []), [configReadable, config.data, t]);
+  const queryOffered = offered(resources, 'dns_query', {whileLoading: false});
+  const effectiveOffered = (capabilities.data?.extensions?.['x-honk'] as HonkResources | undefined)?.dns_upstreams?.available === true;
+  const effective = useDnsUpstreams(tab === 'query' && queryOffered && effectiveOffered);
+  const fromBackend = effectiveOffered && !effective.error;
+  const config = useConfig(tab === 'query' && configReadable && queryOffered && !fromBackend);
+  const upstreams = useMemo(
+    () => (fromBackend ? dnsEffectiveUpstreams(effective.data, t) : configReadable ? dnsQueryUpstreams(config.data?.sources, t) : []),
+    [fromBackend, effective.data, configReadable, config.data, t]
+  );
   const [picked, setUpstream] = useState('');
   // Automatic when the picked name is no longer defined.
   const upstream = upstreams.some(item => item.id === picked) ? picked : '';
-  if (config.data && picked && !upstream) setUpstream('');
+  if ((fromBackend ? effective.data : config.data) && picked && !upstream) setUpstream('');
   const submit = async (asked = {domain, type}) => {
     try {
       await run('query', async signal => {
@@ -256,8 +264,13 @@ export function useDnsCacheTab(domain: string) {
 // The statistics tab: the latest page of the log, unfiltered, the same records the log tab opens with, and the cache.
 export function useDnsStatsTab(enabled: boolean | undefined) {
   // A kept tab stays mounted while hidden; its log is read only while the tab is on screen.
-  const log = useDnsLog({}, enabled === true, !useTabShown());
-  const resources = useCapabilities().data?.resources;
+  const hidden = !useTabShown();
+  const log = useDnsLog({}, enabled === true, hidden);
+  const capabilities = useCapabilities().data;
+  const resources = capabilities?.resources;
+  // honk's counters, where it offers them; a backend without them adds nothing to the tab.
+  const countersOffered = (capabilities?.extensions?.['x-honk'] as HonkResources | undefined)?.dns_stats?.available === true;
+  const counters = useDnsStats(enabled === true && countersOffered, hidden);
   // The upstreams the statistics chart, and the rules that pick them, are written in the configuration's `dns` section.
   const configReadable = offered(resources, 'config', {whileLoading: false});
   const config = useConfig(enabled === true && configReadable);
@@ -266,6 +279,7 @@ export function useDnsStatsTab(enabled: boolean | undefined) {
   const configHref = useMemo(() => (configReadable && sources ? sectionSourceHref(sources, 'dns') : null), [configReadable, sources]);
   return {
     log,
+    counters: countersOffered ? counters : null,
     cacheListed: offered(resources, 'dns_cache', {whileLoading: false}) && resources?.dns_cache.read === true,
     configHref
   };
