@@ -30,6 +30,10 @@ export type TrafficHistoryQuery = operations['getTrafficHistory']['parameters'][
 export type MemoryHistory = Schema['MemoryHistory'];
 // honk's traffic by UTC hour, summed by local hour or day.
 export type HonkUsage = Schema['HonkUsage'];
+// honk's pasted-link preview, its DNS counters and its effective DNS upstreams (embed-v2).
+export type HonkNodeLinkPreview = Schema['HonkNodeLinkPreview'];
+export type HonkDnsStats = Schema['HonkDnsStats'];
+export type HonkDnsUpstreams = Schema['HonkDnsUpstreams'];
 export type HonkUsageQuery = NonNullable<operations['getHonkTrafficUsage']['parameters']['query']>;
 export type MemoryHistoryQuery = operations['getMemoryHistory']['parameters']['query'];
 export type Datapath = Schema['Datapath'];
