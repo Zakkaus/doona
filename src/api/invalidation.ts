@@ -23,6 +23,8 @@ export type ResourceName =
   | 'runtimeMemory'
   | 'dnsCache'
   | 'dnsLog'
+  | 'dnsStats'
+  | 'dnsUpstreams'
   | 'runtimeSettings'
   | 'configRevisions'
   | 'configRevision'
@@ -73,6 +75,7 @@ export const invalidations: Record<EventKind, {now: ResourceName[] | 'all'}> = {
       'geodata',
       'rules',
       'dnsRules',
+      'dnsUpstreams',
       'datapath',
       'flows',
       'flow'
