@@ -11,28 +11,29 @@ export function LinkPreview({preview}: {preview: HonkNodeLinkPreview}) {
   const lines = useMemo(() => previewLines(preview, t), [preview, t]);
   const phone = useMediaQuery(phoneQuery);
   if (!lines.length) return null;
-  const result: TableColumn<PreviewLine> = {
+  const result = (minWidth: number): TableColumn<PreviewLine> => ({
     id: 'result',
     label: t('nodes.preview.result'),
-    minWidth: 160,
+    minWidth,
     text: 'wrap',
     render: row => (
       <Light small tone={row.imports ? 'ok' : 'err'}>
         {row.text}
       </Light>
     )
-  };
+  });
   // The dialog is narrower than the four columns on a phone: the line number leads the name, and the protocol, which the
-  // import result does not depend on, is left to the wide layout.
+  // import result does not depend on, is left to the wide layout. The two minimums sum below the phone dialog's width, so
+  // the table does not scroll sideways and draws no fade at its end.
   const phoneCols: Array<TableColumn<PreviewLine>> = [
-    {id: 'name', label: t('ui.name'), minWidth: 120, isRowHeader: true, text: 'wrap', render: row => `${row.line}. ${row.name}`},
-    result
+    {id: 'name', label: t('ui.name'), minWidth: 96, isRowHeader: true, text: 'wrap', render: row => `${row.line}. ${row.name}`},
+    result(120)
   ];
   const cols: Array<TableColumn<PreviewLine>> = [
     {id: 'line', label: t('nodes.preview.line'), minWidth: 56, isRowHeader: true, render: row => row.line},
     {id: 'name', label: t('ui.name'), minWidth: 120, text: 'wrap', render: row => row.name},
     {id: 'protocol', label: t('ui.protocol'), minWidth: 80, render: row => row.protocol},
-    result
+    result(160)
   ];
   if (lines.length === 1)
     return (
