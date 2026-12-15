@@ -150,7 +150,7 @@ export function shellView(
       id: feature.id,
       ...headingOf(feature, t),
       Page: feature.Page,
-      skeleton: feature.skeleton
+      skeleton: (capabilities && feature.skeletonFor?.(capabilities)) || feature.skeleton
     },
     content,
     busy: !capabilities && !capabilityError,
