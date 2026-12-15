@@ -152,7 +152,7 @@ test('a long backend version ends in an ellipsis in the side navigation and show
   });
   expect(fit).toEqual({navFits: true, inside: true, clipped: true});
   await indicator.click();
-  const heading = page.getByRole('dialog').getByRole('heading');
+  const heading = page.getByRole('dialog').getByRole('heading', {level: 2});
   await expect(heading).toHaveText(`honk ${long}`);
   expect(await heading.evaluate(h => h.scrollWidth <= h.clientWidth)).toBe(true);
 });
