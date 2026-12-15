@@ -2,7 +2,7 @@ import {useMemo} from 'react';
 import {useT} from '../../i18n';
 import type {HonkNodeLinkPreview} from '../../api/model';
 import {DataTable, Light, phoneQuery, useMediaQuery, type TableColumn} from '../../ui/ui';
-import {previewLines, type PreviewLine} from './linkPreview';
+import {previewLines, type PreviewLine} from './previewLines';
 
 // What honk reads in the pasted links, before anything is written: a line each, what it imports as or why it is skipped.
 // One link reads as a single light, several as a table under their count.
