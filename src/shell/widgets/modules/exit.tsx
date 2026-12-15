@@ -162,12 +162,7 @@ function ExitIpRow({offered, target}: {offered: boolean; target: Target | null})
           {families.map(({family, ip, reason}) =>
             ip ? (
               <span key={family} className="rp-exit-name">
-                <IpLookup
-                  ip={ip}
-                  address={ip}
-                  sites={ipLookupSites(ip)}
-                  actions={[copyAddressAction(ip, t), again]}
-                />
+                <IpLookup ip={ip} address={ip} sites={ipLookupSites(ip)} actions={[copyAddressAction(ip, t), again]} />
               </span>
             ) : (
               <TextTooltip key={family} text={t('widgets.exitIpFamily', {family, reason: reason ?? ''})}>

@@ -5,7 +5,8 @@ import {dnsCounters} from './counters';
 
 const t: Translator = (key, params) => translate('en', key, params);
 
-const stats = (counters: Record<string, string>) => ({observed_at: '2026-12-15T00:00:00Z', counter_since: '2026-12-12T00:00:00Z', counters}) as unknown as HonkDnsStats;
+const stats = (counters: Record<string, string>) =>
+  ({observed_at: '2026-12-15T00:00:00Z', counter_since: '2026-12-12T00:00:00Z', counters}) as unknown as HonkDnsStats;
 
 it('groups the cache, coalescing and outcome counters, with thousands separated', () => {
   const groups = dnsCounters(stats({cache_hit: '48210', cache_miss: '9384', cache_stale: '0', outcome_servfail: '86'}), 'en-US', t);

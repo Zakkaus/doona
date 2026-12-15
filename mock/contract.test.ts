@@ -192,7 +192,11 @@ it('answers the embed-v2 calls of the full mock with bodies the contract lists',
     ['getNode', 200, a => a.node(id)],
     ['getHonkDnsStats', 200, a => a.dnsStats()],
     ['getHonkDnsUpstreams', 200, a => a.dnsUpstreams()],
-    ['previewHonkNodeLinks', 200, a => a.previewNodeLinks('vless://user@a.example.net:443#a\nnot a link\nfoo://b.example.net\n\nvless://u@c.example.net:443?mode=x')],
+    [
+      'previewHonkNodeLinks',
+      200,
+      a => a.previewNodeLinks('vless://user@a.example.net:443#a\nnot a link\nfoo://b.example.net\n\nvless://u@c.example.net:443?mode=x')
+    ],
     ['queryHonkExitIp', 200, a => a.exitIp({target: {type: 'node', node_id: id}})],
     ['queryHonkExitIp', 200, a => a.exitIp({target: {type: 'node', node_id: id}, ip_version: 'both'})],
     ['queryHonkExitIp', 200, a => a.exitIp({target: {type: 'node', node_id: 'sg-02'}, ip_version: 'both'})]

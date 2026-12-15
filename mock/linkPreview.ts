@@ -23,7 +23,12 @@ export function previewLinks(text: string): HonkNodeLinkPreview {
         /* An undecodable fragment falls back to the host. */
       }
       const host = /^[a-z][a-z0-9+.-]*:\/\/(?:[^@/?#]*@)?([^:/?#]+)/i.exec(link)?.[1] ?? scheme;
-      importable.push({line, name: (name || host).slice(0, 128), protocol: scheme, warnings: /[?&](allowInsecure|insecure)=(1|true)/i.test(link) ? ['insecure_tls'] : []});
+      importable.push({
+        line,
+        name: (name || host).slice(0, 128),
+        protocol: scheme,
+        warnings: /[?&](allowInsecure|insecure)=(1|true)/i.test(link) ? ['insecure_tls'] : []
+      });
     }
   });
   return {importable, skipped, importable_count: importable.length, skipped_count: skipped.length, warnings_truncated: false};
