@@ -1,4 +1,4 @@
-import type {Capabilities, ConfigSource, DnsCacheList, DnsLogList, DnsLogRecord, DnsQueryResponse} from '../../api/model';
+import type {Capabilities, ConfigSource, DnsCacheList, DnsLogList, DnsLogRecord, DnsQueryResponse, HonkDnsUpstreams} from '../../api/model';
 import {enumLabel} from '../../i18n/enum';
 import {localTime, formatLatency} from '../../i18n/format';
 import {formatNumber, type Translator as LabelFn} from '../../i18n';
@@ -65,6 +65,11 @@ export function dnsAnswerView(result: Result, name: string, t: LabelFn) {
 // Automatic leaves the pick to dns.routing; forced queries name an upstream without its configuration quotes.
 export function dnsQueryUpstreams(sources: ConfigSource[] | undefined, t: LabelFn) {
   const names = [...new Set((sources ?? []).flatMap(source => (source.content ? dnsUpstreamNames(source.content).map(unquote) : [])))];
+  return names.length ? [{id: '', label: t('dns.upstreamAuto')}, ...names.map(id => ({id, label: id}))] : [];
+}
+// The same choice from the upstreams honk reports in effect, in its name order.
+export function dnsEffectiveUpstreams(read: HonkDnsUpstreams | undefined, t: LabelFn) {
+  const names = [...new Set((read?.upstreams ?? []).map(upstream => upstream.name))];
   return names.length ? [{id: '', label: t('dns.upstreamAuto')}, ...names.map(id => ({id, label: id}))] : [];
 }
 export function dnsQueryView(
