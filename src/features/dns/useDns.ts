@@ -8,7 +8,17 @@ import {ipLiteral} from '../../api/selectors';
 import {useT, useLang, LOCALE} from '../../i18n';
 import {downloadFile, exportName, panelQuery, toast, toastErrorDetail, useDebounced, useLinked, useMediaQuery, useNearViewport, useTabShown} from '../../ui/ui';
 import type {PageProps} from '../../shell/routes';
-import {appendDnsLog, dnsCacheView, dnsEffectiveUpstreams, dnsLogDetail, dnsLogsExport, dnsLogView, dnsLogWindow, dnsQueryUpstreams, dnsQueryView} from './view';
+import {
+  appendDnsLog,
+  dnsCacheView,
+  dnsEffectiveUpstreams,
+  dnsLogDetail,
+  dnsLogsExport,
+  dnsLogView,
+  dnsLogWindow,
+  dnsQueryUpstreams,
+  dnsQueryView
+} from './view';
 import {href, pickTab, within, tabQuery} from '../../shell/route';
 import {ApiError, errorText, isSnapshotRefusal} from '../../api/error';
 import {wait} from '../../api/wait';

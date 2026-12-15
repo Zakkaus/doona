@@ -1,5 +1,16 @@
 import type {Api} from '../src/api/api';
-import type {Capabilities, Connection, DnsLogRecord, FlowDetail, HonkDnsStats, HonkDnsUpstreams, HonkResources, RuleList, RuntimeOutbounds, RuntimeSettings} from '../src/api/model';
+import type {
+  Capabilities,
+  Connection,
+  DnsLogRecord,
+  FlowDetail,
+  HonkDnsStats,
+  HonkDnsUpstreams,
+  HonkResources,
+  RuleList,
+  RuntimeOutbounds,
+  RuntimeSettings
+} from '../src/api/model';
 import {ApiError} from '../src/api/error';
 import {ipLiteral, sourceIp} from '../src/api/selectors';
 import * as fixtures from './fixtures/network';
@@ -318,7 +329,10 @@ export function createNetwork(
       signal?.throwIfAborted();
       if (!honk()?.dns_upstreams.available) throw new ApiError(404, 'capability_not_supported', 'DNS upstreams unavailable');
       const names = [...new Set(await dnsUpstreams())].sort();
-      return {generation_id: revision(), upstreams: names.map(name => ({name, ...(upstreamAddresses[name] ?? fallbackUpstream), path_present: false, source: null}))};
+      return {
+        generation_id: revision(),
+        upstreams: names.map(name => ({name, ...(upstreamAddresses[name] ?? fallbackUpstream), path_present: false, source: null}))
+      };
     },
     dnsQuery: async (domain, types, signal, cacheMode = 'normal', upstream) => {
       signal?.throwIfAborted();
