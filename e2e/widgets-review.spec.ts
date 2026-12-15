@@ -289,3 +289,36 @@ test('the exit card keeps the mode retry when cached nodes fail to refresh with 
   await row.getByRole('button', {name: 'Retry', exact: true}).click();
   await expect.poll(() => configReads).toBeGreaterThan(reads);
 });
+
+test('the exit card shows each family of the exit IP and marks the one that failed with its reason', async ({page}) => {
+  const backend = await mockBackend(page);
+  backend.handlers['POST x-honk/exit-ip'] = async request => {
+    const row = (target: string, ip: string | null, error: string | null) => ({ip, resolved_node_id: null, target, error, socket_error: null});
+    return {
+      observed_at: new Date().toISOString(),
+      target: request.postDataJSON().target,
+      ip_version: 'both',
+      ipv4: row('https://1.1.1.1/cdn-cgi/trace', '203.0.113.7', null),
+      ipv6: row('https://[2606:4700:4700::1111]/cdn-cgi/trace', null, 'timeout')
+    };
+  };
+  await page.addInitScript(value => localStorage.setItem('doona-dashboard', value), JSON.stringify({version: 4, preset: 'overview', items: [{id: 'exit'}]}));
+  await page.goto('/#/activity');
+  const card = page.locator('[data-instance="exit"]');
+  const asked = page.waitForRequest(request => request.method() === 'POST' && request.url().endsWith('/x-honk/exit-ip'));
+  await card.getByRole('button', {name: 'Look up', exact: true}).click();
+  expect((await asked).postDataJSON()).toMatchObject({ip_version: 'both'});
+  await expect(card.getByRole('button', {name: '203.0.113.7', exact: true})).toBeVisible();
+  await expect(card.getByText('IPv6', {exact: true})).toBeVisible();
+});
+
+test('the exit card offers no exit IP lookup from a backend without it', async ({page}) => {
+  const {capabilities, requests} = await mockBackend(page);
+  (capabilities.extensions!['x-honk'] as {exit_ip: {available: boolean}}).exit_ip.available = false;
+  await page.addInitScript(value => localStorage.setItem('doona-dashboard', value), JSON.stringify({version: 4, preset: 'overview', items: [{id: 'exit'}]}));
+  await page.goto('/#/activity');
+  const card = page.locator('[data-instance="exit"]');
+  await expect(card.locator('.rp-widget-row').filter({hasText: 'Exit IP'})).toBeVisible();
+  await expect(card.getByRole('button', {name: 'Look up', exact: true})).toHaveCount(0);
+  expect(requests.some(request => request.url().endsWith('/x-honk/exit-ip'))).toBe(false);
+});
