@@ -27,8 +27,11 @@ test('refresh remains pending until completion, refetches non-polling resources,
   const api = createMockApi();
   const capabilities = await api.capabilities();
   capabilities.resources.events.available = false;
-  // The usage cards read honk's usage extension, which this test's fixed responses leave out.
-  (capabilities.extensions!['x-honk'] as {runtime_usage: {available: boolean}}).runtime_usage.available = false;
+  // honk's own resources (usage, DNS counters and upstreams) are nested under `x-honk`; this test's fixed responses
+  // leave them all out.
+  for (const resource of Object.values((capabilities.extensions?.['x-honk'] ?? {}) as Record<string, {available?: boolean}>)) {
+    if (resource && typeof resource === 'object') resource.available = false;
+  }
   const version = await api.version();
   const responses: Record<string, unknown> = {
     '/capabilities': capabilities,
