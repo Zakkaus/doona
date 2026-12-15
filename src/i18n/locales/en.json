@@ -1213,6 +1213,7 @@
   "nodes.proxyChain.udpExit": "the exit {name} is not Trojan or VLESS",
   "nodes.proxyChain.udpHop": "{name} cannot be dialed through another hop",
   "nodes.proxyChain.unquotable": "Name contains an apostrophe",
+  "nodes.recentLatency": "Recent latency",
   "nodes.referenced": "Groups that filter on {name}: {groups}. Change their filters on the Policies page first.",
   "nodes.referencedBy": "Still used by {names}. Change those references before removing {name}.",
   "nodes.referrerDns": "DNS upstream {name}",
