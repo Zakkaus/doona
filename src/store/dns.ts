@@ -148,9 +148,9 @@ export function useDnsCacheUsage(enabled = true, paused = false) {
   return useResource({key: ['dnsCache', {usage: true}], every: poll.background, fetch: signal => readCacheUsage(api, signal)}, {enabled, paused});
 }
 // honk's DNS event counters, which only count up: read at the background cadence while the statistics are shown.
-export function useDnsStats(enabled = true) {
+export function useDnsStats(enabled = true, paused = false) {
   const api = getApi();
-  return useResource({key: ['dnsStats'], every: poll.background, followEvents: false, fetch: signal => api.dnsStats(signal)}, {enabled});
+  return useResource({key: ['dnsStats'], every: poll.background, followEvents: false, fetch: signal => api.dnsStats(signal)}, {enabled, paused});
 }
 // The upstreams in effect, read again when a new generation is published.
 export function useDnsUpstreams(enabled = true) {
