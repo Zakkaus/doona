@@ -1,6 +1,6 @@
 Pin: honk ea7a33b93 fixture + group delete from honk #597
 
-SHA-256: 1a975603d799663f8dc2f1f745a3d1860f02e2c793799adb250f484b5cc37bab
+SHA-256: 49b0f2138ee563f1e486059d1d645b3ead00d14cd7bf43e5540a44f63beb4fab
 
 openapi.yaml is `crates/honk-core/tests/fixtures/native_api_openapi.yaml` from
 daeuniverse/honk `main` at commit ea7a33b93, the merge of honk pull request 483
@@ -24,6 +24,10 @@ Deviations from the fixture:
   GET /nodes/{node_id} returning NodeDetail (health[].history); and the
   capability keys node_link_preview, dns_stats, dns_upstreams and exit_ip under
   `resources.x-honk` and `paths.x-honk`. The rest of that branch is not taken.
+- NodeDetail.health.items is fixed locally. Honk's schema redefines each
+  item as an object with only `history`, which drops the Node health fields
+  from the inferred response type. Here each item is `allOf` of
+  HealthObservation and the `history` object, which is what the schema meant.
 - HonkRevisionDetail.files inlines the `path` and `sha256` properties
   instead of a $ref into HonkRevision.sources.items, which openapi-typescript
   turns into a type that does not compile.

@@ -3146,13 +3146,13 @@ export interface components {
         };
         SingleProbeTarget: components["schemas"]["NodeProbeTarget"] | components["schemas"]["GroupProbeTarget"];
         NodeDetail: components["schemas"]["Node"] & {
-            health?: {
+            health?: (components["schemas"]["HealthObservation"] & {
                 /** @description Successful latency samples for this key in retention order, oldest first; not a failure log. */
                 history: {
                     observed_at: components["schemas"]["Timestamp"];
                     latency_ms: number;
                 }[];
-            }[];
+            })[];
         };
         ProbeTarget: components["schemas"]["NodeProbeTarget"] | components["schemas"]["GroupProbeTarget"];
         NodeProbeTarget: {
