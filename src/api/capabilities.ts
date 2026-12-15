@@ -1,4 +1,4 @@
-import type {Capabilities, ReportedCapabilities} from './model';
+import type {Capabilities, CapabilitiesResponse} from './model';
 
 // The contract reads an absent resource as unavailable; fill it in as such so callers need no guards.
 const resourceKeys = [
@@ -32,7 +32,7 @@ const resourceKeys = [
   'resume'
 ] as const satisfies ReadonlyArray<keyof Capabilities['resources']>;
 
-export function normalizeCapabilities(raw: ReportedCapabilities): Capabilities {
+export function normalizeCapabilities(raw: CapabilitiesResponse): Capabilities {
   const resources = {...raw.resources} as Record<string, unknown>;
   const unreported = resourceKeys.filter(key => !resources[key] || typeof resources[key] !== 'object');
   for (const key of unreported) resources[key] = {available: false};
