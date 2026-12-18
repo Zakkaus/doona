@@ -37,15 +37,23 @@ export function usage(query: HonkUsageQuery, now = Date.now()): HonkUsage {
   }
   return {...base, granularity: 'day', buckets: [...days].map(([date, rows]) => bucket(rows[0].start, date, rows))};
 }
-// A stable address for each target, as one exit per node or group.
+// A stable address for each target, as one exit per node or group. A query for both families gets an IPv6 address from
+// a target whose hash is even, and a timeout from the others; one for IPv4 alone, or the default, leaves IPv6 unasked.
 export function exitIp(request: ExitIpRequest): ExitIpResult {
   const id = request.target.type === 'node' ? request.target.node_id : request.target.group_id;
   const hash = [...id].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
+  const version = request.ip_version ?? 'auto';
+  const row = (target: string, ip: string | null, error: string | null) => ({ip, resolved_node_id: null, target, error, socket_error: null});
   return {
     observed_at: new Date().toISOString(),
     target: request.target,
-    ip_version: request.ip_version ?? 'auto',
-    ipv4: {ip: `203.0.113.${(hash % 250) + 2}`, resolved_node_id: null, target: 'https://1.1.1.1/cdn-cgi/trace', error: null},
-    ipv6: null
+    ip_version: version,
+    ipv4: version === 'ipv6' ? null : row('https://1.1.1.1/cdn-cgi/trace', `203.0.113.${(hash % 250) + 2}`, null),
+    ipv6:
+      version === 'ipv6' || version === 'both'
+        ? hash % 2 === 0
+          ? row('https://[2606:4700:4700::1111]/cdn-cgi/trace', `2001:db8:0:${(hash % 4096).toString(16)}::1`, null)
+          : row('https://[2606:4700:4700::1111]/cdn-cgi/trace', null, 'timeout')
+        : null
   };
 }

@@ -1,4 +1,4 @@
-import type {Capabilities} from '../../src/api/model';
+import type {Capabilities, HonkResources} from '../../src/api/model';
 import {observedAt} from './clock';
 import {eventKinds, logLevels} from '../../src/api/selectors';
 const extensions = {
@@ -12,9 +12,17 @@ const extensions = {
     provider_edit: {available: false},
     runtime_mode: {available: false, writable: false},
     runtime_usage: {available: true, retention_days: 90},
-    // embed-v2, temporary until the contract carries it (src/api/embedv2.ts).
-    exit_ip: {available: true}
-  }
+    // embed-v2 (honk feat/embed-v2).
+    node_link_preview: {available: true, max_bytes: 65536, max_lines: 1024},
+    dns_stats: {available: true},
+    dns_upstreams: {available: true},
+    exit_ip: {
+      available: true,
+      targets: ['node', 'group'],
+      ip_versions: ['auto', 'ipv4', 'ipv6', 'both'],
+      limits: {max_active: 4, timeout_ms: 8000, max_response_bytes: 4096, per_principal_requests_per_minute: 30, global_requests_per_minute: 30}
+    }
+  } satisfies HonkResources
 };
 export const capabilities: Capabilities = {
   extensions,

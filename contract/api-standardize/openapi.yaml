@@ -3005,8 +3005,8 @@ paths:
         - Nodes
       summary: Read one node and its latest typed health samples
       description: |
-        Returns the same projection as one entry of GET /api/v1/nodes. An unknown id
-        returns 404 resource_not_found.
+        The list projection plus the most recent successful probes per health key,
+        oldest first. An unknown id returns 404 resource_not_found.
       x-permission: observe
       security:
         - bearerAuth: []
@@ -3022,7 +3022,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Node'
+                $ref: '#/components/schemas/NodeDetail'
               examples:
                 node:
                   value:
@@ -6902,6 +6902,131 @@ paths:
         '422': {$ref: '#/components/responses/Unprocessable'}
         '429': {$ref: '#/components/responses/RateLimited'}
         '503': {$ref: '#/components/responses/Unavailable'}
+  /api/v1/x-honk/nodes/preview:
+    post:
+      operationId: previewHonkNodeLinks
+      tags: [Nodes]
+      summary: Parse share links without importing, connecting or changing configuration
+      x-permission: observe
+      security: [{bearerAuth: []}, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [text]
+              properties:
+                text: {type: string, description: Newline-separated share links. Blank lines count toward the 1024 physical-line limit but produce no row. The entire JSON body is limited to 65536 bytes.}
+      responses:
+        '200':
+          description: Safe names, fixed diagnostic codes and optional static setting paths. Warnings never disqualify an otherwise valid link.
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+            X-Content-Type-Options: {$ref: '#/components/headers/NoSniff'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HonkNodeLinkPreview'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /api/v1/x-honk/exit-ip:
+    post:
+      operationId: queryHonkExitIp
+      summary: Observe the public IP of an isolated TCP egress to a fixed HTTPS trace peer
+      tags: [Runtime]
+      x-permission: control
+      security: [{bearerAuth: []}, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [target]
+              properties:
+                target: {$ref: '#/components/schemas/SingleProbeTarget'}
+                ip_version: {$ref: '#/components/schemas/HonkExitIpVersion'}
+      responses:
+        '200':
+          description: Per-family observations, including failed and partially successful queries
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+            X-Content-Type-Options: {$ref: '#/components/headers/NoSniff'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HonkExitIpResult'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503':
+          description: The engine is not ready, is draining, or already has four active exit IP queries.
+          headers:
+            Retry-After: {schema: {type: integer, minimum: 1}}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+            X-Content-Type-Options: {$ref: '#/components/headers/NoSniff'}
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - {$ref: '#/components/schemas/ErrorResponse'}
+                  - properties:
+                      error: {properties: {code: {const: service_unavailable}}}
+              example:
+                error: {code: service_unavailable, message: Exit IP query unavailable, details: null}
+                request_id: request-exit-ip-1
+  /api/v1/x-honk/dns/upstreams:
+    get:
+      operationId: getHonkDnsUpstreams
+      summary: Read effective DNS upstreams and their accepted declarations
+      tags: [DNS]
+      x-permission: observe
+      security: [{bearerAuth: []}, {}]
+      responses:
+        '200':
+          description: Effective upstreams in name order from one generation, without paths, userinfo or query strings
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+            X-Content-Type-Options: {$ref: '#/components/headers/NoSniff'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HonkDnsUpstreams'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+  /api/v1/x-honk/dns/stats:
+    get:
+      operationId: getHonkDnsStats
+      summary: Read process-wide DNS event counts since this native API instance was created
+      tags: [DNS]
+      x-permission: observe
+      security: [{bearerAuth: []}, {}]
+      responses:
+        '200':
+          description: Independently sampled counter deltas unaffected by configuration reloads
+          headers:
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+            X-Content-Type-Options: {$ref: '#/components/headers/NoSniff'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HonkDnsStats'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '429': {$ref: '#/components/responses/RateLimited'}
   /api/v1/x-honk/config/export:
     get:
       operationId: exportHonkConfig
@@ -7969,9 +8094,13 @@ components:
                 - config_revisions
                 - config_revision
                 - node_share_link
+                - node_link_preview
                 - provider_edit
+                - dns_stats
+                - dns_upstreams
                 - runtime_usage
                 - runtime_mode
+                - exit_ip
               properties:
                 config_export:
                   const: /api/v1/x-honk/config/export
@@ -7983,12 +8112,20 @@ components:
                   const: /api/v1/x-honk/config/revisions/{number}
                 node_share_link:
                   const: /api/v1/x-honk/nodes/{node_id}/share-link
+                node_link_preview:
+                  const: /api/v1/x-honk/nodes/preview
                 provider_edit:
                   const: /api/v1/x-honk/providers/{provider_id}
+                dns_stats:
+                  const: /api/v1/x-honk/dns/stats
+                dns_upstreams:
+                  const: /api/v1/x-honk/dns/upstreams
                 runtime_usage:
                   const: /api/v1/x-honk/runtime/usage
                 runtime_mode:
                   const: /api/v1/x-honk/runtime/mode
+                exit_ip:
+                  const: /api/v1/x-honk/exit-ip
             version:
               type: string
               const: /api/v1/version
@@ -8267,9 +8404,13 @@ components:
                 - config_revisions
                 - config_revision
                 - node_share_link
+                - node_link_preview
                 - provider_edit
+                - dns_stats
+                - dns_upstreams
                 - runtime_usage
                 - runtime_mode
+                - exit_ip
               properties:
                 config_export:
                   $ref: '#/components/schemas/AvailableResource'
@@ -8295,7 +8436,18 @@ components:
                 node_share_link:
                   $ref: '#/components/schemas/AvailableResource'
                   description: The engine can export a share link for a representable node.
+                node_link_preview:
+                  type: object
+                  required: [available, max_bytes, max_lines]
+                  properties:
+                    available: {const: true}
+                    max_bytes: {const: 65536}
+                    max_lines: {const: 1024}
                 provider_edit:
+                  $ref: '#/components/schemas/AvailableResource'
+                dns_stats:
+                  $ref: '#/components/schemas/AvailableResource'
+                dns_upstreams:
                   $ref: '#/components/schemas/AvailableResource'
                 runtime_usage:
                   type: object
@@ -8309,6 +8461,14 @@ components:
                   properties:
                     available: {type: boolean, description: A runtime mode owner is installed.}
                     writable: {type: boolean, description: The running engine can currently accept a mode write.}
+                exit_ip:
+                  type: object
+                  required: [available, targets, ip_versions, limits]
+                  properties:
+                    available: {type: boolean}
+                    targets: {const: [node, group]}
+                    ip_versions: {const: [auto, ipv4, ipv6, both]}
+                    limits: {const: {max_active: 4, timeout_ms: 8000, max_response_bytes: 4096, per_principal_requests_per_minute: 30, global_requests_per_minute: 30}}
             config:
               type: object
               required:
@@ -10234,6 +10394,33 @@ components:
             - number
             - 'null'
           minimum: 0
+        stability:
+          type: object
+          additionalProperties: false
+          required: [window, attempts, successes, jitter_ms]
+          properties:
+            window:
+              const: 10
+            attempts:
+              type: integer
+              minimum: 1
+              maximum: 10
+            successes:
+              type: integer
+              minimum: 0
+              maximum: 10
+            jitter_ms:
+              type: [number, 'null']
+              minimum: 0
+          if:
+            properties:
+              successes: { maximum: 1 }
+          then:
+            properties:
+              jitter_ms: { type: 'null' }
+          else:
+            properties:
+              jitter_ms: { type: number }
         observed_at:
           $ref: '#/components/schemas/Timestamp'
         error:
@@ -10334,6 +10521,10 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Node'
+            properties:
+              health:
+                items:
+                  not: {required: [history]}
         next_cursor:
           type:
             - string
@@ -11108,6 +11299,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/HealthObservation'
         - type: object
+          not: {required: [history]}
           required:
             - member_id
             - sorting_latency_ms
@@ -11692,6 +11884,180 @@ components:
         - tcp_connect
         - http
         - dns
+    HonkDeclarationSource:
+      type: object
+      required: [source_id, content_sha256, span]
+      properties:
+        source_id: {type: string, minLength: 1}
+        content_sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
+        span: {$ref: '#/components/schemas/ConfigDiagnosticSpan'}
+    HonkNodeLinkPreview:
+      type: object
+      additionalProperties: false
+      required: [importable, skipped, importable_count, skipped_count, warnings_truncated]
+      properties:
+        importable_count: {type: integer, minimum: 0, maximum: 1024}
+        skipped_count: {type: integer, minimum: 0, maximum: 1024}
+        warnings_truncated: {type: boolean}
+        importable:
+          type: array
+          maxItems: 1024
+          items:
+            type: object
+            additionalProperties: false
+            required: [line, name, protocol, warnings]
+            properties:
+              line: {type: integer, minimum: 1, maximum: 1024}
+              name: {type: string, minLength: 1, maxLength: 128}
+              protocol: {type: string}
+              warnings: {type: array, maxItems: 8, items: {type: string}}
+        skipped:
+          type: array
+          maxItems: 1024
+          items:
+            type: object
+            additionalProperties: false
+            required: [line, code]
+            properties:
+              line: {type: integer, minimum: 1, maximum: 1024}
+              code: {type: string, enum: [config-parse, unknown-protocol, invalid-config-value, removed-vless-mode, unsupported-vless-parameter, duplicate-vless-parameter, unsupported-wireguard-peers]}
+              field:
+                type: string
+                pattern: '^(nodes|config)(\.[a-z][a-z0-9_]*)+$'
+                description: Static schema path of the failing setting. Omitted for whole-link errors or paths containing ordinals.
+    HonkDnsUpstreams:
+      type: object
+      required: [generation_id, upstreams]
+      properties:
+        generation_id: {type: string, minLength: 1}
+        upstreams:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [name, scheme, host, port, path_present, source]
+            properties:
+              name: {type: string}
+              scheme: {enum: [udp, tcp, tls, https, h3, quic]}
+              host: {type: [string, 'null']}
+              port: {type: [integer, 'null'], minimum: 0, maximum: 65535}
+              path_present: {type: boolean}
+              source:
+                oneOf:
+                  - type: 'null'
+                  - $ref: '#/components/schemas/HonkDeclarationSource'
+    HonkDnsStats:
+      type: object
+      required: [observed_at, counter_since, counters]
+      properties:
+        observed_at: {$ref: '#/components/schemas/Timestamp'}
+        counter_since: {$ref: '#/components/schemas/Timestamp'}
+        counters:
+          type: object
+          additionalProperties: {$ref: '#/components/schemas/UInt64'}
+          maxProperties: 27
+          required:
+              - cache_hit
+              - cache_miss
+              - cache_stale
+              - singleflight_cancel
+              - singleflight_retry
+              - singleflight_rejected
+              - singleflight_amplification_avoided
+              - persistence_drop
+              - persistence_flush_failure
+              - runtime_retirement_timeout
+              - runtime_forced_close
+              - transport_init
+              - transport_reset
+              - socket_admission_refused
+              - socket_admission_timeout
+              - proxy_admission_timeout
+              - pressure_retired_udp_pool
+              - pressure_retired_transport
+              - projection_stale_generation
+              - projection_write_failure
+              - projection_retry
+              - outcome_positive
+              - outcome_nodata
+              - outcome_nxdomain
+              - outcome_servfail
+              - outcome_rejected
+              - outcome_error
+    HonkExitIpVersion:
+      type: string
+      enum: [auto, ipv4, ipv6, both]
+      default: auto
+    HonkExitIpRow:
+      type: object
+      additionalProperties: false
+      required: [ip, resolved_node_id, target, error, socket_error]
+      properties:
+        ip: {oneOf: [{$ref: '#/components/schemas/IpAddress'}, {type: 'null'}]}
+        resolved_node_id: {type: [string, 'null'], format: uuid}
+        target: {type: string, format: uri}
+        error:
+          enum: [null, target_ambiguous, target_blocked, protocol_unsupported, timeout, cancelled, local_refusal, dial_failed, tls_failed, http_failed, http_status_rejected, redirect_rejected, response_too_large, invalid_trace]
+        socket_error: {oneOf: [{$ref: '#/components/schemas/HonkSocketError'}, {type: 'null'}]}
+      if: {properties: {error: {type: 'null'}}}
+      then: {properties: {ip: {type: string}, socket_error: {type: 'null'}}}
+      else: {properties: {ip: {type: 'null'}}}
+    HonkExitIpResult:
+      type: object
+      additionalProperties: false
+      required: [observed_at, target, ip_version, ipv4, ipv6]
+      properties:
+        observed_at: {$ref: '#/components/schemas/Timestamp'}
+        target: {$ref: '#/components/schemas/SingleProbeTarget'}
+        ip_version: {$ref: '#/components/schemas/HonkExitIpVersion'}
+        ipv4:
+          oneOf:
+            - {type: 'null'}
+            - $ref: '#/components/schemas/HonkExitIpRow'
+              properties: {ip: {format: ipv4}, target: {const: 'https://1.1.1.1/cdn-cgi/trace'}}
+        ipv6:
+          oneOf:
+            - {type: 'null'}
+            - $ref: '#/components/schemas/HonkExitIpRow'
+              properties: {ip: {format: ipv6}, target: {const: 'https://[2606:4700:4700::1111]/cdn-cgi/trace'}}
+    HonkSocketError:
+      type: object
+      additionalProperties: false
+      required: [dialed_ip, os_error]
+      properties:
+        dialed_ip:
+          $ref: '#/components/schemas/IpAddress'
+        os_error:
+          type: string
+          enum: [permission_denied, network_unreachable, host_unreachable]
+    SingleProbeTarget:
+      unevaluatedProperties: false
+      oneOf:
+        - $ref: '#/components/schemas/NodeProbeTarget'
+        - $ref: '#/components/schemas/GroupProbeTarget'
+    NodeDetail:
+      allOf:
+        - $ref: '#/components/schemas/Node'
+        - type: object
+          properties:
+            health:
+              type: array
+              items:
+                allOf:
+                  - $ref: '#/components/schemas/HealthObservation'
+                  - type: object
+                    required: [history]
+                    properties:
+                      history:
+                        type: array
+                        maxItems: 10
+                        description: Successful latency samples for this key in retention order, oldest first; not a failure log.
+                        items:
+                          type: object
+                          required: [observed_at, latency_ms]
+                          properties:
+                            observed_at: {$ref: '#/components/schemas/Timestamp'}
+                            latency_ms: {type: number, minimum: 0}
     ProbeTarget:
       unevaluatedProperties: false
       oneOf:

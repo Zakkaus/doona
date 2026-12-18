@@ -34,6 +34,10 @@ test('all supported DNS types are queried in bounded batches and shown together'
   const api = createMockApi();
   const capabilities = await api.capabilities();
   for (const resource of Object.values(capabilities.resources)) resource.available = false;
+  // honk's own resources are nested under `x-honk`; none of them is offered here either.
+  for (const resource of Object.values((capabilities.extensions?.['x-honk'] ?? {}) as Record<string, {available?: boolean}>)) {
+    if (resource && typeof resource === 'object') resource.available = false;
+  }
   capabilities.resources.dns_query.available = true;
   capabilities.resources.dns_query.record_types = ['A', 'AAAA', 'TXT'];
   capabilities.resources.dns_query.limits!.max_types_per_request = 1;
@@ -389,7 +393,9 @@ test('an older page the backend cannot hold a snapshot for starts the log again 
 });
 
 test('a query goes to the upstream picked from the configured ones, or to the routed one on Automatic', async ({page}) => {
-  const {api, handlers} = await mockBackend(page);
+  const {api, handlers, capabilities} = await mockBackend(page);
+  // A backend without honk's upstream list, as dae: the choice comes from the configuration.
+  (capabilities.extensions!['x-honk'] as {dns_upstreams: {available: boolean}}).dns_upstreams.available = false;
   const sent: Array<Record<string, unknown>> = [];
   handlers['POST dns/query'] = async request => {
     const body = request.postDataJSON();
@@ -444,6 +450,31 @@ test('a query goes to the upstream picked from the configured ones, or to the ro
   await refreshConfig();
   await expect(page.getByRole('button', {name: /Type$/})).toBeVisible();
   await expect(picker).toHaveCount(0);
+});
+
+test("honk's effective upstreams fill the query tab's choice, in its name order", async ({page}) => {
+  const {requests} = await mockBackend(page);
+  await page.goto('/#/dns?tab=query&domain=example.com&type=A');
+  const picker = page.getByRole('button', {name: /Upstream$/});
+  await picker.click();
+  await expect(page.getByRole('option')).toHaveText(['Automatic', 'alidns', 'cloudflare']);
+  expect(requests.some(request => new URL(request.url()).pathname === '/api/v1/x-honk/dns/upstreams')).toBe(true);
+});
+
+test("the statistics list honk's DNS counters, and a backend without them lists none", async ({page}) => {
+  await page.setViewportSize({width: 1440, height: 900});
+  const {requests, capabilities} = await mockBackend(page);
+  await page.goto('/#/dns');
+  const card = page.getByRole('region', {name: 'Counters', exact: true});
+  await expect(card.locator('.rp-kv > div').filter({hasText: /^Hit/})).toContainText('48,210');
+  await expect(card.locator('.rp-kv > div').filter({hasText: /^Upstream queries avoided/})).toContainText('2,906');
+  await expect(card.getByText(/^Since /)).toBeVisible();
+  (capabilities.extensions!['x-honk'] as {dns_stats: {available: boolean}}).dns_stats.available = false;
+  requests.length = 0;
+  await page.reload();
+  await expect(page.getByRole('region', {name: 'Cache', exact: true})).toBeVisible();
+  await expect(page.getByRole('region', {name: 'Counters', exact: true})).toHaveCount(0);
+  expect(requests.some(request => new URL(request.url()).pathname === '/api/v1/x-honk/dns/stats')).toBe(false);
 });
 
 test('a failed query stays on the query tab', async ({page}) => {

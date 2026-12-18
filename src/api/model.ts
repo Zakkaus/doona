@@ -7,6 +7,9 @@ export type Version = Schema['Version'];
 // The contract makes every resource but runtime optional; normalizeCapabilities fills the absent ones, so the rest of
 // the app reads each key as present.
 export type ReportedCapabilities = Schema['Capabilities'];
+// What the client receives: the contract's other members, and resources read only as a keyed record. The generated
+// `resources` is an intersection with the x-<engine> index signature, which the response type does not keep.
+export type CapabilitiesResponse = Omit<ReportedCapabilities, 'resources'> & {resources: Record<string, unknown>};
 // Engine extensions are retained separately from the declared resource keys.
 type Resources = {
   [K in keyof ReportedCapabilities['resources'] as string extends K ? never : K extends `x-${string}` ? never : K]-?: NonNullable<
@@ -30,12 +33,18 @@ export type TrafficHistoryQuery = operations['getTrafficHistory']['parameters'][
 export type MemoryHistory = Schema['MemoryHistory'];
 // honk's traffic by UTC hour, summed by local hour or day.
 export type HonkUsage = Schema['HonkUsage'];
+// honk's pasted-link preview, its DNS counters and its effective DNS upstreams (embed-v2).
+export type HonkNodeLinkPreview = Schema['HonkNodeLinkPreview'];
+export type HonkDnsStats = Schema['HonkDnsStats'];
+export type HonkDnsUpstreams = Schema['HonkDnsUpstreams'];
 export type HonkUsageQuery = NonNullable<operations['getHonkTrafficUsage']['parameters']['query']>;
 export type MemoryHistoryQuery = operations['getMemoryHistory']['parameters']['query'];
 export type Datapath = Schema['Datapath'];
 export type DatapathDetail = components['parameters']['Detail'];
 export type RuntimeMemory = Schema['RuntimeMemory'];
 export type Node = Schema['Node'];
+// GET /nodes/{node_id}: the node with its health rows' recent latency samples.
+export type NodeDetail = Schema['NodeDetail'];
 export type NodeList = Schema['NodeList'];
 export type HealthObservation = Schema['HealthObservation'];
 // GroupConfig's x-<engine> members generate an index signature that every declared option fails; retain the declared options.

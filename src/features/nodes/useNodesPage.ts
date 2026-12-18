@@ -13,7 +13,7 @@ import {
   useVersion
 } from '../../store';
 import {useCompleteness, useConfig} from '../../store/config';
-import type {ConfigSource, Node, Provider} from '../../api/model';
+import type {ConfigSource, HonkResources, Node, Provider} from '../../api/model';
 import {toast, toastFailure, type Problem} from '../../ui/ui';
 import {useMainSourceEdit} from '../../store/mainSource';
 import {editProblem, editToast} from '../shared/pending';
@@ -75,6 +75,7 @@ import {diagnosticMessage, oneLine} from '../../i18n/backend';
 import {nodesTabs} from './tabs';
 import type {SubscriptionDraft, SubscriptionFieldSet} from './SubscriptionFields';
 import {parseNodeLinks} from './batch';
+import {useLinkPreview} from './useLinkPreview';
 import {emptyNode, isProtocol, manualLink, settle, type NodeFields} from '../../dae/nodeForm';
 
 const blank: ProviderForm = {name: '', value: '', interval: '', agent: '', cache: null, route: ''};
@@ -123,7 +124,8 @@ export function useNodesPage({go, query}: PageProps) {
   const [refusedName, setRefusedName] = useState<string | null>(null);
   const [refusedLink, setRefusedLink] = useState<string | null>(null);
   const intervalSeconds = draftInterval(form.interval);
-  const resources = useCapabilities().data?.resources;
+  const capabilities = useCapabilities().data;
+  const resources = capabilities?.resources;
   const createOptions = resources?.providers.create_options;
   const changes = dialog?.kind === 'editProvider' ? providerChanges(form, dialog.entry, createOptions?.cache) : null;
   const edited = changes
@@ -198,6 +200,9 @@ export function useNodesPage({go, query}: PageProps) {
       engineOf(version).nodeLinkSchemes
     );
   const batch = parsed && parsed.multiple ? parsed : null;
+  // honk's reading of the pasted links, where it offers one: asked of the link tab only.
+  const previewOffer = (capabilities?.extensions?.['x-honk'] as HonkResources | undefined)?.node_link_preview;
+  const preview = useLinkPreview(form.value, dialog?.kind === 'node' && addMode === 'link' && previewOffer?.available ? previewOffer : null);
   // A single link is named like a batch row: its #fragment, else its host.
   const newName = byFields ? draft.name.trim() : parsed && !batch ? (parsed.rows[0]?.name ?? '') : '';
   const sources = useMemo(() => config.data?.sources ?? [], [config.data]);
@@ -825,6 +830,7 @@ export function useNodesPage({go, query}: PageProps) {
     problem,
     form,
     batch,
+    preview,
     batchErrors: dialog?.kind === 'removeNodes' ? [...removeBatch.skipped.map(({line}) => line), ...batchErrors] : batchErrors,
     joinChoices,
     joinPicked,

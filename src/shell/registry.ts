@@ -16,7 +16,7 @@ import {allRuleTabs} from '../features/rules/tabs';
 import {nodesTabs} from '../features/nodes/tabs';
 import {settingsTabs, settingsTabTitle} from '../features/settings/tabs';
 import {ruleListSkeleton} from '../features/rules/skeleton';
-import type {Capabilities} from '../api/model';
+import type {Capabilities, HonkResources} from '../api/model';
 import type {PageProps, RoutePath} from './routes';
 import {searchDialog} from './search/load';
 import Home from '../ui/icons/Home';
@@ -68,8 +68,35 @@ type Feature = {
   shortcut?: string;
   // What the page's Skeleton draws while its code or its capabilities load (PageSkeleton).
   skeleton: PageShape;
+  // The same once the capabilities are known, for a part that only some backends draw.
+  skeletonFor?: (capabilities: Capabilities) => PageShape;
   requires: {resources?: ReadonlyArray<keyof Capabilities['resources']>};
 };
+
+const dnsHead: PageShape = [
+  {tabs: tabKeys(dnsTabs(undefined))},
+  {facts: 4},
+  {
+    cards: [
+      [459, 498],
+      [459, 463]
+    ],
+    columns: '2fr 1fr'
+  }
+];
+
+const dnsClosing = {
+  cards: [
+    [330, 334],
+    [330, 290]
+  ],
+  columns: '2fr 1fr'
+} as const;
+
+// Before the capabilities arrive, startup cannot tell whether honk adds its counters card below the last block, so the
+// last block stands for the rest of the page (typical), as the skeleton spec reads a last typical block. Once the
+// capabilities are known the page is drawn exactly, with the counters card only where honk offers it.
+const dnsSkeleton: PageShape = [...dnsHead, {...dnsClosing, typical: true}];
 
 // Keyed by path in navigation order, so a new route without a page fails to compile.
 const definitions = {
@@ -104,24 +131,12 @@ const definitions = {
     requires: {resources: ['flows']}
   },
   dns: {
-    skeleton: [
-      {tabs: tabKeys(dnsTabs(undefined))},
-      {facts: 4},
-      {
-        cards: [
-          [459, 498],
-          [459, 463]
-        ],
-        columns: '2fr 1fr'
-      },
-      {
-        cards: [
-          [330, 334],
-          [330, 290]
-        ],
-        columns: '2fr 1fr'
-      }
-    ],
+    skeleton: dnsSkeleton,
+    // honk's counters card closes the statistics tab where it offers them.
+    skeletonFor: (capabilities: Capabilities) =>
+      (capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.dns_stats?.available === true
+        ? [...dnsHead, dnsClosing, {cards: [220], typical: true}]
+        : [...dnsHead, dnsClosing],
     shortcut: 'd',
     nav: {titleKey: 'nav.dns', hintKey: 'hint.dns', Icon: GlobeGrid},
     ...lazyPage(withCatalogue('rest', () => import('../features/dns/Dns').then(m => ({default: m.Dns})))),

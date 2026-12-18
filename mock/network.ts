@@ -1,9 +1,20 @@
 import type {Api} from '../src/api/api';
-import type {Capabilities, Connection, DnsLogRecord, FlowDetail, RuleList, RuntimeOutbounds, RuntimeSettings} from '../src/api/model';
+import type {
+  Capabilities,
+  Connection,
+  DnsLogRecord,
+  FlowDetail,
+  HonkDnsStats,
+  HonkDnsUpstreams,
+  HonkResources,
+  RuleList,
+  RuntimeOutbounds,
+  RuntimeSettings
+} from '../src/api/model';
 import {ApiError} from '../src/api/error';
 import {ipLiteral, sourceIp} from '../src/api/selectors';
 import * as fixtures from './fixtures/network';
-import {instanceId, now, observedAt} from './fixtures/clock';
+import {ago, instanceId, now, observedAt} from './fixtures/clock';
 import {found, createPager, pageLimit} from './common';
 import {routingTrace} from './routing';
 import type {MockRecording} from './recording';
@@ -67,6 +78,43 @@ function sourceFilter(query: {src?: string; mac?: string} | undefined) {
   return {src, mac};
 }
 const matches = (c: Connection, src: string | undefined, mac: string | undefined) => (!src || sourceIp(c.src) === src) && (!mac || c.src_mac === mac);
+// The DNS engine's counters as honk reports them (embed-v2): every counter the contract names, a busy resolver's.
+const dnsCounters: HonkDnsStats['counters'] = {
+  cache_hit: '48210',
+  cache_miss: '9384',
+  cache_stale: '412',
+  singleflight_cancel: '37',
+  singleflight_retry: '121',
+  singleflight_rejected: '0',
+  singleflight_amplification_avoided: '2906',
+  persistence_drop: '0',
+  persistence_flush_failure: '0',
+  runtime_retirement_timeout: '0',
+  runtime_forced_close: '0',
+  transport_init: '58',
+  transport_reset: '14',
+  socket_admission_refused: '0',
+  socket_admission_timeout: '0',
+  proxy_admission_timeout: '0',
+  pressure_retired_udp_pool: '0',
+  pressure_retired_transport: '0',
+  projection_stale_generation: '3',
+  projection_write_failure: '0',
+  projection_retry: '3',
+  outcome_positive: '51980',
+  outcome_nodata: '3604',
+  outcome_nxdomain: '1127',
+  outcome_servfail: '86',
+  outcome_rejected: '1204',
+  outcome_error: '9'
+};
+// The addresses of the upstreams the demo configuration names; any other reads as a plain UDP resolver.
+type Upstream = Pick<HonkDnsUpstreams['upstreams'][number], 'scheme' | 'host' | 'port'>;
+const upstreamAddresses: Record<string, Upstream> = {
+  cloudflare: {scheme: 'tls', host: '1.1.1.1', port: 853},
+  alidns: {scheme: 'udp', host: '223.5.5.5', port: 53}
+};
+const fallbackUpstream: Upstream = {scheme: 'udp', host: '192.0.2.53', port: 53};
 type NetworkApi = Pick<
   Api,
   | 'connections'
@@ -76,6 +124,8 @@ type NetworkApi = Pick<
   | 'dnsCache'
   | 'dnsLog'
   | 'dnsQuery'
+  | 'dnsStats'
+  | 'dnsUpstreams'
   | 'closeConnection'
   | 'closeConnections'
   | 'deleteDnsEntry'
@@ -155,6 +205,7 @@ export function createNetwork(
       data: {state: 'closed', milestone: 'terminal', reason, attempt_id: null, reply_received: null, error: null}
     });
   }
+  const honk = () => capabilities.extensions?.['x-honk'] as HonkResources | undefined;
   const api: NetworkApi = {
     connections: async (query, signal) => {
       signal?.throwIfAborted();
@@ -267,6 +318,21 @@ export function createNetwork(
       recording.renew('dns_log');
       // total counts the ring before filters, as the contract defines it.
       return {observed_at: new Date().toISOString(), total: ring.length, next_cursor: result.next_cursor, records: result.items};
+    },
+    // honk's counters since it started, held still so the page and its captures read the same each load.
+    dnsStats: async signal => {
+      signal?.throwIfAborted();
+      if (!honk()?.dns_stats.available) throw new ApiError(404, 'capability_not_supported', 'DNS stats unavailable');
+      return {observed_at: observedAt, counter_since: ago(3 * 86400 + 5400), counters: dnsCounters};
+    },
+    dnsUpstreams: async signal => {
+      signal?.throwIfAborted();
+      if (!honk()?.dns_upstreams.available) throw new ApiError(404, 'capability_not_supported', 'DNS upstreams unavailable');
+      const names = [...new Set(await dnsUpstreams())].sort();
+      return {
+        generation_id: revision(),
+        upstreams: names.map(name => ({name, ...(upstreamAddresses[name] ?? fallbackUpstream), path_present: false, source: null}))
+      };
     },
     dnsQuery: async (domain, types, signal, cacheMode = 'normal', upstream) => {
       signal?.throwIfAborted();

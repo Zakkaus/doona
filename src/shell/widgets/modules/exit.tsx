@@ -8,6 +8,7 @@ import {outboundLabel, outboundUsage} from '../../../api/selectors';
 import {useMode} from '../../../features/shared/useMode';
 import {activityGroupView, GlobalTarget, ModeSwitch, useActivityNode} from '../../../features/activity/widgets';
 import {copyAddressAction, ipLookupSites} from '../../../features/shared/ipLookup';
+import {exitIpFamilies} from '../../../features/shared/exitIp';
 import {Button, Light, TextTooltip, toastFailure} from '../../../ui/ui';
 import {IpLookup} from '../../../ui/IpLookup';
 import {WidgetRow} from '../../../ui/WidgetPanel';
@@ -119,10 +120,11 @@ type Target = ExitIpRequest['target'];
 const lookup = (ref: {kind: 'group' | 'node'; id: string} | null): Target | null =>
   ref && (ref.kind === 'group' ? {type: 'group', group_id: ref.id} : {type: 'node', node_id: ref.id});
 
-// The exit IP, read only when asked: before that a button in the address's place, then the address, which opens the
-// lookup sites, copying and a fresh query, and when it was read. A backend without the query, or a card with no node or
-// group to ask about yet, reads a dash that says which.
-// The address belongs to the target it was read for: another target clears it, and only the latest query's answer for
+// The exit IP, read only when asked: before that a button in the address's place, then each family's answer, an address
+// that opens the lookup sites, copying and a fresh query, or a light naming the family that failed with its reason in
+// the tip, and when it was read. A backend without the query, or a card with no node or group to ask about yet, reads a
+// dash that says which.
+// The answer belongs to the target it was read for: another target clears it, and only the latest query's answer for
 // the target shown is kept.
 function ExitIpRow({offered, target}: {offered: boolean; target: Target | null}) {
   const t = useT();
@@ -137,7 +139,7 @@ function ExitIpRow({offered, target}: {offered: boolean; target: Target | null})
     const mine = ++latest.current;
     setPending(key);
     try {
-      const answer = await getApi().exitIp({target});
+      const answer = await getApi().exitIp({target, ip_version: 'both'});
       if (mine === latest.current) setHeld({key, answer});
     } catch (error) {
       if (mine === latest.current) toastFailure(error, t, t('widgets.exitIpFailed'));
@@ -147,26 +149,40 @@ function ExitIpRow({offered, target}: {offered: boolean; target: Target | null})
   };
   const result = held?.key === key ? held.answer : null;
   const busy = pending === key;
-  const ip = result?.ipv4?.ip ?? result?.ipv6?.ip ?? null;
+  const families = result ? exitIpFamilies(result, t) : [];
+  const again = {id: 'again', label: t('widgets.exitIpAgain'), onAction: () => void query()};
   return (
     <WidgetRow label={t('widgets.exitIp')}>
       {!offered || !target ? (
         <span className="rp-label">
           <MissingDash reason={offered ? 'notQueried' : 'unsupported'} />
         </span>
-      ) : ip ? (
+      ) : families.length ? (
         <span className="rp-exit-value">
-          <IpLookup
-            ip={ip}
-            address={ip}
-            sites={ipLookupSites(ip)}
-            actions={[copyAddressAction(ip, t), {id: 'again', label: t('widgets.exitIpAgain'), onAction: () => void query()}]}
-          />
-          <span className="rp-label">{localTime(result!.observed_at, locale)}</span>
+          {families.map(({family, ip, reason}) =>
+            ip ? (
+              <span key={family} className="rp-exit-name">
+                <IpLookup ip={ip} address={ip} sites={ipLookupSites(ip)} actions={[copyAddressAction(ip, t), again]} />
+              </span>
+            ) : (
+              <TextTooltip key={family} text={t('widgets.exitIpFamily', {family, reason: reason ?? ''})}>
+                <Light small tone="err">
+                  {family}
+                </Light>
+              </TextTooltip>
+            )
+          )}
+          {families.some(family => family.ip) ? (
+            <span className="rp-label">{localTime(result!.observed_at, locale)}</span>
+          ) : (
+            <Button small quiet isPending={busy} onPress={() => void query()}>
+              {t('widgets.exitIpAgain')}
+            </Button>
+          )}
         </span>
       ) : (
         <Button small quiet isPending={busy} onPress={() => void query()}>
-          {t(result ? 'widgets.exitIpAgain' : 'widgets.exitIpQuery')}
+          {t('widgets.exitIpQuery')}
         </Button>
       )}
     </WidgetRow>

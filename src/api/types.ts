@@ -576,8 +576,8 @@ export interface paths {
         };
         /**
          * Read one node and its latest typed health samples
-         * @description Returns the same projection as one entry of GET /api/v1/nodes. An unknown id
-         *     returns 404 resource_not_found.
+         * @description The list projection plus the most recent successful probes per health key,
+         *     oldest first. An unknown id returns 404 resource_not_found.
          */
         get: operations["getNode"];
         put?: never;
@@ -1360,6 +1360,74 @@ export interface paths {
         patch: operations["editHonkProvider"];
         trace?: never;
     };
+    "/api/v1/x-honk/nodes/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Parse share links without importing, connecting or changing configuration */
+        post: operations["previewHonkNodeLinks"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/x-honk/exit-ip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Observe the public IP of an isolated TCP egress to a fixed HTTPS trace peer */
+        post: operations["queryHonkExitIp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/x-honk/dns/upstreams": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read effective DNS upstreams and their accepted declarations */
+        get: operations["getHonkDnsUpstreams"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/x-honk/dns/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read process-wide DNS event counts since this native API instance was created */
+        get: operations["getHonkDnsStats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/x-honk/config/export": {
         parameters: {
             query?: never;
@@ -1589,11 +1657,19 @@ export interface components {
                     /** @constant */
                     node_share_link: "/api/v1/x-honk/nodes/{node_id}/share-link";
                     /** @constant */
+                    node_link_preview: "/api/v1/x-honk/nodes/preview";
+                    /** @constant */
                     provider_edit: "/api/v1/x-honk/providers/{provider_id}";
+                    /** @constant */
+                    dns_stats: "/api/v1/x-honk/dns/stats";
+                    /** @constant */
+                    dns_upstreams: "/api/v1/x-honk/dns/upstreams";
                     /** @constant */
                     runtime_usage: "/api/v1/x-honk/runtime/usage";
                     /** @constant */
                     runtime_mode: "/api/v1/x-honk/runtime/mode";
+                    /** @constant */
+                    exit_ip: "/api/v1/x-honk/exit-ip";
                 };
                 /** @constant */
                 version: "/api/v1/version";
@@ -1733,7 +1809,17 @@ export interface components {
                     };
                     /** @description The engine can export a share link for a representable node. */
                     node_share_link: components["schemas"]["AvailableResource"];
+                    node_link_preview: {
+                        /** @constant */
+                        available: true;
+                        /** @constant */
+                        max_bytes: 65536;
+                        /** @constant */
+                        max_lines: 1024;
+                    };
                     provider_edit: components["schemas"]["AvailableResource"];
+                    dns_stats: components["schemas"]["AvailableResource"];
+                    dns_upstreams: components["schemas"]["AvailableResource"];
                     runtime_usage: {
                         available: boolean;
                         retention_days: components["schemas"]["SafeUInt"];
@@ -1743,6 +1829,29 @@ export interface components {
                         available: boolean;
                         /** @description The running engine can currently accept a mode write. */
                         writable: boolean;
+                    };
+                    exit_ip: {
+                        available: boolean;
+                        /** @constant */
+                        targets: [
+                            "node",
+                            "group"
+                        ];
+                        /** @constant */
+                        ip_versions: [
+                            "auto",
+                            "ipv4",
+                            "ipv6",
+                            "both"
+                        ];
+                        /** @constant */
+                        limits: {
+                            max_active: 4;
+                            timeout_ms: 8000;
+                            max_response_bytes: 4096;
+                            per_principal_requests_per_minute: 30;
+                            global_requests_per_minute: 30;
+                        };
                     };
                 };
                 config?: {
@@ -2381,6 +2490,13 @@ export interface components {
             latency_ms: number | null;
             moving_avg_ms: number | null;
             avg10_ms: number | null;
+            stability?: {
+                /** @constant */
+                window: 10;
+                attempts: number;
+                successes: number;
+                jitter_ms: number | null;
+            };
             observed_at: components["schemas"]["Timestamp"];
             error: string | null;
         } & unknown;
@@ -2959,6 +3075,85 @@ export interface components {
         };
         /** @enum {string} */
         ProbeKind: "tcp_connect" | "http" | "dns";
+        HonkDeclarationSource: {
+            source_id: string;
+            content_sha256: string;
+            span: components["schemas"]["ConfigDiagnosticSpan"];
+        };
+        HonkNodeLinkPreview: {
+            importable_count: number;
+            skipped_count: number;
+            warnings_truncated: boolean;
+            importable: {
+                line: number;
+                name: string;
+                protocol: string;
+                warnings: string[];
+            }[];
+            skipped: {
+                line: number;
+                /** @enum {string} */
+                code: "config-parse" | "unknown-protocol" | "invalid-config-value" | "removed-vless-mode" | "unsupported-vless-parameter" | "duplicate-vless-parameter" | "unsupported-wireguard-peers";
+                /** @description Static schema path of the failing setting. Omitted for whole-link errors or paths containing ordinals. */
+                field?: string;
+            }[];
+        };
+        HonkDnsUpstreams: {
+            generation_id: string;
+            upstreams: {
+                name: string;
+                /** @enum {unknown} */
+                scheme: "udp" | "tcp" | "tls" | "https" | "h3" | "quic";
+                host: string | null;
+                port: number | null;
+                path_present: boolean;
+                source: null | components["schemas"]["HonkDeclarationSource"];
+            }[];
+        };
+        HonkDnsStats: {
+            observed_at: components["schemas"]["Timestamp"];
+            counter_since: components["schemas"]["Timestamp"];
+            counters: {
+                [key: string]: components["schemas"]["UInt64"];
+            };
+        };
+        /**
+         * @default auto
+         * @enum {string}
+         */
+        HonkExitIpVersion: "auto" | "ipv4" | "ipv6" | "both";
+        HonkExitIpRow: {
+            ip: components["schemas"]["IpAddress"] | null;
+            /** Format: uuid */
+            resolved_node_id: string | null;
+            /** Format: uri */
+            target: string;
+            /** @enum {unknown} */
+            error: null | "target_ambiguous" | "target_blocked" | "protocol_unsupported" | "timeout" | "cancelled" | "local_refusal" | "dial_failed" | "tls_failed" | "http_failed" | "http_status_rejected" | "redirect_rejected" | "response_too_large" | "invalid_trace";
+            socket_error: components["schemas"]["HonkSocketError"] | null;
+        };
+        HonkExitIpResult: {
+            observed_at: components["schemas"]["Timestamp"];
+            target: components["schemas"]["SingleProbeTarget"];
+            ip_version: components["schemas"]["HonkExitIpVersion"];
+            ipv4: null | components["schemas"]["HonkExitIpRow"];
+            ipv6: null | components["schemas"]["HonkExitIpRow"];
+        };
+        HonkSocketError: {
+            dialed_ip: components["schemas"]["IpAddress"];
+            /** @enum {string} */
+            os_error: "permission_denied" | "network_unreachable" | "host_unreachable";
+        };
+        SingleProbeTarget: components["schemas"]["NodeProbeTarget"] | components["schemas"]["GroupProbeTarget"];
+        NodeDetail: components["schemas"]["Node"] & {
+            health?: (components["schemas"]["HealthObservation"] & {
+                /** @description Successful latency samples for this key in retention order, oldest first; not a failure log. */
+                history: {
+                    observed_at: components["schemas"]["Timestamp"];
+                    latency_ms: number;
+                }[];
+            })[];
+        };
         ProbeTarget: components["schemas"]["NodeProbeTarget"] | components["schemas"]["GroupProbeTarget"];
         NodeProbeTarget: {
             /** @constant */
@@ -5593,7 +5788,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Node"];
+                    "application/json": components["schemas"]["NodeDetail"];
                 };
             };
             400: components["responses"]["BadRequest"];
@@ -7165,6 +7360,159 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
             429: components["responses"]["RateLimited"];
             503: components["responses"]["Unavailable"];
+        };
+    };
+    previewHonkNodeLinks: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Newline-separated share links. Blank lines count toward the 1024 physical-line limit but produce no row. The entire JSON body is limited to 65536 bytes. */
+                    text: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Safe names, fixed diagnostic codes and optional static setting paths. Warnings never disqualify an otherwise valid link. */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HonkNodeLinkPreview"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    queryHonkExitIp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    target: components["schemas"]["SingleProbeTarget"];
+                    ip_version?: components["schemas"]["HonkExitIpVersion"];
+                };
+            };
+        };
+        responses: {
+            /** @description Per-family observations, including failed and partially successful queries */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HonkExitIpResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            429: components["responses"]["RateLimited"];
+            /** @description The engine is not ready, is draining, or already has four active exit IP queries. */
+            503: {
+                headers: {
+                    "Retry-After"?: number;
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    /**
+                     * @example {
+                     *       "error": {
+                     *         "code": "service_unavailable",
+                     *         "message": "Exit IP query unavailable",
+                     *         "details": null
+                     *       },
+                     *       "request_id": "request-exit-ip-1"
+                     *     }
+                     */
+                    "application/json": components["schemas"]["ErrorResponse"] & {
+                        error?: {
+                            /** @constant */
+                            code?: "service_unavailable";
+                        };
+                    };
+                };
+            };
+        };
+    };
+    getHonkDnsUpstreams: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Effective upstreams in name order from one generation, without paths, userinfo or query strings */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HonkDnsUpstreams"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            429: components["responses"]["RateLimited"];
+        };
+    };
+    getHonkDnsStats: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Independently sampled counter deltas unaffected by configuration reloads */
+            200: {
+                headers: {
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HonkDnsStats"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            413: components["responses"]["TooLarge"];
+            429: components["responses"]["RateLimited"];
         };
     };
     exportHonkConfig: {

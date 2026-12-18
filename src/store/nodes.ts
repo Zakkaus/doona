@@ -9,6 +9,12 @@ import {optionsProbe, probeChoices, probeDefaults, probeFallback, useProbeOption
 import {foldFamilies} from '../api/selectors';
 import {engineOf} from '../api/engines';
 import {useCapabilities, useVersion} from './runtime';
+// One node with its health rows' last successful samples (embed-v2), read while a card that shows them is open. It
+// shares its key with the dashboard's follow of the same node.
+export function useNodeDetail(id: string, enabled = true) {
+  const api = getApi();
+  return useResource({key: ['node', {id}], every: poll.inventory, fetch: signal => api.node(id, signal)}, {enabled: enabled && !!id});
+}
 export function useNodes(enabled = true) {
   const api = getApi();
   return useResource(
