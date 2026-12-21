@@ -2,6 +2,7 @@ import {expect, it} from 'vitest';
 import {createMockApi} from '../../../mock';
 import type {ConfigSource, DnsRoutingRule, ReportedCapabilities, RoutingRule} from '../../api/model';
 import {normalizeCapabilities} from '../../api/capabilities';
+import {dnsListShown, dnsPipelineLists} from '../../dae/ruleText';
 import {translate, type Translator} from '../../i18n';
 import {
   addRuleReason,
@@ -12,6 +13,7 @@ import {
   dictionaryView,
   distributionView,
   dnsDictionaryView,
+  dnsPipelineView,
   dnsView,
   queryView,
   evaluationView,
@@ -456,4 +458,35 @@ it('keeps marked include rules editable in Rules', async () => {
   expect(row.sourceQuery).toBeTruthy();
   expect(row.removable).toBe(true);
   expect(row.editReason).toBeNull();
+});
+
+it('lists the flat DNS pipeline, read only, and leaves out the unwritten request and response lists beside it', async () => {
+  const api = createMockApi();
+  const [dns, config] = await Promise.all([api.dnsRules(), api.config()]);
+  expect(dnsPipelineLists(dns)).toEqual([]);
+  expect([dnsListShown(dns, 'request'), dnsListShown(dns, 'response')]).toEqual([true, true]);
+  const source = {file: 'config.dae', source_id: config.sources[0].id, line: 30, column: 5};
+  const row = (index: number, kind: 'rule' | 'fallback', expression: string) => ({index, kind, expression, target: '[]', source});
+  const flat = {
+    ...dns,
+    request: [{...dns.request.at(-1)!, source: null}],
+    response: [{...dns.response.at(-1)!, source: null}],
+    routing: [row(0, 'rule', 'qname(geosite: cn) -> cn_direct -> ttl(60)'), row(1, 'fallback', 'fallback: smart_cn')],
+    resolvers: [
+      {resolver: 'smart_cn', response: [row(0, 'rule', 'rcode(servfail) -> reject')]},
+      {resolver: 'quiet', response: []}
+    ]
+  };
+  expect([dnsListShown(flat, 'request'), dnsListShown(flat, 'response')]).toEqual([false, false]);
+  const lists = dnsPipelineLists(flat);
+  expect(lists.map(list => [list.id, t(list.titleKey, {name: list.resolver})])).toEqual([
+    ['routing', 'DNS routing rules'],
+    ['resolver:smart_cn', 'Response rules of resolver smart_cn']
+  ]);
+  const view = dnsPipelineView(lists[0].rules, flat.generation_id, config.sources, t, 'en');
+  expect(view.rows.map(item => [item.id, item.number, item.expression, item.outbound, item.position, item.removable])).toEqual([
+    ['routing:0', '1', 'qname(geosite: cn)', 'cn_direct -> ttl(60)', 'config.dae:30', false],
+    ['routing:fallback', '—', 'fallback: smart_cn', 'smart_cn', 'config.dae:30', false]
+  ]);
+  expect(view.rows[0].sourceQuery).toContain('line=30');
 });

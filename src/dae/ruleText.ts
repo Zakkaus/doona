@@ -1,4 +1,5 @@
-import type {ConfigSource, DnsRoutingRule, RoutingRule, RuleSource} from '../api/model';
+import type {ConfigSource, DnsRoutingRule, DnsRuleList, RoutingRule, RuleSource} from '../api/model';
+import type {Key} from '../i18n';
 import {blockFields, scanConfig, unquote, type TextBlock} from './text';
 
 export function sourceFor(list: ConfigSource[], source: RuleSource | null | undefined) {
@@ -98,6 +99,38 @@ export type DnsRuleListId = 'request' | 'response';
 // What a DNS rule writes after its arrow: an upstream name for `upstream` and `requery`, else the action itself.
 export const dnsRuleTarget = (rule: Pick<DnsRoutingRule, 'action' | 'upstream'>) =>
   rule.action === 'upstream' || rule.action === 'requery' ? (rule.upstream ?? '') : rule.action;
+export type DnsPipelineRule = DnsRuleList['routing'][number] & {rule_id: string};
+export type DnsPipelineList = {id: string; titleKey: Key; noteKey: Key; resolver: string; rules: DnsPipelineRule[]};
+// The lists of honk's flat DNS pipeline, in the order the DNS tab shows them after request and response. A list without
+// rules, or one the backend does not send, is left out.
+export function dnsPipelineLists(data: DnsRuleList | undefined): DnsPipelineList[] {
+  const list = (id: string, titleKey: Key, noteKey: Key, rules: DnsRuleList['routing'] | undefined, resolver = ''): DnsPipelineList => ({
+    id,
+    titleKey,
+    noteKey,
+    resolver,
+    // These rows carry no id; a link names one by its list and place.
+    rules: (rules ?? []).map(rule => ({...rule, rule_id: `${id}:${rule.kind === 'fallback' ? 'fallback' : rule.index}`}))
+  });
+  return [
+    list('routing', 'rule.dns.routing', 'rule.dns.requestNote', data?.routing),
+    list('node_host', 'rule.dns.nodeHost', 'rule.dns.nodeHostNote', data?.node_host),
+    ...(data?.resolvers ?? []).map(({resolver, response}) =>
+      list(`resolver:${resolver}`, 'rule.dns.resolverResponse', 'rule.dns.resolverResponseNote', response, resolver)
+    )
+  ].filter(item => item.rules.length);
+}
+// Under a flat `routing` configuration honk still sends request and response lists, each only a fallback nobody wrote;
+// those are not offered.
+export const dnsListShown = (data: DnsRuleList | undefined, list: DnsRuleListId) =>
+  !data?.routing?.length || data[list].some(rule => rule.kind === 'rule' || rule.source);
+// A pipeline rule's statement, split into its condition and the stages after its first arrow. The fallback stays whole,
+// as in the other lists.
+export function dnsPipelineParts({kind, expression}: Pick<DnsPipelineRule, 'kind' | 'expression'>): {condition: string; target: string} {
+  if (kind === 'fallback') return {condition: expression, target: expression.replace(/^fallback:\s*/, '')};
+  const arrow = scanConfig(expression).tokens.find(token => token.parens === 0 && expression.slice(token.from, token.to) === '->');
+  return arrow ? {condition: expression.slice(0, arrow.from).trim(), target: expression.slice(arrow.to).trim()} : {condition: expression, target: '—'};
+}
 // A DNS rule sits in `dns { routing { request { … } response { … } } }`; honk also reads `default:` as the fallback.
 const named = (blocks: TextBlock[], name: string) => blocks.filter(block => block.name === name);
 const dnsListBlocks = (blocks: TextBlock[], list: DnsRuleListId) =>

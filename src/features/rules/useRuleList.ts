@@ -33,6 +33,8 @@ type DictionaryCopy = {
   // Routing rules can lock their outbound with `(must)` and count their hits in flow records; DNS rules do neither.
   must: boolean;
   hits: boolean;
+  // A target that is a chain of stages gets a wider column.
+  wideTarget?: boolean;
 };
 // What the rule dictionary renders: one list with its add and remove dialogs.
 export type DictionaryModel = RuleEditorModel & {
