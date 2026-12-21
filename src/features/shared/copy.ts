@@ -29,3 +29,16 @@ export async function copyText(text: string): Promise<boolean> {
     if (active instanceof HTMLElement && active.isConnected) active.focus({preventScroll: true});
   }
 }
+// Copies text that is still being read. Safari only lets a page write the clipboard during the press itself, so the write
+// starts at once and the clipboard waits for the text. Rejects with the read's own error.
+export async function copyLater(text: Promise<string>): Promise<boolean> {
+  if (window.isSecureContext && navigator.clipboard?.write) {
+    try {
+      await navigator.clipboard.write([new ClipboardItem({'text/plain': text.then(value => new Blob([value], {type: 'text/plain'}))})]);
+      return true;
+    } catch {
+      // The write was refused or the read failed: what follows throws the read's error or copies the text another way.
+    }
+  }
+  return copyText(await text);
+}

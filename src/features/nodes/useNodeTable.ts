@@ -17,7 +17,10 @@ import {compareNames} from '../../i18n/format';
 import {longList} from '../../ui/longList';
 import type {SearchSection} from '../../ui/SearchSelect';
 import {probeFallbackNotice, probeToast} from '../shared/probe';
-import {errorText} from '../../api/error';
+import {ApiError, errorText} from '../../api/error';
+import {getApi} from '../../api/index';
+import {isBuiltinOutbound} from '../../dae/vocab';
+import {copyLater} from '../shared/copy';
 
 type NodeTableInput = {
   // The selected source's nodes; a search looks through `all` instead when there is more than one source.
@@ -42,6 +45,8 @@ type NodeTableInput = {
   // The groups a node can join: each declared once in a writable, complete source, where the group editor writes.
   joinable: GroupEntry[];
   canManage: boolean;
+  // Whether the backend writes a node as a share link.
+  shareLinks: boolean;
   busy: boolean;
   reload: () => void;
   joinGroup: (node: Node, group: string) => void;
@@ -56,7 +61,7 @@ type NodeTableInput = {
   chainHops: (node: Node) => string[] | null;
 };
 export function useNodeTable(input: NodeTableInput) {
-  const {names, providers, source, query, reload, joinGroup, onNewGroup, onRemove, canManage, sourceOf, edit, inInclude, all, chainHops} = input;
+  const {names, providers, source, query, reload, joinGroup, onNewGroup, onRemove, canManage, shareLinks, sourceOf, edit, inInclude, all, chainHops} = input;
   const t = useT();
   const lang = useLang();
   const locale = LOCALE[lang];
@@ -131,12 +136,28 @@ export function useNodeTable(input: NodeTableInput) {
         return entries.filter(entry => !entry.names.has(node.name) && !joined.has(entry.name)).map(entry => ({id: entry.name, label: entry.name}));
       },
       join: (key: string) => (key === '/new' ? onNewGroup(node) : joinGroup(node, key)),
+      // The link holds the node's credentials, so it is read when asked for, goes to the clipboard and is kept nowhere.
+      shareLink:
+        shareLinks && !isBuiltinOutbound(node.protocol)
+          ? () =>
+              void copyLater(
+                getApi()
+                  .nodeShareLink(node.id)
+                  .then(({link}) => link)
+              ).then(
+                copied => toast(copied ? 'positive' : 'negative', copied ? t('ui.copied') : t('nodes.shareLinkError', {name: node.name})),
+                error => {
+                  const unsupported = error instanceof ApiError && error.status === 422;
+                  toastFailure(error, t, t(unsupported ? 'nodes.shareLinkUnsupported' : 'nodes.shareLinkError', {name: node.name}));
+                }
+              )
+          : null,
       removable: canManage && typeof node.provider_id === 'string' && inlineProviders.has(node.provider_id),
       removeReason: inInclude(node) ? t('nodes.removeInclude') : null,
       remove: () => onRemove(node),
       edit: edit(node)
     }),
-    [names, lang, sourceOf, choices, runProbe, t, entries, onNewGroup, joinGroup, canManage, inlineProviders, onRemove, inInclude, edit]
+    [names, lang, sourceOf, choices, runProbe, t, entries, onNewGroup, joinGroup, canManage, inlineProviders, onRemove, inInclude, edit, shareLinks]
   );
   // Apart from the rows, so a hop's health changing rebuilds only the chains' details.
   const chains = useMemo(
@@ -290,6 +311,8 @@ export type NodeTableView = {
     removeReason: string | null;
     remove: () => void;
     edit: (() => void) | null;
+    // Null where the backend writes no share link, and for a built-in outbound, which has none.
+    shareLink: (() => void) | null;
   }>;
   // The node whose probe is running; while one runs, every probe button waits.
   probeBusy: string | null;

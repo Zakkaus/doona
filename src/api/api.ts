@@ -91,6 +91,7 @@ export interface Api {
   exitIp(request: ExitIpRequest, signal?: AbortSignal): Promise<ExitIpResult>;
   /** embed-v2: which lines of pasted share links would import and which are skipped, without importing or connecting. */
   previewNodeLinks(text: string, signal?: AbortSignal): Promise<HonkNodeLinkPreview>;
+  nodeShareLink(id: string, signal?: AbortSignal): Promise<{link: string}>;
   /** embed-v2: the DNS event counters since the API instance started. */
   dnsStats(signal?: AbortSignal): Promise<HonkDnsStats>;
   /** embed-v2: the DNS upstreams in effect, in name order. */

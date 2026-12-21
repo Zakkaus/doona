@@ -190,6 +190,7 @@ it('answers the embed-v2 calls of the full mock with bodies the contract lists',
   const id = (await api.nodes()).nodes[0].id;
   const embedded: Call[] = [
     ['getNode', 200, a => a.node(id)],
+    ['getHonkNodeShareLink', 200, a => a.nodeShareLink(id)],
     ['getHonkDnsStats', 200, a => a.dnsStats()],
     ['getHonkDnsUpstreams', 200, a => a.dnsUpstreams()],
     [
