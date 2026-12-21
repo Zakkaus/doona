@@ -188,7 +188,8 @@ export function DataTable<T extends {id: string}>({
   flow,
   tree,
   rowDetail,
-  detail,
+  detail: detailProp,
+  detailWhenDropped,
   rowMenu
 }: {
   label: string;
@@ -227,18 +228,13 @@ export function DataTable<T extends {id: string}>({
   rowDetail?: boolean;
   // A row press discloses `detail(row)` under the table, the place for text the columns cut or drop; Enter or Space on
   // the focused row does the same, and a second press closes it. `selected` and `onSelect` may still drive the row.
-  detail?: (row: T) => ReactNode;
+  // It is given the columns the width dropped; `detailWhenDropped` leaves the detail out while every column fits.
+  detail?: (row: T, dropped: TableColumn<T>[]) => ReactNode;
+  detailWhenDropped?: boolean;
   // A menu of the row's own actions (RowMenu.tsx).
   rowMenu?: RowMenuActions;
 }) {
   const t = useT();
-  // A detail without an owner keeps its open row here.
-  const [own, setOwn] = useState<string | null>(null);
-  const owned = !!detail && onSelectProp === undefined;
-  const selected = owned ? own : selectedProp;
-  const onSelect = owned ? setOwn : onSelectProp;
-  // One set per selected key, so the table neither recomputes its selection nor re-renders every row.
-  const keys: Selection = useMemo(() => (selected ? new Set([selected]) : new Set()), [selected]);
   const [ref, containerWidth] = useContentWidth<HTMLElement>();
   // A tree fits its columns to the grid, which scrolls it, so its width excludes the scrollbar gutter.
   const [treeGridRef, gridWidth] = useContentWidth<HTMLElement>();
@@ -247,6 +243,15 @@ export function DataTable<T extends {id: string}>({
   const phone = useMediaQuery(phoneQuery);
   const selectionSpace = selection ? selectionWidth : 0;
   const shown = useMemo(() => fitColumns(cols, width && width - selectionSpace, phone), [cols, phone, width, selectionSpace]);
+  const dropped = useMemo(() => cols.filter(column => !shown.some(({id}) => id === column.id)), [cols, shown]);
+  const detail = detailWhenDropped && !dropped.length ? undefined : detailProp;
+  // A detail without an owner keeps its open row here.
+  const [own, setOwn] = useState<string | null>(null);
+  const owned = !!detail && onSelectProp === undefined;
+  const selected = owned ? own : selectedProp;
+  const onSelect = owned ? setOwn : onSelectProp;
+  // One set per selected key, so the table neither recomputes its selection nor re-renders every row.
+  const keys: Selection = useMemo(() => (selected ? new Set([selected]) : new Set()), [selected]);
   // Groups count as rows for the height, the virtual row count and the reveal offset; a folded group's children do not.
   const flat = useMemo(
     () => (tree ? rows.flatMap(row => (isGroup(row) ? (tree.collapsed(row.group) ? [row] : [row, ...row.children]) : [row])) : rows),
@@ -569,7 +574,7 @@ export function DataTable<T extends {id: string}>({
         {open &&
           (flow ? (
             <div className="rp-table-detail-body">
-              <div className="rp-col rp-grow">{detail(open as T)}</div>
+              <div className="rp-col rp-grow">{detail(open as T, dropped)}</div>
               <RButton
                 className="rp-btn quiet icon close"
                 aria-label={t('ui.close')}
@@ -583,7 +588,7 @@ export function DataTable<T extends {id: string}>({
               </RButton>
             </div>
           ) : (
-            detail(open as T)
+            detail(open as T, dropped)
           ))}
       </div>
     </>

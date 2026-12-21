@@ -1,4 +1,4 @@
-import type {Group, HealthObservation, Node, Provider} from '../src/api/model';
+import type {Group, Node, Provider} from '../src/api/model';
 import {ago} from './fixtures/clock';
 import {uuid} from '../src/api/hash';
 import {blockFields, quote, scanConfig, unquote} from '../src/dae/text';
@@ -9,7 +9,7 @@ import {readSubscriptionEntries} from '../src/dae/subscriptions';
 import {readChainEntries} from '../src/dae/nodes';
 import {displayUrl} from './common';
 import {groupCapabilities, groupConfig} from './groupDefaults';
-import {resolveLeaf} from './control';
+import {resolveLeaf, scoreLatency} from './control';
 
 // honk's mapping: an absent or empty claim is raw TCP, splithttp is xhttp, anything else unknown reports nothing.
 const canonicalTransports = new Map([
@@ -44,13 +44,6 @@ function endpoint(link: string): Pick<Node, 'server' | 'port' | 'tls'> {
   }
 }
 
-// The milliseconds a Score group adds to a member that came back from a failure not long ago: 30 on about one node in
-// seven, 12 on each region's ninth node, picked by name so a reload keeps them.
-function recoveryPenalty(name: string): number {
-  let hash = 0;
-  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return hash % 7 === 0 ? 30 : / 09\b/.test(name) ? 12 : 0;
-}
 // A Score group's counters since the engine started: its trials, its last switch and how far it has evaluated its
 // candidates, scaled by its member count so each group reads its own.
 function scoreCounters(size: number): NonNullable<Group['runtime']['score']> {
@@ -63,9 +56,34 @@ function scoreCounters(size: number): NonNullable<Group['runtime']['score']> {
     last_switch_reason: 'slow_escape',
     last_switch_at: ago(1260 + size * 7),
     canary_rollbacks: String(size % 3),
-    coverage: {candidates: size, evaluated: Math.max(0, size - 3), unevaluated: Math.min(size, 2), pending: Math.min(size, 1)}
+    coverage: {candidates: size, evaluated: Math.max(0, size - 2), unevaluated: Math.min(size, 2), pending: 0}
   };
 }
+// What a Score group reports of the member at `index` of its `size`, the best first and the rest by latency. The third keeps failing, so it is
+// excluded; the last two are not evaluated yet. Only the first, second and fourth carried enough traffic lately for rates.
+function scoreReport(node: Node, index: number, size: number): Partial<Group['members'][number]> {
+  if (index >= size - 2) return unmeasured;
+  const failing = index === 2;
+  const busy = index < 4 && !failing;
+  const latency = node.health.find(h => h.transport === 'tcp')?.latency_ms ?? null;
+  return {
+    probe_rtt_ms: latency === null ? null : Math.round(latency),
+    fail_streak: failing ? 3 : 0,
+    avoided_targets: failing ? 2 : 0,
+    sustained_tx_bps: busy ? String(9_600_000 - index * 1_200_000) : null,
+    sustained_rx_bps: busy ? String(184_000_000 - index * 22_000_000) : null,
+    coverage: failing ? {state: 'excluded', usable: false, question: 'recovery'} : {state: 'evaluated', usable: true, question: 'none'}
+  };
+}
+// honk measures leaves only, so a nested group reads like a member without a report.
+const unmeasured: Partial<Group['members'][number]> = {
+  probe_rtt_ms: null,
+  fail_streak: null,
+  avoided_targets: null,
+  sustained_tx_bps: null,
+  sustained_rx_bps: null,
+  coverage: {state: 'unevaluated', usable: false, question: 'none'}
+};
 export function activateInventory(
   text: string,
   revision: string,
@@ -167,10 +185,16 @@ export function activateInventory(
       });
     }
     // Without a default, a fixed policy starts on the member it numbers.
-    // A Score group ranks its members by the moving average plus a penalty on a member that recently recovered; the
-    // other automatic policies take the lowest latest latency.
-    const sorting = (node: Node, health: HealthObservation | undefined = node.health.find(h => h.transport === 'tcp')) =>
-      kind === 'score' ? (health?.moving_avg_ms ?? Infinity) + recoveryPenalty(node.name) : (health?.latency_ms ?? Infinity);
+    // The automatic policies other than Score take the lowest latest latency.
+    const latest = (node: Node) => node.health.find(h => h.transport === 'tcp')?.latency_ms ?? Infinity;
+    const sorting = kind === 'score' ? scoreLatency : latest;
+    if (kind === 'score') {
+      const best = [...memberNodes].sort((a, b) => sorting(a) - sorting(b))[0];
+      const listed = memberNodes.filter(node => node !== best).sort((a, b) => latest(a) - latest(b));
+      if (best) listed.unshift(best);
+      const reports = new Map(listed.map((node, index) => [node.id, scoreReport(node, index, listed.length)]));
+      for (const member of members) Object.assign(member, reports.get(member.id) ?? unmeasured);
+    }
     const fastest =
       kind !== 'selector'
         ? memberNodes.filter(node => node.health.some(h => h.transport === 'tcp' && h.state === 'healthy')).sort((a, b) => sorting(a) - sorting(b))[0]?.id
@@ -194,22 +218,13 @@ export function activateInventory(
         selection,
         health: memberNodes.flatMap(node =>
           node.health.map(health => ({
-            // Without a probe of the group's own, honk lists each member node's samples with their averages.
+            // Without a probe of the group's own, honk lists each member node's samples with their averages. It gives no
+            // ranking.
             ...health,
             member_id: node.id,
             resolved_leaf_node_id: node.id,
-            ...(kind === 'score' && health.moving_avg_ms !== null
-              ? {
-                  sorting_latency_ms: sorting(node, health),
-                  ranking: {
-                    metric: 'moving_avg_ms',
-                    recovery_penalty_ms: recoveryPenalty(node.name),
-                    group_offset_ms: 0,
-                    score: null,
-                    reason: 'minimum_with_hysteresis'
-                  }
-                }
-              : {sorting_latency_ms: health.latency_ms, ranking: null})
+            sorting_latency_ms: null,
+            ranking: null
           }))
         ),
         ...(kind === 'score' && {score: previous?.runtime.score ?? scoreCounters(memberNodes.length)})
