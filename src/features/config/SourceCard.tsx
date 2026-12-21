@@ -1,22 +1,24 @@
-import {Suspense, useEffect, useRef, type ComponentProps} from 'react';
+import {Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ComponentProps} from 'react';
 import {useLang, useT} from '../../i18n';
 import {
   Badge,
   Button,
   Card,
+  DataTable,
   Disclosure,
+  HelpRow,
   Light,
   Link,
   PageSkeleton,
-  Segmented,
-  TextLink,
   Toolbar,
-  VisuallyHidden,
   type Action,
-  type PageShape
+  type PageShape,
+  type TableColumn
 } from '../../ui/ui';
+import FileText from '../../ui/icons/FileText';
+import LinkOut from '../../ui/icons/LinkOut';
+import type {DiagnosticRow} from '../shared/diagnosticRows';
 import {docsHref} from '../shared/docs';
-import {ContextualHelp} from '../../ui/ContextualHelp';
 import {preloadable} from '../../ui/preloadable';
 import type {CodeEditor} from '../../ui/code/CodeEditor';
 import {ChangedOnDisk} from './ChangedOnDisk';
@@ -60,7 +62,7 @@ export function SourceCard(props: SourceCardProps) {
     validateDisabled,
     reason
   } = useSourceCard(props);
-  // The diagnostics sit in the editor's banner, which mounts after the request while the editor is still loading;
+  // The diagnostics are the editor's banner, which mounts after the request while the editor is still loading;
   // the focus then waits for the editor's own effects, as it does when the editor is already there.
   const panel = useRef<HTMLDivElement>(null);
   const focusPending = useRef(false);
@@ -68,7 +70,8 @@ export function SourceCard(props: SourceCardProps) {
     if (!focusPending.current || !panel.current) return;
     focusPending.current = false;
     panel.current.focus();
-    panel.current.scrollIntoView({block: 'nearest'});
+    // The pinned toolbar would cover it at the top edge.
+    panel.current.scrollIntoView({block: 'center'});
   };
   useEffect(() => {
     focusPending.current = !!props.focusDiagnostics;
@@ -85,55 +88,96 @@ export function SourceCard(props: SourceCardProps) {
       ))}
     </Toolbar>
   );
-  // Pinned under the editor's toolbar: one bar as wide as the editor, its counts opening into the list on errors.
-  const banner = (
-    <div ref={panel} tabIndex={-1} role="region" aria-label={t('config.diagnostics')} className="rp-config-diagnostics">
-      {d.quiet ? (
-        <span className="rp-config-diagnostics-quiet rp-label">{d.quiet}</span>
-      ) : (
-        <Disclosure
-          aside={d.scopeHelp && <ContextualHelp {...d.scopeHelp} />}
-          isExpanded={d.open}
-          onExpandedChange={d.setOpen}
-          title={
-            <span className="rp-config-diagnostics-summary">
-              <Badge tone={d.errors ? 'negative' : undefined}>{t('config.levelErrors', {n: d.errors})}</Badge>
-              <Badge tone={d.warnings ? 'warn' : undefined}>{t('config.levelWarnings', {n: d.warnings})}</Badge>
-              <span className="rp-label">{d.scope}</span>
+  // `go` is a new function each render; a ref keeps the columns, and so the rows, stable.
+  const go = useRef(d.go);
+  useLayoutEffect(() => {
+    go.current = d.go;
+  });
+  // Another file's rows name it beside the line.
+  const sourceId = props.source.id;
+  const elsewhere = d.rows.some(row => row.sourceId !== sourceId);
+  const offline = d.rows.some(row => row.offline);
+  // The minima share a 393px phone's card without scrolling sideways.
+  const columns = useMemo(
+    (): TableColumn<DiagnosticRow>[] => [
+      {
+        id: 'level',
+        label: t('config.level'),
+        minWidth: 80,
+        grow: 0,
+        render: row => (
+          <Light small tone={row.tone}>
+            {row.levelText}
+          </Light>
+        )
+      },
+      {
+        id: 'line',
+        label: t('nodes.preview.line'),
+        minWidth: elsewhere ? 116 : 48,
+        grow: 0,
+        render: row => (row.sourceId === sourceId ? (row.line ?? '—') : row.where)
+      },
+      {
+        id: 'message',
+        label: t('log.message'),
+        minWidth: 140,
+        isRowHeader: true,
+        text: 'wrap',
+        render: row => (
+          <div>
+            {row.message}
+            {row.backend && !row.message.includes(row.backend) && <div className="rp-label">{row.backend}</div>}
+          </div>
+        )
+      },
+      {
+        id: 'actions',
+        actions: true,
+        label: t('ui.actions'),
+        minWidth: offline ? 96 : 72,
+        grow: 0,
+        render: row => (
+          <span className="rp-chain">
+            <span className="rp-action-slot">
+              {row.action && (
+                <Button
+                  small
+                  quiet
+                  icon
+                  label={row.action === 'jump' ? t('config.jumpToLine', {line: row.line!}) : t('config.openSourceAt', {where: row.where})}
+                  onPress={() => go.current(row)}
+                >
+                  <FileText />
+                </Button>
+              )}
             </span>
-          }
-        >
-          <div className="rp-config-diagnostic-filter">
-            <Segmented label={t('config.level')} value={d.level} onChange={d.setLevel} items={d.levels} />
-          </div>
-          <div className="rp-config-diagnostic-list" role="list" aria-label={t('config.diagnostics')}>
-            {d.rows.map(item => (
-              <div className="rp-config-diagnostic" role="listitem" key={item.id}>
-                <Light small tone={item.tone}>
-                  <VisuallyHidden>{`${item.levelText} `}</VisuallyHidden>
-                  {item.text}
-                </Light>
-                {item.backend && (
-                  <Disclosure flush title={t('config.backendText')}>
-                    <code>{item.backend}</code>
-                  </Disclosure>
-                )}
-                {item.offline && <TextLink link={{href: docsHref(lang, 'offline-dependency'), text: t('ov.lim.docsOffline'), external: true}} />}
-                {item.action && (
-                  <Button
-                    small
-                    className="rp-config-diagnostic-go"
-                    label={item.action === 'jump' ? t('config.jumpToLine', {line: item.line!}) : t('config.openSourceAt', {where: item.where})}
-                    onPress={() => d.go(item)}
-                  >
-                    {t(item.action === 'jump' ? 'cm.go' : 'config.openSource')}
-                  </Button>
-                )}
-              </div>
-            ))}
-          </div>
-        </Disclosure>
-      )}
+            {row.offline && (
+              <Link
+                appearance="button"
+                small
+                quiet
+                icon
+                external
+                label={t('ov.lim.docsOffline')}
+                tip={t('ov.lim.docsOffline')}
+                href={docsHref(lang, 'offline-dependency')}
+              >
+                <LinkOut />
+              </Link>
+            )}
+          </span>
+        )
+      }
+    ],
+    [t, lang, sourceId, elsewhere, offline]
+  );
+  const banner = (
+    <div ref={panel} tabIndex={-1} role="region" aria-label={t('config.diagnostics')} className="rp-col">
+      <HelpRow help={d.captionHelp}>
+        <span className="rp-label">{d.caption}</span>
+      </HelpRow>
+      {d.rows.length > 0 && <DataTable label={t('config.diagnostics')} rows={d.rows} cols={columns} height={264} fit />}
     </div>
   );
   const actions: Action[] = [

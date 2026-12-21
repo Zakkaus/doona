@@ -1,11 +1,10 @@
-import type {Engine} from '../../api/engines';
+import type {ConfigReport, Engine, EngineConfig} from '../../api/engines';
 import type {ConfigDiagnostic, ConfigRevisionDetail, ConfigSource} from '../../api/model';
 import {enumLabel} from '../../i18n/enum';
 import {localTime, formatBytes} from '../../i18n/format';
-import type {Key, Translator} from '../../i18n';
+import {formatNumber, type Key, type Translator} from '../../i18n';
 import {refusalMessage, type BackendMessage} from '../../i18n/backend';
 import {diffRows} from '../shared/diff';
-import type {DiagnosticRow} from '../shared/diagnosticRows';
 import {explainDiagnostic} from '../shared/offlineDependency';
 import {fileName, redacted, sourceKinds} from '../../dae/sources';
 import {blockFields, scanConfig, type TextBlock, type TextToken} from '../../dae/text';
@@ -37,7 +36,7 @@ export function sourceMarks(diagnostics: ConfigDiagnostic[], sourceId: string, t
     .map(d => ({line: d.line!, column: d.column, level: d.level, message: diagnosticText(explainDiagnostic(d, t), t)}));
 }
 
-// A diagnostic's words in its editor mark, where the row's backend disclosure has no room. A translated code keeps the
+// A diagnostic's words in its editor mark, where the row's second line has no room. A translated code keeps the
 // backend's own words, which name the entry the code cannot.
 function diagnosticText({summary, detail}: BackendMessage, t: Translator): string {
   return detail ? t('config.backendDetail', {text: summary, message: detail}) : summary;
@@ -225,29 +224,18 @@ export function readOnlyBadge(
   const help = helpFor(reason, label);
   return {reason, label, note: t(text.note), ...(help && {help})};
 }
-// The diagnostics bar's counts, and its errors by what they say, so editing above one does not make it new.
-export function diagnosticSummary(rows: DiagnosticRow[]) {
-  const total = (level: ConfigDiagnostic['level']) => rows.filter(row => row.level === level).reduce((sum, row) => sum + row.count, 0);
-  const errorKeys = [...new Set(rows.filter(row => row.level === 'error').map(row => row.identity))];
-  return {errors: total('error'), warnings: total('warning'), infos: total('info'), errorKeys};
+// The diagnostics of a configuration or a validation, then the settings the engine skipped or only partly applied.
+export function reportedDiagnostics(
+  extension: EngineConfig | null,
+  resource: Parameters<EngineConfig['compatibility']>[0],
+  report: ConfigReport
+): {diagnostics: ConfigDiagnostic[]; truncated: boolean} {
+  const compatibility = extension?.compatibility(resource, report);
+  if (!compatibility) return {diagnostics: report.diagnostics, truncated: false};
+  return {diagnostics: [...report.diagnostics, ...compatibility.diagnostics], truncated: compatibility.truncated};
 }
-
-export type DiagnosticLevel = 'all' | ConfigDiagnostic['level'];
-// The rows the level filter keeps. A level with nothing left to show falls back to all, so a fix never leaves the
-// list empty under its own counts.
-export function filterDiagnostics(rows: DiagnosticRow[], level: DiagnosticLevel): {level: DiagnosticLevel; rows: DiagnosticRow[]} {
-  const kept = level === 'all' ? rows : rows.filter(row => row.level === level);
-  return kept.length ? {level, rows: kept} : {level: 'all', rows};
-}
-
-// The person's last open or collapse of the diagnostics bar, with the errors it listed then.
-export type DiagnosticsChoice = {open: boolean; errorKeys: string[]};
-// Errors open the list and anything less leaves it shut. A collapse holds until an error appears that it did not list;
-// an open holds until the person collapses it.
-export function diagnosticsOpen(errorKeys: string[], choice: DiagnosticsChoice | null): boolean {
-  if (choice && (choice.open || errorKeys.every(key => choice.errorKeys.includes(key)))) return choice.open;
-  return errorKeys.length > 0;
-}
+// A count of a list the engine cut short, as "at least".
+export const listedCount = (n: number, truncated: boolean, locale: string): number | string => (truncated ? `${formatNumber(n, locale)}+` : n);
 
 // The save button, shown only with unsaved changes. A refetch can make the source read-only while a draft is open;
 // then Save is refused and its tip gives the reason. While a validation runs the disabled button says so; otherwise,

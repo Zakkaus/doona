@@ -12,7 +12,7 @@ test.describe('translated configuration text', () => {
     await editor.fill((await editor.innerText()) + '\nunknown_section {}\n');
     await page.getByRole('button', {name: translate('zh-TW', 'config.validate'), exact: true}).click();
     const message = translate('zh-TW', 'config.diagnostic.unknownSection', {name: 'unknown_section'});
-    await expect(page.getByRole('list', {name: translate('zh-TW', 'config.diagnostics')})).toContainText(message);
+    await expect(page.getByRole('grid', {name: translate('zh-TW', 'config.diagnostics')})).toContainText(message);
     await expect(async () => {
       // The mark can be redrawn under a pointer that never moved, which raises no new hover.
       await page.mouse.move(0, 0);
@@ -28,7 +28,7 @@ test.describe('translated configuration text', () => {
       await editor.fill((await editor.innerText()) + '\nunknown_section {}\n');
       await page.getByRole('button', {name: translate(lang, 'config.validate'), exact: true}).click();
       const message = translate(lang, 'config.diagnostic.unknownSection', {name: 'unknown_section'});
-      await expect(page.getByRole('list', {name: translate(lang, 'config.diagnostics')})).toContainText(message);
+      await expect(page.getByRole('grid', {name: translate(lang, 'config.diagnostics')})).toContainText(message);
       await expect(async () => {
         await page.mouse.move(0, 0);
         await editor.locator('.cm-lintRange-error').last().hover();

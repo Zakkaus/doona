@@ -117,7 +117,10 @@ const demoDiagnostics: Record<string, [Key, ...string[]]> = {
   'source-not-included': ['config.diagnostic.sourceNotIncluded', 'path'],
   unknown_key: ['config.diagnostic.unknownKey', 'name'],
   unknown_outbound: ['config.diagnostic.unknownOutbound', 'name'],
-  unknown_section: ['config.diagnostic.unknownSection', 'name']
+  unknown_section: ['config.diagnostic.unknownSection', 'name'],
+  // The effects of honk's compatibility report, which its adapter turns into diagnostics.
+  partially_applied: ['config.diagnostic.partiallyApplied', 'setting'],
+  skipped: ['config.diagnostic.skipped', 'setting']
 };
 
 // Codes arrive from the backend, so a name such as `constructor` must not find what every object inherits.

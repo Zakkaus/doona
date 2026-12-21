@@ -1,8 +1,8 @@
-import type {ConfigDiagnostic, ConfigSource, ConfigValidationRequest, ConfigValidationResult} from '../src/api/model';
+import type {ConfigDiagnostic, ConfigSource, ConfigValidationRequest, ConfigValidationResult, EffectiveConfig} from '../src/api/model';
 import {ApiError} from '../src/api/error';
 import {sha256} from '../src/api/hash';
 import * as vocab from '../src/dae/vocab';
-import {blockEntries, scanConfig, uncomment, unquote, type TextBlock} from '../src/dae/text';
+import {blockEntries, blockFields, scanConfig, uncomment, unquote, type TextBlock} from '../src/dae/text';
 import {globMatch, isGlob, resolveIncludePath} from '../src/dae/newSource';
 
 // `onDisk` is the text the digest and size describe when the served content is a redacted copy of it.
@@ -121,7 +121,7 @@ export function validate(
   generationId: string,
   // `local` holds files a plain include may name beyond the request; `active` is the accepted source set a full validation
   // compares restart-only settings against.
-  {local = [], active}: {local?: ConfigValidationRequest['sources']; active?: {id: string; content: string}[]} = {}
+  {local = [], active, compatibility}: {local?: ConfigValidationRequest['sources']; active?: {id: string; content: string}[]; compatibility?: boolean} = {}
 ): ConfigValidationResult {
   const sources = request.sources.map((source, index) => ({...source, id: source.id ?? `source-${index + 1}`}));
   if (new Set(sources.map(source => source.id)).size !== sources.length) throw new ApiError(400, 'invalid_request', 'Source IDs must be unique');
@@ -166,7 +166,70 @@ export function validate(
   const groups = request.mode === 'full' ? new Set(sources.flatMap(source => [...groupsIn(source.content)])) : new Set<string>();
   diagnostics.push(...sources.flatMap(source => diagnose(source.id, source.content, groups, request.mode)));
   if (request.mode === 'full' && active) diagnostics.push(...restartDiagnostics(active, sources));
-  return {valid: !diagnostics.some(item => item.level === 'error'), diagnostics, generation_id: generationId, validated_at: new Date().toISOString()};
+  const valid = !diagnostics.some(item => item.level === 'error');
+  return {
+    valid,
+    diagnostics,
+    generation_id: generationId,
+    validated_at: new Date().toISOString(),
+    ...(compatibility && valid && request.mode === 'full' && {'x-honk': {compatibility: compatibilityOf(sources)}})
+  };
+}
+
+// Two cases of honk's compatibility report, in its words: global settings the runtime does not use, and a group policy
+// whose arguments are ignored.
+type Compatibility = NonNullable<NonNullable<EffectiveConfig['x-honk']>['compatibility']>;
+const unusedKeys = new Set([
+  'tproxy_port_protect',
+  'pprof_port',
+  'disable_waiting_network',
+  'auto_config_kernel_parameter',
+  'allow_insecure',
+  'sniffing_timeout',
+  'tls_fragment',
+  'tls_fragment_length',
+  'tls_fragment_interval',
+  'mptcp',
+  'fallback_resolver',
+  'bandwidth_max_tx',
+  'bandwidth_max_rx'
+]);
+export function compatibilityOf(sources: {id: string; content: string}[]): Compatibility {
+  const items = sources.flatMap(({id, content}) => {
+    const {blocks, tokens} = scanConfig(content);
+    const item = (field: {from: number; to: number}, setting: string, effect: 'skipped' | 'partially_applied', code: string, message: string) => {
+      const [before, through] = [content.slice(0, field.from).split('\n'), content.slice(0, field.to).split('\n')];
+      const [line, column] = [before.length, before.at(-1)!.length + 1];
+      const span = {start_line: line, start_column: column, end_line: through.length, end_column: through.at(-1)!.length + 1};
+      const restart = restartOnlyKeys.some(key => setting === `global.${key}`);
+      return {setting, effect, code, message, requires_restart_to_change: restart, source_id: id, line, column, span};
+    };
+    return blocks.flatMap(block =>
+      block.name === 'global'
+        ? blockFields(content, block, tokens)
+            .filter(field => unusedKeys.has(field.name))
+            .map(field =>
+              item(field, `global.${field.name}`, 'skipped', 'no-runtime-consumer', 'Accepted for compatibility; the runtime does not use this setting.')
+            )
+        : block.name === 'group'
+          ? block.children
+              .flatMap(group => blockFields(content, group, tokens))
+              .filter(field => field.name === 'policy' && /\([^)]/.test(field.value))
+              .map(field => item(field, 'group.policy', 'partially_applied', 'policy-arguments', 'The group policy is selected without its arguments.'))
+          : []
+    );
+  });
+  const counts = (list: typeof items) => {
+    const skipped = list.filter(item => item.effect === 'skipped').length;
+    return {total_count: list.length, skipped_count: skipped, partially_applied_count: list.length - skipped};
+  };
+  return {
+    ...counts(items),
+    truncated: items.length > 128,
+    max_items: 128,
+    by_source: [...new Set(items.map(item => item.source_id))].map(id => ({source_id: id, ...counts(items.filter(item => item.source_id === id))})),
+    items: items.slice(0, 128)
+  };
 }
 
 // The demo mirrors honk's global restart-only settings, so a candidate set that changes one of them from the accepted

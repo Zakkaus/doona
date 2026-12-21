@@ -4,7 +4,7 @@ import {ApiError} from '../src/api/error';
 import {logLevelLabels} from '../src/api/selectors';
 import * as standardFixtures from './fixtures/configuration';
 import {found} from './common';
-import {diagnose, includedFiles, includePaths, sectionLines, stored, validate} from './config';
+import {compatibilityOf, diagnose, includedFiles, includePaths, sectionLines, stored, validate} from './config';
 import {globMatch, newSourcePathProblem, resolveIncludePath} from '../src/dae/newSource';
 import type {MockLifecycle} from './lifecycle';
 import type {MockGeodataState} from './geodata';
@@ -260,7 +260,10 @@ export function createConfiguration(
           ...list.filter(ruleFile).flatMap(source => diagnose(source.id, source.content, known, 'full').filter(item => item.level !== 'error')),
           ...(faults ? fixtures.configNotes : [])
         ],
-        'x-honk': {store: revisions.store()},
+        'x-honk': {
+          store: revisions.store(),
+          ...(capabilities.resources.config['x-honk']?.compatibility && {compatibility: compatibilityOf(list.filter(ruleFile))})
+        },
         secrets_redacted: true
       };
     },
@@ -270,7 +273,11 @@ export function createConfiguration(
       if (!capabilities.resources.config_validate.modes?.includes(request.mode))
         throw new ApiError(400, 'invalid_request', `Mode ${request.mode} is not advertised`);
       if (request.mode === 'full') await loadSources();
-      return validate(request, String(configRevision), {local: disk.filter(ruleFile), active: sourceSet()});
+      return validate(request, String(configRevision), {
+        local: disk.filter(ruleFile),
+        active: sourceSet(),
+        compatibility: capabilities.resources.config_validate['x-honk']?.compatibility
+      });
     },
     // Global write admission precedes HTTP checks; source permission and revision checks follow the body limits.
     replaceConfigSource: async (sourceId, content, ifMatch, signal) => {

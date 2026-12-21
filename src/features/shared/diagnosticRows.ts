@@ -14,17 +14,14 @@ export type DiagnosticRow = {
   where: string;
   message: string;
   code: string;
-  // What the diagnostic says, without where: the same error moved by an edit above it keeps it.
-  identity: string;
   // The row as listed: its line (with the file when it is another source) and its message.
   text: string;
   // The backend's own words, kept under every row that has them, even where the message repeats them.
   backend: string | null;
-  // A line in the source on show moves its editor; another source opens there.
+  // A line in the source on show moves its editor; another listed source opens there. A file only a draft includes is not listed.
   action: 'jump' | 'open' | null;
   // A missing or unreadable offline file, which the docs explain how to restore.
   offline: boolean;
-  count: number;
 };
 const tones = {error: 'err', warning: 'warn', info: 'info'} as const;
 const levels: Record<ConfigDiagnostic['level'], Key> = {error: 'config.level.error', warning: 'config.level.warning', info: 'config.level.info'};
@@ -61,7 +58,6 @@ export function diagnosticRows(
       where: item.line === null ? path : `${path}:${item.line}`,
       message,
       code: item.code,
-      identity: JSON.stringify([item.source_id, item.code, item.message, item.params]),
       text:
         line === null
           ? own
@@ -71,9 +67,8 @@ export function diagnosticRows(
             ? t('config.atLine', {line, message})
             : t('config.atFile', {file: path, line, message}),
       backend: item.message || null,
-      action: !own ? 'open' : item.line === null ? null : 'jump',
-      offline: offlineDependencyCode(item.code),
-      count
+      action: !own ? (paths.has(item.source_id) ? 'open' : null) : item.line === null ? null : 'jump',
+      offline: offlineDependencyCode(item.code)
     };
   });
 }

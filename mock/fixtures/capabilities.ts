@@ -1,6 +1,7 @@
 import type {Capabilities, HonkResources} from '../../src/api/model';
 import {observedAt} from './clock';
 import {eventKinds, logLevels} from '../../src/api/selectors';
+const compatibility = {compatibility: true, max_compatibility_items: 128} as const;
 const extensions = {
   'x-honk': {
     config_export: {available: true},
@@ -68,8 +69,8 @@ export const capabilities: Capabilities = {
     },
     rules: {available: true, max_rules: 4096},
     // create is true because the demo's main source includes config.d/*.dae.
-    config: {available: true, writable: true, create: true, max_bytes: 1048576, max_sources: 32},
-    config_validate: {available: true, modes: ['syntax', 'full'], max_bytes: 1048576, max_sources: 32},
+    config: {available: true, writable: true, create: true, max_bytes: 1048576, max_sources: 32, 'x-honk': compatibility},
+    config_validate: {available: true, modes: ['syntax', 'full'], max_bytes: 1048576, max_sources: 32, 'x-honk': compatibility},
     logs: {
       available: true,
       levels: [...logLevels],

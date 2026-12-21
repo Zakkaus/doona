@@ -29,6 +29,25 @@ function configStore(config: EffectiveConfig | undefined) {
   const store = (config as HonkConfig | undefined)?.['x-honk']?.store;
   return store ? {recorded: store.recorded} : undefined;
 }
+// The effect stands in for the code, which only tells the reasons apart; the message carries the reason.
+const compatibility: EngineConfig['compatibility'] = (resource, report) => {
+  const found = resource?.['x-honk']?.compatibility === true ? report['x-honk']?.compatibility : undefined;
+  return (
+    found && {
+      diagnostics: found.items.map(({setting, effect, message, source_id, line, column, span}) => ({
+        level: 'warning',
+        source_id,
+        line,
+        column,
+        span,
+        code: effect,
+        message,
+        params: {setting}
+      })),
+      truncated: found.truncated
+    }
+  );
+};
 function exportFilename(disposition: string | null): string {
   const name = /filename="([^"]+)"|filename=([^;\s]+)/i.exec(disposition ?? '');
   const basename = (name?.[1] ?? name?.[2] ?? '')
@@ -41,6 +60,7 @@ function exportFilename(disposition: string | null): string {
 export const honkConfig: EngineConfig = {
   management,
   store: configStore,
+  compatibility,
   paths: {
     export: '/api/v1/x-honk/config/export',
     import: '/api/v1/x-honk/config/import',

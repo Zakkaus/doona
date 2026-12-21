@@ -3,7 +3,7 @@ import {dae} from './dae';
 import {honk} from './honk';
 import type {Engine} from './types';
 
-export type {Engine, EngineAction, EngineConfig, EngineReason, EngineSubject} from './types';
+export type {ConfigReport, Engine, EngineAction, EngineConfig, EngineReason, EngineSubject} from './types';
 
 // An engine doona has no knowledge of: the contract's own facts are all the page can give.
 const unknown: Engine = {

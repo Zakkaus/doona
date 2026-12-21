@@ -72,7 +72,7 @@ test('a generated source names why it is read-only and offers no validation', as
   await expect(page.getByRole('button', {name: 'Validate', exact: true})).toHaveCount(0);
   await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'false');
   await expect(page.locator('.rp-card').first()).toContainText('The engine generates this file and overwrites it when it regenerates');
-  await expect(page.getByRole('region', {name: '/var/lib/honk/generated/backup.dae'}).getByRole('heading')).toHaveText('Editor');
+  await expect(page.getByRole('region', {name: '/var/lib/honk/generated/backup.dae'}).getByRole('heading', {level: 2})).toHaveText('Editor');
   await page.goto('/#/config?tab=source&source=src-main');
   await expect(page.getByRole('button', {name: 'Validate', exact: true})).toBeVisible();
   await expect(page.locator('.rp-toolbar').nth(1).locator('.rp-badge')).toHaveCount(0);
@@ -111,31 +111,10 @@ test('editing validates, shows diagnostics on errors, and saves through a reload
   await page.keyboard.type('unknown_section {}');
   await page.keyboard.press('Enter');
   await page.getByRole('button', {name: 'Validate', exact: true}).click();
-  const diagnostics = page.getByRole('list', {name: 'Diagnostics'});
-  await expect(diagnostics.getByRole('listitem')).toHaveCount(1);
+  const diagnostics = page.getByRole('grid', {name: 'Diagnostics'});
+  await expect(diagnostics.getByRole('rowheader')).toHaveCount(1);
   await expect(diagnostics).toContainText('Unknown section "unknown_section"');
   await expect(page.locator('.rp-toast.negative')).toContainText('Validation found 1 error');
-  // The bar is as wide as the editor and the list opens inside it; the action keeps clear of the list's edge and
-  // scrollbar, centred on its row.
-  const geometry = await diagnostics.evaluate(list => {
-    const bar = list.closest('[role=region]')!.getBoundingClientRect();
-    const editor = document.querySelector('.rp-source-card .cm-editor')!.getBoundingClientRect();
-    const box = list.getBoundingClientRect();
-    const row = list.querySelector('[role=listitem]')!.getBoundingClientRect();
-    const action = list.querySelector('[role=listitem] button[aria-label^="Go to line"]')!.getBoundingClientRect();
-    const edge = box.left + list.clientLeft + list.clientWidth;
-    return {
-      widths: [bar.left - editor.left, bar.right - editor.right].map(Math.abs),
-      gap: bar.bottom - box.bottom,
-      room: edge - action.right,
-      offset: Math.abs(action.top + action.bottom - row.top - row.bottom) / 2
-    };
-  });
-  for (const width of geometry.widths) expect(width).toBeLessThanOrEqual(0.5);
-  expect(geometry.gap).toBeGreaterThanOrEqual(0);
-  expect(geometry.gap).toBeLessThanOrEqual(1);
-  expect(geometry.room).toBeGreaterThanOrEqual(8);
-  expect(geometry.offset).toBeLessThanOrEqual(1);
   await page.keyboard.press('ControlOrMeta+Home');
   await diagnostics.getByRole('button', {name: /^Go to line/}).click();
   await expect(page.locator('.cm-activeLine')).toContainText('unknown_section');
@@ -243,17 +222,16 @@ test.describe(() => {
     const panel = page.getByRole('region', {name: 'Diagnostics', exact: true});
     await expect(panel).toBeFocused();
     await expect(panel).toContainText('Diagnostics kept for the accepted configuration');
-    const rows = page.getByRole('list', {name: 'Diagnostics'}).getByRole('listitem');
-    // Without errors the summary stays shut until opened.
-    await expect(rows).toHaveCount(0);
-    await panel.getByRole('button', {name: /Errors 0/}).click();
-    await expect(rows).toHaveCount(3);
+    const rows = page
+      .getByRole('grid', {name: 'Diagnostics'})
+      .getByRole('row')
+      .filter({has: page.getByRole('rowheader')});
+    // Three notes of the scenario and three settings honk skipped or partly applied; a validation reports only the latter.
+    await expect(rows).toHaveCount(6);
     await page.getByRole('button', {name: 'Validate', exact: true}).click();
-    await expect(panel).toContainText('No diagnostics');
-    await expect(rows).toHaveCount(0);
+    await expect(panel).toContainText('Current config file diagnostics');
+    await expect(rows).toHaveCount(3);
     await page.reload();
-    await panel.getByRole('button', {name: /Errors 0/}).click();
-
     await page.getByRole('button', {name: 'Open config file: rules.dae:3', exact: true}).click();
     await expect(page).toHaveURL(/tab=source&source=src-rules&line=3$/);
     await expect(page.locator('.cm-content[aria-label="/etc/honk/rules.dae"]')).toBeVisible();
@@ -261,6 +239,42 @@ test.describe(() => {
     await expect(page.locator('.cm-activeLine')).toContainText('mac(aa:bb:cc:dd:ee:ff)');
   });
 });
+
+for (const reported of [true, false])
+  test(`settings honk skipped or partly applied are ${reported ? 'listed until a draft drops them' : 'absent without the capability'}`, async ({page}) => {
+    const {capabilities} = await mockBackend(page);
+    if (!reported) {
+      delete capabilities.resources.config['x-honk'];
+      delete capabilities.resources.config_validate['x-honk'];
+    }
+    await page.goto('/#/config?tab=source&source=src-main');
+    const panel = page.getByRole('region', {name: 'Diagnostics', exact: true});
+    const rows = page
+      .getByRole('grid', {name: 'Diagnostics'})
+      .getByRole('row')
+      .filter({has: page.getByRole('rowheader')});
+    if (!reported) {
+      await expect(panel).toContainText('No diagnostics');
+      return;
+    }
+    await expect(rows).toHaveCount(3);
+    await expect(rows.first()).toContainText('global.allow_insecure is skipped');
+    await expect(rows.last()).toContainText('group.policy is only partly applied');
+    await expect(rows.first()).toContainText('Accepted for compatibility; the runtime does not use this setting.');
+    await rows
+      .first()
+      .getByRole('button', {name: /^Go to line/})
+      .click();
+    await expect(page.locator('.cm-activeLine')).toContainText('allow_insecure: false');
+    await page.keyboard.press('Home');
+    await page.keyboard.type('# ');
+    // The rows stay while the draft is checked, so the editor keeps its place.
+    await expect(panel).toContainText('Current draft has not been validated.');
+    await expect(rows).toHaveCount(3);
+    await expect(panel).toContainText('Current draft diagnostics');
+    await expect(rows).toHaveCount(2);
+    await expect(rows.first()).toContainText('global.auto_config_kernel_parameter is skipped');
+  });
 
 test('identical diagnostics share one row with their count, and a known code keeps the backend words as detail', async ({page}) => {
   const {api} = await mockBackend(page);
@@ -275,71 +289,59 @@ test('identical diagnostics share one row with their count, and a known code kee
     message: 'duplicate endpoint identity; retaining the first usable entry'
   } as const;
   config.diagnostics = [duplicate, duplicate, duplicate];
+  delete config['x-honk'];
   await page.route('**/api/v1/config', route => route.fulfill({json: config}));
   await page.goto('/#/config?tab=validate');
 
-  await page
-    .getByRole('region', {name: 'Diagnostics', exact: true})
-    .getByRole('button', {name: /Warnings 3/})
-    .click();
-  const rows = page.getByRole('list', {name: 'Diagnostics'}).getByRole('listitem');
+  const rows = page
+    .getByRole('grid', {name: 'Diagnostics'})
+    .getByRole('row')
+    .filter({has: page.getByRole('rowheader')});
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('Duplicate node in the subscription; the first usable entry is kept (3 times)');
   const backend = rows.getByText('duplicate endpoint identity; retaining the first usable entry', {exact: true});
-  await expect(backend).toBeHidden();
-  await rows.getByRole('button', {name: 'Details', exact: true}).click();
   await expect(backend).toBeVisible();
   await page.goto('/#/config?tab=source&source=src-main');
-  await expect(page.getByRole('list', {name: 'Diagnostics'}).getByRole('listitem')).toHaveCount(1);
+  await expect(
+    page
+      .getByRole('grid', {name: 'Diagnostics'})
+      .getByRole('row')
+      .filter({has: page.getByRole('rowheader')})
+  ).toHaveCount(1);
 });
 
-test('a missing offline dependency is explained in the diagnostics list, with the backend words under Details', async ({page}) => {
+test('a missing offline dependency is explained in the diagnostics list, with the backend words and the docs link', async ({page}) => {
   const {api} = await mockBackend(page);
   const config = await api.config();
   const message = 'required offline configuration dependency is unavailable';
   config.diagnostics = [{level: 'error', source_id: 'src-main', line: null, column: null, span: null, code: 'missing-offline-dependency', message}];
+  delete config['x-honk'];
   await page.route('**/api/v1/config', route => route.fulfill({json: config}));
   await page.goto('/#/config?tab=validate');
-  const rows = page.getByRole('list', {name: 'Diagnostics'}).getByRole('listitem');
+  const rows = page
+    .getByRole('grid', {name: 'Diagnostics'})
+    .getByRole('row')
+    .filter({has: page.getByRole('rowheader')});
   await expect(rows).toHaveCount(1);
   await expect(rows).toContainText('A file the configuration needs was not found. Usually this is geoip.dat or geosite.dat');
+  await expect(rows.getByRole('link', {name: 'Files the configuration needs', exact: true})).toHaveAttribute('href', /offline-dependency/);
   const backend = rows.getByText(message, {exact: true});
-  await expect(backend).toBeHidden();
-  await rows.getByRole('button', {name: 'Details', exact: true}).click();
   await expect(backend).toBeVisible();
 });
 
-test('the level filter narrows the diagnostics list, each level counted', async ({page}) => {
+test('a long diagnostics table lists errors first and scrolls in its own height', async ({page}) => {
   const {api} = await mockBackend(page);
   const config = await api.config();
-  const note = (level: 'error' | 'warning' | 'info', line: number, message: string) =>
-    ({level, source_id: 'src-main', line, column: 1, span: null, code: 'other', message}) as const;
-  const repeated = note('error', 2, 'Repeated error');
-  config.diagnostics = [repeated, repeated, note('error', 3, 'Single error'), note('warning', 4, 'A warning'), note('info', 5, 'A note')];
+  const note = (level: 'error' | 'warning', line: number) =>
+    ({level, source_id: 'src-main', line, column: 1, span: null, code: 'other', message: `${level} ${line}`}) as const;
+  config.diagnostics = [...Array.from({length: 20}, (_, i) => note('warning', i + 1)), note('error', 30)];
+  delete config['x-honk'];
   await page.route('**/api/v1/config', route => route.fulfill({json: config}));
   await page.goto('/#/config?tab=source&source=src-main');
-  const panel = page.getByRole('region', {name: 'Diagnostics', exact: true});
-  const rows = page.getByRole('list', {name: 'Diagnostics'}).getByRole('listitem');
-  // Errors open the list, under the filter at All.
-  await expect(rows).toHaveCount(4);
-  const filter = panel.getByRole('radiogroup', {name: 'Level'});
-  const level = (name: string) => filter.getByRole('radio', {name, exact: true});
-  await expect(level('All 5')).toHaveAttribute('aria-checked', 'true');
-  await expect(level('Errors 3')).toBeVisible();
-  await expect(level('Warnings 1')).toBeVisible();
-  await expect(level('Info 1')).toBeVisible();
-  expect(await filter.evaluate(element => element.getBoundingClientRect().height)).toBe(32);
-  await level('Errors 3').click();
-  await expect(rows).toHaveCount(2);
-  await expect(rows.first()).toContainText('Repeated error');
-  await expect(rows.last()).toContainText('Single error');
-  await level('Warnings 1').click();
-  await expect(rows).toHaveCount(1);
-  await expect(rows).toContainText('A warning');
-  await level('Info 1').click();
-  await expect(rows).toHaveText([/A note/]);
-  await level('All 5').click();
-  await expect(rows).toHaveCount(4);
+  const grid = page.getByRole('grid', {name: 'Diagnostics'});
+  await expect(grid.getByRole('rowheader')).toHaveCount(21);
+  await expect(grid.getByRole('rowheader').first()).toContainText('error 30');
+  expect((await box(page.locator('.rp-table', {has: grid}))).height).toBeLessThanOrEqual(264);
 });
 
 test.describe('without configuration readback', () => {
@@ -650,7 +652,7 @@ test('rejected saves show cross-source diagnostics without marking the edited fi
   const editor = page.locator('.cm-content');
   await editor.fill((await editor.innerText()) + '\n# rejected\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
-  const diagnostics = page.getByRole('list', {name: 'Diagnostics'});
+  const diagnostics = page.getByRole('grid', {name: 'Diagnostics'});
   await expect(diagnostics).toContainText('config.dae');
   await expect(diagnostics).toContainText('Error in main source');
   await expect(editor.locator('.cm-diag-line-error')).toHaveCount(0);
@@ -672,7 +674,7 @@ test('redacted includes do not disable main validation or background diagnostics
   await expect(page.locator('.rp-toast.positive')).toContainText('Validation passed');
   const editor = page.locator('.cm-content');
   await editor.fill(config.sources.find(source => source.kind === 'main')!.content + '\nunknown_section {}\n');
-  await expect(page.getByRole('list', {name: 'Diagnostics'})).toContainText('Unknown section "unknown_section"');
+  await expect(page.getByRole('grid', {name: 'Diagnostics'})).toContainText('Unknown section "unknown_section"');
   await page.getByRole('button', {name: 'Cancel', exact: true}).click();
 });
 
@@ -708,13 +710,10 @@ test('configuration diagnostics wrap on phones', async ({page}) => {
   const main = config.sources.find(source => source.kind === 'main')!;
   const message = 'duplicate endpoint identity; retaining the first usable entry ' + 'identifier'.repeat(20);
   config.diagnostics = [{level: 'warning', source_id: main.id, line: null, column: null, span: null, code: 'duplicate', message}];
+  delete config['x-honk'];
   await page.route('**/api/v1/config', route => route.fulfill({json: config}));
   await page.goto('/#/config?tab=source');
-  await page
-    .getByRole('region', {name: 'Diagnostics', exact: true})
-    .getByRole('button', {name: /Warnings 1/})
-    .click();
-  const diagnostic = page.getByRole('list', {name: 'Diagnostics'}).getByText(`Backend message: ${message}`);
+  const diagnostic = page.getByRole('grid', {name: 'Diagnostics'}).getByText(`Backend message: ${message}`);
   await expect(diagnostic).toBeVisible();
   expect(await diagnostic.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
 });
@@ -790,7 +789,7 @@ test('a restart-only change is refused with the setting named, and the next writ
   await editor.fill((await editor.innerText()) + '\n# restart draft\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
   await expect(page.locator('.rp-toast.negative')).toContainText('1 setting takes effect only after a restart; nothing written');
-  await expect(page.getByRole('list', {name: 'Diagnostics'})).toContainText('global.log_level');
+  await expect(page.getByRole('grid', {name: 'Diagnostics'})).toContainText('global.log_level');
   const notice = page.getByRole('alert').filter({hasText: '1 setting needs a restart'});
   await expect(notice).toContainText('global.log_level');
   await expect(notice).toContainText('Nothing was written');
@@ -801,7 +800,7 @@ test('a restart-only change is refused with the setting named, and the next writ
   await expect(editor).toContainText('# restart draft');
   await editor.fill((await editor.innerText()) + '\n# revised draft\n');
   await expect(notice).toHaveCount(0);
-  await expect(page.getByRole('list', {name: 'Diagnostics'})).toHaveCount(0);
+  await expect(page.getByRole('grid', {name: 'Diagnostics'})).not.toContainText('global.log_level');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
   await expect(page.locator('.rp-toast.positive', {hasText: 'written'})).toContainText('configuration reloaded');
 });

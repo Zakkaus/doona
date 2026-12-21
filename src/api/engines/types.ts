@@ -9,6 +9,7 @@ import type {
   ConfigRevisionDetail,
   ConfigRevisionList,
   ConfigSource,
+  ConfigDiagnostic,
   EffectiveConfig,
   OperationAccepted,
   RuntimeSettings
@@ -102,11 +103,19 @@ export type ConfigPaths = {
   };
   [path: ConfigRoute<'revisions/{revision}/activate'>]: {post: Reply<OperationAccepted, 202> & {parameters: {path: {revision: number}}}};
 };
+// What an accepted configuration and a validation both report.
+export type ConfigReport = Pick<EffectiveConfig, 'diagnostics' | 'x-honk'>;
 // The engine extension that exports, imports and keeps revisions of the configuration.
 export type EngineConfig = {
   management(capabilities: Capabilities | undefined): ConfigManagement;
   // Whether the effective configuration is recorded as a revision; undefined when the engine does not say.
   store(config: EffectiveConfig | undefined): {recorded: boolean} | undefined;
+  // The settings the engine skipped or only partly applied, as warnings; undefined when `resource` does not offer them.
+  // `truncated` says the engine left some out.
+  compatibility(
+    resource: Pick<Capabilities['resources']['config' | 'config_validate'], 'x-honk'> | undefined,
+    report: ConfigReport
+  ): {diagnostics: ConfigDiagnostic[]; truncated: boolean} | undefined;
   paths: {
     export: ConfigRoute<'export'>;
     import: ConfigRoute<'import'>;

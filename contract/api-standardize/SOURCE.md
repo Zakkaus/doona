@@ -1,6 +1,6 @@
 Pin: honk ea7a33b93 fixture + group delete from honk #597
 
-SHA-256: 49b0f2138ee563f1e486059d1d645b3ead00d14cd7bf43e5540a44f63beb4fab
+SHA-256: 1334fe7aad9619bcfba21bdac778efc6d83e6aadb6a8c0448b2f1d76c65568fa
 
 openapi.yaml is `crates/honk-core/tests/fixtures/native_api_openapi.yaml` from
 daeuniverse/honk `main` at commit ea7a33b93, the merge of honk pull request 483
@@ -23,8 +23,15 @@ Deviations from the fixture:
   `not: {required: [history]}` guards on NodeList and GroupHealthObservation;
   GET /nodes/{node_id} returning NodeDetail (health[].history); and the
   capability keys node_link_preview, dns_stats, dns_upstreams and exit_ip under
-  `resources.x-honk` and `links.x-honk`. The other changes honk made to its
-  fixture after ea7a33b93 are not taken.
+  `resources.x-honk` and `links.x-honk`.
+- The configuration compatibility report comes from the same fixture at
+  9ca740deb: the schema ConfigCompatibility and ConfigValidationResult.x-honk,
+  with its absence from an invalid result, equal it. Three `x-honk` objects
+  carry only the compatibility members and require none, so a honk without the
+  report still conforms: EffectiveConfig.x-honk omits `store` and is itself
+  optional, `resources.config.x-honk` omits `store` and `create_include_in`,
+  and `resources.config_validate.x-honk` omits `diff`.
+- The other changes honk made to its fixture after ea7a33b93 are not taken.
 - HonkRevisionDetail.files inlines the `path` and `sha256` properties
   instead of a $ref into HonkRevision.sources.items, which openapi-typescript
   turns into a type that does not compile.

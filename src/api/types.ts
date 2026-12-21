@@ -1872,6 +1872,12 @@ export interface components {
                      * @default false
                      */
                     create: boolean;
+                    "x-honk"?: {
+                        /** @constant */
+                        compatibility?: true;
+                        /** @constant */
+                        max_compatibility_items?: 128;
+                    };
                     /** @description Maximum UTF-8 bytes in replacement or new source content. At most limits.max_json_body_bytes minus the request envelope, which is the largest compact UTF-8 JSON encoding of the request body without its content, taking for POST the permitted path whose encoding is longest (each quotation mark or backslash in the path encodes to two bytes, so this exceeds the path's 1024-byte limit). Content that JSON escaping expands can still exceed limits.max_json_body_bytes, and that limit then applies. */
                     max_bytes?: components["schemas"]["SafeUInt"];
                     /** @description Maximum complete effective source set the engine can expose; never silently truncate it. */
@@ -1879,6 +1885,12 @@ export interface components {
                 };
                 config_validate?: {
                     available: boolean;
+                    "x-honk"?: {
+                        /** @constant */
+                        compatibility?: true;
+                        /** @constant */
+                        max_compatibility_items?: 128;
+                    };
                     modes?: components["schemas"]["ConfigValidationMode"][];
                     /** @description Maximum total UTF-8 configuration source bytes, including locally resolved source text in full mode. Geodata assets do not count toward this limit. The shared JSON body limit applies separately. */
                     max_bytes?: components["schemas"]["SafeUInt"];
@@ -2086,6 +2098,9 @@ export interface components {
             };
         };
         EffectiveConfig: {
+            "x-honk"?: {
+                compatibility?: components["schemas"]["ConfigCompatibility"];
+            };
             /** @description Running generation whose accepted sources and diagnostics are returned. */
             generation_id: string;
             /** @description Opaque configuration revision used by Runtime.generation.config_revision and GroupSummary.config_revision; preserve without numeric parsing. */
@@ -2212,6 +2227,39 @@ export interface components {
             generation_id: string;
             /** @description Time validation completed. */
             validated_at: components["schemas"]["Timestamp"];
+            /** @description Present only for a valid full candidate, including in Recovery. */
+            "x-honk"?: {
+                compatibility: components["schemas"]["ConfigCompatibility"];
+            };
+        };
+        ConfigCompatibility: {
+            total_count: components["schemas"]["SafeUInt"];
+            skipped_count: components["schemas"]["SafeUInt"];
+            partially_applied_count: components["schemas"]["SafeUInt"];
+            /** @description Counts include all matches before truncation. */
+            truncated: boolean;
+            /** @constant */
+            max_items: 128;
+            by_source: {
+                source_id: string;
+                total_count: components["schemas"]["SafeUInt"];
+                skipped_count: components["schemas"]["SafeUInt"];
+                partially_applied_count: components["schemas"]["SafeUInt"];
+            }[];
+            items: {
+                /** @description Registered static setting path; never a user-supplied name. */
+                setting: string;
+                /** @enum {unknown} */
+                effect: "skipped" | "partially_applied";
+                code: string;
+                message: string;
+                /** @description Effective setting change under reload policy; null when the selected value matters. */
+                requires_restart_to_change: boolean | null;
+                source_id: string;
+                line: number;
+                column: number;
+                span: components["schemas"]["ConfigDiagnosticSpan"];
+            }[];
         };
         ProbeLimits: {
             max_members_per_job: number;
