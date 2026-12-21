@@ -13,9 +13,9 @@ export function useLinkPreview(text: string, limits: {max_bytes: number; max_lin
   const asked =
     !!limits &&
     rested.trim() !== '' &&
-    rested.split('\n').length <= limits.max_lines &&
-    // The body wraps the text in a small object.
-    new TextEncoder().encode(rested).length <= limits.max_bytes - 32;
+    // honk counts lines without the empty one after a final newline, and bytes of the JSON body.
+    rested.replace(/\n$/, '').split('\n').length <= limits.max_lines &&
+    new TextEncoder().encode(JSON.stringify({text: rested})).length <= limits.max_bytes;
   useEffect(() => {
     if (!asked) return;
     const controller = new AbortController();
