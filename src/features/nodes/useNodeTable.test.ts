@@ -51,6 +51,7 @@ const input: Parameters<typeof useNodeTable>[0] = {
   source: {writable: false, busy: false, main: null} as Parameters<typeof useNodeTable>[0]['source'],
   joinable: [],
   canManage: false,
+  shareLinks: false,
   busy: false,
   reload: vi.fn(),
   joinGroup: vi.fn(),

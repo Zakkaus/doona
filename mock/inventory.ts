@@ -62,6 +62,7 @@ type InventoryApi = Pick<
   | 'deleteGroup'
   | 'startProbe'
   | 'previewNodeLinks'
+  | 'nodeShareLink'
   | 'providers'
   | 'refreshProvider'
   | 'createProvider'
@@ -123,6 +124,17 @@ export function createInventory(
         throw new ApiError(404, 'capability_not_supported', 'Link preview unavailable');
       if (new TextEncoder().encode(text).length > 65536) throw new ApiError(413, 'request_too_large', 'Request body too large');
       return previewLinks(text);
+    },
+    // The link of the node's endpoint; a chain and a built-in outbound name none.
+    nodeShareLink: async (id, signal) => {
+      signal?.throwIfAborted();
+      if (!(capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.node_share_link.available)
+        throw new ApiError(404, 'capability_not_supported', 'Share links are unavailable');
+      const node = nodes.find(n => n.id === id);
+      if (!node) throw new ApiError(404, 'not_found', 'No such node');
+      if (!node.server) throw new ApiError(422, 'unsupported_value', 'The node cannot be written as a share link');
+      const scheme = node.protocol === 'shadowsocks' ? 'ss' : node.protocol;
+      return {link: `${scheme}://demo@${node.server}:${node.port}#${encodeURIComponent(node.name)}`};
     },
     // The node detail adds each health row's last successful samples (embed-v2), oldest first.
     node: async (id, signal) => {

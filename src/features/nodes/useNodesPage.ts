@@ -793,6 +793,7 @@ export function useNodesPage({go, query}: PageProps) {
     source,
     joinable,
     canManage: !!resources?.nodes.can_manage,
+    shareLinks: (capabilities?.extensions?.['x-honk'] as HonkResources | undefined)?.node_share_link?.available === true,
     busy: !!manage.busy || pendingDialog?.kind === 'removeNodes',
     reload: refetchNodes,
     joinGroup: joinExistingGroup,

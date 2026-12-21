@@ -326,6 +326,7 @@ export function createApi(base: string, token?: string, clock: ServerClock = cre
     // The route is not in the generated paths until the embed-v2 contract lands.
     exitIp: async (body, signal) => read(await client.POST('/api/v1/x-honk/exit-ip' as never, {body, signal} as never)) as ExitIpResult,
     previewNodeLinks: async (text, signal) => read(await client.POST('/api/v1/x-honk/nodes/preview', {body: {text}, signal})),
+    nodeShareLink: async (id, signal) => read(await client.GET('/api/v1/x-honk/nodes/{node_id}/share-link', {params: {path: {node_id: id}}, signal})),
     dnsStats: async signal => read(await client.GET('/api/v1/x-honk/dns/stats', {signal})),
     dnsUpstreams: async signal => read(await client.GET('/api/v1/x-honk/dns/upstreams', {signal})),
     datapath: async (detail, signal) => read(await client.GET('/api/v1/datapath', {params: {query: {detail}}, signal})),

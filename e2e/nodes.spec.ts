@@ -1,6 +1,6 @@
 import {freshBackend} from './getting-started';
 import type {Locator} from '@playwright/test';
-import {editorText, box, loadingState} from './fixtures';
+import {editorText, box, grantClipboard, loadingState} from './fixtures';
 import {expect, expectFittedGroupTags, fulfillStream, loadCatalogues, mockBackend, query, settle, test, moreAction, moreItem} from './fixtures';
 import {createMockApi} from '../mock';
 import {ApiError} from '../src/api/error';
@@ -139,6 +139,23 @@ test("a backend without honk's link preview lists the lines the dialog reads its
   await expect(dialog.getByRole('grid', {name: 'Node links'}).getByRole('row').nth(2)).toContainText('Invalid link');
   await expect(dialog.getByText('to import,')).toHaveCount(0);
   expect(requests.some(request => request.url().endsWith('/x-honk/nodes/preview'))).toBe(false);
+});
+
+test("a node's share link is copied from its row menu, where the backend offers it", async ({page}) => {
+  await grantClipboard(page);
+  await page.goto('/#/nodes?provider=inline');
+  const row = rows(page.locator('.rp-table').first()).filter({hasText: 'hk-01'});
+  const item = page.getByRole('menuitem', {name: 'Copy share link', exact: true});
+  await row.click({button: 'right'});
+  await item.click();
+  await expect(page.locator('.rp-toast.positive', {hasText: 'Copied'})).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe('vless://demo@hk-01.example.net:443#hk-01');
+  const {capabilities} = await mockBackend(page);
+  (capabilities.extensions!['x-honk'] as {node_share_link: {available: boolean}}).node_share_link.available = false;
+  await page.reload();
+  await row.click({button: 'right'});
+  await expect(page.getByRole('menuitem', {name: 'Copy name', exact: true})).toBeVisible();
+  await expect(item).toHaveCount(0);
 });
 
 test('a proxy chain is added from its hops, shown with them, edited and removed as text', async ({page}) => {
@@ -1513,7 +1530,7 @@ test('adding a node to a group opens its staged editor on the policies page', as
     .getByRole('button', {name: 'Node actions', exact: true})
     .click();
   const menu = page.getByRole('menu', {name: 'Node actions', exact: true});
-  await expect(menu.getByRole('menuitem')).toHaveText(['Edit…', 'Probe with options…', 'Add to group', 'Change flag…']);
+  await expect(menu.getByRole('menuitem')).toHaveText(['Edit…', 'Probe with options…', 'Add to group', 'Change flag…', 'Copy share link']);
   await menu.getByRole('menuitem', {name: 'Add to group', exact: true}).click();
   const submenu = page.getByRole('menu', {name: 'Add to group', exact: true});
   await expect(submenu.locator('[slot=description]')).toHaveCount(0);

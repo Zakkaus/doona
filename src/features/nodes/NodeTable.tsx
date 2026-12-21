@@ -173,7 +173,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
             {row.canProbe && <ProbeButton row={row} />}
             <ProbeMenu
               row={row}
-              hasOthers={!!(canJoin || editFlag || row.edit)}
+              hasOthers={!!(canJoin || editFlag || row.edit || row.shareLink)}
               quiet
               small
               chevron={false}
@@ -192,7 +192,8 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
                       }
                     ]
                   : []),
-                ...(editFlag ? [{label: t('flags.edit'), onAction: () => editFlag(row.name)}] : [])
+                ...(editFlag ? [{label: t('flags.edit'), onAction: () => editFlag(row.name)}] : []),
+                ...(row.shareLink ? [{label: t('nodes.copyShareLink'), onAction: row.shareLink}] : [])
               ]}
             >
               <MoreHorizontal />
@@ -209,7 +210,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
     [t, editFlag, across, canManage, canJoin, canCreate, busy, phone]
   );
   const cols = useMemo(() => (phone ? primaryFirst(columns, 'latency') : columns), [columns, phone]);
-  // The row's menu offers the row's own actions: its test, its details, its name to copy and its edit.
+  // The row's menu offers the row's own actions: its test, its details, its name and share link to copy and its edit.
   const latest = useRef(m);
   useLayoutEffect(() => {
     latest.current = m;
@@ -224,6 +225,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
           ...(row.canProbe && !latest.current.probeBusy ? [{label: t('nodes.testLatency'), onAction: row.probe}] : []),
           ...(open ? [{label: t('act.viewDetails'), onAction: open}] : []),
           {label: t('ui.copyName'), onAction: () => void copyText(row.name).then(ok => ok && toast('positive', t('ui.copied')))},
+          ...(row.shareLink ? [{label: t('nodes.copyShareLink'), onAction: row.shareLink}] : []),
           ...(row.edit ? [{label: t('nodes.editAction'), onAction: row.edit}] : [])
         ];
       }
