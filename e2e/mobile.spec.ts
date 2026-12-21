@@ -393,29 +393,25 @@ for (const [scheme, palette] of [
       config.diagnostics = [
         {level: 'warning', message, source_id: config.sources[0].id, line: null, column: null, span: null, code: 'duplicate-subscription-entry'}
       ];
+      delete config['x-honk'];
       backend.handlers['GET config'] = async () => config;
       const cache = await backend.api.dnsCache();
       backend.handlers['GET dns/cache'] = async () => ({...cache, total: 0, entries: []});
       await page.goto('/#/config?tab=source');
-      await page
-        .getByRole('region', {name: 'Diagnostics', exact: true})
-        .getByRole('button', {name: /Warnings 1/})
-        .click();
-      const list = page.getByRole('list', {name: 'Diagnostics'});
-      await list.getByRole('button', {name: 'Details', exact: true}).click();
+      const list = page.getByRole('grid', {name: 'Diagnostics'});
       const backendText = list.getByText(message, {exact: true});
       await expect(backendText).toBeVisible();
       const prose = await backendText.evaluate(el => {
         const range = document.createRange();
         range.selectNodeContents(el);
-        const box = el.closest('[role=listitem]')!.getBoundingClientRect();
+        const box = el.closest('[role=rowheader]')!.getBoundingClientRect();
         return {lines: range.getClientRects().length, contained: [...range.getClientRects()].every(rect => rect.left >= box.left && rect.right <= box.right)};
       });
       expect(prose.lines).toBeGreaterThan(1);
       expect(prose.contained).toBe(true);
       await page.goto('/#/dns?tab=cache');
-      const table = page.locator('.rp-table');
-      const empty = table.getByText('No cache entries', {exact: true});
+      const empty = page.getByText('No cache entries', {exact: true});
+      const table = page.locator('.rp-table', {has: empty});
       await expect(empty).toBeVisible();
       for (const scroll of [false, true]) {
         if (scroll)

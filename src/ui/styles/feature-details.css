@@ -32,16 +32,13 @@
   max-width: 100%;
   isolation: isolate;
 }
-/* The toolbar and any banner under it stay below the top bar while the page scrolls; where the top bar scrolls away
+/* The toolbar stays below the top bar while the page scrolls; where the top bar scrolls away
    (a landscape phone), they pin to the top edge. The head reaches 2px past the editor so the editor's focus ring does
    not show beside it as the text scrolls under. */
 .rp-editor-head {
   position: sticky;
   top: var(--rp-topbar);
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  gap: var(--rp-space-2);
   padding: var(--rp-space-2) var(--rp-space-half);
   margin: calc(-1 * var(--rp-space-2)) calc(-1 * var(--rp-space-half));
   background: var(--rp-base);
@@ -51,12 +48,12 @@
     top: env(safe-area-inset-top, 0px);
   }
 }
-/* Two rows until the editing tools fold into a menu beside the caller's actions. */
+/* One row; narrower, the editing tools wrap under the caller's actions, then fold into a menu beside them. */
 .rp-editor-toolbar {
   position: relative;
   display: flex;
-  flex-direction: column;
-  gap: var(--rp-space-2);
+  flex-wrap: wrap;
+  gap: var(--rp-space-2) var(--rp-space-3);
   min-width: 0;
 }
 .rp-editor-actions > .rp-toolbar {
@@ -64,6 +61,7 @@
 }
 .rp-editor-actions {
   position: relative;
+  flex: 1 1 auto;
   min-width: 0;
 }
 .rp-editor-actions > .rp-toolbar > * {
@@ -85,6 +83,9 @@
   inset-inline: 0 auto;
   display: flex;
   align-items: center;
+}
+.rp-editor-toolbar > .rp-toolbar:has(> .rp-editor-overflow) {
+  flex: 1;
 }
 .rp-toolbar > .rp-editor-overflow {
   position: static;

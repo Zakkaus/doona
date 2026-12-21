@@ -37,8 +37,8 @@ const editor: ConfigEditor = {busy: null, error: null, errorSource: null, diagno
 const read = () => hookHarness.render(() => useSourceCard(props));
 // Where the shown diagnostics come from: the accepted configuration, a check of the file or the draft, or a draft not yet checked.
 const provenance = () => {
-  const {quiet, scope} = read().diagnostics;
-  return quiet === 'Current draft has not been validated.' ? 'pending' : scope.startsWith('Diagnostics kept') ? 'accepted' : scope;
+  const {caption} = read().diagnostics;
+  return caption === 'Current draft has not been validated.' ? 'pending' : caption.startsWith('Diagnostics kept') ? 'accepted' : caption;
 };
 beforeEach(async () => {
   hookHarness.reset();
@@ -64,8 +64,6 @@ beforeEach(async () => {
     focusLine: null,
     generation: config.generation_id,
     focusDiagnostics: false,
-    diagnosticsChoice: null,
-    chooseDiagnostics: vi.fn(),
     reportErrors: vi.fn()
   };
 });
@@ -140,24 +138,25 @@ it('retains accepted diagnostics and a legacy focus request before redacted text
   complete = undefined;
   const page = hookHarness.render(() => useConfigPage({query: 'tab=validate&source=src-main&line=5', go: vi.fn()}));
   expect(page.tab).toBe('source');
-  expect(page.sourceProps).toMatchObject({focusDiagnostics: true, focusLine: 5, diagnostics: config.diagnostics});
+  expect(page.sourceProps).toMatchObject({focusDiagnostics: true, focusLine: 5, diagnostics: expect.arrayContaining(config.diagnostics)});
   hookHarness.reset();
   props = page.sourceProps!;
   expect(provenance()).toBe('accepted');
-  expect(read().diagnostics.rows).toHaveLength(config.diagnostics.length);
+  expect(read().diagnostics.rows).toHaveLength(config.diagnostics.length + config['x-honk']!.compatibility!.total_count);
 });
 
 it('restores accepted provenance after cancel and after a generation change', async () => {
-  const draftError = {...config.diagnostics[0], level: 'error' as const};
+  props.diagnostics = [{level: 'warning', source_id: props.source.id, line: 1, column: 1, span: null, code: 'invalid', message: 'Accepted'}];
+  const draftError = {...props.diagnostics[0], level: 'error' as const};
   read().change(props.source.content + '\n# draft');
-  expect(read().diagnostics.rows).toEqual([]);
+  expect(provenance()).toBe('pending');
   vi.mocked(editor.validate).mockResolvedValue({...validation, valid: false, diagnostics: [draftError]});
   await read().validate();
   expect(provenance()).toBe('Current draft diagnostics');
   read().cancel();
   expect(read().dirty).toBe(false);
   expect(provenance()).toBe('accepted');
-  expect(read().diagnostics.rows).toHaveLength(config.diagnostics.length);
+  expect(read().diagnostics.rows).toHaveLength(1);
   await read().validate();
   expect(provenance()).toBe('Current config file diagnostics');
   props.generation = 'next';
@@ -166,6 +165,7 @@ it('restores accepted provenance after cancel and after a generation change', as
 });
 
 it.each([true, false])('validates and saves a raw edit of a form-owned value (accepted: %s)', async accepted => {
+  props.diagnostics = [{level: 'warning', source_id: props.source.id, line: 1, column: 1, span: null, code: 'invalid', message: 'Accepted'}];
   const text = props.source.content.replace('tproxy_port: 12345', 'tproxy_port: 23456');
   const rejection = {...config.diagnostics[0], level: 'error' as const, source_id: props.source.id};
   if (!accepted) {
@@ -181,33 +181,34 @@ it.each([true, false])('validates and saves a raw edit of a form-owned value (ac
     sources: expect.arrayContaining([expect.objectContaining({id: props.source.id, content: text})]),
     mode: 'full'
   });
-  expect(provenance()).toBe('Current draft diagnostics');
+  expect(provenance()).toBe(accepted ? 'No diagnostics' : 'Current draft diagnostics');
   await read().save();
   expect(editor.apply).toHaveBeenCalledWith(props.source, text);
   expect(read().dirty).toBe(!accepted);
   expect(provenance()).toBe(accepted ? 'accepted' : 'Current draft diagnostics');
 });
 
-it('summarises the shown diagnostics, opens on errors and jumps within the source', async () => {
-  expect(read().diagnostics).toMatchObject({errors: 0, quiet: 'No diagnostics', open: false});
+it('lists errors first, jumps within the source and keeps the rows while an edit is being checked', async () => {
+  expect(read().diagnostics).toMatchObject({rows: [], caption: 'No diagnostics'});
   read().change(props.source.content + '\n# draft');
-  expect(read().diagnostics.quiet).toBe('Current draft has not been validated.');
+  expect(read().diagnostics).toMatchObject({rows: [], caption: 'Current draft has not been validated.'});
   const error = {level: 'error' as const, source_id: props.source.id, line: 3, column: 1, span: null, code: 'invalid', message: 'Bad'};
   const other = {...error, source_id: config.sources[1].id, line: 2};
-  vi.mocked(editor.validate).mockResolvedValue({...validation, valid: false, diagnostics: [error, other, {...error, level: 'warning', line: 4}]});
+  vi.mocked(editor.validate).mockResolvedValue({...validation, valid: false, diagnostics: [{...error, level: 'warning', line: 4}, error, other]});
   await read().validate();
-  const d = read().diagnostics;
-  expect(d).toMatchObject({errors: 2, warnings: 1, open: true, scope: 'Current draft diagnostics'});
-  d.setOpen(false);
-  expect(props.chooseDiagnostics).toHaveBeenCalledWith({open: false, errorKeys: expect.any(Array)});
-  props.diagnosticsChoice = vi.mocked(props.chooseDiagnostics).mock.calls[0][0];
-  expect(read().diagnostics.open).toBe(false);
+  expect(read().diagnostics.caption).toBe('Current draft diagnostics');
+  expect(read().diagnostics.rows.map(row => row.level)).toEqual(['error', 'error', 'warning']);
   const before = read().focusKey;
   read().diagnostics.go(read().diagnostics.rows.find(row => row.action === 'jump')!);
   expect(read()).toMatchObject({focus: 3});
   expect(read().focusKey).not.toBe(before);
   read().diagnostics.go(read().diagnostics.rows.find(row => row.action === 'open')!);
   expect(props.open).toHaveBeenCalledWith(other.source_id, 2);
+  read().change(props.source.content + '\n# draft again');
+  expect(read().diagnostics.rows).toHaveLength(3);
+  expect(read().marks).toEqual([]);
+  props.canValidate = false;
+  expect(read().diagnostics.rows).toEqual([]);
 });
 
 it('counts the accepted errors on the source tab', () => {
@@ -230,18 +231,4 @@ it('reports the shown errors for the tab and clears them on unmount', async () =
   const page = () => hookHarness.render(() => useConfigPage({query: 'tab=source', go: vi.fn()}));
   page().sourceProps!.reportErrors(3);
   expect(page().tabs.find(item => item.id === 'source')?.label).toBe('Config files (3)');
-});
-
-it.each(['constructor', '__proto__', 'toString'])('keeps no diagnostics choice for a source named %s until one is made', id => {
-  config.sources[0].id = id;
-  config.diagnostics = [{level: 'error', source_id: id, line: 1, column: 1, span: null, code: 'invalid', message: 'Bad'}];
-  const page = () => hookHarness.render(() => useConfigPage({query: `tab=source&source=${id}`, go: vi.fn()}));
-  expect(page().sourceProps!.diagnosticsChoice).toBeNull();
-  page().sourceProps!.chooseDiagnostics({open: false, errorKeys: ['x']});
-  expect(page().sourceProps!.diagnosticsChoice).toEqual({open: false, errorKeys: ['x']});
-  // A choice made before this error was listed gives way to it.
-  const chosen = page().sourceProps!;
-  hookHarness.reset();
-  props = chosen;
-  expect(read().diagnostics.open).toBe(true);
 });

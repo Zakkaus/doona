@@ -33,7 +33,7 @@ it('reports a feature off only when the extension says so', () => {
 
 it.each([true, false])('exposes only the neutral recording state (recorded=%s)', recorded => {
   const base: EffectiveConfig = {generation_id: 'generation', revision: 'opaque', sources: [], diagnostics: [], secrets_redacted: true};
-  const config = {...base, 'x-honk': {store: {kind: 'db', revision: 12345, parent: 12344, recorded}}};
+  const config = {...base, 'x-honk': {store: {kind: 'db', revision: 12345, parent: 12344, recorded}}} as EffectiveConfig;
   expect(honkConfig.store(config)).toEqual({recorded});
   expect(honkConfig.store(base)).toBeUndefined();
   expect(honkConfig.store(undefined)).toBeUndefined();

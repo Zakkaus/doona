@@ -2,7 +2,7 @@ import {expect, it} from 'vitest';
 import {capabilities, configNotes, version} from '../../../mock/fixtures';
 import {limitHint} from '../shared/limitHint';
 import {createMockApi} from '../../../mock';
-import {engineOf} from '../../api/engines';
+import {configOf, engineOf} from '../../api/engines';
 import {translate, type Translator} from '../../i18n';
 import {
   configMetadata,
@@ -11,9 +11,8 @@ import {
   validateReason,
   sourceView,
   readOnlyBadge,
-  diagnosticSummary,
-  filterDiagnostics,
-  diagnosticsOpen,
+  listedCount,
+  reportedDiagnostics,
   sectionSummaries,
   sourceMarks
 } from './view';
@@ -145,38 +144,39 @@ it('shows the backend words of a reused code once, in the detail', async () => {
   expect(row.backend).toBe(configNotes[0].message);
   expect(row.text).not.toContain(configNotes[0].message);
 });
-it('filters the rows by level, and falls back to all when a level has none', () => {
-  const error = {...configNotes[0], level: 'error' as const, code: 'other', message: 'Bad'};
-  const rows = diagnosticRows([error, configNotes[0]], [], 'en-US', t);
-  expect(filterDiagnostics(rows, 'error')).toEqual({level: 'error', rows: [rows[0]]});
-  expect(filterDiagnostics(rows, 'all')).toEqual({level: 'all', rows});
-  expect(filterDiagnostics(rows, 'info')).toEqual({level: 'all', rows});
+it('lists the settings the engine skipped or partly applied as warnings at their line, only where it offers them', async () => {
+  const config = await createMockApi().config();
+  const compatibility = {...config['x-honk']!.compatibility!, truncated: true};
+  const report = {diagnostics: [configNotes[0]], 'x-honk': {compatibility}};
+  const {diagnostics, truncated} = reportedDiagnostics(configOf(version), capabilities.resources.config, report);
+  const [, ...rows] = diagnosticRows(diagnostics, config.sources, 'en-US', t, 'src-main');
+  const lines = config.sources[0].content.split('\n');
+  const lineOf = (text: string) => lines.findIndex(line => line.trim() === text) + 1;
+  const unused = 'Accepted for compatibility; the runtime does not use this setting.';
+  expect(rows.map(({level, text, backend, action}) => ({level, text, backend, action}))).toEqual(
+    [
+      [`Line ${lineOf('allow_insecure: false')}: global.allow_insecure is skipped`, unused],
+      [`Line ${lineOf('auto_config_kernel_parameter: true')}: global.auto_config_kernel_parameter is skipped`, unused],
+      [`Line ${lineOf('policy: fixed(0)')}: group.policy is only partly applied`, 'The group policy is selected without its arguments.']
+    ].map(([text, backend]) => ({level: 'warning', text, backend, action: 'jump'}))
+  );
+  expect(listedCount(rows.length, truncated, 'en-US')).toBe('3+');
+  expect(diagnosticRows(diagnostics, config.sources, 'en-US', t, 'src-rules')[1]).toMatchObject({
+    action: 'open',
+    where: expect.stringContaining('config.dae:')
+  });
+  expect(reportedDiagnostics(configOf(version), {}, report)).toEqual({diagnostics: report.diagnostics, truncated: false});
+  expect(reportedDiagnostics(null, capabilities.resources.config, report).diagnostics).toBe(report.diagnostics);
 });
 it.each([
   ['a line in the source on show', 'main', 5, 'Line 5: No group named "alpha"', 'jump'],
   ['the source on show as a whole', 'main', null, 'No group named "alpha"', null],
   ['a line in another source', 'include', 8, 'rules.dae line 8: No group named "alpha"', 'open'],
-  ['another source as a whole', 'include', null, 'rules.dae: No group named "alpha"', 'open']
+  ['another source as a whole', 'include', null, 'rules.dae: No group named "alpha"', 'open'],
+  ['a file only a draft includes', 'included-1', 3, 'included-1 line 3: No group named "alpha"', null]
 ] as const)('lists %s with its place and action', (_, sourceId, line, text, action) => {
   const item = {...configNotes[0], source_id: sourceId, line, code: 'unknown_outbound', message: '', params: {name: 'alpha'}};
   expect(diagnosticRows([item], [source(''), source('', 'include')], 'en-US', t, 'main')[0]).toMatchObject({text, action});
-});
-it('counts repeated diagnostics and keys errors by what they say, not where', () => {
-  const error = {...configNotes[0], level: 'error' as const, code: 'other', message: 'Bad'};
-  const rows = diagnosticRows([error, error, {...error, line: 9}, configNotes[0]], [], 'en-US', t);
-  const summary = diagnosticSummary(rows);
-  expect(summary).toMatchObject({errors: 3, warnings: 1, infos: 0});
-  expect(summary.errorKeys).toHaveLength(1);
-  expect(diagnosticSummary(diagnosticRows([{...error, message: 'Other'}], [], 'en-US', t)).errorKeys).not.toEqual(summary.errorKeys);
-});
-it.each([
-  ['errors open the list', ['a'], null, true],
-  ['warnings alone leave it shut', [], null, false],
-  ['a collapse holds while the errors are the same', ['a'], {open: false, errorKeys: ['a', 'b']}, false],
-  ['a new error opens it again', ['a', 'c'], {open: false, errorKeys: ['a']}, true],
-  ['an open holds without errors', [], {open: true, errorKeys: []}, true]
-] as const)('%s', (_, errorKeys, choice, open) => {
-  expect(diagnosticsOpen([...errorKeys], choice && {...choice, errorKeys: [...choice.errorKeys]})).toBe(open);
 });
 it('keeps a diagnostic row id when the diagnostics before it go away', async () => {
   const configSources = (await createMockApi().config()).sources;

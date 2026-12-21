@@ -27,7 +27,7 @@ import {daeCompletion, type CompletionNames} from './daeComplete';
 import {closeBrackets, closeBracketsKeymap, completionKeymap} from '@codemirror/autocomplete';
 import {toDiagnostics} from './diagnostics';
 import {readOnlyAttempts} from './readOnlyAttempt';
-import {Button, PrimaryActions} from '../Button';
+import {Button} from '../Button';
 import {MenuButton} from '../Menu';
 import {ActionGroup, MoreMenu, type Action} from '../ActionGroup';
 import {useOverflow} from '../hooks';
@@ -250,7 +250,7 @@ export function CodeEditor({
   actions?: Action[];
   // Changes to move to focusLine again when it is the line already asked for.
   focusKey?: number;
-  // What stays pinned under the toolbar while the page scrolls the editor, such as a diagnostics summary.
+  // What stands between the toolbar and the text, such as the diagnostics; it scrolls away under the pinned toolbar.
   banner?: ReactNode;
 }) {
   const toolbar = useRef<HTMLDivElement>(null);
@@ -414,9 +414,7 @@ export function CodeEditor({
             {/* Caller actions remain Buttons; folded editing tools trail them without taking another row. */}
             {actions.length > 0 && (
               <Toolbar>
-                <PrimaryActions>
-                  <ActionGroup actions={actions} overflowMode="wrap" />
-                </PrimaryActions>
+                <ActionGroup actions={actions} overflowMode="wrap" />
                 {foldedTools}
               </Toolbar>
             )}
@@ -451,9 +449,9 @@ export function CodeEditor({
               {actions.length === 0 && foldedTools}
             </div>
           </div>
-          {banner}
         </div>
       )}
+      {banner}
       <div className={compact ? 'rp-editor compact' : 'rp-editor'} ref={host} data-keyboard={isFocusVisible || undefined} />
     </>
   );

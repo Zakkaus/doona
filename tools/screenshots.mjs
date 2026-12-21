@@ -514,7 +514,7 @@ const captures = [
       }
       await page.keyboard.press('Escape');
       await page.getByRole('button', {name: t['config.validate'], exact: true}).click();
-      await page.getByRole('list', {name: t['config.diagnostics']}).getByRole('listitem').first().waitFor();
+      await page.getByRole('grid', {name: t['config.diagnostics']}).getByRole('rowheader').first().waitFor();
       // The toast that repeats the count would cover the marked lines.
       await page.locator('.rp-toast button').first().click();
       await page.locator('.rp-toast').waitFor({state: 'detached'});
