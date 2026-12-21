@@ -193,6 +193,56 @@ it('shows where an outbound dialled and how a DNS lookup travelled, with protoco
   expect(fields(outbound)).toContainEqual([t('flow.f.dialIp'), '—']);
 });
 
+it('says why each group chose its member, with what it compared', async () => {
+  const api = createMockApi();
+  const list = await api.flows();
+  const path = async (outbound: string) => {
+    const detail = await api.flow(list.flows.find(flow => flow.outbound === outbound)!.id);
+    const step = detail.trace.steps.find(step => step.stage === 'outbound')!;
+    const view = () => flowDetailView(detail, t, 'en', undefined, [{id: outbound, name: 'Renamed'}])!.steps.find(row => row.id === step.seq)!;
+    return {item: step.data.selection_path[0], view};
+  };
+  const auto = await path('auto');
+  const [selection] = auto.view().selections;
+  expect(auto.view().fields!.map(([label]) => label)).not.toContain(t('flow.f.selectionPath'));
+  expect(selection.fields).toEqual([
+    [t('ui.group'), 'Renamed'],
+    [t('flow.f.member'), auto.item.member_name],
+    [t('flow.f.reason'), t('flow.why.lowestLatency')],
+    [t('flow.f.previousMember'), auto.item.selection!.candidates[1].member_name],
+    [t('flow.f.tolerance'), '50 ms']
+  ]);
+  expect(selection.candidates!.title).toBe(t('flow.candidates', {n: 3}));
+  expect(selection.candidates!.items[0]).toEqual([auto.item.member_name, 'Selected, 42 ms, Ranked by latency']);
+  // Reasons from a newer backend read as sent, a group that is gone by its ID, and two nodes of one name apart.
+  auto.item.group_id = 'gone';
+  auto.item.reason = 'new_reason';
+  auto.item.selection!.candidates[1].member_name = auto.item.member_name;
+  const [changed] = auto.view().selections;
+  expect(changed.fields).toContainEqual([t('ui.group'), 'gone']);
+  expect(changed.fields).toContainEqual([t('flow.f.reason'), 'new_reason']);
+  expect(changed.candidates!.items[1][0]).toBe(auto.item.member_name + ' (2)');
+  // A candidate group names the node it led to, and a kept group whose node changed names the earlier node.
+  Object.assign(auto.item.selection!.candidates[1], {leaf_node_id: 'leaf-b', leaf_node_name: 'b'});
+  Object.assign(auto.item.selection!, {previous_member_id: null, previous_leaf_node_id: 'leaf-b'});
+  expect(auto.view().selections[0].candidates!.items[1][0]).toBe(auto.item.member_name + ' → b');
+  expect(auto.view().selections[0].fields).toContainEqual([t('flow.f.previousMember'), 'b']);
+  auto.item.selection = null;
+  expect(auto.view().selections[0]).toMatchObject({candidates: null, fields: {length: 3}});
+  // The steps of one dial repeat its path; without a dial the evaluated choices show on the connection step.
+  const detail = await api.flow(list.flows.find(flow => flow.outbound === 'auto')!.id);
+  const outbound = detail.trace.steps.find(step => step.stage === 'outbound')!;
+  const connection = detail.trace.steps.find(step => step.stage === 'connection')!;
+  Object.assign(connection.data, {selections: outbound.data.selection_path});
+  const shown = () => flowDetailView(detail, t, 'en', undefined, [])!.steps.map(row => row.selections.length);
+  detail.trace.steps.push({...outbound, seq: 99});
+  expect(shown().reduce((sum, n) => sum + n)).toBe(1);
+  detail.trace.steps = detail.trace.steps.filter(step => step.stage !== 'outbound');
+  expect(shown().reduce((sum, n) => sum + n)).toBe(1);
+  const gaming = await path('gaming');
+  expect(gaming.view().selections[0].fields).toContainEqual([t('flow.f.applied'), t('flow.notApplied')]);
+});
+
 it('reads how long an ended flow lasted and how complete its trace is', async () => {
   const flow = (await createMockApi().flows()).flows[0];
   const row = (patch: Partial<typeof flow>) => flowRecordsView([{...flow, ...patch}], undefined, undefined, new Map(), t, 'en').rows[0];

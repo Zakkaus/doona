@@ -342,6 +342,10 @@ test('the column menu adds how long a flow lasted and how complete its trace is,
   await expect(step('Outbound')).toContainText('Server address198.51.100.11:443');
   await expect(step('Outbound')).toContainText('Name resolved atLocal DNS');
   await expect(step('Outbound')).toContainText('Route sourceRule evaluation');
+  await expect(step('Outbound')).toContainText('ReasonThe group’s current choice');
+  await expect(step('Outbound').getByText('Selected, Available')).toBeHidden();
+  await step('Outbound').getByRole('button', {name: 'Candidates (1)'}).click();
+  await expect(step('Outbound').getByText('Selected, Available')).toBeVisible();
   await expect(step('DNS')).toContainText('Upstream transportDoH');
   await expect(step('DNS')).toContainText('Carrier transportTCP');
 });

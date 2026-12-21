@@ -10,6 +10,7 @@ import {
   ChoiceMenu,
   DataTable,
   DetailPanel,
+  Disclosure,
   ErrorMessage,
   PageSkeleton,
   SkeletonBody,
@@ -264,6 +265,16 @@ function FlowRecords(props: PageProps) {
                         <code>{step.raw}</code>
                       </pre>
                     )}
+                    {step.selections.map((selection, i) => (
+                      <div key={i} className="rp-col">
+                        <Kv inline items={selection.fields} />
+                        {selection.candidates && (
+                          <Disclosure flush title={selection.candidates.title}>
+                            <Kv detail items={selection.candidates.items} />
+                          </Disclosure>
+                        )}
+                      </div>
+                    ))}
                   </div>
                 ))}
               </div>
