@@ -59,6 +59,39 @@ function endpoint(value: string | null): [string | null, number | null] {
   return [sourceIp(value ?? undefined) ?? null, port === undefined ? null : Number(port)];
 }
 
+type PathItem = Extract<FlowStep, {stage: 'outbound'}>['data']['selection_path'][number] & {applied?: boolean};
+// `auto` picks by delay and has just moved off another node, `gaming` is evaluated without being applied, and any
+// other group keeps the member chosen by hand.
+function selectionOf(group: string, leaf: string): PathItem {
+  const byDelay = group === 'auto';
+  const urltest = byDelay || group === 'gaming';
+  const others = byDelay ? ['hk-01', 'hk-02', 'sg-01'].filter(name => name !== leaf).slice(0, 2) : [];
+  return {
+    group_id: group,
+    member_id: leaf,
+    member_name: leaf,
+    policy: urltest ? 'urltest' : 'selector',
+    reason: byDelay ? 'lowest_latency' : urltest ? 'tolerance_held' : 'selector_choice',
+    ...(group === 'gaming' ? {applied: false} : {}),
+    selection: {
+      previous_member_id: byDelay ? others[0] : null,
+      metric: urltest ? 'sorting_latency' : null,
+      tolerance_ms: urltest ? 50 : null,
+      candidates: [leaf, ...others].map((name, i) => ({
+        member_id: name,
+        member_name: name,
+        leaf_node_id: name,
+        leaf_node_name: name,
+        eligible: true,
+        sorting_latency_ms: urltest ? 42 + i * 61 : null,
+        score: null,
+        selected: i === 0,
+        reason: urltest ? 'latency_ranked' : 'eligible'
+      }))
+    }
+  };
+}
+
 export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', observedAt: string, instanceId: string): FlowDetail {
   const input: FlowDetail['input'] = {
     src: connection.src ?? null,
@@ -101,7 +134,6 @@ export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', o
       {source: 'upstream', cache: 'miss', upstream: 'tls://8.8.8.8:853', upstream_transport: 'dot', carrier_transport: 'tcp'}
     ] as const
   )[n % 3];
-  const policy = connection.outbound === 'auto' ? 'urltest' : connection.outbound === 'gaming' ? 'urltest' : 'selector';
   const steps: FlowStep[] = [
     {...common, seq: 1, stage: 'input', data: {values: {...input, pname: connection.pname}, source: direct || blocked ? 'kernel' : 'socket'}},
     {
@@ -200,33 +232,7 @@ export function createFlow(connection: ConnectionSeed, network: 'tcp' | 'udp', o
           routing_source: 'evaluation',
           routed_outbound: connection.outbound,
           effective_outbound: connection.outbound,
-          selection_path: [
-            {
-              group_id: connection.outbound!,
-              member_id: leaf,
-              member_name: leaf,
-              policy,
-              reason: policy === 'selector' ? 'runtime_selection' : 'policy_selection',
-              selection: {
-                previous_member_id: null,
-                metric: null,
-                tolerance_ms: null,
-                candidates: [
-                  {
-                    member_id: leaf,
-                    member_name: leaf,
-                    leaf_node_id: leaf,
-                    leaf_node_name: leaf,
-                    eligible: true,
-                    sorting_latency_ms: null,
-                    score: null,
-                    selected: true,
-                    reason: 'selected'
-                  }
-                ]
-              }
-            }
-          ],
+          selection_path: [selectionOf(connection.outbound!, leaf)],
           leaf_node_id: leaf,
           leaf_node_name: leaf,
           target: input.domain ? input.domain + ':' + dst_port : input.dst,

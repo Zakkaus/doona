@@ -37,6 +37,49 @@ const inputLabels: Record<string, Key | string> = {
   uid: 'UID',
   pid: 'PID'
 };
+// honk's reason strings for a group's decision and for each candidate; the contract leaves both open.
+const selectionReasons: Record<string, Key> = {
+  no_eligible_candidate: 'flow.why.noEligibleCandidate',
+  udp_tcp_affinity: 'flow.why.udpTcpAffinity',
+  udp_tcp_mirror: 'flow.why.udpTcpMirror',
+  score_hot_pool: 'flow.why.scoreHotPool',
+  lowest_latency: 'flow.why.lowestLatency',
+  tolerance_held: 'flow.why.toleranceHeld',
+  round_robin: 'flow.why.roundRobin',
+  first_member: 'flow.why.firstMember',
+  first_alive: 'flow.why.firstAlive',
+  pinned_alive: 'flow.why.pinnedAlive',
+  pinned: 'flow.why.pinned',
+  not_urltest: 'flow.why.notUrltest',
+  selector_choice: 'flow.why.selectorChoice',
+  selected_member_unavailable: 'flow.why.selectedMemberUnavailable',
+  retry_candidates_pending: 'flow.why.retryCandidatesPending',
+  cold_candidates_pending: 'flow.why.coldCandidatesPending',
+  final_candidates_pending: 'flow.why.finalCandidatesPending',
+  final_selected: 'flow.why.finalSelected',
+  final_unavailable: 'flow.why.finalUnavailable',
+  health_family_fallback: 'flow.why.healthFamilyFallback',
+  sole_tcp_leaf_last_resort: 'flow.why.soleTcpLeafLastResort',
+  resolution_limit: 'flow.why.resolutionLimit',
+  exit_without_udp: 'flow.why.exitWithoutUdp',
+  plan_candidate: 'flow.why.planCandidate',
+  captured_plan: 'flow.why.capturedPlan'
+};
+const candidateReasons: Record<string, Key> = {
+  eligible: 'flow.candidate.eligible',
+  latency_ranked: 'flow.candidate.latencyRanked',
+  failure_demoted: 'flow.candidate.failureDemoted',
+  capability_or_health_unavailable: 'flow.candidate.capabilityOrHealthUnavailable',
+  custom_url_unavailable: 'flow.candidate.customUrlUnavailable',
+  exit_unavailable: 'flow.candidate.exitUnavailable',
+  score_ordinary_eligible: 'flow.candidate.scoreEligible',
+  score_ordinary_ineligible: 'flow.candidate.scoreIneligible',
+  retry_excluded: 'flow.candidate.retryExcluded',
+  empty_member: 'flow.candidate.emptyMember',
+  final_eligibility: 'flow.candidate.finalEligibility',
+  final_candidate: 'flow.candidate.finalCandidate',
+  final_empty: 'flow.candidate.finalEmpty'
+};
 // DNS transports by their protocol names, which stay untranslated.
 const transports: Record<string, string> = {udp: 'UDP', tcp: 'TCP', dot: 'DoT', doh: 'DoH', doq: 'DoQ', doh3: 'DoH3'};
 const transport = (value: string | null) => (value == null ? '—' : (transports[value] ?? value));
@@ -90,7 +133,8 @@ function flowStepFields(step: FlowStep): Array<[Key | MessageRef, string | Messa
     case 'outbound':
       return [
         ['ui.outbound', text(step.data.routed_outbound) + ' → ' + text(step.data.effective_outbound)],
-        ['flow.f.selectionPath', step.data.selection_path.map(p => p.group_id + ' → ' + text(p.member_name ?? p.member_id)).join(' / ') || '—'],
+        // A path with groups is drawn group by group below the fields.
+        ...(step.data.selection_path.length ? [] : [['flow.f.selectionPath', '—'] as [Key, string]]),
         ['flow.f.leafNode', text(step.data.leaf_node_id)],
         ['ui.target', text(step.data.target)],
         ['flow.f.dialIp', text(step.data.dial_ip)],
@@ -122,6 +166,83 @@ function flowStepFields(step: FlowStep): Array<[Key | MessageRef, string | Messa
     default:
       return null;
   }
+}
+
+type NamedGroups = ReadonlyArray<{id: string; name: string}>;
+// `applied`, `previous_leaf_node_id` and a connection step's `selections` are honk's, outside the contract.
+type PathItem = Extract<FlowStep, {stage: 'outbound'}>['data']['selection_path'][number] & {applied?: boolean};
+// The groups each step chose through. The steps of one dial repeat its path, so it shows once; the choices evaluated
+// before the dial show only when no dial followed.
+function selectionPaths(steps: FlowStep[]): PathItem[][] {
+  const dialled = steps.some(step => step.stage === 'outbound' && step.data.selection_path.length > 0);
+  const shown = new Set<string>();
+  return steps.map(step => {
+    const path =
+      step.stage === 'outbound'
+        ? step.data.selection_path
+        : step.stage === 'connection' && !dialled
+          ? ((step.data as {selections?: PathItem[]}).selections ?? [])
+          : [];
+    const key = step.stage === 'outbound' ? step.data.attempt_id : 'connection';
+    if (!path.length || shown.has(key)) return [];
+    shown.add(key);
+    return path;
+  });
+}
+type SelectionView = {fields: [string, string][]; candidates: {title: string; items: [string, string][]} | null};
+function selectionView(item: PathItem, path: PathItem[], groups: NamedGroups, t: Translator, lang: Lang): SelectionView {
+  const decision = item.selection;
+  const candidates = decision?.candidates ?? [];
+  // A member is a node or a nested group, so an ID without a captured name may still be a listed group's.
+  const nameOf = (id: string) => candidates.find(c => c.member_id === id)?.member_name ?? groups.find(g => g.id === id)?.name ?? id;
+  const member = item.member_name ?? (item.member_id === null ? '—' : nameOf(item.member_id));
+  // A nested member that stays may still change its node.
+  const leaf = candidates.find(c => c.selected)?.leaf_node_id;
+  const previousLeaf = (decision as {previous_leaf_node_id?: string} | null)?.previous_leaf_node_id;
+  const leafName = (id: string) =>
+    path.flatMap(p => p.selection?.candidates ?? []).find(c => c.leaf_node_id === id && c.leaf_node_name)?.leaf_node_name ?? nameOf(id);
+  const previous =
+    decision?.previous_member_id && decision.previous_member_id !== item.member_id
+      ? nameOf(decision.previous_member_id)
+      : previousLeaf && leaf && previousLeaf !== leaf
+        ? leafName(previousLeaf)
+        : null;
+  // A renamed or removed nested group keeps the name the group around it recorded.
+  const outer = path[path.indexOf(item) - 1];
+  const recorded = outer?.member_id === item.group_id ? outer.member_name : null;
+  const seen = new Set<string>();
+  return {
+    fields: [
+      [t('ui.group'), groups.find(g => g.id === item.group_id)?.name ?? recorded ?? item.group_id],
+      [t('flow.f.member'), member],
+      [t('flow.f.reason'), enumLabel(selectionReasons, item.reason, t)],
+      ...(previous ? [[t('flow.f.previousMember'), previous] as [string, string]] : []),
+      ...(decision?.tolerance_ms == null ? [] : [[t('flow.f.tolerance'), formatLatency(decision.tolerance_ms, t)] as [string, string]]),
+      ...(item.applied === false ? [[t('flow.f.applied'), t('flow.notApplied')] as [string, string]] : [])
+    ],
+    candidates: candidates.length
+      ? {
+          title: t('flow.candidates', {n: candidates.length}),
+          items: candidates.map(c => {
+            const member = c.member_name ?? nameOf(c.member_id);
+            const name = c.leaf_node_id && c.leaf_node_id !== c.member_id ? `${member} → ${c.leaf_node_name ?? c.leaf_node_id}` : member;
+            // The rows are keyed by their label, and two nodes may share a name.
+            let label = name;
+            for (let n = 2; seen.has(label); n++) label = `${name} (${n})`;
+            seen.add(label);
+            return [
+              label,
+              formatList(lang, [
+                ...(c.selected ? [t('flow.selected')] : []),
+                ...(c.sorting_latency_ms == null ? [] : [formatLatency(c.sorting_latency_ms, t)]),
+                ...(c.score == null ? [] : [t('flow.measured', {n: formatLatency(c.score, t)})]),
+                enumLabel(candidateReasons, c.reason, t)
+              ])
+            ];
+          })
+        }
+      : null
+  };
 }
 
 type TileNote = {text: string; tone?: 'ok' | 'warn' | 'err'};
@@ -239,7 +360,15 @@ type FlowDetailView = {
   revision: string;
   fields: [string, string][];
   connectionHref: string | null;
-  steps: {id: number; stage: string; observed: string; elapsed: string; fields: [string, string][] | null; raw: string}[];
+  steps: {
+    id: number;
+    stage: string;
+    observed: string;
+    elapsed: string;
+    fields: [string, string][] | null;
+    selections: SelectionView[];
+    raw: string;
+  }[];
 };
 type FlowRecordsView = {rows: FlowRow[]; coverage: CoverageView | null; stateOptions: {id: string; label: string}[]};
 // `generation` is the listed rules' generation: a flow routed by another or an unknown one keeps its rule text with no link.
@@ -286,11 +415,14 @@ export function flowDetailView(
   detail: FlowDetail | undefined,
   t: Translator,
   lang: Lang,
-  row?: Pick<FlowRow, 'node' | 'path' | 'expression'>
+  row?: Pick<FlowRow, 'node' | 'path' | 'expression'>,
+  groups: NamedGroups = []
 ): FlowDetailView | null {
   if (!detail) return null;
   const locale = LOCALE[lang];
   const trace = traceBadge(detail.trace.status, t);
+  const steps = [...detail.trace.steps].sort((a, b) => a.seq - b.seq);
+  const paths = selectionPaths(steps);
   return {
     title: detail.input.domain || detail.input.dst || detail.id,
     status: trace.label,
@@ -313,23 +445,22 @@ export function flowDetailView(
         : [])
     ],
     connectionHref: detail.connection_id ? href('connections', {id: detail.connection_id}) : null,
-    steps: [...detail.trace.steps]
-      .sort((a, b) => a.seq - b.seq)
-      .map(step => {
-        const fields = flowStepFields(step);
-        return {
-          id: step.seq,
-          stage: enumLabel(stages, step.stage, t),
-          observed: localTime(step.observed_at, locale),
-          elapsed: step.elapsed_us == null ? '—' : t('ui.microseconds', {n: step.elapsed_us}),
-          fields:
-            fields?.map(([key, value]) => [
-              typeof key === 'string' ? t(key) : t(key.key, key.params),
-              typeof value === 'string' ? value : t(value.key, value.params)
-            ]) ?? null,
-          raw: fields ? '' : JSON.stringify(step.data, null, 2)
-        };
-      })
+    steps: steps.map((step, at) => {
+      const fields = flowStepFields(step);
+      return {
+        id: step.seq,
+        stage: enumLabel(stages, step.stage, t),
+        observed: localTime(step.observed_at, locale),
+        elapsed: step.elapsed_us == null ? '—' : t('ui.microseconds', {n: step.elapsed_us}),
+        fields:
+          fields?.map(([key, value]) => [
+            typeof key === 'string' ? t(key) : t(key.key, key.params),
+            typeof value === 'string' ? value : t(value.key, value.params)
+          ]) ?? null,
+        selections: paths[at].map((item, _, path) => selectionView(item, path, groups, t, lang)),
+        raw: fields ? '' : JSON.stringify(step.data, null, 2)
+      };
+    })
   };
 }
 

@@ -53,7 +53,7 @@ export function useFlowRecords({go, query}: PageProps) {
   const row = view.rows.find(flow => flow.id === id);
   const groups = useGroups(offered(resources, 'groups', {whileLoading: false})).data;
   const detailView = useMemo(() => {
-    const shown = flowDetailView(detail.data ?? undefined, t, lang, row);
+    const shown = flowDetailView(detail.data ?? undefined, t, lang, row, groups);
     return shown && {...shown, outboundTag: outboundTag(detail.data!.outbound, groups, t)};
   }, [detail.data, t, lang, row, groups]);
   const quick = useQuickRule(go);
