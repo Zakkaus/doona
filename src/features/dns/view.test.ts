@@ -67,6 +67,8 @@ it('disables unsupported query types and omits explicitly unavailable tabs', () 
   expect(dnsQueryView(null, resources, 'all', 'example.com', false, t).disabled).toBe(false);
   expect(dnsQueryView(null, resources, 'A', ' ', false, t).disabled).toBe(true);
   expect(dnsQueryView(null, resources, 'A', 'example.com', false, t).tabs.map(tab => tab.id)).toEqual(['cache', 'query']);
+  // honk's counters keep the statistics without the log.
+  expect(dnsQueryView(null, resources, 'A', 'example.com', false, t, true).tabs.map(tab => tab.id)).toEqual(['stats', 'cache', 'query']);
 });
 
 it('names a filter only when one narrows an empty cache listing', () => {

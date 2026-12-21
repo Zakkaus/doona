@@ -19,6 +19,7 @@ import {
   dnsQueryUpstreams,
   dnsQueryView
 } from './view';
+import {dnsCountersOffered} from './nav';
 import {href, pickTab, within, tabQuery} from '../../shell/route';
 import {ApiError, errorText, isSnapshotRefusal} from '../../api/error';
 import {wait} from '../../api/wait';
@@ -48,7 +49,8 @@ export function useDns({go, query}: PageProps) {
   const [result, setResult] = useState<DnsQueryResponse | null>(null);
   const {busy, error, run} = useAction<'query'>({rethrow: true});
   const resources = capabilities.data?.resources;
-  const view = useMemo(() => dnsQueryView(result, resources, type, domain, !!busy, t), [result, resources, type, domain, busy, t]);
+  const counters = dnsCountersOffered(capabilities.data);
+  const view = useMemo(() => dnsQueryView(result, resources, type, domain, !!busy, t, counters), [result, resources, type, domain, busy, t, counters]);
   // The statistics open the page, but a link that filters the log by domain or device opens the log. Without a log the
   // query opens it: the cache is a listing to browse, not a starting point.
   const ids = view.tabs.map(item => item.id);
@@ -279,8 +281,8 @@ export function useDnsStatsTab(enabled: boolean | undefined) {
   const capabilities = useCapabilities().data;
   const resources = capabilities?.resources;
   // honk's counters, where it offers them; a backend without them adds nothing to the tab.
-  const countersOffered = (capabilities?.extensions?.['x-honk'] as HonkResources | undefined)?.dns_stats?.available === true;
-  const counters = useDnsStats(enabled === true && countersOffered, hidden);
+  const countersOffered = dnsCountersOffered(capabilities);
+  const counters = useDnsStats(enabled !== undefined && countersOffered, hidden);
   // The upstreams the statistics chart, and the rules that pick them, are written in the configuration's `dns` section.
   const configReadable = offered(resources, 'config', {whileLoading: false});
   const config = useConfig(enabled === true && configReadable);

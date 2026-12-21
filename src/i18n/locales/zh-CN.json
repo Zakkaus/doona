@@ -486,7 +486,7 @@
   "dns.chart.cacheRate": "缓存命中率",
   "dns.chart.capacity": "容量",
   "dns.chart.count": "{n} 条",
-  "dns.chart.coverage": "缓存范围：{kinds}；{persistent}",
+  "dns.chart.coverage": "缓存范围",
   "dns.chart.entries": "条目",
   "dns.chart.failureRate": "失败率",
   "dns.chart.median": "中位数",

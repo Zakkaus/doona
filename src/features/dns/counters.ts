@@ -50,3 +50,25 @@ export function dnsCounters(stats: HonkDnsStats, locale: string, t: Translator) 
     })
   }));
 }
+
+// The same counters for a tab that has no log to chart: the cache's as figures led by its hit rate, the outcomes as
+// bars against the largest, the coalesced queries as figures. Each reads a dash while there are no counters.
+export function dnsCounterStats(stats: HonkDnsStats | null | undefined, locale: string, t: Translator) {
+  const count = (counter: Row[0]) => (stats ? parseU64(stats.counters[counter]) : null);
+  const text = (value: bigint | null) => (value === null ? '—' : formatNumber(value, locale));
+  const facts = (rows: readonly Row[]) => rows.map(([counter, label]) => ({label: t(label), value: text(count(counter))}));
+  const [cache, coalesced, outcomes] = groups;
+  const hit = count('cache_hit');
+  const miss = count('cache_miss');
+  const asked = hit === null || miss === null ? 0n : hit + miss;
+  const ended = outcomes.rows.map(([counter, label]) => ({label: t(label), count: count(counter)}));
+  const top = ended.reduce((most, {count}) => (count !== null && count > most ? count : most), 1n);
+  return {
+    cache: [
+      {label: t('dns.chart.cacheRate'), value: asked ? t('ui.percent', {n: Math.round((Number(hit) * 100) / Number(asked))}) : '—'},
+      ...facts(cache.rows)
+    ],
+    outcomes: ended.map(({label, count}) => ({label, value: text(count), pct: count === null ? 0 : (Number(count) / Number(top)) * 100})),
+    coalesced: facts(coalesced.rows)
+  };
+}

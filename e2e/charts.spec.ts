@@ -9,11 +9,18 @@ const fact = (scope: import('@playwright/test').Page | import('@playwright/test'
     .filter({has: ('page' in scope ? scope.page() : scope).locator('dt', {hasText: new RegExp(`^${label}$`)})})
     .locator('dd');
 
+// The cache card states its figures as plain lines, not as tiles.
+const capacity = (scope: import('@playwright/test').Page | import('@playwright/test').Locator) =>
+  scope
+    .locator('.rp-kv > div')
+    .filter({hasText: /^Capacity/})
+    .locator('.v');
+
 test('DNS opens on its statistics, with each figure labelled and its sample counted', async ({page}) => {
   await page.goto('/#/dns');
   await expect(page.getByRole('tab', {name: 'Statistics'})).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByRole('heading', {name: 'Cache', exact: true})).toBeVisible();
-  await expect(fact(page, 'Capacity')).toHaveText('256');
+  await expect(capacity(page)).toHaveText('256');
   await expect(fact(page, 'Median')).toHaveText(/^\d+ ms$/);
   await expect(fact(page, 'P95')).toHaveText(/^[\d,]+ ms$/);
   await expect(fact(page, 'Cache hit rate')).toHaveText(/^\d+%$/);
@@ -214,8 +221,15 @@ test('the DNS cache card reads usage from one entry and says only what the backe
   const backend = await mockBackend(page);
   const card = page.getByRole('region', {name: 'Cache', exact: true});
   await page.goto('/#/dns');
-  await expect(fact(page, 'Capacity')).toHaveText('256');
+  await expect(capacity(page)).toHaveText('256');
   await expect(card.getByText('Usage', {exact: true})).toBeVisible();
+  // The figures stand one under another at every width.
+  const viewport = page.viewportSize()!;
+  await page.setViewportSize({width: 1000, height: 900});
+  const left = await card.locator('.rp-kv > div').evaluateAll(rows => rows.map(row => Math.round(row.getBoundingClientRect().left)));
+  expect(left).toHaveLength(3);
+  expect(new Set(left).size).toBe(1);
+  await page.setViewportSize(viewport);
   // The entry count is the cache's only limit, so no size is stated.
   await expect(card.getByText(/\bsize\b|\bMB\b|\bKB\b/)).toHaveCount(0);
   const listings = backend.requests.filter(request => new URL(request.url()).pathname.endsWith('/dns/cache'));
@@ -254,7 +268,7 @@ test('the DNS cache card reuses the listing the cache tab just walked', async ({
   await expect.poll(() => listings().length).toBeGreaterThan(0);
   await page.getByRole('tab', {name: 'Statistics', exact: true}).click();
   const card = page.getByRole('region', {name: 'Cache', exact: true});
-  await expect(fact(card, 'Capacity')).toHaveText('256');
+  await expect(capacity(card)).toHaveText('256');
   expect(listings().map(request => new URL(request.url()).searchParams.get('limit'))).not.toContain('1');
 });
 
@@ -266,7 +280,7 @@ for (const count of [0, 4]) {
     await page.goto('/#/dns');
     const card = page.getByRole('region', {name: 'Cache', exact: true});
     // The first DNS page load can take longer than the default wait on a busy runner.
-    await expect(fact(card, 'Capacity')).toHaveText('256', {timeout: 15_000});
+    await expect(capacity(card)).toHaveText('256', {timeout: 15_000});
     await expect(page.getByText('Too few records to chart yet', {exact: true})).toHaveCount(3);
     await expect(page.locator('.rp-chart-page > .rp-facts')).toHaveCount(0);
   });
@@ -279,7 +293,7 @@ test('a failed first log read shows once above the charts it feeds while the cac
   };
   await page.goto('/#/dns');
   const card = page.getByRole('region', {name: 'Cache', exact: true});
-  await expect(fact(card, 'Capacity')).toHaveText('256');
+  await expect(capacity(card)).toHaveText('256');
   await expect(card.getByRole('alert')).toHaveCount(0);
   await expect(page.getByRole('alert').filter({hasText: 'Log unavailable'})).toHaveCount(1);
   await expect(page.getByText('Resolution log not loaded', {exact: true})).toHaveCount(3);
