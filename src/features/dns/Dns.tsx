@@ -2,8 +2,10 @@ import {useMemo, type ReactNode} from 'react';
 import {useT} from '../../i18n';
 import Delete from '../../ui/icons/Delete';
 import Download from '../../ui/icons/Download';
+import ListBulleted from '../../ui/icons/ListBulleted';
 import Refresh from '../../ui/icons/Refresh';
 import {IpLookup, type IpAction} from '../../ui/IpLookup';
+import {PageActions} from '../../ui/PageActions';
 import {copyAddressAction, ipLookupSites} from '../shared/ipLookup';
 import {AddressMenu} from '../shared/AddressMenu';
 import {
@@ -14,6 +16,7 @@ import {
   DataTable,
   ErrorMessage,
   Light,
+  Link,
   TextTooltip,
   TimeCell,
   Kv,
@@ -157,6 +160,14 @@ export function Dns(props: PageProps) {
   };
   return (
     <div className="rp-page">
+      {vm.rulesHref && (
+        <PageActions>
+          <Link appearance="button" href={vm.rulesHref}>
+            <ListBulleted />
+            {t('rule.dnsTitle')}
+          </Link>
+        </PageActions>
+      )}
       <Tabs page keepMounted label={t('nav.dns')} items={vm.tabs.map(tab => ({...tab, content: content[tab.id]}))} value={vm.tab} onChange={vm.setTab} />
       <RuleDialog dialog={vm.rule.dialog} />
     </div>

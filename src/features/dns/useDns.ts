@@ -19,7 +19,7 @@ import {
   dnsQueryUpstreams,
   dnsQueryView
 } from './view';
-import {dnsCountersOffered} from './nav';
+import {dnsCountersOffered} from '../shared/dnsNav';
 import {href, pickTab, within, tabQuery} from '../../shell/route';
 import {ApiError, errorText, isSnapshotRefusal} from '../../api/error';
 import {wait} from '../../api/wait';
@@ -139,11 +139,12 @@ export function useDns({go, query}: PageProps) {
     cacheHref: ids.includes('cache') ? href('dns', {tab: 'cache'}) : null,
     // A statistics ranking row opens the log filtered to that domain or device.
     logHref: (by: 'domain' | 'device', value: string) => href('dns', {tab: 'log', [by]: value}),
-    // The log's toolbar leads to the lists that decide its answers and to the settings that record it.
-    logLinks: [
-      ...(offered(resources, 'dns_rules', {whileLoading: false}) ? [{id: 'rules', label: t('rule.dnsTitle'), onAction: () => go('rules', 'tab=dns')}] : []),
-      ...(resources?.runtime_settings.available ? [{id: 'recording', label: t('ui.recordingSettings'), onAction: () => go('settings', 'card=runtime')}] : [])
-    ],
+    // The lists that decide how these queries are answered are a tab of the rules page.
+    rulesHref: offered(resources, 'dns_rules', {whileLoading: false}) ? href('rules', {tab: 'dns'}) : null,
+    // The log's toolbar leads to the settings that record it.
+    logLinks: resources?.runtime_settings.available
+      ? [{id: 'recording', label: t('ui.recordingSettings'), onAction: () => go('settings', 'card=runtime')}]
+      : [],
     // undefined while capabilities are still loading: the tab must not claim the backend lacks a log yet.
     logEnabled: resources?.dns_log.available,
     viewCache: () => go('dns', within(query, {tab: 'cache', domain: result?.domain ?? ''})),

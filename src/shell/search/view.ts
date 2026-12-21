@@ -9,7 +9,7 @@ import type {Engine, EngineConfig} from '../../api/engines';
 import {parseHash, within} from '../route';
 import {dnsPipelineLists, dnsPipelineParts, dnsRuleTarget} from '../../dae/ruleText';
 import {settingGroups, type SettingsSection} from '../../dae/settings';
-import {dnsCountersOffered, dnsTabs} from '../../features/dns/nav';
+import {dnsCountersOffered, dnsTabs} from '../../features/shared/dnsNav';
 import {rulesTabs, rulesTargets} from '../../features/rules/nav';
 import {flowsTabs} from '../../features/flows/nav';
 import {geodataConfigurable, runtimeFieldLabels, settingsCardList, settingsFields} from '../../features/settings/nav';

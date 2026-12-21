@@ -1,7 +1,8 @@
 import {useCapabilities, useFlowDemand} from '../../store';
 import {useT} from '../../i18n';
 import type {PageProps} from '../../shell/routes';
-import {tabQuery} from '../../shell/route';
+import {href, tabQuery} from '../../shell/route';
+import {dnsCountersOffered, dnsTabs} from '../shared/dnsNav';
 import {rulesView} from './view';
 
 export function useRulesPage({go, query}: PageProps) {
@@ -12,6 +13,10 @@ export function useRulesPage({go, query}: PageProps) {
   useFlowDemand(capabilities.data?.resources);
   return {
     ...view,
+    // What the DNS rules lead to: the statistics of the queries they answer.
+    dnsStatsHref: dnsTabs(capabilities.data?.resources, dnsCountersOffered(capabilities.data)).some(tab => tab.id === 'stats')
+      ? href('dns', {tab: 'stats'})
+      : null,
     loading: capabilities.loading && !capabilities.data,
     error: capabilities.error,
     retry: capabilities.refetch,
