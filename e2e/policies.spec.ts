@@ -232,7 +232,7 @@ test('a Score group shows its counters, last switch, trials and coverage', async
   await expect(fact('Evaluation coverage')).toContainText(/\d+ of \d+ evaluated/);
 });
 
-test('a Score group folds its selection basis until opened, then ranks its members in a table', async ({page}) => {
+test('a Score group folds its selection basis until opened, then lists what it measured of its members', async ({page}) => {
   await mockBackend(page);
   await page.setViewportSize({width: 1440, height: 1000});
   await page.goto('/#/policies');
@@ -245,8 +245,40 @@ test('a Score group folds its selection basis until opened, then ranks its membe
   await basis.click();
   const table = auto.getByRole('grid', {name: 'Selection basis'});
   await expect(table.getByRole('row')).not.toHaveCount(0);
-  await expect(table.getByRole('columnheader', {name: 'Sorting latency'})).toBeVisible();
-  await expect(auto.getByText(/, ranked \d+$/)).toBeVisible();
+  // The mock ranks nobody, as honk does: every measurement has a column, and no row opens a detail.
+  await expect(table.getByRole('columnheader')).toHaveText([
+    'Member',
+    'Probe delay',
+    'Failures in a row',
+    'Avoided targets',
+    'Sustained upload',
+    'Sustained download',
+    'Evaluation'
+  ]);
+  const overflow = () => table.evaluate(el => [el.parentElement!, document.documentElement].map(box => box.scrollWidth - box.clientWidth));
+  expect(await overflow()).toEqual([0, 0]);
+  await expect(table.getByRole('row').nth(1)).toContainText(/\d+ ms00.*1\.2 MB\/s.*23 MB\/s/);
+  const excluded = table.getByRole('row').filter({hasText: 'Excluded'});
+  await expect(excluded).toHaveCount(1);
+  const fact = (label: string) => auto.locator('.rp-kv > div').filter({has: page.getByText(label, {exact: true})});
+  await excluded.click();
+  await expect(fact('Sustained upload')).toHaveCount(0);
+  // A narrower table drops columns, the evaluation last, and the row's detail shows just those.
+  await page.setViewportSize({width: 620, height: 1000});
+  await expect(table.getByRole('columnheader', {name: 'Sustained upload'})).toHaveCount(0);
+  expect(await overflow()).toEqual([0, 0]);
+  await table.getByRole('row').nth(1).click();
+  await expect(fact('Sustained upload')).toContainText('1.2 MB/s');
+  for (const label of ['Failures in a row', 'Avoided targets', 'Sustained download', 'Evaluation'])
+    expect((await table.getByRole('columnheader', {name: label}).count()) + (await fact(label).count())).toBe(1);
+  // A phone stacks the same facts under each member, within the page's width.
+  await page.setViewportSize({width: 393, height: 852});
+  await expect(table).toHaveCount(0);
+  for (const label of ['Probe delay', 'Failures in a row', 'Avoided targets', 'Sustained upload', 'Sustained download'])
+    await expect(fact(label)).toHaveCount(5);
+  await expect(fact('Sustained upload').first()).toContainText('1.2 MB/s');
+  await expect(fact('Evaluation')).toHaveText(/Excluded$/);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBe(0);
 });
 
 test('a speed test that moves a Score group lists the members before and after on the card', async ({page}) => {

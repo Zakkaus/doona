@@ -48,7 +48,7 @@ import {NodeName} from '../../ui/NodeName';
 import {NodeText} from './group/NodeText';
 import {NodeGrid} from './Nodes';
 import {GroupTraffic, ScoreFacts} from './GroupFacts';
-import {ScoreRanking} from './ScoreRanking';
+import {SelectionBasis} from './SelectionBasis';
 import {GroupDialog} from './group/GroupDialog';
 import {CheckEdit} from './CheckEdit';
 import type {PageProps} from '../../shell/routes';
@@ -286,7 +286,7 @@ function PolicyDetail(props: PolicyGroupInput) {
             {m.includes.filters && <FilterSummary filters={m.includes.filters} />}
             {network && <Toolbar>{network}</Toolbar>}
             {grid}
-            {m.group && <ScoreRanking g={m.group} />}
+            {m.group && <SelectionBasis g={m.group} />}
           </Disclosure>
         </>
       )}

@@ -7,7 +7,8 @@ import type {ConfigSource, Group, Node, Provider} from '../../api/model';
 import {readSubscriptionEntries} from '../../dae/subscriptions';
 import {trafficFacts} from '../shared/outboundTraffic';
 import {probeSwitch, scoreFacts} from './runtimeFacts';
-import {scoreLimit, scoreRanking} from './scoreBasis';
+import {scoreBasis, scoreLimit} from './scoreBasis';
+import {scoreColumns} from './scoreColumns';
 import {
   actionErrorText,
   checkDraft,
@@ -726,69 +727,51 @@ it('lists what a speed test switched from the selections it captured', () => {
   expect(probeSwitch([pair(['a', 'a'], ['a', 'a']), pair(['b', 'b'], ['c', 'c'])], name, t)).toEqual(['Switched from B to C']);
 });
 
-const row = (member_id: string, sorting: number | null, penalty: number | null = 0, transport: 'tcp' | 'udp' = 'tcp', purpose = 'data') => ({
-  member_id,
-  transport,
-  purpose,
-  ip_version: 'ipv4',
-  state: 'healthy',
-  measurement: 'http_round_trip',
-  warmth: 'warm',
-  latency_ms: 50,
-  moving_avg_ms: 45,
-  avg10_ms: null,
-  error: null,
-  observed_at: '2026-12-01T00:00:00Z',
-  sorting_latency_ms: sorting,
-  ranking: sorting === null ? null : {metric: 'moving_avg_ms', recovery_penalty_ms: penalty, group_offset_ms: 0, score: null, reason: 'minimum_with_hysteresis'}
-});
-const group = (kind: string, ids: string[], health: ReturnType<typeof row>[], selected: string, source = 'policy') =>
+const group = (kind: string, members: Record<string, unknown>, selected: string) =>
   ({
     policy: {kind},
-    members: ids.map(id => ({id, name: id, kind: 'node'})),
-    runtime: {selection: {tcp: {member_id: selected, source}, udp: null}, health}
+    members: Object.entries(members).map(([id, report]) => ({id, name: id, kind: 'node', ...(report as object)})),
+    runtime: {selection: {tcp: {member_id: selected, source: 'policy'}, udp: null}, health: []}
   }) as unknown as Group;
+const excluded = {coverage: {state: 'excluded', usable: false, question: 'recovery'}};
 
-it('ranks a Score group by sorting latency and reads its metric as reported', () => {
-  const ranking = scoreRanking(group('score', ['a', 'b', 'c'], [row('a', 80, 30), row('b', 60), row('c', 70, 0, 'udp')], 'b'))!;
-  expect(ranking.metric).toBe('moving_avg_ms');
-  expect(ranking.rows.map(r => [r.id, r.rank, r.base, r.sorting, r.selected])).toEqual([
-    ['b', 1, 45, 60, true],
-    ['a', 2, 45, 80, false],
-    ['c', null, null, null, false]
-  ]);
-  expect(ranking).toMatchObject({more: 0, current: {id: 'b', rank: 1}, pinned: false, reason: 'minimum_with_hysteresis'});
-});
-
-it('ranks only members with a sorting latency and keeps an unknown adjustment unknown', () => {
-  const ranking = scoreRanking(group('score', ['a', 'b'], [row('a', 70, null), row('b', null)], 'b', 'override'))!;
-  expect(ranking.rows.map(r => [r.id, r.rank, r.penalty, r.sorting])).toEqual([
-    ['a', 1, null, 70],
-    ['b', null, null, null]
-  ]);
-  expect(ranking).toMatchObject({current: {id: 'b', rank: null}, pinned: true, reason: null});
-});
-
-it('reads a ranking from shared observations over an unranked data one', () => {
-  const ranking = scoreRanking(group('score', ['a'], [row('a', null), row('a', 72.5, 10, 'tcp', 'shared')], 'a'))!;
-  expect(ranking.rows).toMatchObject([{id: 'a', rank: 1, sorting: 72.5, penalty: 10, base: 45}]);
-});
-
-it('keeps the member in place past the limit and counts the rest', () => {
-  const ids = Array.from({length: scoreLimit + 3}, (_, i) => 'n' + i);
-  const ranking = scoreRanking(
-    group(
-      'score',
-      ids,
-      ids.map((id, i) => row(id, 10 + i)),
-      ids.at(-1)!
-    )
+it('lists the member in place, then by probe delay, then those without one', () => {
+  const basis = scoreBasis(
+    group('score', {sub: excluded, dead: {fail_streak: 3}, slow: {probe_rtt_ms: 90}, fast: {probe_rtt_ms: 40}, now: {probe_rtt_ms: 60}}, 'now')
   )!;
-  expect(ranking.rows.map(r => r.id)).toEqual([...ids.slice(0, scoreLimit), ids.at(-1)]);
-  expect(ranking.more).toBe(2);
+  expect(basis.rows.map(r => r.id)).toEqual(['now', 'fast', 'slow', 'dead', 'sub']);
+  expect(basis.more).toBe(0);
 });
 
-it('has no ranking for other policies or without the engine reporting one', () => {
-  expect(scoreRanking(group('min', ['a'], [row('a', 10)], 'a'))).toBeNull();
-  expect(scoreRanking(group('score', ['a'], [row('a', null)], 'a'))).toBeNull();
+it('keeps the member in place within the limit and counts the rest', () => {
+  const ids = Array.from({length: scoreLimit + 3}, (_, i) => 'n' + i);
+  const basis = scoreBasis(group('score', Object.fromEntries(ids.map((id, i) => [id, {probe_rtt_ms: 10 + i}])), ids.at(-1)!))!;
+  expect(basis.rows.map(r => r.id)).toEqual([ids.at(-1), ...ids.slice(0, scoreLimit - 1)]);
+  expect(basis.more).toBe(3);
+});
+
+it('gives every measurement a column, and the evaluation one when it explains a listed member', () => {
+  const a = {probe_rtt_ms: 40, fail_streak: 0, avoided_targets: 0, sustained_tx_bps: null, sustained_rx_bps: '12000000'};
+  const evaluated = {coverage: {state: 'evaluated', usable: true, question: 'none'}};
+  const columns = (members: Record<string, unknown>) => {
+    const {rows} = scoreBasis(group('score', members, 'a'))!;
+    return scoreColumns(rows, 'en', t)
+      .slice(1)
+      .map(col => [col.id, ...rows.map(r => col.render(r))]);
+  };
+  const measured = [
+    ['probe', '40 ms', '—'],
+    ['failures', '0', '3'],
+    ['avoided', '0', '—'],
+    ['tx', '—', '—'],
+    ['rx', '1.5 MB/s', '—']
+  ];
+  expect(columns({a: {...a, ...evaluated}, b: {fail_streak: 3}})).toEqual(measured);
+  expect(columns({a: {...a, coverage: {state: 'pending'}}, b: {fail_streak: 3, ...excluded}})).toEqual([...measured, ['state', 'Being evaluated', 'Excluded']]);
+});
+
+it('has a basis from a state alone, and none for other policies or without a report', () => {
+  expect(scoreBasis(group('score', {sub: excluded}, 'sub'))!.rows).toHaveLength(1);
+  expect(scoreBasis(group('min', {a: {probe_rtt_ms: 10}}, 'a'))).toBeNull();
+  expect(scoreBasis(group('score', {a: {coverage: {state: 'unevaluated'}}}, 'a'))).toBeNull();
 });

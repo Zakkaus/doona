@@ -53,7 +53,7 @@ const measurementOrder = (h: HealthObservation) => measurementRank[h.measurement
 export const preferredObservation = <T extends HealthObservation>(health: T[]): T | undefined =>
   preferredMeasurement(health.filter(h => h.transport === 'tcp' && h.purpose === 'data'));
 // The latest result of the best measurement among rows the caller has already narrowed to one kind of probe.
-export function preferredMeasurement<T extends HealthObservation>(rows: T[]): T | undefined {
+function preferredMeasurement<T extends HealthObservation>(rows: T[]): T | undefined {
   const data = rows.filter(measured);
   const best = Math.min(...data.map(measurementOrder));
   return latestObservation(data.filter(h => measurementOrder(h) === best));

@@ -3,6 +3,18 @@ import type {Group, HealthObservation, JsonPatch, Node, ProbeRequest, ProbeResul
 import {ApiError} from '../src/api/error';
 import {policyKindLabels, safeHttpUrl} from '../src/api/selectors';
 
+// The milliseconds a Score group adds to a member that came back from a failure not long ago: 30 on about one node in
+// seven, 12 on each region's ninth node, picked by name so a reload keeps them.
+function recoveryPenalty(name: string): number {
+  let hash = 0;
+  for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return hash % 7 === 0 ? 30 : / 09\b/.test(name) ? 12 : 0;
+}
+// What the mock's Score groups pick by, lowest first: the TCP moving average plus the penalty.
+export function scoreLatency(node: Node): number {
+  return (node.health.find(h => h.transport === 'tcp')?.moving_avg_ms ?? Infinity) + recoveryPenalty(node.name);
+}
+
 export function resolveLeaf(id: string, network: 'tcp' | 'udp', nodes: Node[], groups: Group[], seen = new Set<string>()): Node | undefined {
   const node = nodes.find(n => n.id === id);
   if (node) return node;
@@ -83,20 +95,15 @@ export function probeResult(request: ProbeRequest, nodes: Node[], groups: Group[
           else node.health[index] = observation;
         }
         if (group) {
-          // honk keeps averages to node rows; a group's own samples carry none. A Score group keeps ranking the member
-          // by its moving average and penalty, which the new sample moves.
-          const ranking = group.runtime.health.find(h => h.member_id === member_id && h.transport === transport && h.ranking)?.ranking ?? null;
+          // honk keeps averages to node rows; a group's own samples carry none, and no ranking.
           const health = {
             ...observation,
             moving_avg_ms: null,
             avg10_ms: null,
             member_id,
             resolved_leaf_node_id: node?.id ?? null,
-            sorting_latency_ms:
-              ranking && observation.moving_avg_ms !== null
-                ? observation.moving_avg_ms + (ranking.recovery_penalty_ms ?? 0) + (ranking.group_offset_ms ?? 0)
-                : latency_ms,
-            ranking: latency_ms === null ? null : ranking
+            sorting_latency_ms: null,
+            ranking: null
           };
           const index = group.runtime.health.findIndex(
             h =>
@@ -127,11 +134,12 @@ export function probeResult(request: ProbeRequest, nodes: Node[], groups: Group[
       }
     }
   const after = {...selection};
-  // A Score group not pinned moves to the member its ranking now puts first.
+  // A Score group not pinned moves to the best member it does not exclude.
   if (group?.policy.kind === 'score' && group.runtime.selection.tcp?.source !== 'override') {
-    const best = group.runtime.health
-      .filter(h => h.transport === 'tcp' && h.ranking && h.sorting_latency_ms !== null)
-      .sort((a, b) => a.sorting_latency_ms! - b.sorting_latency_ms!)[0]?.member_id;
+    const excluded = new Set(group.members.filter(member => member.coverage?.state === 'excluded').map(member => member.id));
+    const best = nodes
+      .filter(node => group.members.some(member => member.id === node.id) && !excluded.has(node.id) && scoreLatency(node) < Infinity)
+      .sort((a, b) => scoreLatency(a) - scoreLatency(b))[0]?.id;
     for (const network of ['tcp', 'udp'] as const)
       if (best && selection[network] === selection.tcp) {
         after[network] = best;
