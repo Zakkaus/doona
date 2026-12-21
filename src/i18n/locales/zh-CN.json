@@ -1630,6 +1630,7 @@
   "rule.dns.responseNote": "按顺序匹配，决定接受应答、拒绝应答，或通过另一个上游重新查询。",
   "rule.dns.routing": "DNS 分流规则",
   "rule.dnsHeading": "DNS：{name}",
+  "rule.dnsStats": "DNS 统计",
   "rule.dnsTitle": "DNS 规则",
   "rule.droppedUnknown": "丢失记录数未知",
   "rule.dscp": "DSCP",

@@ -584,11 +584,20 @@ test('the statistics lead to the DNS configuration, the cache and the log filter
   await expect(page.getByRole('grid', {name: 'Resolution log'}).getByRole('rowheader').first()).toContainText(name);
 });
 
-test('the resolution log toolbar opens the DNS rules', async ({page}) => {
+test('the DNS page and the DNS rules link to each other', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 900});
   await page.goto('/#/dns?tab=log');
-  await page.getByRole('button', {name: 'DNS rules', exact: true}).click();
+  await page.getByRole('link', {name: 'DNS rules', exact: true}).click();
   await expect(page).toHaveURL(/#\/rules\?tab=dns$/);
+  await page.getByRole('link', {name: 'DNS statistics', exact: true}).click();
+  await expect(page).toHaveURL(/#\/dns\?tab=stats$/);
+  await expect(page.getByRole('tab', {name: 'Statistics', exact: true})).toHaveAttribute('aria-selected', 'true');
+  await page.goBack();
+  await expect(page).toHaveURL(/#\/rules\?tab=dns$/);
+  // The link belongs to the DNS tab alone.
+  await page.getByRole('tab', {name: 'Routing rules', exact: true}).click();
+  await expect(page.getByRole('link', {name: 'DNS statistics', exact: true})).toHaveCount(0);
+  await page.goBack();
   await page.goBack();
   await expect(page).toHaveURL(/#\/dns\?tab=log$/);
 });

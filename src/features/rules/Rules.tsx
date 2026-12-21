@@ -1,7 +1,9 @@
 import {Activity, Suspense, type ComponentProps, type ReactNode} from 'react';
 import {useT} from '../../i18n';
 import {useTraceForm} from './useTraceForm';
-import {ErrorMessage, PageSkeleton, Tabs, type PageShape} from '../../ui/ui';
+import {ErrorMessage, Link, PageSkeleton, Tabs, type PageShape} from '../../ui/ui';
+import {PageActions} from '../../ui/PageActions';
+import GlobeGrid from '../../ui/icons/GlobeGrid';
 import {useTabShown} from '../../ui/useTabShown';
 import {LoadBoundary} from '../../ui/LoadBoundary';
 import {preloadable} from '../../ui/preloadable';
@@ -36,6 +38,14 @@ export function Rules(props: PageProps) {
   if (view.error) return <ErrorMessage error={view.error} onRetry={view.retry} />;
   return (
     <div className="rp-page">
+      {view.tab === 'dns' && view.dnsStatsHref && (
+        <PageActions>
+          <Link appearance="button" href={view.dnsStatsHref}>
+            <GlobeGrid />
+            {t('rule.dnsStats')}
+          </Link>
+        </PageActions>
+      )}
       <Tabs
         page
         keepMounted

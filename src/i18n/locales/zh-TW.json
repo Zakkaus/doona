@@ -1630,6 +1630,7 @@
   "rule.dns.responseNote": "依序比對，決定接受回答、拒絕回答，或透過另一個上游重新查詢。",
   "rule.dns.routing": "DNS 分流規則",
   "rule.dnsHeading": "DNS：{name}",
+  "rule.dnsStats": "DNS 統計",
   "rule.dnsTitle": "DNS 規則",
   "rule.droppedUnknown": "遺失記錄數未知",
   "rule.dscp": "DSCP",

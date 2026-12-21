@@ -1837,6 +1837,7 @@
   "rule.dns.responseNote": "Checked in order to accept an answer, reject it, or query again through another upstream.",
   "rule.dns.routing": "DNS routing rules",
   "rule.dnsHeading": "DNS: {name}",
+  "rule.dnsStats": "DNS statistics",
   "rule.dnsTitle": "DNS rules",
   "rule.droppedUnknown": "Dropped record count unknown",
   "rule.dscp": "DSCP",

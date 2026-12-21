@@ -11,7 +11,7 @@ import {configSkeleton} from '../features/config/skeleton';
 import {overviewSkeleton} from '../features/overview/skeleton';
 import {connectionsTabs} from '../features/connections/nav';
 import {flowsTabs} from '../features/flows/nav';
-import {dnsCountersOffered, dnsTabs} from '../features/dns/nav';
+import {dnsCountersOffered, dnsTabs} from '../features/shared/dnsNav';
 import {allRuleTabs} from '../features/rules/tabs';
 import {nodesTabs} from '../features/nodes/tabs';
 import {settingsTabs, settingsTabTitle} from '../features/settings/tabs';

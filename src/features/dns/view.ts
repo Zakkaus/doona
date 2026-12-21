@@ -4,7 +4,7 @@ import {localTime, formatLatency} from '../../i18n/format';
 import {formatNumber, type Translator as LabelFn} from '../../i18n';
 import {csvLine} from '../../ui/ui';
 import type {Key} from '../../i18n';
-import {dnsTabs} from './nav';
+import {dnsTabs} from '../shared/dnsNav';
 import {sourceIp, ipLiteral} from '../../api/selectors';
 import {answerAddresses, type QuickRuleSeed} from '../shared/rule';
 import {dnsUpstreamNames} from '../../dae/ruleText';
