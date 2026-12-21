@@ -14,44 +14,43 @@ const list = (usage?: DnsCacheList['usage']) =>
     next_cursor: null,
     usage
   }) as DnsCacheList;
+const cached = {label: 'Cached answers', value: 'Positive answers'};
 
 it('meters the entry count, its only limit, and states entries and capacity apart', async () => {
   const card = cacheCard(list({entries: '4096', entry_capacity: '100000'}), 'en-US', t)!;
-  expect(card.usage?.meter).toEqual({value: 4.1, valueLabel: '4%'});
-  expect(card.usage?.facts).toEqual([
-    {label: 'Entries', value: '4,096'},
-    {label: 'Capacity', value: '100,000'}
-  ]);
+  expect(card.meter).toEqual({value: 4.1, valueLabel: '4%'});
+  expect(card.facts).toEqual([{label: 'Entries', value: '4,096'}, {label: 'Capacity', value: '100,000'}, cached]);
+  expect(card.kept).toBe('Held in memory only; cleared on restart');
   expect(card.note).toBeUndefined();
-  expect(cacheCard(list({entries: '5', entry_capacity: '100000'}), 'en-US', t)!.usage?.meter?.valueLabel).toBe('<1%');
+  expect(cacheCard(list({entries: '5', entry_capacity: '100000'}), 'en-US', t)!.meter?.valueLabel).toBe('<1%');
   // A capacity past Number's exact range keeps every digit.
-  expect(cacheCard(list({entries: '1', entry_capacity: '18446744073709551615'}), 'en-US', t)!.usage?.facts[1].value).toBe('18,446,744,073,709,551,615');
+  expect(cacheCard(list({entries: '1', entry_capacity: '18446744073709551615'}), 'en-US', t)!.facts[1].value).toBe('18,446,744,073,709,551,615');
   await loadLanguage('zh-TW');
-  expect(cacheCard(list({entries: '322', entry_capacity: '100000'}), 'zh-TW', (key, params) => translate('zh-TW', key, params))!.usage?.facts).toEqual([
+  expect(cacheCard(list({entries: '322', entry_capacity: '100000'}), 'zh-TW', (key, params) => translate('zh-TW', key, params))!.facts).toEqual([
     {label: '條目', value: '322'},
-    {label: '容量', value: '100,000'}
+    {label: '容量', value: '100,000'},
+    {label: '快取範圍', value: '正向回答'}
   ]);
 });
 
 it('keeps the facts without a meter when the capacity is zero', () => {
   const card = cacheCard(list({entries: '0', entry_capacity: '0'}), 'en-US', t)!;
-  expect(card.usage?.meter).toBeNull();
-  expect(card.usage?.facts).toEqual([
-    {label: 'Entries', value: '0'},
-    {label: 'Capacity', value: '0'}
-  ]);
+  expect(card.meter).toBeNull();
+  expect(card.facts).toEqual([{label: 'Entries', value: '0'}, {label: 'Capacity', value: '0'}, cached]);
 });
 
 it('claims no capacity when the backend does not report usage', () => {
   const card = cacheCard(list(), 'en-US', t)!;
-  expect(card.usage).toBeNull();
+  expect(card.meter).toBeNull();
+  expect(card.facts).toEqual([cached]);
   expect(card.note).toBe('Entries: 322, capacity limit: not reported');
   expect(cacheCard(undefined, 'en-US', t)).toBeNull();
 });
 
 it('shows the entry count without a percentage when usage reports no capacity', () => {
   const card = cacheCard(list({entries: '4096', entry_capacity: null}), 'en-US', t)!;
-  expect(card.usage).toBeNull();
+  expect(card.meter).toBeNull();
+  expect(card.facts).toEqual([cached]);
   expect(card.note).toBe('Entries: 4,096');
 });
 

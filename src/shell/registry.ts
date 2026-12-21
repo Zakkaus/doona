@@ -11,12 +11,12 @@ import {configSkeleton} from '../features/config/skeleton';
 import {overviewSkeleton} from '../features/overview/skeleton';
 import {connectionsTabs} from '../features/connections/nav';
 import {flowsTabs} from '../features/flows/nav';
-import {dnsTabs} from '../features/dns/nav';
+import {dnsCountersOffered, dnsTabs} from '../features/dns/nav';
 import {allRuleTabs} from '../features/rules/tabs';
 import {nodesTabs} from '../features/nodes/tabs';
 import {settingsTabs, settingsTabTitle} from '../features/settings/tabs';
 import {ruleListSkeleton} from '../features/rules/skeleton';
-import type {Capabilities, HonkResources} from '../api/model';
+import type {Capabilities} from '../api/model';
 import type {PageProps, RoutePath} from './routes';
 import {searchDialog} from './search/load';
 import Home from '../ui/icons/Home';
@@ -88,7 +88,7 @@ const dnsHead: PageShape = [
 const dnsClosing = {
   cards: [
     [330, 334],
-    [330, 290]
+    [330, 288]
   ],
   columns: '2fr 1fr'
 } as const;
@@ -134,9 +134,7 @@ const definitions = {
     skeleton: dnsSkeleton,
     // honk's counters card closes the statistics tab where it offers them.
     skeletonFor: (capabilities: Capabilities) =>
-      (capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.dns_stats?.available === true
-        ? [...dnsHead, dnsClosing, {cards: [220], typical: true}]
-        : [...dnsHead, dnsClosing],
+      dnsCountersOffered(capabilities) ? [...dnsHead, dnsClosing, {cards: [220], typical: true}] : [...dnsHead, dnsClosing],
     shortcut: 'd',
     nav: {titleKey: 'nav.dns', hintKey: 'hint.dns', Icon: GlobeGrid},
     ...lazyPage(withCatalogue('rest', () => import('../features/dns/Dns').then(m => ({default: m.Dns})))),

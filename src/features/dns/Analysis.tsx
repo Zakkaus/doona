@@ -2,14 +2,16 @@ import {formatLatency, localTime} from '../../i18n/format';
 import {useMemo, useState, type ReactNode} from 'react';
 import {LOCALE, useLang, useT} from '../../i18n';
 import {useDnsCacheCard, useDnsStatsTab} from './useDns';
-import {Card, Bar, ChartWait, Empty, ErrorMessage, Kv, Link, Meter, Segmented, SkeletonBody, TextTooltip} from '../../ui/ui';
+import {Card, Bar, ChartWait, Empty, ErrorMessage, Kv, Link, Meter, Note, Segmented, SkeletonBody, TextTooltip} from '../../ui/ui';
 import type {DnsLogRecord} from '../../api/model';
 import {usePalette, Beeswarm, FactStrip, LegendItem, Waffle, type ChartFact, type SwarmPoint} from '../../ui/charts';
 import {dnsAnalysis, dnsOutcomes, shortPage, type DnsAnalysis as Analysis, type DnsOutcome} from './stats';
-import {dnsCounters} from './counters';
+import {dnsCounters, dnsCounterStats} from './counters';
 import AlertTriangle from '../../ui/icons/AlertTriangle';
+import CheckmarkCircle from '../../ui/icons/CheckmarkCircle';
 import Clock from '../../ui/icons/Clock';
 import Data from '../../ui/icons/Data';
+import Search from '../../ui/icons/Search';
 import SpeedFast from '../../ui/icons/SpeedFast';
 
 const labels: Record<DnsOutcome, 'dns.outcome.cached' | 'dns.outcome.answered' | 'dns.outcome.nxdomain' | 'dns.outcome.failed'> = {
@@ -25,7 +27,9 @@ type StatsLinks = {cache: string | null; log: (by: 'domain' | 'device', value: s
 export function DnsStats({enabled, links}: {enabled: boolean | undefined; links: StatsLinks}) {
   const t = useT();
   const {log, counters, cacheListed, configHref} = useDnsStatsTab(enabled);
-  if (enabled === false) return <Empty>{t('dns.logUnavailable')}</Empty>;
+  // Without a log the tab is offered for honk's counters, which then take the places of the log's figures.
+  if (enabled === false)
+    return counters ? <CounterStats read={counters} cacheListed={cacheListed} cacheHref={links.cache} /> : <Empty>{t('dns.logUnavailable')}</Empty>;
   // Not known yet, or capabilities failed: the page says why above the tabs.
   if (enabled === undefined) return null;
   // A failed log read shows once above the charts it feeds, which only say they have nothing; the cache card reads
@@ -178,8 +182,46 @@ function DnsAnalysis({
   );
 }
 
+type CountersRead = NonNullable<ReturnType<typeof useDnsStatsTab>['counters']>;
+
+// The statistics from honk's counters alone, laid out as the log's: figures, how queries ended beside the cache, then
+// the queries it coalesced.
+function CounterStats({read, cacheListed, cacheHref}: {read: CountersRead; cacheListed: boolean; cacheHref: string | null}) {
+  const t = useT();
+  const p = usePalette();
+  const locale = LOCALE[useLang()];
+  const view = useMemo(() => dnsCounterStats(read.data, locale, t), [read.data, locale, t]);
+  const failed = !read.data && read.error;
+  const icons = [<Data key="rate" />, <CheckmarkCircle key="hit" />, <Search key="miss" />, <Clock key="stale" />];
+  const tints = ['c2', 'c1', 'c4', 'c5'] as const;
+  return (
+    <div className="rp-chart-page">
+      <p className="rp-note">{t('dns.logUnavailable')}</p>
+      {read.data && read.error && <ErrorMessage error={read.error} onRetry={read.refetch} />}
+      {!failed && <FactStrip facts={view.cache.map((fact, i) => ({...fact, icon: icons[i], tint: tints[i]}))} loading={!read.data} />}
+      <div className="rp-g21">
+        <Card title={t('dns.chart.outcomes')} note={read.data ? t('dns.counters.since', {time: localTime(read.data.counter_since, locale)}) : undefined}>
+          {failed ? (
+            <ErrorMessage error={failed} onRetry={read.refetch} />
+          ) : !read.data ? (
+            <SkeletonBody shape="bars" count={6} typical />
+          ) : (
+            <div className="rp-list">
+              {view.outcomes.map(row => (
+                <Bar key={row.label} {...row} color={p.cat[0]} />
+              ))}
+            </div>
+          )}
+        </Card>
+        <CacheCard listed={cacheListed} href={cacheHref} />
+      </div>
+      {!failed && <Card title={t('dns.counters.coalesced')}>{read.data ? <Kv items={view.coalesced} /> : <SkeletonBody shape="rows" typical />}</Card>}
+    </div>
+  );
+}
+
 // What honk's DNS engine counted since it started: cache hits and misses, queries it coalesced and how they ended.
-function CountersCard({read}: {read: NonNullable<ReturnType<typeof useDnsStatsTab>['counters']>}) {
+function CountersCard({read}: {read: CountersRead}) {
   const t = useT();
   const locale = LOCALE[useLang()];
   const groups = useMemo(() => (read.data ? dnsCounters(read.data, locale, t) : null), [read.data, locale, t]);
@@ -231,13 +273,11 @@ function CacheCard({listed, href}: {listed: boolean; href: string | null}) {
         <SkeletonBody shape="rows" typical />
       ) : (
         <>
-          {vm.card.usage && (
-            <div className="rp-form">
-              {vm.card.usage.meter && <Meter label={t('dns.chart.usage')} {...vm.card.usage.meter} />}
-              <FactStrip facts={vm.card.usage.facts} />
-            </div>
-          )}
-          <p className="rp-note">{vm.card.coverage}</p>
+          <div className="rp-form">
+            {vm.card.meter && <Meter label={t('dns.chart.usage')} {...vm.card.meter} />}
+            <Kv items={vm.card.facts.map(fact => ({...fact, wide: true}))} />
+          </div>
+          <Note>{vm.card.kept}</Note>
         </>
       )}
     </Card>

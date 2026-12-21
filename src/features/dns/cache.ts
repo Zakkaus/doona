@@ -15,29 +15,31 @@ export function cacheCard(list: DnsCacheList | undefined, locale: string, t: Tra
   // A null capacity is a cache without an entry limit: its entries are shown without a percentage.
   const capacity = usage?.entry_capacity ?? null;
   const pct = usage && capacity !== null ? pctU64(usage.entries, capacity) : null;
+  const metered = usage && capacity !== null && pct !== null;
   return {
     note: !usage ? t('dns.chart.cacheNote', {n: list.total}) : capacity === null ? t('dns.chart.usageFacts', {entries: count(usage.entries)}) : undefined,
-    usage:
-      usage && capacity !== null && pct !== null
+    // A zero capacity is nothing to measure against: the facts stay, without a meter.
+    meter:
+      metered && parseU64(capacity)
         ? {
-            // A zero capacity is nothing to measure against: the facts stay, without a meter.
-            meter: parseU64(capacity)
-              ? {
-                  value: pct,
-                  // A cache in use never reads as 0%.
-                  valueLabel: pct > 0 && pct < 0.5 ? '<' + t('ui.percent', {n: 1}) : t('ui.percent', {n: Math.round(pct)})
-                }
-              : null,
-            facts: [
-              {label: t('dns.chart.entries'), value: count(usage.entries)},
-              {label: t('dns.chart.capacity'), value: count(capacity)}
-            ]
+            value: pct,
+            // A cache in use never reads as 0%.
+            valueLabel: pct > 0 && pct < 0.5 ? '<' + t('ui.percent', {n: 1}) : t('ui.percent', {n: Math.round(pct)})
           }
         : null,
-    coverage: t('dns.chart.coverage', {
-      kinds: [coverage.positive && t('dns.chart.positive'), coverage.negative && t('dns.chart.negative')].filter(Boolean).join(t('ui.listSeparator')),
-      persistent: t(coverage.persistent ? 'dns.chart.persistent' : 'dns.chart.memoryOnly')
-    })
+    facts: [
+      ...(metered
+        ? [
+            {label: t('dns.chart.entries'), value: count(usage.entries)},
+            {label: t('dns.chart.capacity'), value: count(capacity)}
+          ]
+        : []),
+      {
+        label: t('dns.chart.coverage'),
+        value: [coverage.positive && t('dns.chart.positive'), coverage.negative && t('dns.chart.negative')].filter(Boolean).join(t('ui.listSeparator')) || '—'
+      }
+    ],
+    kept: t(coverage.persistent ? 'dns.chart.persistent' : 'dns.chart.memoryOnly')
   };
 }
 

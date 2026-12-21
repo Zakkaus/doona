@@ -78,7 +78,8 @@ export function dnsQueryView(
   type: string,
   domain: string,
   busy: boolean,
-  t: LabelFn
+  t: LabelFn,
+  counters = false
 ) {
   const types = resources?.dns_query.record_types ?? [];
   const typeOffered = type === 'all' ? types.length > 0 : types.includes(type);
@@ -107,7 +108,7 @@ export function dnsQueryView(
           answerAddresses([answer]).length ? {address: answer.data, seed: addressSeed(answer.data, result.domain, item.type)} : null
         )
       })) ?? [],
-    tabs: dnsTabs(resources).map(tab => ({id: tab.id, label: t(tab.titleKey)}))
+    tabs: dnsTabs(resources, counters).map(tab => ({id: tab.id, label: t(tab.titleKey)}))
   };
 }
 export function dnsCacheView(

@@ -486,7 +486,7 @@
   "dns.chart.cacheRate": "快取命中率",
   "dns.chart.capacity": "容量",
   "dns.chart.count": "{n} 筆",
-  "dns.chart.coverage": "快取範圍：{kinds}；{persistent}",
+  "dns.chart.coverage": "快取範圍",
   "dns.chart.entries": "條目",
   "dns.chart.failureRate": "失敗率",
   "dns.chart.median": "中位數",

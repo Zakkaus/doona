@@ -477,6 +477,21 @@ test("the statistics list honk's DNS counters, and a backend without them lists 
   expect(requests.some(request => new URL(request.url()).pathname === '/api/v1/x-honk/dns/stats')).toBe(false);
 });
 
+test("without the log, the statistics keep the cache and honk's counters", async ({page}) => {
+  const {requests, capabilities} = await mockBackend(page);
+  capabilities.resources.dns_log.available = false;
+  await page.goto('/#/dns');
+  await expect(page.getByRole('tab', {name: 'Query', exact: true})).toHaveAttribute('aria-selected', 'true');
+  await page.getByRole('tab', {name: 'Statistics', exact: true}).click();
+  await expect(page.getByText('This backend does not provide a resolution log')).toBeVisible();
+  await expect(page.getByRole('region', {name: 'Cache', exact: true})).toBeVisible();
+  await expect(page.locator('.rp-facts > div').filter({hasText: /^Hit/})).toContainText('48,210');
+  await expect(page.getByRole('region', {name: 'Outcomes', exact: true}).locator('.rp-bar').first()).toContainText('51,980');
+  await expect(page.getByRole('region', {name: 'Coalesced queries', exact: true})).toContainText('2,906');
+  await expect(page.getByRole('region', {name: 'Top queries', exact: true})).toHaveCount(0);
+  expect(requests.some(request => new URL(request.url()).pathname === '/api/v1/dns/log')).toBe(false);
+});
+
 test('a failed query stays on the query tab', async ({page}) => {
   const {handlers} = await mockBackend(page);
   handlers['POST dns/query'] = async () => {

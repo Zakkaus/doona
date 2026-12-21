@@ -9,7 +9,7 @@ import type {Engine, EngineConfig} from '../../api/engines';
 import {parseHash, within} from '../route';
 import {dnsPipelineLists, dnsPipelineParts, dnsRuleTarget} from '../../dae/ruleText';
 import {settingGroups, type SettingsSection} from '../../dae/settings';
-import {dnsTabs} from '../../features/dns/nav';
+import {dnsCountersOffered, dnsTabs} from '../../features/dns/nav';
 import {rulesTabs, rulesTargets} from '../../features/rules/nav';
 import {flowsTabs} from '../../features/flows/nav';
 import {geodataConfigurable, runtimeFieldLabels, settingsCardList, settingsFields} from '../../features/settings/nav';
@@ -64,7 +64,7 @@ export function pageEntries(capabilities: Capabilities | undefined, t: Translato
     ...nodesTabs(resources).map(tab => ({path: 'nodes' as const, params: {tab: tab.id}, titleKey: tab.titleKey})),
     ...flowsTabs(resources).map(tab => ({path: 'flows' as const, params: {tab: tab.id}, titleKey: tab.titleKey})),
     ...rulesTabs(resources).map(tab => ({path: 'rules' as const, params: {tab: tab.id}, titleKey: tab.titleKey})),
-    ...dnsTabs(resources).map(tab => ({path: 'dns' as const, params: {tab: tab.id}, titleKey: tab.titleKey})),
+    ...dnsTabs(resources, dnsCountersOffered(capabilities)).map(tab => ({path: 'dns' as const, params: {tab: tab.id}, titleKey: tab.titleKey})),
     ...configTabs(hasGlobal, config, capabilities).map(tab => ({path: 'config' as const, params: {tab: tab.id}, titleKey: tab.titleKey, aliases: tab.aliases})),
     ...settingsCardList(resources).map(card => ({path: 'settings' as const, params: {card: card.id}, titleKey: card.titleKey, aliases: card.aliases}))
   ];
