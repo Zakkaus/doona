@@ -116,7 +116,7 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
   });
   const {canWrite, busy} = view;
   const highlighted = useLandingHighlight(view.landed);
-  const {target, hits} = view.copy;
+  const {target, hits, wideTarget} = view.copy;
   const editable = canWrite && !!view.openEdit;
   // A link to review the held rules moves focus, and so the view, to their section once it is shown.
   const heldRef = useRef<HTMLElement>(null);
@@ -140,7 +140,7 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
         id: 'outbound',
         label: target,
         minWidth: 100,
-        grow: 0,
+        grow: wideTarget ? 3 : 0,
         drop: 4,
         render: row => (
           <span className="rp-chain">
@@ -205,7 +205,7 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
         )
       }
     ],
-    [t, canWrite, editable, busy, target, hits]
+    [t, canWrite, editable, busy, target, hits, wideTarget]
   );
   // The row's menu offers the actions its buttons do, for that row.
   const rowMenu = useMemo(

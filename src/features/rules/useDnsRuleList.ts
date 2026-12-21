@@ -6,8 +6,17 @@ import {useLang, useT} from '../../i18n';
 import type {DnsRoutingRule} from '../../api/model';
 import {dnsConditionKinds} from '../../dae/groups';
 import type {PageProps} from '../../shell/routes';
-import {dnsListEnd, dnsRuleAnchor, dnsRuleTarget, type DnsRuleListId} from '../../dae/ruleText';
-import {dnsDictionaryView} from './view';
+import {
+  dnsListEnd,
+  dnsListShown,
+  dnsPipelineLists,
+  dnsRuleAnchor,
+  dnsRuleTarget,
+  type DnsPipelineList,
+  type DnsPipelineRule,
+  type DnsRuleListId
+} from '../../dae/ruleText';
+import {dnsDictionaryView, dnsPipelineView} from './view';
 import {offered} from '../../api/capabilities';
 import {useRuleEditor} from './useRuleEditor';
 import {parseRuleSeed, sectionSourceHref} from '../shared/link';
@@ -96,6 +105,69 @@ export function useDnsRuleList({go, query}: PageProps, list: DnsRuleListId): Dic
       const rule = listed?.find(rule => rule.rule_id === id);
       if (rule) editor.open({kind: 'edit', rule, outbound: dnsRuleTarget(rule), must: false});
     }
+  };
+}
+
+// Which lists the DNS tab offers. Request and response are offered until the rules say otherwise.
+export function useDnsRuleLists() {
+  const resources = useCapabilities().data?.resources;
+  const {data} = useDnsRules(offered(resources, 'dns_rules', {whileLoading: false}));
+  return useMemo(() => ({request: dnsListShown(data, 'request'), response: dnsListShown(data, 'response'), pipelines: dnsPipelineLists(data)}), [data]);
+}
+
+// One list of honk's flat DNS pipeline as the rule dictionary renders it, without any edit.
+export function useDnsPipelineList({go, query}: PageProps, list: DnsPipelineList): DictionaryModel {
+  const t = useT();
+  const lang = useLang();
+  const resources = useCapabilities().data?.resources;
+  const available = offered(resources, 'dns_rules', {whileLoading: false});
+  const rules = useDnsRules(available);
+  const readable = available && offered(resources, 'config', {whileLoading: false});
+  const config = useConfig(readable);
+  const retry = () => {
+    config.refetch();
+    rules.refetch();
+  };
+  const table = useMemo(
+    () => dnsPipelineView(list.rules, rules.data?.generation_id, config.data?.sources ?? [], t, lang),
+    [list.rules, rules.data?.generation_id, config.data, t, lang]
+  );
+  const params = new URLSearchParams(query);
+  const landed = params.get('list') === list.id ? params.get('rule') : null;
+  const [picked, setPicked] = useState<{landed: string | null; row: string | null}>({landed, row: landed});
+  const editor = useRuleEditor<DnsPipelineRule>({
+    canWrite: false,
+    list: undefined,
+    config: undefined,
+    retry,
+    positions: [],
+    target: '',
+    anchor: () => null,
+    kinds: dnsConditionKinds.request
+  });
+  return {
+    ...editor.model,
+    table,
+    selected: picked.landed === landed ? picked.row : landed,
+    select: (row: string | null) => setPicked({landed, row}),
+    landed,
+    copy: {
+      label: t(list.titleKey, {name: list.resolver}),
+      empty: t('rule.dns.empty'),
+      target: t('rule.dns.action'),
+      placeholder: '',
+      addHelp: '',
+      must: false,
+      hits: false,
+      wideTarget: true
+    },
+    held: null,
+    discard: () => {},
+    applying: false,
+    loading: rules.loading && !rules.data,
+    error: rules.error ?? config.error,
+    retry,
+    openSource: (query: string) => go('config', query)
   };
 }
 

@@ -38,6 +38,33 @@ test('the DNS rules tab lists request and response rules, each ending with its f
   await expect(page.getByRole('dialog').getByRole('textbox', {name: 'Values'})).toHaveValue('category-ads-all');
 });
 
+test('a flat DNS routing configuration lists its pipeline read only, in place of request and response', async ({page}) => {
+  const {api, handlers} = await mockBackend(page);
+  const rules = await api.dnsRules();
+  const source = {file: 'config.dae', source_id: 'src-main', line: 30, column: 7};
+  const row = (index: number, kind: 'rule' | 'fallback', expression: string) => ({index, kind, expression, target: '[]', source});
+  handlers['GET dns/rules'] = async () => ({
+    ...rules,
+    request: [{...rules.request.at(-1)!, source: null}],
+    response: [{...rules.response.at(-1)!, source: null}],
+    routing: [row(0, 'rule', 'qname(geosite: cn) -> cn_direct'), row(1, 'fallback', 'fallback: smart_cn')],
+    node_host: [row(0, 'rule', 'subtag(harbor) -> alidns')],
+    resolvers: [{resolver: 'smart_cn', response: [row(0, 'rule', 'rcode(servfail) -> reject')]}]
+  });
+  await page.goto('/#/rules?tab=dns');
+  const routing = rows(page, 'DNS routing rules');
+  await expect(routing).toHaveCount(2);
+  await expect(routing.first()).toContainText('cn_direct');
+  await expect(rows(page, 'Node address rules')).toHaveCount(1);
+  await expect(rows(page, 'Response rules of resolver smart_cn')).toHaveCount(1);
+  await expect(section(page, 'Request rules')).toHaveCount(0);
+  await expect(section(page, 'Response rules')).toHaveCount(0);
+  await expect(page.getByRole('button', {name: /^(Add|Edit|Remove) rule$/})).toHaveCount(0);
+  await expect(section(page, 'DNS routing rules').getByRole('link', {name: 'Resolution log', exact: true})).toBeVisible();
+  await routing.first().getByRole('button', {name: 'Open config file', exact: true}).click();
+  await expect(page).toHaveURL(/#\/config\?tab=source&source=src-main&line=30$/);
+});
+
 test('the DNS rules lead to the resolution log and to the dns section of the configuration', async ({page}) => {
   await page.goto('/#/rules?tab=dns');
   const request = section(page, 'Request rules');
