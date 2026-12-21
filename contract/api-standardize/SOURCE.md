@@ -13,9 +13,9 @@ Deviations from the fixture:
 - DELETE /groups/{group_id} (deleteGroup), the group_delete operation kind and
   resources.groups.can_delete come from daeuniverse/honk pull request 597,
   still open; the fixture lacks them.
-- Four x-honk endpoints and the node health fields come from daeuniverse/honk
-  branch `feat/embed-v2` at 358957ca (not merged into main yet), copied
-  byte-for-byte from its fixture: the paths /x-honk/exit-ip,
+- Four x-honk endpoints and the node health fields come from the fixture on
+  daeuniverse/honk `main` at 9ca740deb (added by honk pull request 641) and
+  equal it: the paths /x-honk/exit-ip,
   /x-honk/nodes/preview, /x-honk/dns/stats and /x-honk/dns/upstreams; the
   schemas HonkExitIpVersion, HonkExitIpRow, HonkExitIpResult, HonkSocketError,
   HonkNodeLinkPreview, HonkDnsStats, HonkDnsUpstreams, HonkDeclarationSource,
@@ -23,11 +23,8 @@ Deviations from the fixture:
   `not: {required: [history]}` guards on NodeList and GroupHealthObservation;
   GET /nodes/{node_id} returning NodeDetail (health[].history); and the
   capability keys node_link_preview, dns_stats, dns_upstreams and exit_ip under
-  `resources.x-honk` and `paths.x-honk`. The rest of that branch is not taken.
-- NodeDetail.health.items is fixed locally. Honk's schema redefines each
-  item as an object with only `history`, which drops the Node health fields
-  from the inferred response type. Here each item is `allOf` of
-  HealthObservation and the `history` object, which is what the schema meant.
+  `resources.x-honk` and `links.x-honk`. The other changes honk made to its
+  fixture after ea7a33b93 are not taken.
 - HonkRevisionDetail.files inlines the `path` and `sha256` properties
   instead of a $ref into HonkRevision.sources.items, which openapi-typescript
   turns into a type that does not compile.
