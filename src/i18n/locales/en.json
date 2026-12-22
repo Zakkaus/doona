@@ -312,6 +312,7 @@
   },
   "config.revisionHelp": "Identifies the version of the configuration in effect. It changes when changed content takes effect.",
   "config.revisions.all": "All backups",
+  "config.revisions.back": "Switch back to backup {revision}",
   "config.revisions.bytes": "Size",
   "config.revisions.changed": "The latest backup changed. Review and confirm again.",
   "config.revisions.changes": "Changes on switching",

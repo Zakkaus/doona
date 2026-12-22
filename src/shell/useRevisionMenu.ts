@@ -35,7 +35,7 @@ export function useRevisionMenu() {
       ],
       onAction: (id: string) => {
         const row = choices.find(row => row.id === id);
-        if (row?.canRestore && id !== current) restore.show(row.revision);
+        if (row?.canRestore && id !== current) restore.switchTo(row.revision, restore.list.data?.active);
       },
       actions: [{label: t('config.revisions.all'), onAction: () => location.assign(href('config', {tab: 'history'}))}]
     }

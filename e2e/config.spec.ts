@@ -1467,6 +1467,48 @@ test('restore confirms, shows 422 diagnostics, then creates a new revision', asy
   expect(list.revisions[0]).toMatchObject({revision: 3, parent: 2, origin: 'activate'});
 });
 
+test('the top bar switches at once and back again', async ({page}) => {
+  const {api, handlers} = await revisionBackend(page);
+  await api.pollOperation(await api.importConfig(honkConfig, true));
+  const main = (await api.config()).sources.find(source => source.kind === 'main')!;
+  await api.pollOperation(await api.replaceConfigSource(main.id, main.content + '\n# third\n', `"${main.content_sha256}"`));
+  for (const n of [2, 3]) handlers[`POST x-honk/config/revisions/${n}/activate`] = () => api.activateConfigRevision(honkConfig, n);
+  await page.goto('/#/settings');
+  await page.getByRole('button', {name: 'Switch configuration', exact: true}).click();
+  await page.getByRole('menuitemradio', {name: 'Backup 2'}).click();
+  const toast = page.locator('.rp-toast.positive');
+  await expect(toast).toContainText('Switched to backup 2');
+  await toast.getByRole('button', {name: 'Switch back to backup 3', exact: true}).click();
+  await expect(toast).toContainText('Switched to backup 3');
+  await expect(toast.getByRole('button', {name: 'Switch back to backup 4', exact: true})).toBeVisible();
+  await expect(page.getByRole('alertdialog', {name: /^Switch to backup/})).toHaveCount(0);
+  expect((await api.configRevisions(honkConfig)).revisions.slice(0, 2)).toMatchObject([
+    {revision: 5, parent: 4, origin: 'activate'},
+    {revision: 4, parent: 3, origin: 'activate'}
+  ]);
+});
+
+test('a switch from the top bar that validation refuses opens the dialog with its diagnostics', async ({page}) => {
+  const {api, handlers, requests} = await revisionBackend(page);
+  const main = (await api.config()).sources.find(source => source.kind === 'main')!;
+  await api.pollOperation(await api.replaceConfigSource(main.id, main.content + '\n# second\n', `"${main.content_sha256}"`));
+  handlers['POST x-honk/config/revisions/1/activate'] = () => {
+    throw new ApiError(422, 'unsupported_value', 'Revision validation failed', 'switch-request', {
+      diagnostics: [
+        {level: 'error', source_id: 'former-source', line: 4, column: 1, code: 'invalid_config', message: 'Historical source cannot be activated', span: null}
+      ]
+    });
+  };
+  await page.goto('/#/settings');
+  await page.getByRole('button', {name: 'Switch configuration', exact: true}).click();
+  await page.getByRole('menuitemradio', {name: 'Backup 1'}).click();
+  const dialog = page.getByRole('alertdialog', {name: 'Switch to backup 1?'});
+  await expect(dialog).toContainText('Historical source cannot be activated');
+  await expect(dialog.getByRole('button', {name: 'Switch', exact: true})).toBeEnabled();
+  await expect(page.locator('.rp-toast.positive')).toHaveCount(0);
+  expect(requests.filter(request => request.method() === 'POST')).toHaveLength(1);
+});
+
 test('a committed restore failure retains inline diagnostics and copies its original error from both surfaces', async ({page}) => {
   await grantClipboard(page);
   const {api, handlers} = await revisionBackend(page);

@@ -16,6 +16,7 @@ import Translate from '../ui/icons/Translate';
 import logo from '../logo.svg';
 import {useT, type Lang} from '../i18n';
 import {Button, ChoiceMenu, Divider, Link} from '../ui/ui';
+import {ProgressCircle} from '../ui/ProgressCircle';
 import {issuesUrl} from '../api/problemReport';
 import {ReloadConfirm} from '../features/shared/ReloadConfirm';
 import {RevisionConfirm} from '../features/shared/RevisionConfirm';
@@ -77,6 +78,8 @@ export const TopBar = memo(function TopBar({
   const [confirmReload, setConfirmReload] = useState(false);
   const askReload = () => setConfirmReload(true);
   const revisions = useRevisionMenu();
+  // Stands in for the menu button's icon while a configuration is being switched to.
+  const switching = revisions?.restore.busy ? <ProgressCircle size="S" aria-label={t('ui.pending')} /> : null;
   const appearance = {label: t('ui.appearanceSettings'), onAction: () => location.assign(href('settings', {tab: 'appearance'}))};
   return (
     <header className="rp-top">
@@ -143,7 +146,7 @@ export const TopBar = memo(function TopBar({
           )}
           {revisions && (
             <ChoiceMenu quiet chevron={false} onIntent={revisions.arm} {...revisions.menu}>
-              <History />
+              {switching ?? <History />}
             </ChoiceMenu>
           )}
           <Divider />
@@ -176,7 +179,7 @@ export const TopBar = memo(function TopBar({
               {label: backend.title, icon: <Data />, onAction: () => setBackendOpen(true)}
             ]}
           >
-            <MoreVertical />
+            {switching ?? <MoreVertical />}
           </ChoiceMenu>
           <BackendMenuPopover backend={backend} honk={honk} anchor={narrowMenu} isOpen={backendOpen} onOpenChange={setBackendOpen} />
         </span>

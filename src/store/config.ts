@@ -264,7 +264,9 @@ export function useConfigRevisionAction(config: EngineConfig | null) {
   return {
     ...action,
     pending,
-    apply: (revision: number | null, replace: boolean, head: number | null | undefined) =>
+    // With `follow` the list is read once more, for the revision this activation recorded: the active one, if the head it
+    // replaced is its parent.
+    apply: (revision: number | null, replace: boolean, head: number | null | undefined, follow = false) =>
       action.run(revision === null ? 'import' : 'activate', async signal => {
         if (!config || sharedControl<RevisionPending | null>(api, 'config-revisions-pending', null).value) return;
         try {
@@ -280,7 +282,9 @@ export function useConfigRevisionAction(config: EngineConfig | null) {
           setPending({revision, head, operation: accepted});
           const operation = await settle(api, accepted, signal);
           setPending(null);
-          return {result: finished(operation, 'reload')};
+          const result = finished(operation, 'reload');
+          const list = follow ? await api.configRevisions(config, signal).catch(() => null) : null;
+          return {result, recorded: list?.revisions.find(row => row.revision === list.active && row.parent === head)?.revision};
         } finally {
           if (getApi() === api) void refetchAll();
         }
@@ -292,7 +296,7 @@ export function useConfigRevisionAction(config: EngineConfig | null) {
         try {
           const operation = await settle(api, retained.operation, signal);
           setPending(null);
-          return {result: finished(operation, 'reload')};
+          return {result: finished(operation, 'reload'), recorded: undefined};
         } finally {
           if (getApi() === api) void refetchAll();
         }

@@ -270,6 +270,7 @@
   "config.restart.title": "{n} 项设置需重启",
   "config.revisionHelp": "当前生效的配置内容的版本标识，内容变更并生效后会改变。",
   "config.revisions.all": "所有备份",
+  "config.revisions.back": "切回备份 {revision}",
   "config.revisions.bytes": "大小",
   "config.revisions.changed": "最新备份已变更，请检查后重新确认。",
   "config.revisions.changes": "切换后的变更",
