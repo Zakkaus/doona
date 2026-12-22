@@ -97,7 +97,8 @@ test('overview suspend and resume follow the completed lifecycle', async ({page}
   await expect(page.locator('.rp-toast.positive')).toContainText('Suspend: Completed');
   await page.getByRole('button', {name: 'Resume', exact: true}).click();
   await expect(page.getByRole('button', {name: 'Suspend', exact: true})).toBeEnabled();
-  await expect(page.locator('.rp-toast.positive').last()).toContainText('Resume: Completed');
+  // The newest toast comes first; the one before it may still show.
+  await expect(page.locator('.rp-toast.positive').first()).toContainText('Resume: Completed');
   expect(requests.filter(request => request.method() === 'POST').map(request => new URL(request.url()).pathname)).toEqual([
     '/api/v1/operations/suspend',
     '/api/v1/operations/resume'
