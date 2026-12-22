@@ -31,7 +31,9 @@ export function historyView(
           : revision.origin === 'write'
             ? t('config.revisions.origin.write')
             : revision.origin === 'activate'
-              ? t('config.revisions.origin.activate')
+              ? typeof revision.restored_from === 'number'
+                ? t('config.revisions.origin.restored', {revision: formatNumber(revision.restored_from, locale)})
+                : t('config.revisions.origin.activate')
               : revision.origin,
       size: formatBytes(revision.bytes, locale),
       metadata: [

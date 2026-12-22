@@ -144,6 +144,8 @@ export type ConfigRevision = {
   sources: {path: string; sha256: string}[];
   // Null until it is named. An engine that neither names revisions nor serves their files leaves it out.
   name?: string | null;
+  // The revision an activation restored. Null once that one is pruned; older rows and ordinary writes have none.
+  restored_from?: number | null;
 };
 // `parent` of a file is the index of the file that includes it, null for the main file.
 export type ConfigRevisionDetail = ConfigRevision & {files: {path: string; parent: number | null; sha256: string; content: string}[]};

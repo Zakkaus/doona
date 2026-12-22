@@ -17,7 +17,7 @@ export function createRevisions(
   let entries: Array<{metadata: ConfigRevision; sources: Sources}> = [];
   let sequence = 0;
   let server: Sources = [];
-  async function prepare(sources: Sources, origin: string) {
+  async function prepare(sources: Sources, origin: string, restored_from: number | null = null) {
     const snapshot = structuredClone(sources);
     const content = snapshot.map(source => source.content).join('\n');
     const content_sha256 = await sha256(content);
@@ -26,6 +26,7 @@ export function createRevisions(
         revision: ++sequence,
         parent: entries[0]?.metadata.revision ?? null,
         name: null,
+        restored_from,
         created_at: new Date().toISOString(),
         principal: 'demo',
         origin,
@@ -107,7 +108,7 @@ export function createRevisions(
       requireCapability(management.canActivate);
       await load();
       const entry = find(revision);
-      const record = await prepare(entry.sources, 'activate');
+      const record = await prepare(entry.sources, 'activate', revision);
       return enqueue('reload', () => {
         if (entries[0]?.metadata.revision === revision) return {active_generation_id: null, datapath_generation_id: null};
         const generation = activate(structuredClone(entry.sources));

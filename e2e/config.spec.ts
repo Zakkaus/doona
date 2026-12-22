@@ -1463,6 +1463,7 @@ test('restore confirms, shows 422 diagnostics, then creates a new revision', asy
   await dialog.getByRole('button', {name: 'Switch', exact: true}).click();
   await expect(page.locator('.rp-toast.positive')).toContainText('Switched to backup 1');
   await expect(page.getByRole('row').filter({hasText: 'Current'})).toContainText('3');
+  await expect(page.getByRole('row').filter({hasText: 'Current'})).toContainText('Restored from backup 1');
   const list = await api.configRevisions(honkConfig);
   expect(list.revisions[0]).toMatchObject({revision: 3, parent: 2, origin: 'activate'});
 });
