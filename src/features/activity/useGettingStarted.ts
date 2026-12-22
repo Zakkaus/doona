@@ -45,8 +45,6 @@ export function useGettingStarted() {
   return {
     done,
     visible: !stopped && ready && !complete,
-    // Finished or dismissed before: the card cannot appear above the dashboard.
-    settled: !!stopped,
     dismiss: () => {
       saveState('dismissed');
       setStopped('dismissed');

@@ -1,7 +1,8 @@
 import {expect, it, vi} from 'vitest';
 import type {Capabilities, Group, ProbeRequest} from '../api/model';
 import {engineOf} from '../api/engines';
-import {latencyProbeChoice, optionsProbe, probeChoices, probeDefaults, readProbeOptions, saveProbeOptions, type ProbeOptions} from './probeOptions';
+import {latencyProbeChoice, probeDefaults, readProbeOptions, saveProbeOptions, type ProbeOptions} from './probeOptions';
+import {optionsProbe, probeChoices} from './probeTestHelpers';
 import {storageKeys} from '../api/storage';
 
 const caps = {

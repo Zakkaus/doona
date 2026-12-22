@@ -19,12 +19,12 @@ import {
 import {ApiError} from '../../api/error';
 const t: Translator = (key, params) => translate('en', key, params);
 it('validates numeric bounds and writes typed partial patches without losing sibling edits', () => {
-  expect(numericFieldView('flows.max_flows', '63', 64, 128, 'en-US', t).invalid).toBe(true);
-  expect(numericFieldView('flows.max_flows', '128', 64, 128, 'en-US', t).invalid).toBe(false);
-  expect(numericFieldView('flows.max_flows', '129', 64, 128, 'en-US', t).invalid).toBe(true);
-  expect(numericFieldView('flows.retention_seconds', '1.5', 1, undefined, 'en-US', t).invalid).toBe(true);
-  expect(numericFieldView('flows.max_flows', '100', 64, undefined, 'en-US', t).description).toBe('At least 64');
-  expect(numericFieldView('flows.max_flows', '1', 1, undefined, 'en-US', t).invalid).toBe(false);
+  expect(numericFieldView('flows.max_flows', '63', 64, 128, t).invalid).toBe(true);
+  expect(numericFieldView('flows.max_flows', '128', 64, 128, t).invalid).toBe(false);
+  expect(numericFieldView('flows.max_flows', '129', 64, 128, t).invalid).toBe(true);
+  expect(numericFieldView('flows.retention_seconds', '1.5', 1, undefined, t).invalid).toBe(true);
+  expect(numericFieldView('flows.max_flows', '100', 64, undefined, t).description).toBe('At least 64');
+  expect(numericFieldView('flows.max_flows', '1', 1, undefined, t).invalid).toBe(false);
   const patch: RuntimeSettingsPatch = {log: {level: 'debug'}};
   numericAccess['log.buffered_records'].write(patch, 128);
   numericAccess['flows.max_flows'].write(patch, 256);

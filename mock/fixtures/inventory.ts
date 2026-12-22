@@ -24,7 +24,7 @@ function health(transport: 'tcp' | 'udp', latency: number | null, drift: [number
     avg10_ms: average(drift[1]),
     observed_at: transport === 'tcp' ? observedAt : ago(140),
     error: latency === null ? 'probe_failed' : null,
-    // embed-v2 (src/api/embedv2.ts): the last ten probes; a node that drifts from its average lost some of them.
+    // embed-v2: the last ten probes; a node that drifts from its average lost some of them.
     stability: {
       window: 10,
       attempts: 10,

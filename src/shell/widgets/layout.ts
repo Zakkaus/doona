@@ -1,4 +1,3 @@
-import {createContext} from 'react';
 import type {Key} from '../../i18n';
 import type {WidgetSize} from '../../ui/WidgetGrid';
 import {clampPanelOffset, clampPanelSize, type PanelOffset, type PanelSize} from '../../ui/panelSize';
@@ -13,8 +12,6 @@ export type ModuleSize = WidgetSize | 'wide';
 export const contentLimit = (size: ModuleSize, limits: readonly [number, number, number] = [1, 3, 8]) =>
   limits[size === 'small' ? 0 : size === 'medium' ? 1 : 2];
 export type Surface = 'panel' | 'dashboard';
-// Where a widget renders: the dashboard's cards provide it, anything else is the panel.
-export const WidgetSurface = createContext<Surface>('panel');
 type Definition = {
   label: Key;
   resource: keyof Capabilities['resources'] | null;

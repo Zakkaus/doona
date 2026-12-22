@@ -1,7 +1,7 @@
 import {LOCALE, useLang, useT} from '../../i18n';
 import {formatLatency} from '../../i18n/format';
-import {healthOf, historyOf, stabilityOf} from '../../api/embedv2';
 import {offered} from '../../api/capabilities';
+import {tcpDataHealth} from '../../api/selectors';
 import {useCapabilities, useNodeDetail} from '../../store';
 import {Spark, usePalette} from '../../ui/charts';
 import {Kv} from '../../ui/ui';
@@ -13,9 +13,9 @@ export function HealthFacts({id}: {id: string}) {
   const locale = LOCALE[useLang()];
   const p = usePalette();
   const detail = useNodeDetail(id, offered(useCapabilities().data?.resources, 'nodes', {whileLoading: false}));
-  const row = healthOf(detail.data)?.find(health => health.transport === 'tcp' && health.purpose !== 'dns');
-  const stability = stabilityOf(row);
-  const recent = historyOf(row);
+  const row = tcpDataHealth(detail.data);
+  const stability = row?.stability;
+  const recent = row?.history;
   if (!stability && !recent?.length) return null;
   return (
     <>

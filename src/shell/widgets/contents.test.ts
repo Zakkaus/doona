@@ -1,10 +1,11 @@
-import {expect, it} from 'vitest';
+import {expect, it, vi} from 'vitest';
 import {createElement} from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {translate} from '../../i18n';
 import {cardGroup} from './modules/controls';
 import {chartedRates, StatusNote} from './modules/runtime';
 import {shareRows} from './modules/shares';
+import {daysBefore, merged} from './modules/usage';
 import {modules} from './modules';
 import {registry, type WidgetId} from './layout';
 const groups = [
@@ -73,4 +74,16 @@ it.each([0, 1, 7])('status offers one overview link with %i features off', count
 });
 it('draws each form its registry entry lists, and no other', () => {
   for (const id of Object.keys(registry) as WidgetId[]) expect(Object.keys(modules[id].views).sort(), id).toEqual([...registry[id].forms].sort());
+});
+it('counts back local days, and adds up a repeated hour, when the clock is set back', () => {
+  vi.stubEnv('TZ', 'Europe/Berlin');
+  try {
+    const now = Date.parse('2026-10-25T22:30:00Z');
+    expect(Array.from({length: 7}, (_, i) => new Date(daysBefore(now, i)).getDate())).toEqual([25, 24, 23, 22, 21, 20, 19]);
+  } finally {
+    vi.unstubAllEnvs();
+  }
+  const hour = {date: '2026-10-25', hour: 2, at: 0, down: 3, up: 1, connections: 2};
+  expect(merged([hour, {...hour, down: 4, connections: null}])).toEqual({down: 7, up: 2, connections: 2});
+  expect(merged([])).toBeUndefined();
 });

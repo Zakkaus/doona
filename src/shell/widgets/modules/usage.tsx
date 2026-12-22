@@ -2,7 +2,6 @@ import {useMemo} from 'react';
 import {useT, useLang, LOCALE, type Translator} from '../../../i18n';
 import {formatBytes} from '../../../i18n/format';
 import type {HonkUsage} from '../../../api/model';
-import type {UsageBucketV2} from '../../../api/embedv2';
 import {parseU64} from '../../../api/u64';
 import {Heatmap, SeriesArea, SeriesBars, SeriesLine, SeriesTable, usePalette, type SeriesData} from '../../../ui/charts';
 import {body, view, type ViewProps} from '../module';
@@ -18,21 +17,37 @@ const dateOf = (at: number) => {
   const day = new Date(at);
   return `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
 };
+// The same wall-clock time some days earlier: a local day around a clock change is not 24 hours long.
+export const daysBefore = (now: number, days: number) => {
+  const date = new Date(now);
+  return date.setDate(date.getDate() - days);
+};
+// When an hour of the local day that holds `now` starts.
+const hourAt = (now: number, hour: number) => new Date(now).setHours(hour, 0, 0, 0);
 function buckets(usage: HonkUsage | undefined): Bucket[] {
   return (usage?.buckets ?? []).map(bucket => {
     const at = Date.parse(bucket.bucket_start);
-    const connections = (bucket as UsageBucketV2).connections;
     return {
       at,
       date: bucket.date ?? dateOf(at),
       hour: new Date(at).getHours(),
       down: Number(parseU64(bucket.download_bytes) ?? 0n),
       up: Number(parseU64(bucket.upload_bytes) ?? 0n),
-      connections: connections === undefined ? null : Number(connections)
+      connections: bucket.connections === undefined ? null : Number(bucket.connections)
     };
   });
 }
 const sum = (rows: Bucket[]) => rows.reduce((total, row) => total + row.down + row.up, 0);
+// The buckets of one hour as one: a clock set back gives the hour it repeats two.
+export function merged(rows: Bucket[]): Figures | undefined {
+  if (!rows.length) return undefined;
+  const total = (pick: (row: Bucket) => number) => rows.reduce((sum, row) => sum + pick(row), 0);
+  return {
+    down: total(row => row.down),
+    up: total(row => row.up),
+    connections: rows.some(row => row.connections !== null) ? total(row => row.connections ?? 0) : null
+  };
+}
 // A period not yet begun has no traffic to name, so its figures are dashes.
 function titleOf(label: string, row: Figures | undefined, begun: boolean, t: Translator, locale: string) {
   const bytes = (value: number | undefined) => (begun ? formatBytes(value ?? 0, locale) : '—');
@@ -82,18 +97,21 @@ export const usageToday = body<Usage>({
       const rows = buckets(read.data);
       const now = Date.now();
       const today = dateOf(now);
-      const yesterday = dateOf(now - 24 * HOUR);
+      const yesterday = dateOf(daysBefore(now, 1));
       const todays = rows.filter(row => row.date === today);
       // Today's ended hours against the same hours yesterday, so the hour under way weighs on neither side.
       const ended = (row: Bucket, end: number) => row.at + HOUR <= end;
       const sofar = todays.filter(row => ended(row, now));
-      const byNow = rows.filter(row => row.date === yesterday && ended(row, now - 24 * HOUR));
+      const byNow = rows.filter(row => row.date === yesterday && ended(row, daysBefore(now, 1)));
       const change = sum(sofar) - sum(byNow);
       const hour = (h: number) => `${String(h).padStart(2, '0')}:00`;
-      const midnight = new Date(now);
-      const at = (h: number) => new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate(), h).getTime();
       return usageOf(
-        Array.from({length: 24}, (_, h) => ({label: hour(h), at: at(h), row: todays.find(row => row.hour === h), begun: at(h) <= now})),
+        Array.from({length: 24}, (_, h) => ({
+          label: hour(h),
+          at: hourAt(now, h),
+          row: merged(todays.filter(row => row.hour === h)),
+          begun: hourAt(now, h) <= now
+        })),
         [
           [t('widgets.usageTotal'), formatBytes(sum(todays), locale)],
           [
@@ -122,12 +140,12 @@ export const usageDaily = body<Usage>({
     const read = useUsageRead('day');
     const data = useMemo(() => {
       const rows = buckets(read.data);
-      const now = new Date();
-      const days = Array.from({length: 30}, (_, i) => dateOf(now.getTime() - (29 - i) * 24 * HOUR));
+      const now = Date.now();
+      const days = Array.from({length: 30}, (_, i) => dateOf(daysBefore(now, 29 - i)));
       const short = new Intl.DateTimeFormat(locale, {month: 'numeric', day: 'numeric'});
       const label = (date: string) => short.format(new Date(`${date}T12:00:00`));
       // The week starts on Monday, as ISO 8601 has it.
-      const monday = dateOf(now.getTime() - ((now.getDay() + 6) % 7) * 24 * HOUR);
+      const monday = dateOf(daysBefore(now, (new Date(now).getDay() + 6) % 7));
       const month = days[29].slice(0, 7);
       return usageOf(
         days.map(date => ({label: label(date), at: new Date(`${date}T00:00:00`).getTime(), row: rows.find(row => row.date === date), begun: true})),
@@ -167,19 +185,17 @@ export const usageHours = body<Hours>({
       const now = Date.now();
       const weekday = new Intl.DateTimeFormat(locale, {weekday: 'short', day: 'numeric'});
       const hours = Array.from({length: 24}, (_, h) => `${String(h).padStart(2, '0')}:00`);
-      const week = Array.from({length: 7}, (_, i) => dateOf(now - (6 - i) * 24 * HOUR));
+      const week = Array.from({length: 7}, (_, i) => dateOf(daysBefore(now, 6 - i)));
       const recorded = rows.filter(row => week.includes(row.date));
-      const midnight = new Date(now);
-      const at = (h: number) => new Date(midnight.getFullYear(), midnight.getMonth(), midnight.getDate(), h).getTime();
       // An hour averages over the days it has come in: today's later hours have not, and weigh on no mean.
-      const days = (h: number) => week.length - (at(h) > now ? 1 : 0);
+      const days = (h: number) => week.length - (hourAt(now, h) > now ? 1 : 0);
       const mean = (h: number, pick: (row: Bucket) => number) => recorded.filter(row => row.hour === h).reduce((total, row) => total + pick(row), 0) / days(h);
       const totals = hours.map((_, h) => mean(h, row => row.down + row.up));
       const busiest = totals.indexOf(Math.max(...totals));
       const average = usageOf(
         hours.map((label, h) => ({
           label: t('widgets.usageHourAverage', {hour: label}),
-          at: at(h),
+          at: hourAt(now, h),
           row: {down: mean(h, row => row.down), up: mean(h, row => row.up), connections: null},
           begun: true
         })),
@@ -196,8 +212,7 @@ export const usageHours = body<Hours>({
       return {
         average: {...average, periods: hours},
         columns: hours,
-        rows: Array.from({length: 7}, (_, i) => {
-          const date = dateOf(now - (6 - i) * 24 * HOUR);
+        rows: week.map(date => {
           const label = weekday.format(new Date(`${date}T12:00:00`));
           const day = rows.filter(row => row.date === date);
           const cells = hours.map((_, h) => day.filter(row => row.hour === h));
@@ -209,7 +224,7 @@ export const usageHours = body<Hours>({
             counts,
             titles: cells.map((cell, h) => {
               const value = formatBytes(counts[h], locale);
-              const opened = cell.some(row => row.connections !== null) ? cell.reduce((total, row) => total + (row.connections ?? 0), 0) : null;
+              const opened = merged(cell)?.connections ?? null;
               return t('ui.valuePair', {
                 label: `${label} ${hours[h]}`,
                 value: opened === null ? value : t('ui.aside', {text: value, note: t('widgets.usageConnections', {n: opened})})

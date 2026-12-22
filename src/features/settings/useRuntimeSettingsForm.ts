@@ -5,7 +5,7 @@ import {offered} from '../../api/capabilities';
 import {engineOf} from '../../api/engines';
 import {href} from '../../shell/route';
 import type {RuntimeSettingField, RuntimeSettings, RuntimeSettingsPatch} from '../../api/model';
-import {useT, useLang, LOCALE} from '../../i18n';
+import {useT} from '../../i18n';
 import {toast, toastFailure} from '../../ui/ui';
 import {
   numericFields,
@@ -26,7 +26,6 @@ import {logLevelLabels, logLevels} from '../../api/selectors';
 
 export function useRuntimeSettingsForm() {
   const t = useT();
-  const locale = LOCALE[useLang()];
   const caps = useCapabilities();
   const version = useVersion().data;
   const capabilities = caps.data?.resources;
@@ -62,7 +61,7 @@ export function useRuntimeSettingsForm() {
   const numeric = numericFields
     .filter(id => fields.has(id) && (!baseline || numericAccess[id].read(baseline) !== undefined))
     .map(id => ({
-      ...numericFieldView(id, edits.values[id] ?? String((baseline && numericAccess[id].read(baseline)) ?? ''), floors[id], ceilings[id], locale, t),
+      ...numericFieldView(id, edits.values[id] ?? String((baseline && numericAccess[id].read(baseline)) ?? ''), floors[id], ceilings[id], t),
       change: (value: string) => {
         if (!settings.busy) setDraft({...edits, values: {...edits.values, [id]: value.trim()}});
       }

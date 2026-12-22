@@ -1,7 +1,8 @@
 import {useEffect, useState} from 'react';
 import {useT, type Key} from '../../i18n';
 import {useCapabilities, useGroups} from '../../store';
-import {Button, ChoiceMenu, Segmented, Switch} from '../../ui/ui';
+import {Button, ChoiceMenu, Segmented, Switch, toast} from '../../ui/ui';
+import {isChunkLoadError} from '../../ui/staleChunk';
 import {WidgetGalleryTile} from '../../ui/WidgetGalleryTile';
 import {WideCell, isWide, tileAttributes} from '../../ui/DashboardTile';
 import {EditorOption} from '../../ui/EditorOption';
@@ -33,19 +34,23 @@ import {
 // The gallery offers each module once, as its view and size choices make it; `add` takes the card so chosen. The
 // previews draw from the samples, whose code arrives late, so the gallery waits for them (one loading state for the
 // whole list, not one per tile) and then draws every tile at its final height. A load that fails shows the tiles with
-// their previews empty.
+// their previews empty; when the samples' code is gone, only a reload brings it back, so a toast offers one.
 export function ModuleGallery({items, add, surface = 'panel'}: {items: Widget[]; add: (item: Widget) => void; surface?: Surface}) {
+  const t = useT();
   const [settled, setSettled] = useState(() => loadedSamples() !== undefined);
   useEffect(() => {
     let active = true;
     const done = () => {
       if (active) setSettled(true);
     };
-    loadSamples().then(done, done);
+    loadSamples().then(done, error => {
+      done();
+      if (active && isChunkLoadError(error)) toast('warning', t('ui.staleBuild'), {action: {label: t('ui.reloadPage'), onAction: () => location.reload()}});
+    });
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
   if (!settled) return <Loading />;
   const cards = surface === 'dashboard' ? dashboardDefaults().items : [];
   return (Object.keys(registry) as WidgetId[])

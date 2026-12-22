@@ -673,6 +673,19 @@ describe('native transport', () => {
     await vi.advanceTimersByTimeAsync(1);
     await expect(result).resolves.toMatchObject({status: 'failed', error: {code: 'reload_failed'}});
   });
+  it('asks again when the body of a poll is lost', async () => {
+    vi.useFakeTimers();
+    const request = vi
+      .fn()
+      .mockResolvedValueOnce(json(acceptedBody, 202, {Location: acceptedBody.href, 'Retry-After': '2'}))
+      .mockResolvedValueOnce(new Response('', {status: 200}))
+      .mockResolvedValueOnce(json({operation_id: 'op-1', status: 'succeeded'}));
+    vi.stubGlobal('fetch', request);
+    const api = createApi('https://honk.test');
+    const result = api.pollOperation(await api.startReload());
+    await vi.runAllTimersAsync();
+    await expect(result).resolves.toMatchObject({status: 'succeeded'});
+  });
   const node = {id: 'node-1', name: 'edge', protocol: 'vless', subscription_tag: null, provider_id: 'inline', group_ids: [], health: []};
   const provider = {id: 'sub-1', name: 'sub', kind: 'subscription', url_redacted: null, node_count: 0, updated_at: null, expires_at: null};
   const writes = [

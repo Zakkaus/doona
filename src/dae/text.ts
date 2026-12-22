@@ -29,6 +29,18 @@ export type TextBlock = {
 };
 export type TextField = {name: string; from: number; to: number; valueFrom: number; valueTo: number; value: string};
 
+export type Edit = {from: number; to: number; text: string};
+// Applied from the end, so every offset addresses the text as given; at one offset a replacement goes before an insertion.
+export const applyEdits = (text: string, edits: Edit[]) =>
+  edits.sort((a, b) => b.from - a.from || b.to - a.to).reduce((out, edit) => out.slice(0, edit.from) + edit.text + out.slice(edit.to), text);
+// Removes a field with its line, or alone when the line holds anything else.
+export function removeField(text: string, from: number, to: number): Edit {
+  const start = text.lastIndexOf('\n', from - 1) + 1;
+  const end = text.indexOf('\n', to) + 1;
+  const whole = /^[ \t\r]*$/.test(text.slice(start, from)) && end > 0 && /^[ \t\r]*$/.test(text.slice(to, end - 1));
+  return whole ? {from: start, to: end, text: ''} : {from, to, text: ''};
+}
+
 // Offsets always address the original text; quotes and comments never contribute structural braces.
 export function scanConfig(text: string) {
   const tokens: TextToken[] = [];

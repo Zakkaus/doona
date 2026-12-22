@@ -149,7 +149,9 @@ export function StartupFrame({route, children}: {route?: string; children: React
       <header className="rp-top">
         <div className="rp-brand">
           <img src={logo} alt="" />
-          <span>doona</span>
+          <span className="rp-brand-text">
+            <span>doona</span>
+          </span>
         </div>
       </header>
       <main className="rp-main">

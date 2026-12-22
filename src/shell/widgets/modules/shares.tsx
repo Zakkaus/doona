@@ -180,41 +180,34 @@ export const outbounds = body<Shares>({
   views: shareViews,
   chart: 136
 });
-// Connections listed now, by outbound or by network; the rest of the list folds into Other past the card's rows.
-const connectionModule = (by: 'outbound' | 'network') =>
-  body<Shares>({
-    use: item => {
-      const t = useT();
-      const resource = useConnectionsRead();
-      // Connection statistics work without outbound traffic; the colours come only from a backend that has it.
-      const outboundsAvailable = useCapabilities().data?.resources.runtime_outbounds.available === true;
-      const usage = useRuntimeOutbounds(by === 'outbound' && outboundsAvailable);
-      const palette = usePalette();
-      const limit = by === 'network' ? Infinity : rowLimit(item);
-      const rows = useMemo(() => {
-        const colors = new Map(outboundUsage(usage.data).rows.map((row, i) => [row.name, outboundColor(row, i, palette)]));
-        const summary = ranked(
-          connectionRows(resource.data).map(row => (by === 'outbound' ? row.outbound : row.network)),
-          limit
-        );
-        return [
-          ...summary.top.map(row => ({
-            name: by === 'outbound' ? outboundLabel(row.key, t) : (row.key ?? '—'),
-            count: row.count,
-            color: by === 'outbound' ? colors.get(row.key ?? '') : undefined
-          })),
-          ...(summary.rest ? [{name: t('dashboard.other'), count: summary.rest}] : [])
-        ];
-      }, [resource.data, usage.data, palette, t, limit]);
-      const shares = useShares(rows, false);
-      return {
-        state: {...resource.state, empty: resource.data && !shares.rows.length ? t('dashboard.noConnections') : null},
-        data: {...shares, note: resource.data?.truncated ? t('widgets.sampled') : null}
-      };
-    },
-    views: shareViews
-  });
-export const connectionOutbounds = connectionModule('outbound');
+// Connections listed now, by outbound; the rest of the list folds into Other past the card's rows.
+export const connectionOutbounds = body<Shares>({
+  use: item => {
+    const t = useT();
+    const resource = useConnectionsRead();
+    // Connection statistics work without outbound traffic; the colours come only from a backend that has it.
+    const usage = useRuntimeOutbounds(useCapabilities().data?.resources.runtime_outbounds.available === true);
+    const palette = usePalette();
+    const limit = rowLimit(item);
+    const rows = useMemo(() => {
+      const colors = new Map(outboundUsage(usage.data).rows.map((row, i) => [row.name, outboundColor(row, i, palette)]));
+      const summary = ranked(
+        connectionRows(resource.data).map(row => row.outbound),
+        limit
+      );
+      return [
+        ...summary.top.map(row => ({name: outboundLabel(row.key, t), count: row.count, color: colors.get(row.key ?? '')})),
+        ...(summary.rest ? [{name: t('dashboard.other'), count: summary.rest}] : [])
+      ];
+    }, [resource.data, usage.data, palette, t, limit]);
+    const shares = useShares(rows, false);
+    return {
+      state: {...resource.state, empty: resource.data && !shares.rows.length ? t('dashboard.noConnections') : null},
+      data: {...shares, note: resource.data?.truncated ? t('widgets.sampled') : null}
+    };
+  },
+  views: shareViews
+});
 // DNS answers by outcome, over the lookups the log keeps.
 export const dnsAnswers = body<Shares>({
   use: () => {

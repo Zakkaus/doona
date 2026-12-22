@@ -2,7 +2,7 @@ import {createElement, type ComponentType, type ReactNode} from 'react';
 import {useT, type Translator} from '../../i18n';
 import type {Help} from '../../ui/ContextualHelp';
 import type {TileHeader} from '../../ui/Card';
-import type {ChoiceAction, ChoiceSection} from '../../ui/Menu';
+import type {ChoiceAction} from '../../ui/Menu';
 import type {ReadState} from '../../ui/ModuleState';
 import type {ModuleForm, Surface, Widget} from './layout';
 
@@ -27,7 +27,7 @@ export type Body<D> = {
 export type Head = {
   tile?: TileHeader;
   aside?: ReactNode;
-  menu?: {sections?: ChoiceSection[]; actions: ChoiceAction[]};
+  menu?: {actions: ChoiceAction[]};
   help?: Help;
   reason?: string | null;
   className?: string;

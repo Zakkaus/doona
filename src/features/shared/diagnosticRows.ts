@@ -45,7 +45,7 @@ export function diagnosticRows(
   return [...groups].map(([key, {item, count}]) => {
     const path = paths.get(item.source_id) ?? item.source_id;
     const text = explainDiagnostic(item, t).summary;
-    const message = count > 1 ? t('config.repeated', {text, n: formatNumber(count, locale)}) : text;
+    const message = count > 1 ? t('config.repeated', {text, n: count}) : text;
     const own = item.source_id === current;
     const line = item.line === null ? null : formatNumber(item.line, locale);
     return {

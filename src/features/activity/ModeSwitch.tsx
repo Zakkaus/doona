@@ -57,7 +57,7 @@ export function ModeApply({model: vm}: {model: Pick<ModeCardsModel, 'mode' | 'mo
 }
 
 // The mode choice with its apply action, or why it cannot change: Activity's mode card and the widget panel share it.
-export function ModeSwitch({model: vm, fill}: {model: ModeCardsModel; fill?: boolean}) {
+export function ModeSwitch({model: vm}: {model: ModeCardsModel}) {
   const t = useT();
   // A mode still loading has no value yet: it is not known to be read-only, so the hint waits for it.
   const known = vm.mode !== '';
@@ -66,7 +66,7 @@ export function ModeSwitch({model: vm, fill}: {model: ModeCardsModel; fill?: boo
   }, [vm.readOnly, known]);
   return (
     <span className="rp-cluster">
-      <Segmented label={t('act.mode')} value={vm.mode} onChange={vm.pick} isDisabled={vm.busy || !vm.writable} items={vm.modes} fill={fill} />
+      <Segmented label={t('act.mode')} value={vm.mode} onChange={vm.pick} isDisabled={vm.busy || !vm.writable} items={vm.modes} />
       {vm.writable ? (
         <ModeApply model={vm} />
       ) : vm.readOnly ? (

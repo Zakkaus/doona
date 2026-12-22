@@ -64,10 +64,9 @@ import type {
   ConfigValidationRequest,
   ConfigValidationResult
 } from './model';
-import type {HonkRuntimeMode, HonkRuntimeModeWrite, RoutingTraceRequest, RoutingTraceResponse} from './model';
+import type {HonkExitIpRequest, HonkExitIpResult, HonkRuntimeMode, HonkRuntimeModeWrite, RoutingTraceRequest, RoutingTraceResponse} from './model';
 import type {components} from './types';
 import type {EngineConfig} from './engines';
-import type {ExitIpRequest, ExitIpResult} from './embedv2';
 
 export interface Api {
   // The engine's configuration extension, through the routes `config` names.
@@ -89,7 +88,7 @@ export interface Api {
   memoryHistory(query?: MemoryHistoryQuery, signal?: AbortSignal): Promise<MemoryHistory>;
   usage(query: HonkUsageQuery, signal?: AbortSignal): Promise<HonkUsage>;
   /** embed-v2: the public address a node's or a group's TCP traffic leaves by; temporary until the contract carries it. */
-  exitIp(request: ExitIpRequest, signal?: AbortSignal): Promise<ExitIpResult>;
+  exitIp(request: HonkExitIpRequest, signal?: AbortSignal): Promise<HonkExitIpResult>;
   /** embed-v2: which lines of pasted share links would import and which are skipped, without importing or connecting. */
   previewNodeLinks(text: string, signal?: AbortSignal): Promise<HonkNodeLinkPreview>;
   nodeShareLink(id: string, signal?: AbortSignal): Promise<{link: string}>;

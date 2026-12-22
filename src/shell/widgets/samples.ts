@@ -64,4 +64,12 @@ let pending: Promise<PreviewSamples> | undefined;
 // What the load settled with, so a preview mounted after it draws with its samples at once.
 let loaded: PreviewSamples | undefined;
 export const loadedSamples = () => loaded;
-export const loadSamples = () => (pending ??= createSamples().then(value => (loaded = value)));
+// A load that fails is tried again by the next gallery.
+export const loadSamples = () =>
+  (pending ??= createSamples().then(
+    value => (loaded = value),
+    (error: unknown) => {
+      pending = undefined;
+      throw error;
+    }
+  ));

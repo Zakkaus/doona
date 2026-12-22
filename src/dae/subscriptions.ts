@@ -1,6 +1,6 @@
 import {LocalError} from '../api/error';
 import type {Key} from '../i18n';
-import {isBareName, isQuotable, quote, scanConfig, unquote, type TextBlock, type TextToken} from './text';
+import {applyEdits, isBareName, isQuotable, quote, removeField, scanConfig, unquote, type Edit, type TextBlock, type TextToken} from './text';
 
 // The entry forms honk reads in a `subscription {}` section, one entry per physical line unless a block follows:
 // `tag: url` (bare), `tag: 'url'` (short), `tag: 'url'(UA)` (agent), the old block `tag: { url: … }` (block), and
@@ -299,9 +299,6 @@ export function readSubscriptionEntries(text: string): SubscriptionText[] {
 const bareAgent = (value: string) => /^[^\s()#'"{}]([^()#'"{}]*[^\s()#'"{}])?$/.test(value);
 const writeName = (name: string, written?: string) => (/^['"]/.test(written ?? '') || !isBareName(name) ? quote(name) : name);
 
-type Edit = {from: number; to: number; text: string};
-const applyEdits = (text: string, edits: Edit[]) =>
-  edits.sort((a, b) => b.from - a.from).reduce((out, edit) => out.slice(0, edit.from) + edit.text + out.slice(edit.to), text);
 const lineStart = (text: string, at: number) => text.lastIndexOf('\n', at - 1) + 1;
 const indentAt = (text: string, at: number) => text.slice(lineStart(text, at), at).match(/^[ \t]*/)![0];
 const deeper = (outer: string, inner: string) => (inner.length > outer.length && inner.startsWith(outer) ? inner.slice(outer.length) : '');
@@ -393,28 +390,15 @@ export function writeSubscriptionEntry(text: string, tag: string, change: Subscr
   const inner = firstField ? indentAt(text, firstField.key.from) : indentAt(text, entry.from) + indentStep(text, entries, entry);
   const closeLine = lineStart(text, block.close);
   const closeOwnLine = /^[ \t]*$/.test(text.slice(closeLine, block.close));
-  const removed: Field[] = [];
+  const removed: Edit[] = [];
+  const remove = (fields: Field[]) => void removed.push(...fields.map(field => removeField(text, field.key.from, field.at.to)));
   let kept = false;
   const set = (name: 'ua' | 'interval' | 'cache' | 'route', value: string | number | boolean | null) => {
     const fields = entry.fields.filter(field => field.name === name);
     // honk refuses an old block that writes both, so a route set there replaces its `download_detour`.
-    const detours = name === 'route' && entry.form === 'block' ? entry.fields.filter(field => field.name === 'download_detour') : [];
-    removed.push(...detours);
-    for (const field of detours) {
-      const from = lineStart(text, field.key.from);
-      const end = text.indexOf('\n', field.at.to);
-      edits.push({from, to: end === -1 ? field.at.to : end + 1, text: ''});
-    }
+    if (name === 'route' && entry.form === 'block') remove(entry.fields.filter(field => field.name === 'download_detour'));
     const last = fields.at(-1);
-    if (value === null) {
-      removed.push(...fields);
-      for (const field of fields) {
-        const from = lineStart(text, field.key.from);
-        const end = text.indexOf('\n', field.at.to);
-        edits.push({from, to: end === -1 ? field.at.to : end + 1, text: ''});
-      }
-      return;
-    }
+    if (value === null) return remove(fields);
     kept = true;
     const quoted = !!last && /^['"]/.test(last.value);
     const plain = name === 'interval' ? writeInterval(Number(value)) : String(value);
@@ -429,11 +413,8 @@ export function writeSubscriptionEntry(text: string, tag: string, change: Subscr
   if (changed.route) set('route', next.route);
   // `tag: 'url' { }` left with nothing in it goes back to `tag: 'url'`.
   if (entry.form === 'options' && !kept && removed.length === entry.fields.length) {
-    const rest = removed.reduce(
-      (body, field) => body.replace(text.slice(lineStart(text, field.key.from), text.indexOf('\n', field.at.to) + 1), ''),
-      text.slice(block.open + 1, block.close)
-    );
-    if (!rest.trim()) return applyEdits(text, [...edits.filter(edit => edit.from < block.open), {from: entry.urlAt.to, to: block.to, text: ''}]);
+    const rest = applyEdits(text.slice(0, block.close), removed).slice(block.open + 1);
+    if (!rest.trim()) return applyEdits(text, [...edits, {from: entry.urlAt.to, to: block.to, text: ''}]);
   }
-  return applyEdits(text, edits);
+  return applyEdits(text, [...edits, ...removed]);
 }

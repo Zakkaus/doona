@@ -1,4 +1,18 @@
-import {blockFields, isBareName, isFragment, isQuotable, quote, scanConfig, unquote, type TextBlock, type TextField, type TextToken} from './text';
+import {
+  applyEdits,
+  blockFields,
+  isBareName,
+  isFragment,
+  isQuotable,
+  quote,
+  removeField,
+  scanConfig,
+  unquote,
+  type Edit,
+  type TextBlock,
+  type TextField,
+  type TextToken
+} from './text';
 import {LocalError} from '../api/error';
 import {daeConditionKind, daePolicyValid} from './vocab';
 import {parseGroupConditions} from './groupConditions';
@@ -160,14 +174,9 @@ const singleKeys = ['policy', 'default', 'final', 'exit', 'interrupt'] as const;
 const fieldName = (key: (typeof singleKeys)[number]) => (key === 'interrupt' ? 'interrupt_connections' : key);
 function rewriteFields(text: string, entry: TextBlock, fields: TextField[], inner: string, next: GroupEntryUpdate): string {
   const filters = fields.filter(field => field.name === 'filter');
-  const edits: Array<{from: number; to: number; text: string}> = [];
+  const edits: Edit[] = [];
   const lineEnd = (at: number) => text.indexOf('\n', at) + 1;
-  const remove = (field: TextField) => {
-    const start = text.lastIndexOf('\n', field.from - 1) + 1;
-    const end = lineEnd(field.to);
-    const whole = /^[ \t\r]*$/.test(text.slice(start, field.from)) && end > 0 && /^[ \t\r]*$/.test(text.slice(field.to, end - 1));
-    edits.push(whole ? {from: start, to: end, text: ''} : {from: field.from, to: field.to, text: ''});
-  };
+  const remove = (field: TextField) => void edits.push(removeField(text, field.from, field.to));
   const replace = (field: TextField, value: string) => {
     if (field.value === value) return;
     const lead = /^\s*/.exec(text.slice(field.valueFrom, field.valueTo))![0];
@@ -220,7 +229,7 @@ function rewriteFields(text: string, entry: TextBlock, fields: TextField[], inne
     const inline = at > entry.open && text[at - 1] !== '\n' && !/^[ \t]*$/.test(text.slice(text.lastIndexOf('\n', at - 1) + 1, at));
     edits.push({from: at, to: at, text: inline ? '\n' + lines + inner : lines});
   }
-  return edits.sort((a, b) => b.from - a.from || b.to - a.to).reduce((out, edit) => out.slice(0, edit.from) + edit.text + out.slice(edit.to), text);
+  return applyEdits(text, edits);
 }
 
 // A name as `default` or `final` takes it: as written when it still names the same value, otherwise quoted as needed.

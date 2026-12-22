@@ -7,18 +7,15 @@ import {groupGrammar, newGroupPolicies, policyKind} from '../../dae/vocab';
 import type {Group} from '../../api/model';
 import type {Engine} from '../../api/engines';
 
-// A group without a policy line is a selector in honk, which is what `select` writes.
-const IMPLIED = 'select';
-
 // Translate native names without changing expressions saved by the editor.
 export function policyLabel(value: string | null, t: Translator, engine: Engine['id'] = 'honk'): string {
-  const native = value ?? (engine === 'dae' ? groupGrammar.dae.policies[0] : IMPLIED);
+  const native = value ?? groupGrammar[engine].implied;
   const kind = policyKind(native, engine);
   return kind ? enumLabel(policyKindLabels, kind, t) : native;
 }
 
 export function groupPolicyText(policy: Pick<Group['policy'], 'kind' | 'native'>, t: Translator, engine: Engine['id'] = 'honk'): {label: string; id?: string} {
-  const label = engine !== 'dae' && policy.native ? policyLabel(policy.native, t, engine) : enumLabel(policyKindLabels, policy.kind, t);
+  const label = policy.native && !groupGrammar[engine].fallbackKind ? policyLabel(policy.native, t, engine) : enumLabel(policyKindLabels, policy.kind, t);
   const id = policy.native || policy.kind;
   return label === id ? {label} : {label, id};
 }
@@ -33,7 +30,10 @@ export function policyChoices(value: string | null, t: Translator) {
     label: t(item.label),
     desc: t(item.description)
   }));
-  return {selected: value ?? IMPLIED, items: value && !items.some(item => item.id === value) ? [{id: value, label: policyLabel(value, t)}, ...items] : items};
+  return {
+    selected: value ?? groupGrammar.honk.implied,
+    items: value && !items.some(item => item.id === value) ? [{id: value, label: policyLabel(value, t)}, ...items] : items
+  };
 }
 
 const nameProblems = {invalid: 'group.badName', taken: 'group.takenName'} as const;

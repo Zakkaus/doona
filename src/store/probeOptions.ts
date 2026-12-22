@@ -2,7 +2,7 @@ import {useSyncExternalStore} from 'react';
 import type {Capabilities, Group, ProbeRequest} from '../api/model';
 import type {StoragePort} from '../api/profiles';
 import {storageKeys} from '../api/storage';
-import {honkProbes} from '../dae/probes';
+import type {ProbePolicy} from '../dae/probes';
 import type {Key} from '../i18n';
 
 const choices = [
@@ -61,9 +61,9 @@ export const useProbeOptions = () => useSyncExternalStore(subscribe, snapshot);
 export function probeChoices(
   capabilities: Capabilities | undefined,
   type: ProbeRequest['target']['type'],
-  group?: Group,
-  protocols?: Array<string | null>,
-  engine = honkProbes
+  group: Group | undefined,
+  protocols: Array<string | null> | undefined,
+  engine: ProbePolicy
 ): ProbeChoice[] {
   const probes = capabilities?.resources.probes;
   const accepts = engine.supportsNodeProbe;
@@ -79,10 +79,10 @@ export function probeChoices(
 export function optionsProbe(
   capabilities: Capabilities | undefined,
   target: ProbeRequest['target'],
-  options: ProbeOptions = probeDefaults,
-  group?: Group,
-  protocols?: Array<string | null>,
-  engine = honkProbes
+  options: ProbeOptions,
+  group: Group | undefined,
+  protocols: Array<string | null> | undefined,
+  engine: ProbePolicy
 ): ProbeRequest | null {
   // A choice the target cannot carry falls back to HTTP, then to the first it can; probeFallback reports the swap.
   const choice = latencyProbeChoice(probeChoices(capabilities, target.type, group, protocols, engine), options.choice);

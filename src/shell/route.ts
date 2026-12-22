@@ -204,8 +204,8 @@ export function useRoute(api: string | null, startPage: RoutePath = defaultRoute
     dropDrafts(setDirty);
     dirty.current = false;
     setRevision(value => value + 1);
+    setLeaving(null);
     if (!pending) {
-      setLeaving(null);
       leaving?.();
       return;
     }

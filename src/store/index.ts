@@ -2,6 +2,8 @@ export {refetchAll, useCredentialRefusal} from './resourceCore';
 export {
   useVersion,
   useRuntime,
+  useRuntimeMode,
+  useUsage,
   useRuntimeOutbounds,
   useTrafficHistory,
   useMemoryHistory,

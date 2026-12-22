@@ -1,7 +1,6 @@
 import {useMemo} from 'react';
 import {getApi} from '../../api';
-import {useCapabilities, useGroups, useNodes, useRuntime, useVersion} from '../../store';
-import {useResource} from '../../store/resource';
+import {useCapabilities, useGroups, useNodes, useRuntime, useRuntimeMode, useVersion} from '../../store';
 import {useConfig, useSourceComplete} from '../../store/config';
 import {useMainSourceEdit} from '../../store/mainSource';
 import {editProblem, editToast} from './pending';
@@ -37,7 +36,7 @@ export function useMode() {
   const groups = useGroups(offered(resources, 'groups', {whileLoading: false}));
   const nodes = useNodes(published && offered(resources, 'nodes', {whileLoading: false}));
   const runtime = useRuntime(published);
-  const runtimeMode = useResource({key: ['runtimeMode'], fetch: signal => getApi().runtimeMode(signal)}, {enabled: published});
+  const runtimeMode = useRuntimeMode(published);
   const config = useConfig(!published && offered(resources, 'config', {whileLoading: false}));
   const {main, checking, writable, busy, error, retry, apply: write} = useMainSourceEdit();
   const version = useVersion().data;

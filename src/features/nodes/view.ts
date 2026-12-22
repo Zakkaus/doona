@@ -11,9 +11,9 @@ import {
   providerUsage,
   pseudoOwner,
   pseudoOwnerId,
+  tcpDataHealth,
   type PseudoOwner
 } from '../../api/selectors';
-import {healthOf, stabilityOf} from '../../api/embedv2';
 import type {TableSort} from '../../ui/ui';
 import type {SearchItem} from '../../ui/SearchSelect';
 import {completeSubscriptionUrl, isSubscriptionUrl, urlHost, type SubscriptionOption, type SubscriptionText} from '../../dae/subscriptions';
@@ -69,7 +69,7 @@ export function protocolText(node: Pick<Node, 'protocol' | 'stream_transport'>, 
 
 // How many of the last probes answered, from the health row the details card reads; undefined for a node without one.
 function nodeStability(node: Node) {
-  const stability = stabilityOf(healthOf(node)?.find(health => health.transport === 'tcp' && health.purpose !== 'dns'));
+  const stability = tcpDataHealth(node)?.stability;
   return stability?.attempts ? stability : undefined;
 }
 export const reportsStability = (nodes: readonly Node[]) => nodes.some(node => nodeStability(node));

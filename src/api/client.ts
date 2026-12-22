@@ -3,7 +3,6 @@ import type {components, paths as StandardPaths} from './types';
 import type {ConfigPaths} from './engines/types';
 type paths = StandardPaths & ConfigPaths;
 import type {Api} from './api';
-import type {ExitIpResult} from './embedv2';
 import {
   operationDone,
   type ApiEvent,
@@ -178,11 +177,13 @@ export function createApi(base: string, token?: string, clock: ServerClock = cre
     while (true) {
       await wait(delay, signal);
       let response: Response;
+      let operation!: OperationState;
       try {
         response = await send(url, {headers, cache: 'no-store', signal});
+        if (response.ok) operation = await response.json();
         dropped = 0;
       } catch (error) {
-        // A dropped connection says nothing about the accepted operation; ask again a few times before giving up.
+        // A dropped connection or body says nothing about the accepted operation; ask again a few times before giving up.
         if (signal?.aborted || ++dropped > 3) throw error;
         delay = Math.min(delay * 2, 30);
         continue;
@@ -194,7 +195,6 @@ export function createApi(base: string, token?: string, clock: ServerClock = cre
         delay = error.retryAfter!;
         continue;
       }
-      const operation: OperationState = await response.json();
       if (operationDone(operation.status)) return operation;
       delay = retryAfter(response);
     }
@@ -323,8 +323,7 @@ export function createApi(base: string, token?: string, clock: ServerClock = cre
     trafficHistory: async (query, signal) => read(await client.GET('/api/v1/runtime/traffic/history', {params: {query}, signal})),
     memoryHistory: async (query, signal) => read(await client.GET('/api/v1/runtime/memory/history', {params: {query}, signal})),
     usage: async (query, signal) => read(await client.GET('/api/v1/x-honk/runtime/usage', {params: {query}, signal})),
-    // The route is not in the generated paths until the embed-v2 contract lands.
-    exitIp: async (body, signal) => read(await client.POST('/api/v1/x-honk/exit-ip' as never, {body, signal} as never)) as ExitIpResult,
+    exitIp: async (body, signal) => read(await client.POST('/api/v1/x-honk/exit-ip', {body, signal})),
     previewNodeLinks: async (text, signal) => read(await client.POST('/api/v1/x-honk/nodes/preview', {body: {text}, signal})),
     nodeShareLink: async (id, signal) => read(await client.GET('/api/v1/x-honk/nodes/{node_id}/share-link', {params: {path: {node_id: id}}, signal})),
     dnsStats: async signal => read(await client.GET('/api/v1/x-honk/dns/stats', {signal})),

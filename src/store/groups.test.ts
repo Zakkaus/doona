@@ -1,7 +1,8 @@
 import {afterEach, expect, it, vi} from 'vitest';
 import {createMockApi} from '../../mock';
 import {ApiError} from '../api/error';
-import {optionsProbe, probeDefaults} from './probeOptions';
+import {probeDefaults} from './probeOptions';
+import {optionsProbe} from './probeTestHelpers';
 import {groupActions, groupConflict, groupProbeMembers, patchConfig, probeGroup} from './groups';
 
 afterEach(() => vi.useRealTimers());
@@ -18,7 +19,7 @@ it.each([256, 6])('probes every direct member within member and result budgets (
     expect(request.members!.length).toBeLessThanOrEqual(Math.min(64, Math.floor(maxResults / 2)));
     return start(request, signal);
   });
-  const result = probeGroup(api, caps, group, new AbortController().signal);
+  const result = probeGroup(api, caps, group, new AbortController().signal, optionsProbe(caps, {type: 'group', group_id: group.id}));
   await vi.runAllTimersAsync();
   const completed = await result;
   expect(new Set(completed.results.map(row => row.member_id))).toEqual(new Set(group.members.map(member => member.id)));
@@ -74,7 +75,8 @@ it('retains completed batches and fails the action when a later job is refused',
     .fn()
     .mockImplementationOnce(start)
     .mockRejectedValue(new ApiError(503, 'unavailable', 'offline'));
-  const outcome = probeGroup(api, caps, group, new AbortController().signal).catch(error => error);
+  const request = optionsProbe(caps, {type: 'group', group_id: group.id});
+  const outcome = probeGroup(api, caps, group, new AbortController().signal, request).catch(error => error);
   await vi.runAllTimersAsync();
   const error = await outcome;
   expect(error).toBeInstanceOf(Error);
@@ -92,7 +94,7 @@ it('does not submit the next batch after cancellation', async () => {
   const group = await api.group('backup');
   const controller = new AbortController();
   api.startProbe = vi.fn(api.startProbe);
-  const result = probeGroup(api, caps, group, controller.signal).catch(error => error);
+  const result = probeGroup(api, caps, group, controller.signal, optionsProbe(caps, {type: 'group', group_id: group.id})).catch(error => error);
   controller.abort();
   await vi.runAllTimersAsync();
   expect(await result).toMatchObject({name: 'AbortError'});

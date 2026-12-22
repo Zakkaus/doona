@@ -215,8 +215,7 @@ export function useGroupDialog(input: Input): GroupDialogView {
   const busy = source.busy;
   const resources = useCapabilities().data?.resources;
   const engine = engineOf(useVersion().data);
-  const {dialect, policies} = groupGrammar[engine.id];
-  const dae = dialect === 'dae';
+  const {strict: dae, policies} = groupGrammar[engine.id];
   const nestedGroups = !dae && (context.g?.capabilities.supports_nested_groups ?? true);
   const indexed = dae ? indexedPolicy(draft?.policy ?? null) : null;
   const selectedPolicy = indexed?.[1] ?? draft?.policy ?? policies[0];

@@ -3,7 +3,7 @@ import {useT, useLang, LOCALE} from '../../../i18n';
 import {formatBytes, localTime} from '../../../i18n/format';
 import {getApi} from '../../../api';
 import {errorLines} from '../../../api/error';
-import type {ExitIpRequest, ExitIpResult} from '../../../api/embedv2';
+import type {HonkExitIpRequest, HonkExitIpResult} from '../../../api/model';
 import {outboundLabel, outboundUsage} from '../../../api/selectors';
 import {useMode} from '../../../features/shared/useMode';
 import {activityGroupView, GlobalTarget, ModeSwitch, useActivityNode} from '../../../features/activity/widgets';
@@ -116,7 +116,7 @@ function ExitView({item, data}: ViewProps<Exit>) {
   );
 }
 
-type Target = ExitIpRequest['target'];
+type Target = HonkExitIpRequest['target'];
 const lookup = (ref: {kind: 'group' | 'node'; id: string} | null): Target | null =>
   ref && (ref.kind === 'group' ? {type: 'group', group_id: ref.id} : {type: 'node', node_id: ref.id});
 
@@ -130,7 +130,7 @@ function ExitIpRow({offered, target}: {offered: boolean; target: Target | null})
   const t = useT();
   const locale = LOCALE[useLang()];
   const key = JSON.stringify(target);
-  const [held, setHeld] = useState<{key: string; answer: ExitIpResult} | null>(null);
+  const [held, setHeld] = useState<{key: string; answer: HonkExitIpResult} | null>(null);
   const [pending, setPending] = useState<string | null>(null);
   const latest = useRef(0);
   if (held && held.key !== key) setHeld(null);
