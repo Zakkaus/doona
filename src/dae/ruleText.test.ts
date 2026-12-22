@@ -11,11 +11,17 @@ import {
   removeRule,
   replaceRule,
   addFallback,
+  pausable,
+  pausedRules,
+  pauseRule,
   replaceRuleTarget,
+  resumeRule,
   ruleAnchor,
   sourceFor,
+  withPaused,
   type DnsPipelineRule
 } from './ruleText';
+import {scanConfig} from './text';
 
 const rule: RoutingRule = {
   rule_id: 'r1',
@@ -404,4 +410,97 @@ it('opens no request or response block in a flat DNS routing block', () => {
     const source = {...flatSource, content: `dns {\n  routing {\n${body}  }\n}\n`};
     expect([dnsListEnd([source], 'request'), dnsListEnd([source], 'response')]).toEqual([null, null]);
   }
+});
+
+it('finds paused rules only by their marker, directly inside a top-level routing block', () => {
+  const content = [
+    '# doona:paused dip(a) -> direct',
+    'routing {',
+    '  # pname(plain) -> direct',
+    '  # doona:paused fallback: block',
+    '  # doona:paused # reminder',
+    '  # doona:paused pname(x)',
+    '  # doona:paused -> direct',
+    '  # doona:paused pname(curl) -> direct } routing { fallback: block',
+    '  # doona:paused pname(curl) && dport(443) -> mix(must) # keep',
+    '  pname(wget) -> direct # doona:paused pname(x) -> direct',
+    '  fallback: direct',
+    '}',
+    'dns { routing {',
+    '  # doona:paused qname(a) -> direct',
+    '} }'
+  ].join('\n');
+  expect(pausedRules([{...source, path: 'config.dae', content}])).toEqual([
+    {
+      rule_id: 'paused:source:9:pname(curl) && dport(443) -> mix(must) # keep',
+      kind: 'rule',
+      expression: 'pname(curl) && dport(443)',
+      outbound: 'mix',
+      must: true,
+      source: {file: 'config.dae', source_id: 'source', line: 9, column: null},
+      anchor: expect.objectContaining({indent: '  '})
+    }
+  ]);
+});
+
+it.each(['\n', '\r\n'])('pauses a rule in the form the Android app writes and resumes it to the original text (%j)', newline => {
+  const original = ['routing {', "\tl4proto(tcp, udp)  ->  mix # keep '#' ", '\tfallback: direct', '}', ''].join(newline);
+  const at = {...source, content: original};
+  const anchor = ruleAnchor(at, rule)!;
+  expect(pausable(anchor, scanConfig(original))).toBe(true);
+  const paused = pauseRule(original, anchor)!;
+  expect(paused.split(newline)[1]).toBe("\t# doona:paused l4proto(tcp, udp)  ->  mix # keep '#' ");
+  expect(pauseRule(paused, anchor)).toBeNull();
+  const [held] = pausedRules([{...at, content: paused}]);
+  expect(resumeRule(paused, held.anchor)).toBe(original);
+  expect(resumeRule(original, held.anchor)).toBeNull();
+  expect(removeRule(paused, held.anchor)).toBe(removeRule(original, anchor));
+});
+
+it.each([
+  ['direct(mark: 0x100)', false],
+  ['direct(mark: 0x100, must)', true]
+])('locates a rule to %s by its outbound only for pausing', (target, must) => {
+  const content = `routing {\n  pname(curl) -> ${target} # keep\n}\n`;
+  const listed = {...rule, expression: `pname(curl) -> ${target}`, outbound: 'direct', must};
+  expect([ruleAnchor({...source, content}, listed), ruleAnchor({...source, content}, listed, undefined, true)?.from]).toEqual([null, 10]);
+});
+
+it('gives a paused rule that moves up a line another id than the one removed above it', () => {
+  const ids = (...lines: string[]) => pausedRules([{...source, content: ['routing {', ...lines, '}'].join('\n')}]).map(held => held.rule_id);
+  const [first, second] = ['# doona:paused dip(a) -> direct', '# doona:paused dip(b) -> direct'];
+  expect(ids(second)[0]).not.toBe(ids(first, second)[0]);
+});
+
+it('does not pause a rule over several lines or in a bare include', () => {
+  const fits = (content: string, line: number, kind: ConfigSource['kind'] = 'main') => {
+    const anchor = ruleAnchor({...source, kind, content}, {...rule, source: {...rule.source!, line}})!;
+    return pausable(anchor, scanConfig(content));
+  };
+  expect(fits('routing {\n  l4proto(tcp,\n    udp) -> mix\n}\n', 2)).toBe(false);
+  expect(fits('l4proto(tcp) -> mix\n', 1, 'include')).toBe(false);
+});
+
+it('places paused rules before the next rule of their file, else after the last one, else before the fallback', () => {
+  const loaded = (id: string, source_id: string, line: number, kind: 'rule' | 'fallback' = 'rule') => ({
+    ...rule,
+    rule_id: id,
+    kind,
+    source: {...rule.source!, source_id, line}
+  });
+  const held = (id: string, ...lines: number[]) =>
+    pausedRules([
+      {
+        ...source,
+        id,
+        content: ['routing {', ...Array.from({length: 9}, (_, i) => (lines.includes(i + 2) ? '# doona:paused dip(a) -> direct' : '')), '}'].join('\n')
+      }
+    ]);
+  const rules = [loaded('a4', 'a', 4), loaded('b3', 'b', 3), loaded('a7', 'a', 7), loaded('end', 'a', 9, 'fallback')];
+  const paused = [...held('a', 2, 5, 6, 8), ...held('b', 5), ...held('c', 2)];
+  const ids = (entries: ReturnType<typeof withPaused>) => entries.map(entry => entry.rule_id.split(':', 3).join(':'));
+  expect(ids(withPaused(rules, paused))).toEqual(['paused:a:2', 'a4', 'b3', 'paused:b:5', 'paused:a:5', 'paused:a:6', 'a7', 'paused:a:8', 'paused:c:2', 'end']);
+  // A file with no running rule keeps its paused one before the later files' rules.
+  const files = ['a', 'b'].map(id => ({...source, id}));
+  expect(ids(withPaused([loaded('b3', 'b', 3), rules.at(-1)!], held('a', 2), files))).toEqual(['paused:a:2', 'b3', 'end']);
 });

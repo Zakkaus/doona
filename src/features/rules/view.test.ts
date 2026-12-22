@@ -2,7 +2,7 @@ import {expect, it} from 'vitest';
 import {createMockApi} from '../../../mock';
 import type {ConfigSource, DnsRoutingRule, ReportedCapabilities, RoutingRule} from '../../api/model';
 import {normalizeCapabilities} from '../../api/capabilities';
-import {dnsListShown, dnsPipelineLists} from '../../dae/ruleText';
+import {dnsListShown, dnsPipelineLists, pausedRules, pauseRule, ruleAnchor} from '../../dae/ruleText';
 import {translate, type Translator} from '../../i18n';
 import {
   addRuleReason,
@@ -11,6 +11,7 @@ import {
   addRuleTip,
   traceReason,
   dictionaryView,
+  pausedFor,
   distributionView,
   dnsDictionaryView,
   dnsPipelineCondition,
@@ -549,4 +550,35 @@ it('edits the flat DNS routing list only, and refuses subtag there', async () =>
     false,
     false
   ]);
+});
+
+it("keeps honk's numbers, positions and hits with a paused rule above", async () => {
+  const api = createMockApi();
+  const before = await api.rules();
+  const main = (await api.config()).sources.find(source => source.kind === 'main')!;
+  await api.pollOperation(await api.replaceConfigSource(main.id, pauseRule(main.content, ruleAnchor(main, before.rules[1])!)!, `"${main.content_sha256}"`));
+  const [rules, config, flows] = await Promise.all([api.rules(), api.config(), api.flows()]);
+  const paused = pausedRules(config.sources);
+  const shown = (held: typeof paused) => dictionaryView(rules.rules, rules.generation_id, flows, config.sources, [], t, 'en', held);
+  const view = shown(paused);
+  const plain = shown([]);
+  expect(rules.rules).toHaveLength(before.rules.length - 1);
+  expect(view.rows[1]).toMatchObject({
+    paused: true,
+    number: '—',
+    hits: '—',
+    expression: before.rules[1].expression,
+    outbound: before.rules[1].outbound,
+    position: `config.dae:${before.rules[1].source!.line}`,
+    pauseReason: null
+  });
+  expect({...view, rows: view.rows.filter(row => !row.paused)}).toEqual(plain);
+  expect(view.rows[2]).toMatchObject({id: rules.rules[1].rule_id, number: '2'});
+  expect(view.positions.some(position => position.id === view.rows[1].id)).toBe(false);
+  const locked = config.sources.map(source => ({...source, writable: false}));
+  const readOnly = dictionaryView(rules.rules, rules.generation_id, flows, locked, [], t, 'en', paused).rows;
+  expect(readOnly.slice(0, 2).map(row => row.pauseReason)).toEqual([t('config.readOnlyAttempt'), t('config.readOnlyAttempt')]);
+  expect(view.rows.at(-1)).not.toHaveProperty('pauseReason');
+  // Paused rows are merged only with the text of the list's generation.
+  expect([rules.generation_id, 'other'].map(generation => pausedFor(config, generation).length)).toEqual([1, 0]);
 });

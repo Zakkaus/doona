@@ -88,7 +88,8 @@ test('source editing stays frozen through validation and save', async ({page}) =
     releaseSave();
   }
   await expect(page.locator('.rp-toast.positive')).toContainText('configuration reloaded');
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  // A toast is an alertdialog too, and the success one may still be up.
+  await expect(page.locator('[role=alertdialog]:not(.rp-toast)')).toHaveCount(0);
   await expect(page.locator('.cm-content')).toContainText('# retained edit');
 });
 

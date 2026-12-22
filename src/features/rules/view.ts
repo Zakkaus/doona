@@ -34,10 +34,14 @@ import {
   dnsPipelineParts,
   dnsRuleAnchor,
   dnsRuleTarget,
+  pausable,
   ruleAnchor,
   sourceFor,
+  withPaused,
+  pausedRules,
   type DnsPipelineList,
   type DnsRuleListId,
+  type PausedRule,
   type RuleAnchor
 } from '../../dae/ruleText';
 import type {SearchSection} from '../../ui/SearchSelect';
@@ -103,6 +107,10 @@ type DictionaryRow = {
   // Why a rule that is not removable cannot be removed here; null when it is, or for a fallback.
   removeReason: string | null;
   sourceQuery: string | null;
+  // A rule paused in its file: honk does not run or list it.
+  paused?: boolean;
+  // Why the rule cannot be paused or resumed here, null when it can; left out of rows that offer neither.
+  pauseReason?: string | null;
 };
 // `outbounds`: every target a rule can name. `outboundSections`: the same targets in sections, for a list long enough
 // to need the searchable picker; null for the short DNS action lists. `positionSections`: the positions for the
@@ -118,6 +126,14 @@ export type DictionaryView = {
 // The file a rule came from, by the name the configuration page uses; a redacted path shows nothing.
 function sourceLabel(source: RuleSource, linked: ConfigSource | undefined): string {
   return linked ? fileName(linked) : source.file === '<redacted>' ? '' : source.file;
+}
+// The place a rule is written, and the query that opens it on the configuration page.
+function sourcePlace(source: RuleSource | null, linked: ConfigSource | undefined, t: Translator): Pick<DictionaryRow, 'position' | 'sourceQuery'> {
+  const label = source ? sourceLabel(source, linked) : '';
+  return {
+    position: source ? (label ? `${label}:${source.line}` : t('rule.lineOnly', {n: source.line})) : '—',
+    sourceQuery: linked && source ? within('', {tab: 'source', source: linked.id, line: String(source.line)}) : null
+  };
 }
 // Why Add rule is disabled: no rule in a writable file to insert beside, else another change still being applied.
 export const addRuleTip = (noPosition: boolean, busy: boolean, t: Translator) =>
@@ -171,7 +187,9 @@ function listedRows<R extends Listed>(
   t: Translator,
   lang: Lang,
   // The end position of a list whose fallback is not written, when it has one.
-  end: {id: 'end'; label: string; desc?: string} | null = null
+  end: {id: 'end'; label: string; desc?: string} | null = null,
+  // Locates a rule's line for pausing it, in a list that offers it.
+  pauseAt?: (source: ConfigSource, rule: R, scan: ReturnType<typeof scanConfig>) => RuleAnchor | null
 ): Pick<DictionaryView, 'rows' | 'positions' | 'positionSections'> {
   const locale = LOCALE[lang];
   const byId = new Map(config.map(source => [source.id, source]));
@@ -181,32 +199,36 @@ function listedRows<R extends Listed>(
     if (!scan) scans.set(source.id, (scan = scanConfig(source.content)));
     return scan;
   };
-  // Why doona cannot locate a rule's line to rewrite it, or null when it can.
-  const unanchored = (rule: R): string | null => {
+  // Why doona cannot locate a rule's line to rewrite it, or null when it can, and the same for pausing it.
+  const reasons = (rule: R): {edit: string | null; pause: string | null} => {
+    const both = (reason: string | null) => ({edit: reason, pause: reason});
     const source = rule.source && byId.get(rule.source.source_id);
-    if (!source) return rule.kind === 'fallback' && end ? null : t('rule.notLocated');
-    if (!source.writable) return t('config.readOnlyAttempt');
-    if (anchor(source, rule, scanned(source)) !== null) return null;
-    return t('rule.notLocated');
+    if (!source) return both(rule.kind === 'fallback' && end ? null : t('rule.notLocated'));
+    if (!source.writable) return both(t('config.readOnlyAttempt'));
+    const scan = scanned(source);
+    const held = pauseAt?.(source, rule, scan);
+    return {
+      edit: anchor(source, rule, scan) ? null : t('rule.notLocated'),
+      pause: !held ? t('rule.notLocated') : pausable(held, scan) ? null : t('rule.pauseUnfit')
+    };
   };
   const rows = rules.map(rule => {
     const linked = rule.source ? byId.get(rule.source.source_id) : undefined;
-    const label = rule.source ? sourceLabel(rule.source, linked) : '';
-    const editReason = unanchored(rule);
+    const {edit: editReason, pause: pauseReason} = reasons(rule);
     return {
       id: rule.rule_id,
       number: rule.kind === 'fallback' ? '—' : formatNumber(rule.index + 1, locale),
       expression: rule.expression,
       ...fields(rule),
-      position: rule.source ? (label ? `${label}:${rule.source.line}` : t('rule.lineOnly', {n: rule.source.line})) : '—',
+      ...sourcePlace(rule.source, linked, t),
       removable: rule.kind === 'rule' && editReason === null,
       editReason,
       removeReason: rule.kind === 'rule' ? editReason : null,
-      sourceQuery: linked && rule.source ? within('', {tab: 'source', source: linked.id, line: String(rule.source.line)}) : null
+      ...(pauseAt && rule.kind === 'rule' && {pauseReason})
     };
   });
   const fallback = rules.find(rule => rule.kind === 'fallback');
-  const ends = fallback?.source ? (unanchored(fallback) === null ? [{id: 'end', label: t('rule.positionEnd')}] : []) : end ? [end] : [];
+  const ends = fallback?.source ? (reasons(fallback).edit === null ? [{id: 'end', label: t('rule.positionEnd')}] : []) : end ? [end] : [];
   const placed = rules.filter((_, i) => rows[i].removable);
   const before = (rule: R, label = t('rule.positionBefore', {n: rule.index + 1})) => ({id: rule.rule_id, label, desc: rule.expression});
   // The picker lists the first place and the end in an untitled first section, reachable without filtering, then every
@@ -230,6 +252,27 @@ export function hitsCounted(resources: Capabilities['resources'] | undefined, re
   const mode = !recorder ? resources.flows.recording : recorder.allowed ? recorder.mode : 'off';
   return mode !== 'off' && (mode !== 'auto' || demanded);
 }
+function pausedRow({rule_id, expression, outbound, must, source}: PausedRule, linked: ConfigSource | undefined, t: Translator): DictionaryRow {
+  const reason = linked?.writable ? null : t('config.readOnlyAttempt');
+  return {
+    id: rule_id,
+    number: '—',
+    expression,
+    outbound,
+    must,
+    hits: '—',
+    ...sourcePlace(source, linked, t),
+    removable: reason === null,
+    editReason: reason,
+    removeReason: reason,
+    paused: true,
+    pauseReason: reason
+  };
+}
+// The paused rules of the text honk's list was read from: across generations a rule could show both running and paused.
+export function pausedFor(config: {generation_id: string; sources: ConfigSource[]} | undefined, generation: string | undefined): PausedRule[] {
+  return config && config.generation_id === generation ? pausedRules(config.sources) : [];
+}
 export function dictionaryView(
   rules: RoutingRule[],
   generation: string | undefined,
@@ -237,7 +280,8 @@ export function dictionaryView(
   config: ConfigSource[],
   groups: GroupSummary[],
   t: Translator,
-  lang: Lang
+  lang: Lang,
+  paused: PausedRule[] = []
 ): DictionaryView {
   const locale = LOCALE[lang];
   const current = new Map(rules.map(rule => [rule.rule_id, rule.expression]));
@@ -249,21 +293,27 @@ export function dictionaryView(
   }
   const sections = ruleOutbounds(groups, t);
   const managed = new Map(config.filter(source => source.kind === 'main').map(source => [source.id, new Set(modeRuleLines(source.content))]));
+  const listed = listedRows(
+    rules,
+    config,
+    ruleAnchor,
+    rule => ({
+      outbound: rule.outbound ?? '',
+      must: rule.must,
+      modeManaged: !!rule.source && managed.get(rule.source.source_id)?.has(rule.source.line) === true,
+      hits: hits.has(rule.rule_id) ? formatNumber(hits.get(rule.rule_id)!, locale) : '—',
+      traffic: ruleTraffic(rule, locale)
+    }),
+    t,
+    lang,
+    null,
+    (source, rule, scan) => ruleAnchor(source, rule, scan, true)
+  );
+  // Only the rows take the paused rules in: numbers, positions and the count stay honk's.
+  const rows = new Map(listed.rows.map(row => [row.id, row]));
   return {
-    ...listedRows(
-      rules,
-      config,
-      ruleAnchor,
-      rule => ({
-        outbound: rule.outbound ?? '',
-        must: rule.must,
-        modeManaged: !!rule.source && managed.get(rule.source.source_id)?.has(rule.source.line) === true,
-        hits: hits.has(rule.rule_id) ? formatNumber(hits.get(rule.rule_id)!, locale) : '—',
-        traffic: ruleTraffic(rule, locale)
-      }),
-      t,
-      lang
-    ),
+    ...listed,
+    rows: withPaused(rules, paused, config).map(rule => ('anchor' in rule ? pausedRow(rule, sourceFor(config, rule.source), t) : rows.get(rule.rule_id)!)),
     caption: generation !== undefined ? t('rule.dictionaryCaption', {n: rules.length, generation}) : null,
     outbounds: sections.flatMap(section => section.items),
     outboundSections: sections

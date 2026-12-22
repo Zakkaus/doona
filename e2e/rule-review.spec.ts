@@ -86,7 +86,7 @@ for (const list of lists) {
   }
 
   for (const width of [1440, 390]) {
-    test(`${list.name} keeps source, edit and remove in fixed slots at ${width}px`, async ({page}) => {
+    test(`${list.name} keeps its row actions in fixed slots at ${width}px`, async ({page}) => {
       await page.setViewportSize({width, height: 900});
       await page.goto(list.route);
       const rows = page.getByRole(list.role, {name: list.scope, exact: true}).locator('[role=row][data-key]');
@@ -95,7 +95,9 @@ for (const list of lists) {
       for (const row of await rows.all()) {
         const cell = row.getByRole('gridcell').last();
         const origin = await cell.evaluate(element => element.getBoundingClientRect().left + parseFloat(getComputedStyle(element).paddingLeft));
-        for (const [slot, name] of ['Open config file', 'Edit rule', 'Remove rule'].entries()) {
+        // Only routing rules can be paused.
+        const actions = ['Open config file', 'Edit rule', ...(list.name === 'routing' ? ['Pause'] : []), 'Remove rule'];
+        for (const [slot, name] of actions.entries()) {
           const button = cell.getByRole('button', {name, exact: true});
           if (!(await button.count())) continue;
           const box = await button.boundingBox();
@@ -129,7 +131,7 @@ for (const width of [1440, 390]) {
     await page.goto('/#/rules?tab=list&view=advanced');
     const rows = page.getByRole('tabpanel', {name: 'Routing rules'}).locator('[role=row][data-key]');
     const buttons = rows.filter({hasText: 'mac(aa:bb:cc:dd:ee:ff)'}).getByRole('button');
-    await expect(buttons).toHaveCount(3);
+    await expect(buttons).toHaveCount(4);
     const reference = await rows.first().getByRole('button', {name: 'Edit rule', exact: true}).boundingBox();
     for (const button of await buttons.all()) {
       const box = await button.boundingBox();

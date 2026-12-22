@@ -24,6 +24,8 @@ import {
 import Close from '../../ui/icons/Close';
 import Edit from '../../ui/icons/Edit';
 import FileText from '../../ui/icons/FileText';
+import Pause from '../../ui/icons/Pause';
+import Play from '../../ui/icons/Play';
 import {Coverage} from '../shared/Coverage';
 import {MissingLine, MissingNotice} from '../shared/MissingData';
 import {BackendText} from '../shared/BackendText';
@@ -119,6 +121,7 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
   const highlighted = useLandingHighlight(view.landed);
   const {target, hits, wideTarget} = view.copy;
   const editable = canWrite && !!view.openEdit;
+  const pauses = canWrite && !!view.togglePause;
   // A link to review the held rules moves focus, and so the view, to their section once it is shown.
   const heldRef = useRef<HTMLElement>(null);
   const reviewing = !!view.reviewHeld && !!view.held;
@@ -135,7 +138,17 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
         minWidth: 320,
         grow: 3,
         isRowHeader: true,
-        render: row => <DaeCode text={row.expression} />
+        render: row =>
+          row.paused ? (
+            <div className="rp-cluster">
+              <span className="rp-label rp-code">{row.expression}</span>
+              <Light small tone="muted">
+                {t('rule.pausedState')}
+              </Light>
+            </div>
+          ) : (
+            <DaeCode text={row.expression} />
+          )
       },
       {
         id: 'outbound',
@@ -156,7 +169,7 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
         id: 'actions',
         actions: true,
         label: t('ui.actions'),
-        minWidth: 136,
+        minWidth: pauses ? 174 : 136,
         grow: 0,
         render: row => (
           <span className="rp-chain">
@@ -173,7 +186,7 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
                   <Edit />
                 </Link>
               )}
-              {editable && !row.modeManaged && (
+              {editable && !row.modeManaged && !row.paused && (
                 <Button
                   small
                   quiet
@@ -187,6 +200,23 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
                 </Button>
               )}
             </span>
+            {pauses && (
+              <span className="rp-action-slot">
+                {canWrite && !row.modeManaged && row.pauseReason !== undefined && (
+                  <Button
+                    small
+                    quiet
+                    icon
+                    isDisabled={busy || row.pauseReason !== null}
+                    tip={row.pauseReason ?? undefined}
+                    label={t(row.paused ? 'rule.resume' : 'rule.pause')}
+                    onPress={() => latest.current.togglePause?.(row.id)}
+                  >
+                    {row.paused ? <Play /> : <Pause />}
+                  </Button>
+                )}
+              </span>
+            )}
             <span className="rp-action-slot">
               {canWrite && !row.modeManaged && (row.removable || row.removeReason) && (
                 <Button
@@ -206,7 +236,7 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
         )
       }
     ],
-    [t, canWrite, editable, busy, target, hits, wideTarget]
+    [t, canWrite, editable, pauses, busy, target, hits, wideTarget]
   );
   // The row's menu offers the actions its buttons do, for that row.
   const rowMenu = useMemo(
@@ -217,8 +247,13 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
         if (!row) return [];
         const view = latest.current;
         return [
-          ...(editable && !row.modeManaged && !busy && row.editReason === null ? [{label: t('rule.edit'), onAction: () => view.openEdit?.(row.id)}] : []),
+          ...(editable && !row.modeManaged && !row.paused && !busy && row.editReason === null
+            ? [{label: t('rule.edit'), onAction: () => view.openEdit?.(row.id)}]
+            : []),
           ...(row.sourceQuery ? [{label: t('rule.openSource'), onAction: () => view.openSource(row.sourceQuery!)}] : []),
+          ...(canWrite && !row.modeManaged && row.pauseReason === null && !busy
+            ? [{label: t(row.paused ? 'rule.resume' : 'rule.pause'), onAction: () => view.togglePause?.(row.id)}]
+            : []),
           ...(canWrite && !row.modeManaged && row.removable && !busy ? [{label: t('rule.remove'), onAction: () => view.openRemove(row.id)}] : [])
         ];
       }

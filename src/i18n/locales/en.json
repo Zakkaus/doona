@@ -1954,6 +1954,10 @@
     "one": "{n} rule written; {held} still held",
     "other": "{n} rules written; {held} still held"
   },
+  "rule.pause": "Pause",
+  "rule.pauseUnfit": "Only a rule on a line of its own inside a routing block can be paused",
+  "rule.paused": "Rule paused; the change is in effect",
+  "rule.pausedState": "Paused",
   "rule.pending": "Pending: {n}",
   "rule.pendingElsewhere": {
     "one": "{n} more held in another list; applying writes it too",
@@ -1991,6 +1995,8 @@
   "rule.result.matched": "Matched",
   "rule.result.not_matched": "Not matched",
   "rule.result.skipped": "Skipped",
+  "rule.resume": "Resume",
+  "rule.resumed": "Rule resumed; the change is in effect",
   "rule.reviewHeld": "Review held rules",
   "rule.run": "Run trace",
   "rule.service.add": "Add service rules",

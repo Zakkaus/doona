@@ -335,3 +335,32 @@ test('the add-rule mode switch hugs its segments instead of the dialog width', a
   expect(trackBox!.width - segments.reduce((a, b) => a + b, 0)).toBeLessThan(24);
   expect(trackBox!.width).toBeLessThan(dialog!.width / 2);
 });
+
+test('a rule is paused in its place from its row menu and resumed with its button to the same text', async ({page}) => {
+  const {api} = await mockBackend(page);
+  const content = async () => (await api.config()).sources.find(source => source.id === 'src-main')!.content;
+  const original = await content();
+  await page.goto('/#/rules?tab=list&view=advanced');
+  const list = rows(page);
+  await expect(list).toHaveCount(21);
+  const row = list.nth(1);
+  const [expression, next] = [await row.locator('.rp-code').innerText(), await list.nth(2).locator('.rp-code').innerText()];
+  const at = Number(/config\.dae:(\d+)/.exec(await row.innerText())![1]) - 1;
+  const line = original.split('\n')[at];
+  await row.click({button: 'right'});
+  await page.getByRole('menuitem', {name: 'Pause', exact: true}).click();
+  await expect(row).toContainText('Paused');
+  await expect(row.locator('.rp-code')).toHaveText(expression);
+  await expect(row.getByRole('gridcell').first()).toHaveText('—');
+  await expect(row.getByRole('button', {name: 'Edit rule', exact: true})).toHaveCount(0);
+  await expect(row.getByRole('button', {name: 'Remove rule', exact: true})).toBeEnabled();
+  await expect(list).toHaveCount(21);
+  await expect(list.nth(2).locator('.rp-code')).toHaveText(next);
+  await expect(list.nth(2).getByRole('gridcell').first()).toHaveText('2');
+  await expect(page.getByRole('tabpanel', {name: 'Routing rules'})).toContainText('20 rules');
+  expect((await content()).split('\n')[at]).toBe(line.replace(/\S/, first => `# doona:paused ${first}`));
+  await row.getByRole('button', {name: 'Resume', exact: true}).click();
+  await expect(row).not.toContainText('Paused');
+  await expect(row.getByRole('gridcell').first()).toHaveText('2');
+  expect(await content()).toBe(original);
+});
