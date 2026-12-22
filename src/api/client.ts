@@ -396,8 +396,12 @@ export function createApi(base: string, token?: string, clock: ServerClock = cre
     configRevision: async (config, revision, signal) => read(await client.GET(config.paths.revision, {params: {path: {revision}}, signal})),
     renameConfigRevision: async (config, revision, name, signal) =>
       read(await client.PATCH(config.paths.revision, {params: {path: {revision}}, body: {name}, signal})),
-    activateConfigRevision: async (config, revision, signal) =>
-      accepted(await writesConfig(starts.POST(config.paths.activate, {signal, params: {path: {revision}}}))),
+    activateConfigRevision: async (config, revision, signal, head) =>
+      accepted(
+        await writesConfig(
+          starts.POST(config.paths.activate, {signal, params: {path: {revision}}, headers: head == null ? undefined : {'If-Match': `"${head}"`}})
+        )
+      ),
     config: async signal => read(await client.GET('/api/v1/config', {signal})),
     validateConfig: async (body, signal) => read(await client.POST('/api/v1/config/validate', {body, signal})),
     replaceConfigSource: async (source_id, content, ifMatch, signal) =>

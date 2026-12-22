@@ -960,8 +960,8 @@ it.each([undefined, ['A', 'AAAA']])('sends exact-name DNS deletion with repeated
 it.each([
   ['import', (api: Api) => api.importConfig(honkConfig, true), 'POST', '/import', {replace: true}],
   ['revisions', (api: Api) => api.configRevisions(honkConfig), 'GET', '/revisions', null],
-  ['activate', (api: Api) => api.activateConfigRevision(honkConfig, 42), 'POST', '/revisions/42/activate', null]
-] as const)('sends the configuration %s contract', async (_name, call, method, path, body) => {
+  ['activate', (api: Api) => api.activateConfigRevision(honkConfig, 42, undefined, 41), 'POST', '/revisions/42/activate', null]
+] as const)('sends the configuration %s contract', async (name, call, method, path, body) => {
   const fetcher = vi.fn(async () => json(method === 'GET' ? {active: null, max_revisions: 50, revisions: []} : acceptedBody, method === 'GET' ? 200 : 202));
   vi.stubGlobal('fetch', fetcher);
   await call(createApi('https://honk.test/prefix', 'token'));
@@ -970,7 +970,7 @@ it.each([
   expect(request.method).toBe(method);
   expect(await request.text()).toBe(body === null ? '' : JSON.stringify(body));
   expect(request.headers.has('Idempotency-Key')).toBe(method === 'POST');
-  expect(request.headers.has('If-Match')).toBe(false);
+  expect(request.headers.get('If-Match')).toBe(name === 'activate' ? '"41"' : null);
   expect(request.headers.get('Authorization')).toBe('Bearer token');
 });
 it.each([
