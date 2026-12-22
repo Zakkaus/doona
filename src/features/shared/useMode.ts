@@ -14,14 +14,14 @@ import {offered} from '../../api/capabilities';
 import type {HonkResources, HonkRuntimeMode} from '../../api/model';
 import {LocalError} from '../../api/error';
 import {engineOf} from '../../api/engines';
+import {readTag, tagId} from './taggedId';
 
 type TargetRef = NonNullable<HonkRuntimeMode['target']>;
 // honk's Global target in the menu: a group or a node, by its kind and ID.
-const targetKey = (target: Pick<TargetRef, 'kind' | 'id'>) => `${target.kind}:${target.id}`;
+const targetKey = (target: Pick<TargetRef, 'kind' | 'id'>) => tagId(target.kind, target.id);
 function targetRef(key: string): Pick<TargetRef, 'kind' | 'id'> | null {
-  const colon = key.indexOf(':');
-  const kind = key.slice(0, colon);
-  return kind === 'group' || kind === 'node' ? {kind, id: key.slice(colon + 1)} : null;
+  const tag = readTag(key, ['group', 'node'] as const);
+  return tag && {kind: tag.kind, id: tag.value};
 }
 
 // The outbound mode and Global target. honk publishes them at runtime: the runtime's every read carries the mode, and

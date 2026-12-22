@@ -21,6 +21,7 @@ export type SettingField = {
   bareItems?: boolean;
   choices?: readonly string[];
   units?: readonly string[];
+  help?: Key;
 };
 export type SettingsSection = {name: string; fields: readonly SettingField[]};
 // A setting edits in a number field when it takes only a whole number within a safe integer; one written in hex, one that

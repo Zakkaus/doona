@@ -6,17 +6,7 @@ import {cx} from './cx';
 import {TextTooltip} from './Tooltip';
 import {NodeName} from './NodeName';
 import {Badge} from './Badge';
-import {TileHead, type TileHeader} from './Card';
 
-// A tile that opens a page; `tile` captions it with its label.
-export function CardLink({href, label, tile, children}: {href: string; label: string; tile?: Omit<TileHeader, 'kind'>; children: ReactNode}) {
-  return (
-    <RLink href={href} aria-label={label} className="rp-card rp-card-link">
-      {tile && <TileHead {...tile} kind="metric" label={label} />}
-      {children}
-    </RLink>
-  );
-}
 // A metric tile's body: its value, then its sparkline or the `status` that takes its place, side by side or stacked as
 // its dashboard row lays out its tiles (see packSection). `facts`, the sparkline's statistics, follow it and show only
 // on a wide dashboard card (see dashboard.css). `children` stand in for all of them until the value is known.

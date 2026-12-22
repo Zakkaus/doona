@@ -5,6 +5,7 @@ import {useT, useLang, LOCALE} from '../../i18n';
 import {downloadFile, exportName, useDebounced} from '../../ui/ui';
 import {logEmpty, logLevel, logStatus, logsExport, logView} from './view';
 import {useMissing} from '../shared/MissingData';
+import {recordingSettingsQuery} from '../shared/link';
 import type {PageProps} from '../../shell/routes';
 
 // One array while no levels are advertised, so the heatmap's memo holds between renders.
@@ -67,7 +68,7 @@ export function useLogs({go}: Pick<PageProps, 'go'>) {
       }
     },
     // The level and recording the list is limited by are set in Settings.
-    openRecording: capabilities.data?.resources.runtime_settings.available ? () => go('settings', 'card=runtime') : null,
+    openRecording: capabilities.data?.resources.runtime_settings.available ? () => go('settings', recordingSettingsQuery) : null,
     retry: feed.retry,
     export: () => downloadFile(exportName(view.exportBase, 'txt'), logsExport(feed.records, feed.gaps, t), 'text/plain;charset=utf-8')
   };

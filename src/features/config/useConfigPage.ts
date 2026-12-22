@@ -11,7 +11,7 @@ import {downloadFile, isMac, toast, toastFailure, useLinked} from '../../ui/ui';
 import {allGroupNames, allUpstreamNames, fileName, restartRequired, restartSettings, unwrittenRestartSettings} from '../../dae/sources';
 import type {PageProps} from '../../shell/routes';
 import {buildHash, href, pickTab, tabQuery, within} from '../../shell/route';
-import {configMetadata, saveReason, saveView, validateReason, sourceView, sourceMarks, readOnlyBadge, reportedDiagnostics, listedCount} from './view';
+import {configMetadata, saveView, validateReason, sourceView, sourceMarks, readOnlyBadge, reportedDiagnostics, listedCount} from './view';
 import {diagnosticRows, type DiagnosticRow} from '../shared/diagnosticRows';
 import {diffRows} from '../shared/diff';
 import {configTabs} from './nav';
@@ -408,7 +408,9 @@ export function useSourceCard({
         ? readOnly.note
         : editor.busy === 'validate'
           ? t('config.saveValidating')
-          : saveReason({busy: !!editor.busy, conflict: !!conflict}, t)
+          : !!conflict && !editor.busy
+            ? t('config.saveConflict')
+            : null
       : canValidate && !editor.busy
         ? validateReason(candidates, sources, isComplete, t)
         : null

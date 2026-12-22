@@ -15,10 +15,6 @@
   display: contents;
 }
 
-.rp-muted {
-  color: var(--rp-muted);
-}
-
 /* Keyboard focus must scroll the control's hidden input and painted mark together. */
 .rp-radio,
 .rp-switch {

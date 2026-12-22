@@ -24,7 +24,7 @@ import {
   providerChanges,
   renameReferences,
   selectedProvider,
-  joinableGroups,
+  joinableOwners,
   joinNodesToGroups,
   customGroup,
   subscriptionNameError
@@ -715,11 +715,11 @@ it.each([
     at('a', 'include', true, 'tw'),
     at('b', 'include', true, 'tw')
   ];
-  const joinable = joinableGroups(
+  const joinable = joinableOwners(
     sources,
     source => source.id !== 'inc' || complete,
     source => source.id === 'inc' && busy
-  );
+  ).map(owner => owner.entry);
   expect(joinable.map(entry => entry.name)).toEqual(expected);
 });
 

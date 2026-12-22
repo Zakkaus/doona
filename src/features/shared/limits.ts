@@ -3,6 +3,7 @@ import type {Capabilities, RuntimeSettings, Version} from '../../api/model';
 import {formatList, type Key, type Lang, type Translator as LabelFn} from '../../i18n';
 import {href} from '../../shell/route';
 import {docsHref, type DocsAnchor} from './docs';
+import {recordingSettingsHref} from './link';
 import {classifyLimits, type LimitCause, type LimitId} from './limitCauses';
 import {featureLink, limitInfo, reasonHelp, reasonsHelp, reasonText, type LimitHelp, type LimitLink} from './limitHint';
 
@@ -93,7 +94,7 @@ export function backendLimits(
         const code = flows?.code;
         // Without the record_flows switch Settings has nothing to turn on. A row shows its help or its link, never
         // both, so the help carries the link.
-        const settings = flowsSwitch ? [{href: href('settings', {card: 'runtime'}), text: t('settings.runtime')}] : [];
+        const settings = flowsSwitch ? [{href: recordingSettingsHref, text: t('settings.runtime')}] : [];
         return {
           headline: t(code === 'recorded-on-demand' ? 'ov.lim.h.flowsIdle' : code === 'mode-off' ? 'ov.lim.h.flowsModeOff' : 'ov.lim.h.flowsOff'),
           named: ['flows'],

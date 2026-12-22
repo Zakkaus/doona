@@ -252,19 +252,6 @@ export function saveView(
   return {disabled: !!busy || !writable, tip};
 }
 
-// Why Apply and reload is disabled, shown under it; null while it can run, while another change is being applied (the
-// pending button shows that) or while the text is still being checked. A change on disk has its own banner above, so
-// the line names what to do about it.
-export function saveReason(
-  {busy, complete = true, conflict, invalid = null}: {busy: boolean; complete?: boolean | null; conflict: boolean; invalid?: string | null},
-  t: Translator
-): string | null {
-  if (busy || complete === null) return null;
-  if (!complete) return t('config.incomplete');
-  if (conflict) return t('config.saveConflict');
-  return invalid;
-}
-
 // Why Validate is disabled: `candidates` is null when the sources cannot make a request. Null while their text is still
 // being checked; otherwise the main file is not whole, or the file on show is not one validation covers.
 export function validateReason(

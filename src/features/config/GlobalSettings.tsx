@@ -125,7 +125,7 @@ export function GlobalSettings(props: PageProps) {
                   />
                 )}
                 {/* The key, then the hint, follow every control alike, so a row of pickers and text fields keeps one rhythm. */}
-                <HelpRow help={field.key === 'so_mark_from_dae' ? {title: field.label, text: t('config.socketMarkHelp')} : null}>
+                <HelpRow help={field.help ? {title: field.label, text: field.help} : null}>
                   <span className="rp-label rp-code">{field.key}</span>
                 </HelpRow>
                 {field.hint && (

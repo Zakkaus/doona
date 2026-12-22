@@ -4,18 +4,7 @@ import {limitHint} from '../shared/limitHint';
 import {createMockApi} from '../../../mock';
 import {configOf, engineOf} from '../../api/engines';
 import {translate, type Translator} from '../../i18n';
-import {
-  configMetadata,
-  saveReason,
-  saveView,
-  validateReason,
-  sourceView,
-  readOnlyBadge,
-  listedCount,
-  reportedDiagnostics,
-  sectionSummaries,
-  sourceMarks
-} from './view';
+import {configMetadata, saveView, validateReason, sourceView, readOnlyBadge, listedCount, reportedDiagnostics, sectionSummaries, sourceMarks} from './view';
 import {diagnosticRows} from '../shared/diagnosticRows';
 import type {ConfigSource} from '../../api/model';
 import {fitsBody} from '../../dae/fitsBody';
@@ -383,17 +372,6 @@ it('says why Save is disabled, and names the shortcut otherwise', () => {
   expect(saveView(null, true, null, true, t)).toEqual({disabled: false, tip: t('config.saveShortcutMac')});
   // A refetch that made the source read-only while a draft was open: Save is refused with the reason.
   expect(saveView(null, false, t('config.secretNote'), false, t)).toEqual({disabled: true, tip: t('config.secretNote')});
-});
-
-it('says why Apply is disabled, and nothing while it can run or another change is applied', () => {
-  const idle = {busy: false, conflict: false};
-  expect(saveReason(idle, t)).toBeNull();
-  expect(saveReason({...idle, busy: true, invalid: 'bad'}, t)).toBeNull();
-  // The text is still being checked: no reason yet, rather than a wrong one.
-  expect(saveReason({...idle, complete: null}, t)).toBeNull();
-  expect(saveReason({...idle, complete: false, conflict: true}, t)).toBe(t('config.incomplete'));
-  expect(saveReason({...idle, conflict: true, invalid: 'bad'}, t)).toBe('Keep or discard your changes first');
-  expect(saveReason({...idle, invalid: 'bad'}, t)).toBe('bad');
 });
 
 it('says why Validate is disabled: the main file is not whole, or the file on show is not validated', () => {
