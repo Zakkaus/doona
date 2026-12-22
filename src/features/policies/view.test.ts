@@ -591,6 +591,16 @@ it('offers the direct members as default members, and only the fields the group 
     ['a', `42 ms${t('ui.separator')}Alpha`, false],
     [null, `Beta${t('ui.separator')}${t('policy.nodeNameRepeated')}`, true]
   ]);
+  // honk takes a node member before a group member of the same name.
+  const [, shared] = memberSections(
+    [
+      {name: 'a', nodeName: false, status},
+      {name: 'a', nodeName: true, status}
+    ],
+    [],
+    t
+  );
+  expect(shared.items.map(item => [routeChoiceValue(item.id), item.nodeName, item.isDisabled])).toEqual([['a', true, false]]);
   expect(routeFields(undefined, null)).toEqual([]);
   expect(routeFields({...groups[0], capabilities: {...groups[0].capabilities, mutable_config: ['final_outbound']}}, null)).toEqual(['final_outbound']);
 });

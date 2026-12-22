@@ -308,6 +308,17 @@ h3.rp-label {
   opacity: 0.5;
   cursor: default;
 }
+/* A disabled row's description can say why, so it stays readable: the rest dims without it. */
+.rp-item[data-disabled]:has(.desc) {
+  opacity: 1;
+}
+.rp-item[data-disabled]:has(.desc) :is(.rp-item > :not(.rp-item-text), .rp-item-text > [slot='label']) {
+  opacity: 0.5;
+}
+.rp-item[data-disabled]:has(.desc) .rp-item-text > [slot='label'] {
+  display: flex;
+  flex-direction: column;
+}
 /* Tiles, tags and selected or group rows paint the overlay or the selected tint, where a palette's
    subtle or a tone can fall under 4.5:1: text inside them reads the tile tokens. Names stay bold and secondary lines
    smaller, so the order holds where that is body text. */
