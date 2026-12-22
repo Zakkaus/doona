@@ -348,10 +348,9 @@ export function GroupInspector({
               status="info"
               collapsible={false}
               data-pinned-banner
-              title={(policyKey(group.policy.native || group.policy.kind) === 'policyUrlTest' ? t.pinnedBanner : t.pinnedBannerOther).replace(
-                '{name}',
-                split && network === 'both' ? current : pinnedName
-              )}
+              title={noticeText(policyKey(group.policy.native || group.policy.kind) === 'policyUrlTest' ? t.pinnedBanner : t.pinnedBannerOther, {
+                name: split && network === 'both' ? current : pinnedName
+              })}
               endContent={
                 group.capabilities.can_override ? (
                   <Button
