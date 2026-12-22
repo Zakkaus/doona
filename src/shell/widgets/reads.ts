@@ -14,8 +14,8 @@ import {
   useUsage
 } from '../../store';
 import {ResourceSamples} from '../../store/preview';
-import {offered} from '../../api/capabilities';
-import type {Capabilities, HonkResources} from '../../api/model';
+import {honkResources, offered} from '../../api/capabilities';
+import type {Capabilities} from '../../api/model';
 import {useMemorySeries, useTrafficSeries} from '../../features/shared/useSeries';
 import {readState} from '../../ui/ModuleState';
 
@@ -75,7 +75,7 @@ export function useDnsRead() {
 // honk's usage by local hour or by day; a backend without it, as dae, has none to read.
 export function useUsageRead(granularity: 'hour' | 'day') {
   const capabilities = useCapabilities().data;
-  const on = (capabilities?.extensions?.['x-honk'] as HonkResources | undefined)?.runtime_usage?.available === true;
+  const on = honkResources(capabilities)?.runtime_usage?.available === true;
   return shared(useUsage(granularity, on), !!capabilities && !on);
 }
 // The node detail's recent samples, for one node only: the one a card follows.
@@ -85,5 +85,5 @@ export function useNodeDetailRead(id: string) {
 }
 // Whether the backend answers an exit IP query (embed-v2).
 export function useExitIpOffered() {
-  return (useCapabilities().data?.extensions?.['x-honk'] as HonkResources | undefined)?.exit_ip?.available === true;
+  return honkResources(useCapabilities().data)?.exit_ip?.available === true;
 }

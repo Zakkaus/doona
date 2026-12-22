@@ -1,8 +1,10 @@
 import {expect, it} from 'vitest';
 import type {DnsLogRecord} from '../../api/model';
-import {clientAddress, dnsAnalysis, shortPage} from './stats';
+import {translate, type Translator} from '../../i18n';
+import {clientAddress, dnsAnalysis, shareText, shortPage} from './stats';
 
 const locale = 'en-US';
+const t: Translator = (key, params) => translate('en', key, params);
 
 let n = 0;
 const record = (patch: Partial<DnsLogRecord> & {name?: string; type?: string}): DnsLogRecord => {
@@ -88,4 +90,15 @@ it('calls a page short only when it ends before the log does with fewer records 
   expect(shortPage(list(30, null), 100)).toBe(false);
   expect(shortPage(list(25, 'older'), undefined)).toBe(false);
   expect(shortPage(undefined, 100)).toBe(false);
+});
+
+it.each([
+  [0, 1000, '0%'],
+  [4, 1000, '<1%'],
+  [5, 1000, '1%'],
+  [996, 1000, '>99%'],
+  [1000, 1000, '100%'],
+  [0, 0, '0%']
+])('reads %d of %d as %s', (count, total, text) => {
+  expect(shareText(count, total, t)).toBe(text);
 });

@@ -101,6 +101,9 @@ test('a managed outbound rule opens Activity on the outbound card', async ({page
   const linkBox = await box(edit);
   const cellBox = await box(edit.locator('..').locator('..'));
   expect(linkBox.x + linkBox.width).toBeLessThanOrEqual(cellBox.x + cellBox.width);
+  await row.click({button: 'right'});
+  await expect(page.getByRole('menuitem', {name: 'Edit outbound mode', exact: true})).toBeVisible();
+  await page.keyboard.press('Escape');
   await edit.click();
   const card = page.getByRole('region', {name: 'Outbound', exact: true});
   await expect(card).toBeFocused();

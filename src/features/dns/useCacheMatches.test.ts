@@ -72,3 +72,12 @@ it.each([false, true])('cancels a worker on unmount with readiness %s and ignore
   expect(read()).toMatchObject({pending: true, error: undefined, matches: []});
   expect(worker.terminate).toHaveBeenCalledOnce();
 });
+
+it('keeps showing the last matches while a refreshed listing is matched, without offering them for deletion', () => {
+  read();
+  hookHarness.runEffects();
+  MatchWorker.current.emit([0]);
+  expect(read()).toMatchObject({pending: false, matches: [entries[0]]});
+  const refreshed = hookHarness.render(() => useCacheMatches([...entries], pattern, 'all'));
+  expect(refreshed).toMatchObject({pending: true, matches: [], shown: [entries[0]]});
+});

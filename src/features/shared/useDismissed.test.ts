@@ -2,7 +2,10 @@ import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import type {Profile} from '../../api/profiles';
 import {dismiss, isDismissed} from './useDismissed';
 const profile = vi.hoisted(() => ({current: undefined as Profile | undefined}));
-vi.mock('../../api/profiles', async importOriginal => ({...(await importOriginal<object>()), pinnedProfile: () => profile.current}));
+vi.mock('../../api/profiles', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../api/profiles')>();
+  return {...actual, pinnedOwner: () => actual.profileOwner(profile.current?.id ?? '', profile.current?.api ?? '')};
+});
 const home: Profile = {id: 'home', name: 'Home', api: 'http://router:2023', token: ''};
 beforeEach(() => {
   const stored = new Map<string, string>();

@@ -160,6 +160,11 @@ export function partialFailure(failure: PendingFailure, written: number, held: n
     : failure;
 }
 
-// The toast for an apply that did not finish: neutral when the write's outcome is unknown.
+// The toast for an apply that did not finish, with the refused lines as the detail: neutral when the write's outcome is
+// unknown.
 export const failureToast = (failure: PendingFailure) =>
-  [failure.neutral ? 'neutral' : 'negative', failure.toastText ?? failure.text, {requestId: failure.requestId}] as const;
+  [
+    failure.neutral ? 'neutral' : 'negative',
+    failure.toastText ?? failure.text,
+    {detail: failure.lines.length ? failure.lines.join('\n') : undefined, requestId: failure.requestId}
+  ] as const;

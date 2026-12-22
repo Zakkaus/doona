@@ -1,12 +1,14 @@
 import {useEffect, useEffectEvent, useRef, useState} from 'react';
 import {useConfigEditor} from '../../store';
+import type {EditResult} from '../../store/mainSource';
 import {useT} from '../../i18n';
 import type {ConfigSource, RuleSource} from '../../api/model';
-import {toast, toastFailure} from '../../ui/ui';
+import {toast} from '../../ui/ui';
 import {parseConditions, serializeConditions, type RuleConditionRow} from '../../dae/conditions';
 import type {RuleConditionKind} from '../../dae/groups';
 import {addFallback, addRule, removeRule, replaceRule, type RuleAnchor} from '../../dae/ruleText';
 import type {RuleSeed} from '../shared/link';
+import {editProblem, editToast} from '../shared/pending';
 import {ruleWritten} from '../shared/ruleNotice';
 import {addRuleReason, addRuleTip, removalView, ruleDraftView, type ReasonKeys, type RuleDraftView} from './view';
 import {useDraftGuard} from '../../shell/draft';
@@ -91,7 +93,11 @@ export function useRuleEditor<R extends EditedRule>({
 }: RuleEditorOptions<R>) {
   const t = useT();
   const editor = useConfigEditor(retry);
-  const report = useEffectEvent((error: Error) => toastFailure(error, t, t('ui.writeFailed')));
+  const refuse = (result: EditResult) => {
+    const problem = editProblem(result, config?.sources ?? [], t);
+    if (problem) toast(...editToast(problem));
+  };
+  const report = useEffectEvent((error: Error) => refuse({kind: 'failed', error}));
   useEffect(() => {
     if (editor.error) report(editor.error);
   }, [editor.error]);
@@ -184,7 +190,7 @@ export function useRuleEditor<R extends EditedRule>({
     });
     if (!result) return false;
     if (result.diagnostics) {
-      toast('negative', t('ui.writeInvalid', {n: result.diagnostics.filter(d => d.level === 'error').length}));
+      refuse({kind: 'invalid', diagnostics: result.diagnostics});
       return false;
     }
     return true;

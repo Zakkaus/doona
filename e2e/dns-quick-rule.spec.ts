@@ -82,6 +82,10 @@ test('a query result adds a response rule for an answered address, then queries 
   const {api, requests} = await backend(page);
   const main = (await api.config()).sources.find(source => source.id === 'src-main')!;
   const card = await query(page);
+  // A picked upstream skips the DNS rules, so Query again goes back to Automatic.
+  const upstream = page.locator('form').getByRole('button', {name: /Upstream$/});
+  await upstream.click();
+  await page.getByRole('option', {name: /^alidns/}).click();
   // The name starts a request rule; each A or AAAA answer starts one of its own.
   await card.getByRole('button', {name: 'Add rule', exact: true}).click();
   await expect(dialogOf(page).locator('.rp-code')).toHaveText('qname(full: example.org)');
@@ -104,7 +108,10 @@ test('a query result adds a response rule for an answered address, then queries 
   await expect(page).toHaveURL(/#\/dns\?.*tab=query/);
   await expect(page.locator('form').getByLabel('Domain', {exact: true})).toHaveValue('example.org');
   await expect(page.getByRole('heading', {name: 'example.org. A', exact: true})).toBeVisible();
-  await expect.poll(() => requests.filter(request => new URL(request.url()).pathname === '/api/v1/dns/query').length).toBe(2);
+  const queries = () => requests.filter(request => new URL(request.url()).pathname === '/api/v1/dns/query');
+  await expect.poll(() => queries().length).toBe(2);
+  expect(queries()[1].postDataJSON()).not.toHaveProperty('upstream');
+  await expect(upstream).toContainText('Automatic');
 });
 
 test('Query again from another page opens DNS Query and runs the query there', async ({page}) => {

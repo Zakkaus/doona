@@ -1,4 +1,4 @@
-import type {Capabilities, CapabilitiesResponse} from './model';
+import type {Capabilities, CapabilitiesResponse, HonkResources} from './model';
 
 // The contract reads an absent resource as unavailable; fill it in as such so callers need no guards.
 const resourceKeys = [
@@ -39,6 +39,9 @@ export function normalizeCapabilities(raw: CapabilitiesResponse): Capabilities {
   const extensions = Object.fromEntries(Object.entries(raw.resources).filter(([key]) => key.startsWith('x-')));
   return {...raw, extensions, resources: resources as Capabilities['resources'], unreported};
 }
+
+// honk's own resources, or undefined on another backend and while the capabilities are absent.
+export const honkResources = (capabilities: Capabilities | undefined) => capabilities?.extensions?.['x-honk'] as HonkResources | undefined;
 
 // Whether the backend offers a resource. `whileLoading` answers while the capabilities are absent, before they arrive
 // or after they fail: a page's own resource starts at once (true), a resource that only enriches the page waits (false).

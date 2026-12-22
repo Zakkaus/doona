@@ -1,6 +1,8 @@
 import type {DnsLogList, DnsLogRecord} from '../../api/model';
 import {percentile} from '../../ui/charts/layout';
-import {compareNames} from '../../i18n/format';
+import type {Translator} from '../../i18n';
+import {compareNames, formatLatency} from '../../i18n/format';
+import type {dnsCounterShares} from './counters';
 import {ranked} from '../shared/ranked';
 
 // Mutually exclusive outcomes: a cache hit counts as that whatever its status, then uncached records by status.
@@ -63,6 +65,25 @@ export function dnsAnalysis(records: DnsLogRecord[], locale: string) {
   };
 }
 export type DnsAnalysis = ReturnType<typeof dnsAnalysis>;
+
+const percent = (share: number | null, t: Translator) => t('ui.percent', {n: share === null ? 0 : Math.round(share * 100)});
+// A share is never rounded to 0% or 100% when that would contradict a cell the waffle draws or leaves out.
+export function shareText(count: number, total: number, t: Translator) {
+  const share = total ? count / total : 0;
+  return count > 0 && share < 0.005 ? '<' + t('ui.percent', {n: 1}) : count < total && share > 0.995 ? '>' + t('ui.percent', {n: 99}) : percent(share, t);
+}
+
+// The headline figures. Without a log, `counted` gives the ones honk's counters know and the others read a dash.
+export function dnsFacts(a: DnsAnalysis, counted: ReturnType<typeof dnsCounterShares> | null, unlogged: boolean, t: Translator) {
+  const known = (value: string) => (unlogged ? '—' : value);
+  return {
+    median: known(formatLatency(a.typical, t)),
+    p95: known(formatLatency(a.slowest, t)),
+    cacheRate: counted?.hitRate != null ? percent(counted.hitRate, t) : known(percent(a.cacheRate, t)),
+    failureRate: counted?.failureRate != null ? shareText(counted.failed, counted.total, t) : known(percent(a.failureRate, t)),
+    failed: (counted?.failureRate != null ? counted.failed : a.counts.failed) > 0
+  };
+}
 
 // The client's address without its port; IPv6 stays in its brackets.
 export const clientAddress = (src: string) => src.replace(/:\d+$/, '');

@@ -21,5 +21,5 @@ export function ruleDistribution(flows: FlowSummary[]): RuleDistributionRow[] {
   }
   const result = [...rows.values()];
   for (const row of result) row.share = row.count / flows.length;
-  return result.sort((a, b) => b.count - a.count);
+  return result;
 }

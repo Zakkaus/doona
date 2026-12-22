@@ -1,8 +1,7 @@
-import type {Capabilities, HonkResources} from '../../api/model';
-import {offered} from '../../api/capabilities';
+import type {Capabilities} from '../../api/model';
+import {honkResources, offered} from '../../api/capabilities';
 import type {Key} from '../../i18n';
 
-const honkResources = (capabilities: Capabilities | undefined) => capabilities?.extensions?.['x-honk'] as HonkResources | undefined;
 // honk's DNS counters, which the statistics show with or without a log.
 export const dnsCountersOffered = (capabilities: Capabilities | undefined) => honkResources(capabilities)?.dns_stats?.available === true;
 // Whether the statistics and the log have their tabs: with a log, and on honk also without one, to say why they are empty.

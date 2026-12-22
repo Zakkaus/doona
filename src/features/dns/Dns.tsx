@@ -206,7 +206,7 @@ function DnsCache({domain, clearFilter, rule}: {domain: string; clearFilter: () 
         grow: 0,
         render: entry => (
           <div className="rp-cluster nowrap">
-            <QuickRuleButton label={rule.label(entry.domain)} disabled={!rule.canAdd(entry.seed)} onPress={() => rule.open(entry.seed)} />
+            <QuickRuleButton label={rule.label(entry.domain)} disabled={entry.stale || !rule.canAdd(entry.seed)} onPress={() => rule.open(entry.seed)} />
             <Button quiet icon small label={entry.deleteLabel} isPending={entry.pending} isDisabled={entry.disabled} onPress={() => remove(entry.id)}>
               <Delete />
             </Button>

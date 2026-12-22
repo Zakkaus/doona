@@ -1,16 +1,12 @@
+import {honkResources} from '../capabilities';
 import type {Capabilities, EffectiveConfig} from '../model';
 import type {ConfigManagement, EngineConfig} from './types';
 
-type Extension = {
-  config_export?: {available?: boolean};
-  config_import?: {available?: boolean; replace_required?: boolean};
-  config_revisions?: {available?: boolean; can_activate?: boolean; max_revisions?: number};
-};
 type HonkConfig = EffectiveConfig & {
   'x-honk'?: {store?: {kind: 'file' | 'db'; revision: number | null; parent: number | null; recorded: boolean}};
 };
 function management(capabilities: Capabilities | undefined): ConfigManagement {
-  const ext = capabilities?.extensions?.['x-honk'] as Extension | undefined;
+  const ext = honkResources(capabilities);
   return {
     export: ext?.config_export?.available === true,
     import: ext?.config_import?.available === true,

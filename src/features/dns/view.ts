@@ -123,7 +123,9 @@ export function dnsCacheView(
   locale: string,
   t: LabelFn,
   entries = data?.entries ?? [],
-  filtered = false
+  filtered = false,
+  // The entries are of an earlier match, so nothing can be done to them.
+  stale = false
 ) {
   const cache = resources?.dns_cache;
   return {
@@ -158,7 +160,8 @@ export function dnsCacheView(
       deleteLabel: t('dns.deleteEntry', {domain: entry.domain, type: entry.type}),
       seed: nameSeed(entry.domain, entry.type, [], null, null),
       pending: busy === entry.entry_id,
-      disabled: !!busy || !resources?.dns_cache.available || !resources.dns_cache.delete_entry
+      stale,
+      disabled: stale || !!busy || !resources?.dns_cache.available || !resources.dns_cache.delete_entry
     }))
   };
 }

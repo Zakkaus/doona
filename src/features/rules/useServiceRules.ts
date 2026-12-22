@@ -1,4 +1,4 @@
-import {useEffect, useRef, useState} from 'react';
+import {useEffect, useState} from 'react';
 import {offered} from '../../api/capabilities';
 import {outboundLabel} from '../../api/selectors';
 import {useT} from '../../i18n';
@@ -7,6 +7,7 @@ import {dnsFlatRules} from '../../dae/ruleText';
 import {unquote} from '../../dae/text';
 import {isBuiltinOutbound} from '../../dae/vocab';
 import {serviceSections} from '../../dae/templates';
+import {useDialogSession} from '../../shell/draft';
 import {within} from '../../shell/route';
 import type {PageProps} from '../../shell/routes';
 import {
@@ -83,11 +84,9 @@ export function useServiceRules({go, query}: PageProps): ServiceRulesModel {
   const [outbound, setOutbound] = useState('direct');
   const [steamCn, setSteamCn] = useState(false);
   const [failure, setFailure] = useState<(PendingFailure & {id: number}) | null>(null);
-  const mounted = useRef(true);
-  useEffect(() => {
-    mounted.current = true;
-    return () => void (mounted.current = false);
-  }, []);
+  // Back can close the dialog or leave the page while an apply runs; its outcome then no longer belongs to the dialog.
+  const session = useDialogSession();
+  useEffect(() => () => session.next(), [open, session]);
   const sections = ruleOutbounds(groups.data ?? [], t).map(section => ({
     ...section,
     items: section.items.map(item => ({...item, label: outboundLabel(item.id, t)}))
@@ -108,7 +107,7 @@ export function useServiceRules({go, query}: PageProps): ServiceRulesModel {
   });
   const loading = !config.data || !rules.data || (dnsAvailable && !dns.data) || (hasGroups && !groups.data) || (settings.loading && !settings.data);
   const stale = config.data?.generation_id !== rules.data?.generation_id || (dnsAvailable && dns.data?.generation_id !== config.data?.generation_id);
-  const refusal = !loading && (draft.refusal || !resources?.config.writable) ? t('rule.service.refused') : stale ? t('rule.stale') : null;
+  const refusal = loading ? null : draft.refusal || !resources?.config.writable ? t('rule.service.refused') : stale ? t('rule.stale') : null;
   const disabled = loading || !!refusal || !draft.rules.length || !sections.some(section => section.items.some(item => item.id === outbound));
   const retry = () => {
     config.refetch();
@@ -144,15 +143,16 @@ export function useServiceRules({go, query}: PageProps): ServiceRulesModel {
   const applyNow = async () => {
     if (disabled || pending.busy) return;
     setFailure(null);
+    const current = session.start();
     // Immediate batches must not remove any separately held rule's positive ID.
     const outcome = await pending.apply(draft.rules.map((rule, i) => ({...rule, id: i - draft.rules.length})));
     if (!outcome) return;
     if (!outcome.written) {
-      if (mounted.current) setFailure(current => ({id: (current?.id ?? 0) + 1, ...outcome.failure!}));
+      if (current()) setFailure(prev => ({id: (prev?.id ?? 0) + 1, ...outcome.failure!}));
       else toast(...failureToast(outcome.failure!));
       return;
     }
-    close();
+    if (current()) close();
     if (outcome.failure) toast(...failureToast(outcome.failure));
     else {
       const notice = ruleWritten('rule.applied', t, outcome.written);

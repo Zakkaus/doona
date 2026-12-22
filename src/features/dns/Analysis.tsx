@@ -6,7 +6,7 @@ import {MissingData, MissingNotice, useMissing} from '../shared/MissingData';
 import {Card, Bar, ChartWait, Empty, ErrorMessage, Kv, Link, Meter, Note, Segmented, SkeletonBody, TextTooltip} from '../../ui/ui';
 import type {DnsLogRecord} from '../../api/model';
 import {usePalette, Beeswarm, FactStrip, LegendItem, Waffle, type ChartFact, type SwarmPoint} from '../../ui/charts';
-import {dnsAnalysis, dnsOutcomes, shortPage, type DnsAnalysis as Analysis, type DnsOutcome} from './stats';
+import {dnsAnalysis, dnsFacts, dnsOutcomes, shareText, shortPage, type DnsAnalysis as Analysis, type DnsOutcome} from './stats';
 import {dnsCounters, dnsCounterShares} from './counters';
 import AlertTriangle from '../../ui/icons/AlertTriangle';
 import Clock from '../../ui/icons/Clock';
@@ -91,12 +91,6 @@ function DnsAnalysis({
   const a = useMemo(() => dnsAnalysis(records, locale), [records, locale]);
   // Answered takes a category colour, since info and positive are both blue-green in some palettes.
   const colors: Record<DnsOutcome, string> = {cached: p.positive, answered: p.cat[2], nxdomain: p.notice, failed: p.negative};
-  const percent = (share: number | null) => t('ui.percent', {n: share === null ? 0 : Math.round(share * 100)});
-  // A share is never rounded to 0% or 100% when that would contradict a cell the waffle draws or leaves out.
-  const shareText = (count: number, total: number) => {
-    const share = total ? count / total : 0;
-    return count > 0 && share < 0.005 ? '<' + t('ui.percent', {n: 1}) : count < total && share > 0.995 ? '>' + t('ui.percent', {n: 99}) : percent(share);
-  };
   const point = (sample: (typeof a.samples)[number]): SwarmPoint => ({
     id: sample.id,
     value: sample.value,
@@ -125,19 +119,19 @@ function DnsAnalysis({
   const counted = unlogged && counters?.data ? dnsCounterShares(counters.data) : null;
   const counting = unlogged && !!counters && !counters.data && !counters.error;
   const outcomeColors = [2, 0, 3, 5, 1, 4].map(i => p.cat[i]);
-  const known = (value: string) => (unlogged ? '—' : value);
+  const figures = dnsFacts(a, counted, unlogged, t);
   const facts: ChartFact[] = [
-    {label: t('dns.chart.median'), value: known(formatLatency(a.typical, t)), icon: <SpeedFast />, tint: 'c1'},
-    {label: t('dns.chart.p95'), value: known(formatLatency(a.slowest, t)), icon: <Clock />, tint: 'c4'},
-    {label: t('dns.chart.cacheRate'), value: counted?.hitRate != null ? percent(counted.hitRate) : known(percent(a.cacheRate)), icon: <Data />, tint: 'c2'},
+    {label: t('dns.chart.median'), value: figures.median, icon: <SpeedFast />, tint: 'c1'},
+    {label: t('dns.chart.p95'), value: figures.p95, icon: <Clock />, tint: 'c4'},
+    {label: t('dns.chart.cacheRate'), value: figures.cacheRate, icon: <Data />, tint: 'c2'},
     {
       label: t('dns.chart.failureRate'),
-      value: counted?.failureRate != null ? shareText(counted.failed, counted.total) : known(percent(a.failureRate)),
+      value: figures.failureRate,
       // The counters cover other queries than the log does, so the figure says which.
       caption: unlogged && counters ? t('dns.chart.failureSinceStart') : undefined,
       icon: <AlertTriangle />,
       tint: 'c5',
-      tone: (counted?.failureRate != null ? counted.failed : a.counts.failed) ? 'negative' : undefined
+      tone: figures.failed ? 'negative' : undefined
     }
   ];
   return (
@@ -196,7 +190,7 @@ function DnsAnalysis({
                 label: t(label),
                 count,
                 color: outcomeColors[i],
-                text: shareText(count, counted.total)
+                text: shareText(count, counted.total, t)
               }))}
             />
           ) : counting ? (
@@ -212,7 +206,7 @@ function DnsAnalysis({
                   label: t(labels[outcome]),
                   count: a.counts[outcome],
                   color: colors[outcome],
-                  text: t('dns.chart.share', {n: a.counts[outcome], share: shareText(a.counts[outcome], a.total)})
+                  text: t('dns.chart.share', {n: a.counts[outcome], share: shareText(a.counts[outcome], a.total, t)})
                 }))}
               />
             ))

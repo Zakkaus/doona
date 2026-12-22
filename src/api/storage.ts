@@ -47,3 +47,13 @@ export const storageKeys = {
   saved: 'doona-saved',
   hubPages: 'doona-hub-pages'
 } as const;
+
+// A stored object by its keys; empty when storage is unavailable or holds anything else.
+export function readRecord<T>(key: string): Record<string, T> {
+  try {
+    const value: unknown = JSON.parse(localStorage.getItem(key) ?? '{}');
+    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, T>) : {};
+  } catch {
+    return {};
+  }
+}

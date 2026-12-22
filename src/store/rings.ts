@@ -1,5 +1,5 @@
 import {useEffect, useSyncExternalStore} from 'react';
-import {pinnedProfile, profileOwner as owner, readProfiles} from '../api/profiles';
+import {pinnedOwner, profileOwner as owner, readProfiles} from '../api/profiles';
 import {append, minute, type Fold, type Rings, type Timed} from '../api/rings';
 import {storageKeys} from '../api/storage';
 
@@ -10,8 +10,7 @@ const stores = new Map<string, Stored>();
 const coarseEvery = 10 * minute;
 // The backend this tab's client talks to, so another tab's profile edits cannot redirect its samples.
 function storageKey(name: string) {
-  const profile = pinnedProfile();
-  return `${storageKeys.ringsPrefix}${name}-${owner(profile?.id ?? '', profile?.api ?? '')}`;
+  return `${storageKeys.ringsPrefix}${name}-${pinnedOwner()}`;
 }
 function read(key: string): unknown {
   try {

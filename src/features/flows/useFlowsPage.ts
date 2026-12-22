@@ -12,7 +12,8 @@ export function useFlowsPage({go, query}: PageProps) {
   return {
     ...view,
     loading: capabilities.loading && !capabilities.data,
-    error: capabilities.error,
+    // Once the capabilities are known the page keeps what it holds, and the shell alone reports a read that fails later.
+    error: capabilities.data ? null : capabilities.error,
     retry: capabilities.refetch,
     changeTab: (tab: string) => go('flows', flowsTabQuery(query, tab, view.fallback))
   };
