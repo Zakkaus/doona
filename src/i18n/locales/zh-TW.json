@@ -270,6 +270,7 @@
   "config.restart.title": "{n} 項設定需重新啟動",
   "config.revisionHelp": "目前生效的組態內容的版本識別碼，內容變更並生效後會改變。",
   "config.revisions.all": "所有備份",
+  "config.revisions.back": "切回備份 {revision}",
   "config.revisions.bytes": "大小",
   "config.revisions.changed": "最新備份已變更，請檢查後重新確認。",
   "config.revisions.changes": "切換後的變更",

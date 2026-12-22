@@ -14,6 +14,7 @@ vi.mock('react', async original => ({
   ...(await original<typeof import('react')>()),
   ...hookHarness.hooks,
   useCallback: (callback: unknown) => callback,
+  useContext: () => ({setDirty: () => {}}),
   useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read()
 }));
 vi.mock('../../store', () => ({useCapabilities: () => ({data: capabilities}), useConfig: () => ({data: config}), useVersion: () => ({data: version})}));
