@@ -2,10 +2,10 @@ import {useState} from 'react';
 import {getApi} from '../../api';
 import {configOf} from '../../api/engines';
 import {useVersion} from '../../store';
-import {useConfigRevision} from '../../store/config';
+import {useConfigNaming, useConfigRevision} from '../../store/config';
 import {useAction} from '../../store/action';
 import {useT} from '../../i18n';
-import {downloadFile, toast} from '../../ui/ui';
+import {downloadFile} from '../../ui/ui';
 import {useRevisionRestore} from '../shared/useRevisionRestore';
 import {revisionChanges} from './view';
 
@@ -16,24 +16,19 @@ export function useConfigHistory() {
   const restore = useRevisionRestore(true);
   const exporting = useAction<'export'>();
   const [selected, setSelected] = useState<string | null>(null);
-  // The name being typed for a revision, in the dialog that backs up the running configuration or renames a backup.
-  const [backup, setBackup] = useState<{revision: number; name: string; renames?: boolean} | null>(null);
+  const [saving, setSaving] = useState(false);
+  // The name being typed for a backup.
+  const [renamed, setRenamed] = useState<{revision: number; name: string} | null>(null);
   // A new dialog starts without the last one's error.
-  const renaming = useAction<'rename'>({scope: backup?.revision ?? selected});
+  const naming = useConfigNaming(extension, renamed?.revision ?? selected);
   const detail = restore.view.rows.find(row => row.id === selected);
   // A backend that lists revision names also serves each revision's files.
   const named = detail?.name !== undefined;
-  const head = restore.view.rows.find(row => row.head);
   const active = restore.list.data?.active ?? null;
   const compared = named && !detail.head && active !== null;
   const before = useConfigRevision(extension, active ?? 0, compared);
   const after = useConfigRevision(extension, detail?.revision ?? 0, compared);
-  const rename = async (revision: number, name: string) => {
-    if (!extension) return;
-    const renamed = await renaming.run('rename', signal => api.renameConfigRevision(extension, revision, name.trim() || null, signal));
-    await restore.list.refetch();
-    return renamed;
-  };
+  const rename = (revision: number, name: string) => naming.rename(revision, name.trim() || null, t('config.revisions.running'));
   return {
     ...restore,
     detail,
@@ -48,20 +43,18 @@ export function useConfigHistory() {
     },
     canRename: named && restore.management.canActivate,
     rename: {
-      busy: !!renaming.busy,
-      error: renaming.error,
+      busy: naming.busy,
+      error: naming.error,
       run: (name: string) => detail && rename(detail.revision, name)
     },
-    canBackUp: !!head && head.name !== undefined && restore.management.canActivate && restore.store?.recorded === true,
-    backup,
-    startBackup: () => head && setBackup({revision: head.revision, name: head.name ?? ''}),
-    startRename: (revision: number, name: string) => setBackup({revision, name, renames: true}),
-    nameBackup: (name: string) => setBackup(current => current && {...current, name}),
-    closeBackup: () => setBackup(null),
-    saveBackup: async () => {
-      if (!backup || (!backup.renames && !backup.name.trim()) || !(await rename(backup.revision, backup.name))) return;
-      setBackup(null);
-      if (!backup.renames) toast('positive', t('config.backup.created'));
+    saving,
+    setSaving,
+    renamed,
+    startRename: (revision: number, name: string) => setRenamed({revision, name}),
+    nameBackup: (name: string) => setRenamed(current => current && {...current, name}),
+    closeRename: () => setRenamed(null),
+    saveRename: async () => {
+      if (renamed && (await rename(renamed.revision, renamed.name))) setRenamed(null);
     },
     exporting: !!exporting.busy,
     exportError: exporting.error,

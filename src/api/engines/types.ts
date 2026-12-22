@@ -108,8 +108,8 @@ export type ConfigReport = Pick<EffectiveConfig, 'diagnostics' | 'x-honk'>;
 // The engine extension that exports, imports and keeps revisions of the configuration.
 export type EngineConfig = {
   management(capabilities: Capabilities | undefined): ConfigManagement;
-  // Whether the effective configuration is recorded as a revision; undefined when the engine does not say.
-  store(config: EffectiveConfig | undefined): {recorded: boolean} | undefined;
+  // The latest recorded revision and whether it is the effective configuration; undefined when the engine does not say.
+  store(config: EffectiveConfig | undefined): {recorded: boolean; revision: number | null} | undefined;
   // The settings the engine skipped or only partly applied, as warnings; undefined when `resource` does not offer them.
   // `truncated` says the engine left some out.
   compatibility(

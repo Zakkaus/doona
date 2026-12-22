@@ -7,6 +7,7 @@ import type {ConfigRevisionList, EffectiveConfig} from '../api/model';
 import {createMockApi} from '../../mock';
 import {capabilities, version} from '../../mock/fixtures';
 import {hookHarness} from '../store/testHelpers';
+import {sharedControl} from '../store/sharedControl';
 import {toast, toastFailure} from '../ui/ui';
 import * as draft from './draft';
 import {useRevisionMenu} from './useRevisionMenu';
@@ -32,7 +33,7 @@ vi.mock('../i18n', async original => {
 const extension = configOf(version)!;
 let api: Api;
 let config: EffectiveConfig;
-let list: {data: ConfigRevisionList | undefined; error: Error | null};
+let list: {data: ConfigRevisionList | undefined; error: Error | null; refetch: () => Promise<void>};
 let activating: MockInstance<Api['activateConfigRevision']>;
 // Effects run after each render, so a toast's action sees the latest one.
 const read = () => {
@@ -42,7 +43,7 @@ const read = () => {
 };
 const reload = async () => {
   config = await api.config();
-  list = {data: await api.configRevisions(extension), error: null};
+  list = {data: await api.configRevisions(extension), error: null, refetch: reload};
 };
 const write = async (text: string) => {
   const source = (await api.config()).sources.find(source => source.kind === 'main')!;
@@ -98,7 +99,7 @@ it.each([
 
 it.each<[string, () => void]>([
   ['unsaved edits', () => vi.spyOn(draft, 'draftLabels').mockReturnValue(['config.draftConfig'])],
-  ['an unrecorded running configuration', () => vi.spyOn(extension, 'store').mockReturnValue({recorded: false})],
+  ['an unrecorded running configuration', () => vi.spyOn(extension, 'store').mockReturnValue({recorded: false, revision: 2})],
   ['an unread running configuration', () => vi.spyOn(extension, 'store').mockReturnValue(undefined)],
   ['an unread list', () => (list.error = new ApiError(503, 'service_unavailable', 'Unavailable'))]
 ])('asks first with %s', (_reason, arrange) => {
@@ -159,4 +160,55 @@ it.each([true, false])('opens the dialog instead of switching back once the head
   await idle(2);
   expect(read().restore.confirmation).toMatchObject({revision: 2, head: 4});
   expect(activating).toHaveBeenCalledTimes(1);
+});
+
+const names = async () => Object.fromEntries((await api.configRevisions(extension)).revisions.map(row => [row.revision, row.name]));
+
+it('moves the save to its newest revision before a switch, marks it, and leads back to it', async () => {
+  await api.renameConfigRevision(extension, 1, 'Office');
+  await api.renameConfigRevision(extension, 2, 'Home');
+  await write('\n# edited\n');
+  await reload();
+  // No effect has run yet, so the name still sits on the revision before the edit.
+  const menu = hookHarness.render(useRevisionMenu)!;
+  expect(menu.menu.sections[0].value).toBe('2');
+  menu.menu.onAction('1');
+  await idle(1);
+  await vi.waitFor(async () => {
+    await reload();
+    read();
+    expect(await names()).toEqual({4: 'Office', 3: 'Home', 2: null, 1: null});
+  });
+  expect(read().menu.sections[0].value).toBe('4');
+  expect(lastAction().label).toBe('Switch back to backup Home');
+  lastAction().onAction();
+  await idle(2);
+  expect(activating.mock.calls.map(call => call[1])).toEqual([1, 3]);
+  await vi.waitFor(async () => {
+    await reload();
+    read();
+    expect(await names()).toMatchObject({5: 'Home', 4: 'Office', 3: null});
+  });
+  expect((await api.config()).sources.find(source => source.kind === 'main')!.content).toContain('# edited');
+});
+
+it('reads the list again for a changed configuration only, and leaves a failed move to the next change', async () => {
+  await api.renameConfigRevision(extension, 2, 'Home');
+  await reload();
+  const refetch = vi.spyOn(list, 'refetch').mockResolvedValue();
+  const rename = vi.spyOn(api, 'renameConfigRevision').mockRejectedValueOnce(new ApiError(503, 'service_unavailable', 'Unavailable'));
+  const seen = sharedControl<EffectiveConfig | undefined>(api, 'config-read', undefined);
+  seen.set(await api.config());
+  read();
+  expect(refetch).not.toHaveBeenCalled();
+  await write('\n# edited\n');
+  seen.set(await api.config());
+  read();
+  expect(refetch).toHaveBeenCalledOnce();
+  await reload();
+  read();
+  await vi.waitFor(() => expect(rename).toHaveBeenCalledOnce());
+  expect(await names()).toMatchObject({3: null, 2: 'Home'});
+  read();
+  await vi.waitFor(async () => expect(await names()).toMatchObject({3: 'Home', 2: null}));
 });

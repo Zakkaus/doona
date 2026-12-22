@@ -6,7 +6,7 @@ import {capabilities, version} from '../../mock/fixtures';
 import {configOf} from '../api/engines';
 // The mocked react reads hookHarness, so testHelpers loads before the modules that import react.
 import {deferred, hookHarness, stubVisibleDocument} from './testHelpers';
-import {closestLimit, createSource, readConfigFresh, refusalOutcome, useConfigEditor, useConfigRevisionAction, withinLimits} from './config';
+import {closestLimit, createSource, readConfigFresh, refusalOutcome, useConfigEditor, useConfigNaming, useConfigRevisionAction, withinLimits} from './config';
 import {watchResource} from './resourceCore';
 import {actionCell} from './action';
 
@@ -45,6 +45,73 @@ it.each([null, 1])('requires confirmation again when the fresh head differs befo
   fresh.mockResolvedValueOnce(list);
   activating.mockRejectedValue(refused);
   expect(await action.apply(revision, true, list.active)).toEqual({changed: 12345});
+});
+
+it('names an unnamed head, gives a second save its own revision, and refuses a name in use', async () => {
+  hookHarness.reset();
+  onTestFinished(() => {
+    hookHarness.unmount();
+    vi.restoreAllMocks();
+  });
+  const api = createMockApi();
+  vi.spyOn(apiSelection, 'getApi').mockReturnValue(api);
+  const config = configOf(version)!;
+  const naming = () => hookHarness.render(() => useConfigNaming(config));
+  const names = async () => (await api.configRevisions(config)).revisions.map(row => row.name);
+  const {content} = (await api.config()).sources[0];
+  expect(await naming().save('Home')).toBe(true);
+  expect(await names()).toEqual(['Home']);
+  expect(await naming().save('Office')).toBe(true);
+  expect(await names()).toEqual(['Office', 'Home']);
+  expect((await api.config()).sources[0].content).toBe(content);
+  expect(await naming().save('Home')).toBeUndefined();
+  expect(await naming().rename(2, 'Home', 'Current')).toBeUndefined();
+  expect(await names()).toEqual(['Office', 'Home']);
+  // Another client switches to Home between the reads: neither save is copied or renamed.
+  const read = api.config;
+  vi.spyOn(api, 'config').mockImplementationOnce(async signal => {
+    await api.pollOperation(await api.activateConfigRevision(config, 1));
+    return read(signal);
+  });
+  expect(await naming().save('Travel')).toBeUndefined();
+  expect(await names()).toEqual([null, 'Office', 'Home']);
+  // A save whose name cannot move to its newest revision is not left.
+  const activating = vi.spyOn(api, 'activateConfigRevision');
+  vi.spyOn(api, 'renameConfigRevision').mockRejectedValueOnce(new ApiError(503, 'service_unavailable', 'Unavailable'));
+  const action = hookHarness.render(() => useConfigRevisionAction(config));
+  await expect(action.apply(2, true, 3)).rejects.toThrow();
+  expect(activating).not.toHaveBeenCalled();
+});
+
+it('saves the running configuration too when an older backup it came from gets a first name', async () => {
+  hookHarness.reset();
+  onTestFinished(() => {
+    hookHarness.unmount();
+    vi.restoreAllMocks();
+  });
+  const api = createMockApi();
+  vi.spyOn(apiSelection, 'getApi').mockReturnValue(api);
+  const config = configOf(version)!;
+  const naming = () => hookHarness.render(() => useConfigNaming(config));
+  const names = async () => (await api.configRevisions(config)).revisions.map(row => row.name);
+  const write = async (text: string) => {
+    const main = (await api.config()).sources.find(source => source.kind === 'main')!;
+    await api.pollOperation(await api.replaceConfigSource(main.id, main.content + text, `"${main.content_sha256}"`));
+  };
+  await api.configRevisions(config);
+  await write('# a\n');
+  await write('# b\n');
+  expect(await naming().rename(1, 'Current', 'Current')).toBe(true);
+  expect(await names()).toEqual(['Current 2', null, 'Current']);
+  // The running save moves to its newest revision first, and no further name is made up.
+  await write('# c\n');
+  await write('# d\n');
+  expect(await naming().rename(4, 'Baseline', 'Current')).toBe(true);
+  expect(await names()).toEqual(['Current 2', 'Baseline', null, null, 'Current']);
+  // Without a name the running save would take 'Baseline' over, so it keeps it; any other save may lose its name.
+  expect(await naming().rename(5, null, 'Current')).toBeUndefined();
+  expect(await naming().rename(4, null, 'Current')).toBe(true);
+  expect(await names()).toEqual(['Current 2', null, null, null, 'Current']);
 });
 
 it('passes the 412 on and forgets nothing when the file changed or the refetch failed', () => {

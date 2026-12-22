@@ -1,6 +1,8 @@
 import {afterEach, expect, it, vi} from 'vitest';
 import {createMockApi} from './index';
 import {capabilities} from './fixtures/capabilities';
+import {createRevisions} from './revisions';
+import {honkConfig} from '../src/api/engines/honkConfig';
 import type {Node, OperationAccepted, Provider} from '../src/api/model';
 import {readGroupEntries, ruleCondition} from '../src/dae/groups';
 import {geodataPreset} from '../src/dae/geodata';
@@ -596,4 +598,24 @@ it.each([false, true])('removes quoted (%s) and unquoted main declarations', asy
   expect(after).toContain("'hk-02':");
   expect((await api.nodes({limit: 1000})).nodes.some(node => node.id === 'hk-01')).toBe(false);
   expect((await api.providers()).providers.some(provider => provider.id === 'harbor')).toBe(false);
+});
+
+it('prunes unnamed revisions before named ones and clears links to them', async () => {
+  const limited = {...capabilities, extensions: {'x-honk': {config_revisions: {available: true, can_activate: true, max_revisions: 2}}}};
+  const {api, initialize, prepare} = createRevisions(
+    limited,
+    () => {
+      throw new Error('not enqueued');
+    },
+    async () => [],
+    () => ''
+  );
+  await initialize([]);
+  await api.renameConfigRevision(honkConfig, 1, 'Home');
+  for (let n = 0; n < 3; n++) (await prepare([], 'write'))();
+  expect((await api.configRevisions(honkConfig)).revisions).toMatchObject([
+    {revision: 4, parent: 3, name: null},
+    {revision: 3, parent: null, name: null},
+    {revision: 1, parent: null, name: 'Home'}
+  ]);
 });

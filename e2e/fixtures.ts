@@ -1,5 +1,6 @@
 import {test as base, expect, type Download, type Locator, type Page, type Request, type Route} from '@playwright/test';
 import {createMockApi} from '../mock';
+import {honkConfig} from '../src/api/engines/honkConfig';
 import {ApiError} from '../src/api/error';
 import {sha256} from '../src/api/hash';
 import type {OperationAccepted} from '../src/api/model';
@@ -393,6 +394,7 @@ export async function mockBackend(page: Page, options: {faults?: boolean; includ
     'runtime/memory/history': request => api.memoryHistory(query(request)),
     'runtime/traffic/history': request => api.trafficHistory(query(request)),
     'x-honk/runtime/usage': request => api.usage(query(request) as Parameters<typeof api.usage>[0]),
+    'x-honk/config/revisions': () => api.configRevisions(honkConfig),
     'x-honk/dns/stats': () => api.dnsStats(),
     'x-honk/dns/upstreams': () => api.dnsUpstreams(),
     'runtime/outbounds': () => api.runtimeOutbounds()
