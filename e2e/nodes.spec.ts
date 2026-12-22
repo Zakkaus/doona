@@ -1,6 +1,6 @@
 import {freshBackend} from './getting-started';
 import type {Locator} from '@playwright/test';
-import {editorText, box, grantClipboard, loadingState} from './fixtures';
+import {confirmApply, editorText, box, grantClipboard, loadingState} from './fixtures';
 import {expect, expectFittedGroupTags, fulfillStream, loadCatalogues, mockBackend, query, settle, test, moreAction, moreItem} from './fixtures';
 import {createMockApi} from '../mock';
 import {ApiError} from '../src/api/error';
@@ -1094,6 +1094,7 @@ test('a subscription refresh interval is written into the configuration', async 
     )
   );
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.positive')).toContainText('configuration reloaded');
   await page.goto('/#/nodes?tab=list');
   const sources = sourceCards(page);

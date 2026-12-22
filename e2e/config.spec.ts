@@ -1,7 +1,7 @@
 import type {Page, Route} from '@playwright/test';
 import {ApiError} from '../src/api/error';
 import type {createMockApi} from '../mock';
-import {downloadText, expect, expectLoadFailures, faults, test, fulfillAccepted, mockBackend, box, grantClipboard} from './fixtures';
+import {confirmApply, downloadText, expect, expectLoadFailures, faults, test, fulfillAccepted, mockBackend, box, grantClipboard} from './fixtures';
 import {sha256} from '../src/api/hash';
 import {honkConfig} from '../src/api/engines/honkConfig';
 import {readSubscriptionEntries} from '../src/dae/subscriptions';
@@ -126,6 +126,7 @@ test('editing validates, shows diagnostics on errors, and saves through a reload
   await expect(page.locator('.rp-badge', {hasText: 'Not applied'})).toBeVisible();
   await expect(page.locator('.rp-card').first()).toContainText('Reloading or closing the page loses the changes');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.positive', {hasText: 'written'})).toContainText('configuration reloaded');
   await expect(page.locator('.rp-badge', {hasText: 'Not applied'})).toHaveCount(0);
   await expect(page.getByRole('button', {name: 'Apply', exact: true})).toHaveCount(0);
@@ -354,6 +355,33 @@ test.describe('without configuration readback', () => {
   });
 });
 
+test('Apply lists the changed lines, writes nothing when cancelled and writes them once confirmed', async ({page}) => {
+  const {api} = await mockBackend(page);
+  const original = (await api.config()).sources.find(source => source.id === 'src-rules')!.content!;
+  let writes = 0;
+  page.on('request', request => {
+    if (request.method() === 'PUT') writes++;
+  });
+  await page.goto('/#/config?source=src-rules');
+  const editor = page.locator('.cm-content');
+  await editor.fill(original + '\n# reviewed\n');
+  await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: 'Changes to /etc/honk/rules.dae'});
+  await expect(dialog.locator('.rp-diff-line[data-kind="add"]').filter({hasText: '# reviewed'})).toBeVisible();
+  await dialog.getByRole('button', {name: 'Cancel', exact: true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(editor).toContainText('# reviewed');
+  await expect(page.locator('.rp-badge', {hasText: 'Not applied'})).toBeVisible();
+  expect(writes).toBe(0);
+  // The editor's shortcut opens the same dialog.
+  await editor.click();
+  await page.keyboard.press('ControlOrMeta+s');
+  await confirmApply(page);
+  await expect(page.locator('.rp-toast.positive', {hasText: 'written'})).toContainText('configuration reloaded');
+  expect(writes).toBe(1);
+  expect((await api.config()).sources.find(source => source.id === 'src-rules')!.content).toContain('# reviewed');
+});
+
 // An include is validated by the replacement itself, in its full source set; a refusal writes nothing.
 test('validation refusal keeps the draft and never replaces the source', async ({page}) => {
   const {api} = await mockBackend(page);
@@ -362,6 +390,7 @@ test('validation refusal keeps the draft and never replaces the source', async (
   const editor = page.locator('.cm-content');
   await editor.fill(original + '\nunknown_section {}\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.negative')).toContainText('Validation found 1 error');
   await expect(editor).toHaveAttribute('contenteditable', 'true');
   await expect(editor).toContainText('unknown_section {}');
@@ -379,6 +408,7 @@ test('a source over the advertised body limit is refused before anything is sent
   const editor = page.locator('.cm-content');
   await editor.fill((await editor.innerText()) + '\n# ' + 'grown past the limit '.repeat(20) + '\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.negative')).toContainText('larger than the backend accepts. Limit: 200 bytes');
   expect(writes).toEqual([]);
 });
@@ -396,6 +426,7 @@ test('a 413 on a config write names the tighter advertised limit', async ({page}
   const editor = page.locator('.cm-content');
   await editor.fill((await editor.innerText()) + '\n# refused by the backend\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.negative')).toContainText('Limit: 65,536 bytes');
 });
 
@@ -410,6 +441,7 @@ test('source application works without the optional full validation endpoint', a
   const editor = page.locator('.cm-content');
   await editor.fill((await editor.innerText()) + '\n# without dry run\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.positive')).toContainText('configuration reloaded');
   await expect(editor).toContainText('# without dry run');
   expect(validations).toBe(0);
@@ -455,6 +487,7 @@ test('declining the leave prompt keeps a save and its read-back going', async ({
   await editor.fill((await editor.innerText()) + '\n# kept across a declined leave\n');
   const writing = page.waitForRequest(request => request.method() === 'PUT');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await writing;
   await leave(1);
   holdRead = true;
@@ -521,6 +554,7 @@ test('leaving the editor aborts validation before any replacement', async ({page
   await page.keyboard.insertText('\n# cancelled draft\n');
   const validating = page.waitForRequest('**/config/validate');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await validating;
   await page.locator('.rp-nav[href="#/settings"]').click();
   await page.getByRole('alertdialog').getByRole('button', {name: 'Discard changes', exact: true}).click();
@@ -545,6 +579,7 @@ test('a file changed on disk under a draft blocks saving until the draft is kept
   const apply = page.getByRole('button', {name: 'Apply', exact: true});
   const rejected = page.waitForResponse(response => response.request().method() === 'PUT' && response.status() === 412);
   await apply.click();
+  await confirmApply(page);
   await rejected;
   const conflict = page.getByRole('alert').filter({hasText: 'changed on disk while you were editing'});
   await expect(conflict).toBeVisible();
@@ -554,6 +589,7 @@ test('a file changed on disk under a draft blocks saving until the draft is kept
   await conflict.getByRole('button', {name: 'Keep changes', exact: true}).click();
   await expect(conflict).toHaveCount(0);
   await apply.click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.positive')).toContainText('configuration reloaded');
   const saved = (await api.config()).sources.find(item => item.id === source.id)!.content!;
   expect(saved).toContain('# local draft');
@@ -652,6 +688,7 @@ test('rejected saves show cross-source diagnostics without marking the edited fi
   const editor = page.locator('.cm-content');
   await editor.fill((await editor.innerText()) + '\n# rejected\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   const diagnostics = page.getByRole('grid', {name: 'Diagnostics'});
   await expect(diagnostics).toContainText('config.dae');
   await expect(diagnostics).toContainText('Error in main source');
@@ -788,6 +825,7 @@ test('a restart-only change is refused with the setting named, and the next writ
   const editor = page.locator('.cm-content');
   await editor.fill((await editor.innerText()) + '\n# restart draft\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.negative')).toContainText('1 setting takes effect only after a restart; nothing written');
   await expect(page.getByRole('grid', {name: 'Diagnostics'})).toContainText('global.log_level');
   const notice = page.getByRole('alert').filter({hasText: '1 setting needs a restart'});
@@ -802,6 +840,7 @@ test('a restart-only change is refused with the setting named, and the next writ
   await expect(notice).toHaveCount(0);
   await expect(page.getByRole('grid', {name: 'Diagnostics'})).not.toContainText('global.log_level');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.positive', {hasText: 'written'})).toContainText('configuration reloaded');
 });
 
@@ -816,8 +855,10 @@ test('a file ahead of the running configuration is explained when the refusal re
   await editor.fill((await editor.innerText()) + '\n# ahead draft\n');
   const apply = page.getByRole('button', {name: 'Apply', exact: true});
   await apply.click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.negative')).toContainText('changed');
   await apply.click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.negative', {hasText: 'not the running configuration'})).toContainText('Reload honk to apply the file');
   await expect(editor).toContainText('# ahead draft');
 });
@@ -850,6 +891,7 @@ test('a reload refused after the write says the file was written but not applied
   const editor = page.locator('.cm-content');
   await editor.fill((await editor.innerText()) + '\n# rejected reload\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.negative')).toContainText('Written to the config file but not applied');
 });
 
@@ -876,6 +918,7 @@ test('a new file in the include directory is created empty and opens in the sour
   await editor.click();
   await page.keyboard.type('# include file notes');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.positive', {hasText: 'written'})).toContainText('configuration reloaded');
   await expect(editor).toContainText('# include file notes');
   // The backend's refusal of an existing name stays in the dialog.
@@ -1214,6 +1257,7 @@ test('source editing writes form-owned values in full', async ({page}) => {
   await editor.fill(original.replace('allow_insecure: false', 'allow_insecure: true'));
   await expect(page.getByRole('region', {name: 'Diagnostics', exact: true})).toContainText('Current draft');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.positive', {hasText: 'written'})).toContainText('configuration reloaded');
   expect((await api.config()).sources[0].content).toContain('allow_insecure: true');
 });

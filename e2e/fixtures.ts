@@ -613,3 +613,10 @@ export async function tableGeometry(page: Page) {
 // Headers for a deliberately failed chunk: WebKit keeps a failed module URL in its memory cache across a reload unless the
 // response varies on everything, and `no-store` alone does not stop it.
 export const uncachedFailure = {'cache-control': 'no-store', vary: '*'};
+
+// The source editor's Apply lists the changes in a dialog; its own Apply writes them.
+export const confirmApply = (page: Page) =>
+  page
+    .getByRole('dialog', {name: /^Changes to /})
+    .getByRole('button', {name: 'Apply', exact: true})
+    .click();

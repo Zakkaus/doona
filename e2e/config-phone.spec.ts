@@ -1,5 +1,5 @@
 import {ApiError} from '../src/api/error';
-import {expect, mockBackend, moreAction, test, box} from './fixtures';
+import {confirmApply, expect, mockBackend, moreAction, test, box} from './fixtures';
 
 for (const scheme of ['light', 'dark'])
   test.describe(`390px ${scheme} config status`, () => {
@@ -25,6 +25,7 @@ for (const scheme of ['light', 'dark'])
           const apply = card.getByRole('button', {name: 'Apply', exact: true});
           if (await apply.isVisible()) await apply.click();
           else await moreAction(card.locator('.rp-editor-toolbar'), 'Apply');
+          await confirmApply(page);
           await rejected;
           await expect(page.locator('.rp-toast.negative')).toContainText('changed');
         }

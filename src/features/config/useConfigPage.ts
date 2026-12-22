@@ -12,6 +12,7 @@ import type {PageProps} from '../../shell/routes';
 import {buildHash, href, pickTab, tabQuery, within} from '../../shell/route';
 import {configMetadata, saveReason, saveView, validateReason, sourceView, sourceMarks, readOnlyBadge, reportedDiagnostics, listedCount} from './view';
 import {diagnosticRows, type DiagnosticRow} from '../shared/diagnosticRows';
+import {diffRows} from '../shared/diff';
 import {configTabs} from './nav';
 import {useDraftGuard} from '../../shell/draft';
 import {useValidationSources} from './useValidationSources';
@@ -293,6 +294,20 @@ export function useSourceCard({
     guard.clear();
     setDraft(null);
   };
+  // The draft whose changes the dialog lists before they are written. Closing keeps it, so the list stays while the
+  // dialog leaves; a draft edited or kept over a new file is another object, which the dialog no longer stands for.
+  const [review, setReview] = useState<{draft: NonNullable<typeof draft>; open: boolean} | null>(null);
+  const reviewing = !!review?.open && review.draft === draft && dirty;
+  const reviewRows = useMemo(() => (review ? diffRows(review.draft.origin.content, review.draft.text, t) : []), [review, t]);
+  const closeReview = () => setReview(current => current && {...current, open: false});
+  const requestSave = () => {
+    if (draft !== null && !editor.busy && writable && !conflict) setReview({draft, open: true});
+  };
+  const confirmSave = () => {
+    if (!reviewing || conflict) return;
+    closeReview();
+    void save();
+  };
   const cancel = () => {
     editor.cancel();
     setDraft(null);
@@ -372,6 +387,8 @@ export function useSourceCard({
     conflict: conflict ? t('config.changedOnDisk') : null,
     keep: () => setDraft(current => current && {...current, origin: source}),
     validate,
+    requestSave,
+    review: {isOpen: reviewing, rows: reviewRows, onCancel: closeReview, onConfirm: confirmSave},
     save,
     cancel,
     change,
