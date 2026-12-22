@@ -1,7 +1,7 @@
 import type {Locator} from '@playwright/test';
 import {sha256} from '../src/api/hash';
 import {ApiError} from '../src/api/error';
-import {expect, test, mockBackend, moreAction, settleFrames, expectLoadFailures} from './fixtures';
+import {confirmApply, expect, test, mockBackend, moreAction, settleFrames, expectLoadFailures} from './fixtures';
 
 test.use({viewport: {width: 1440, height: 1000}});
 
@@ -76,6 +76,7 @@ test('source editing stays frozen through validation and save', async ({page}) =
   await page.keyboard.press('ControlOrMeta+End');
   await page.keyboard.type('\n# retained edit\n');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   try {
     await expect(page.locator('.cm-content')).toHaveAttribute('contenteditable', 'false');
     const writing = page.waitForRequest(request => request.method() === 'PUT');
@@ -235,6 +236,7 @@ test('discarding source inside Config cancels its transaction and releases the n
   await page.keyboard.insertText('\n# pending draft\n');
   const validating = page.waitForRequest('**/config/validate');
   await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await validating;
   await page.getByRole('button', {name: / Config file$/}).click();
   await page.getByRole('option', {name: /rules\.dae/}).click();

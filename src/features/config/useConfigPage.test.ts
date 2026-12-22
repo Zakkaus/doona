@@ -99,6 +99,35 @@ it.each(['writable', 'read-only', 'pending', 'redacted', 'busy', 'conflict'])('g
   }
 });
 
+it('lists the changes before writing, and writes what it listed only once confirmed', async () => {
+  const text = props.source.content + '\n# draft';
+  read().change(text);
+  read().requestSave();
+  expect(read().review.isOpen).toBe(true);
+  expect(read().review.rows).toContainEqual({kind: 'add', text: '# draft'});
+  read().review.onCancel();
+  expect(read().review.isOpen).toBe(false);
+  expect(read().text).toBe(text);
+  expect(editor.apply).not.toHaveBeenCalled();
+  read().requestSave();
+  read().review.onConfirm();
+  expect(editor.apply).toHaveBeenCalledExactlyOnceWith(props.source, text);
+  expect(read().review.isOpen).toBe(false);
+});
+
+it.each(['draft', 'disk'])('writes nothing stale when the %s changes under the listed changes', state => {
+  read().change(props.source.content + '\n# draft');
+  read().requestSave();
+  read();
+  if (state === 'draft') read().change(props.source.content + '\n# another draft');
+  else props.source = {...props.source, content_sha256: 'changed'};
+  const m = read();
+  expect(m.review.isOpen).toBe(state === 'disk');
+  expect(m.saveButton.disabled).toBe(state === 'disk');
+  m.review.onConfirm();
+  expect(editor.apply).not.toHaveBeenCalled();
+});
+
 it('keeps cross-source rejection rows without marking or jumping the edited file', async () => {
   const other = {...config.diagnostics[0], level: 'error' as const, source_id: config.sources[1].id, line: 2};
   editor.errorSource = props.source.id;

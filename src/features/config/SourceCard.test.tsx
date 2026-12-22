@@ -26,6 +26,7 @@ vi.mock('./useConfigPage', () => ({
     text: '',
     view: {label: 'main'},
     saveButton: {},
+    review: {isOpen: false, rows: []},
     note: '',
     names
   })

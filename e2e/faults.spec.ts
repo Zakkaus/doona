@@ -1,4 +1,4 @@
-import {expect, faults, test} from './fixtures';
+import {confirmApply, expect, faults, test} from './fixtures';
 
 // Actions the faults scenario refuses the way honk would, through the mock rather than intercepted routes.
 test.use({storage: faults});
@@ -10,8 +10,10 @@ test('a file saved on disk after the last reload refuses writes until honk reloa
   await editor.fill((await editor.innerText()) + '\n# faults draft\n');
   const toolbar = page.locator('.rp-editor-toolbar');
   await toolbar.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.negative')).toContainText('changed');
   await toolbar.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
   await expect(page.locator('.rp-toast.negative', {hasText: 'not the running configuration'})).toContainText('Reload honk to apply the file');
   await expect(editor).toContainText('# faults draft');
 });

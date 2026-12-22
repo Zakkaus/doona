@@ -4,7 +4,9 @@ import {
   Badge,
   Button,
   Card,
+  ConfirmDialog,
   DataTable,
+  Diff,
   Disclosure,
   HelpRow,
   Light,
@@ -51,7 +53,8 @@ export function SourceCard(props: SourceCardProps) {
     conflict,
     keep,
     validate,
-    save,
+    requestSave,
+    review,
     cancel,
     change,
     view,
@@ -203,7 +206,7 @@ export function SourceCard(props: SourceCardProps) {
             isPending: saving,
             isDisabled: saveButton.disabled,
             reason: saveButton.tip ?? reason ?? undefined,
-            onAction: () => void save()
+            onAction: requestSave
           }
         ]
       : [])
@@ -244,10 +247,23 @@ export function SourceCard(props: SourceCardProps) {
           focusKey={focusKey}
           banner={banner}
           names={names}
-          onSave={dirty && !busy ? () => void save() : undefined}
+          onSave={dirty && !busy ? requestSave : undefined}
         />
         <AfterMount run={focusPanel} />
       </Suspense>
+      <ConfirmDialog
+        title={t('rule.template.changes', {file: view.label})}
+        tone="accent"
+        confirmLabel={t('config.save')}
+        isOpen={review.isOpen}
+        isDisabled={saveButton.disabled}
+        reason={saveButton.disabled ? saveButton.tip : null}
+        onCancel={review.onCancel}
+        onConfirm={review.onConfirm}
+        scrollBody
+      >
+        <Diff rows={review.rows} label={t('rule.template.changes', {file: view.label})} />
+      </ConfirmDialog>
     </Card>
   );
 }
