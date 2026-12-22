@@ -8,6 +8,7 @@ import {engineOf} from '../../api/engines';
 import type {ConfigDiagnostic, ConfigSource} from '../../api/model';
 import {blockFields, scanConfig} from '../../dae/text';
 import {numberSetting, serializeSetting, settingGroups, settingValue, writeSettings, type SettingField} from '../../dae/settings';
+import {fitsBody} from '../../dae/fitsBody';
 import {fileName, restartSettings, validationSources} from '../../dae/sources';
 import {useDraftGuard} from '../../shell/draft';
 import {within} from '../../shell/route';
@@ -21,7 +22,8 @@ const u64 = '18446744073709551615';
 
 export function useGlobalSettings({query, go}: PageProps) {
   const t = useT();
-  const caps = useCapabilities().data?.resources;
+  const discovery = useCapabilities().data;
+  const caps = discovery?.resources;
   const available = offered(caps, 'config', {whileLoading: false});
   const config = useConfig(available);
   const version = useVersion().data;
@@ -125,20 +127,25 @@ export function useGlobalSettings({query, go}: PageProps) {
   const save = async () => {
     if (blocked || busy || !schema || !chosen) return;
     const content = writeSettings(draft.source.content, schema, chosen.index, patch);
+    const limit = discovery?.limits.max_json_body_bytes;
     const candidates = validationSources(
       sources.filter(source => complete(source)),
-      {id: source.id, content}
+      {id: source.id, content},
+      limit
     );
     if (caps?.config_validate.available && caps.config_validate.modes?.includes('full')) {
       if (!candidates) {
         setFailure(t('config.incomplete'));
         return;
       }
-      const result = await editor.validate({sources: candidates, mode: 'full'});
-      if (!result) return;
-      if (!result.valid) {
-        setFailure(result.diagnostics);
-        return;
+      // A check too large to send is left to the write, which the backend validates itself.
+      if (fitsBody(candidates, limit)) {
+        const result = await editor.validate({sources: candidates, mode: 'full'});
+        if (!result) return;
+        if (!result.valid) {
+          setFailure(result.diagnostics);
+          return;
+        }
       }
     }
     const result = await editor.apply(draft.source, content);

@@ -192,6 +192,14 @@ it.each(['include', 'absent'])('writes the %s section without changing other tex
   expect(read(query).dirty).toBe(false);
 });
 
+it('leaves a check too large to send to the write', async () => {
+  caps.limits.max_json_body_bytes = 100;
+  field('mptcp').change('true');
+  await read().save();
+  expect(editor.validate).not.toHaveBeenCalled();
+  expect(editor.apply).toHaveBeenCalledOnce();
+});
+
 it('tells a write that could not be read back apart from a failed read, and keeps the draft', async () => {
   const failure = new Error('offline');
   config.error = failure;

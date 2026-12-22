@@ -42,7 +42,7 @@ export async function validateContent(connection: Connection, source: ConfigSour
   if ((await sha256(source.content)) !== source.content_sha256) throw new LiteError('incomplete');
   const capability = connection.capabilities.resources.config_validate;
   if (!capability.available || !capability.modes?.includes('full')) throw new LiteError('validationUnavailable');
-  const sources = validationSources(config.sources, {id: source.id, content});
+  const sources = validationSources(config.sources, {id: source.id, content}, connection.capabilities.limits.max_json_body_bytes);
   if (!sources) throw new LiteError('incomplete');
   const request = {sources, mode: 'full' as const};
   const bytes = new TextEncoder();

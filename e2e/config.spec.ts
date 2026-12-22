@@ -1152,6 +1152,34 @@ test('a located global jumps to its field, writes only the value, and survives n
   await expect(page).toHaveURL(/#\/config/);
 });
 
+test('a global setting saves when the configuration files together exceed the request limit', async ({page}) => {
+  const {api, capabilities, handlers, requests} = await mockBackend(page);
+  const limit = capabilities.limits.max_json_body_bytes;
+  const padding = `# ${'x'.repeat(98)}\n`.repeat(350);
+  const [main, rules] = (await api.config()).sources;
+  const seeded = main.content.replace('tproxy_port: 12345', 'tproxy_port: 12345\n  sniffing_timeout: 100ms');
+  await api.pollOperation(await api.replaceConfigSource(main.id, seeded, `"${main.content_sha256}"`));
+  await api.pollOperation(await api.replaceConfigSource(rules.id, rules.content + padding, `"${rules.content_sha256}"`));
+  await api.pollOperation(await api.createConfigSource('config.d/extra.dae', padding));
+  const includes = (await api.config()).sources.filter(source => source.kind === 'include');
+  expect(includes.reduce((size, source) => size + source.content.length, 0)).toBeGreaterThan(limit);
+  const sent: string[][] = [];
+  handlers['POST config/validate'] = async request => {
+    if (new TextEncoder().encode(request.postData()!).length > limit) throw new ApiError(413, 'request_too_large', 'Request body exceeds its limit');
+    sent.push(request.postDataJSON().sources.map((source: {id: string}) => source.id));
+    return api.validateConfig(request.postDataJSON());
+  };
+  await page.goto('/#/config?tab=global');
+  const panel = page.getByRole('tabpanel', {name: 'Global settings'});
+  await panel.getByRole('textbox', {name: 'Sniffing timeout', exact: true}).fill('200ms');
+  await panel.getByRole('button', {name: 'Write and reload'}).click();
+  await expect(page.locator('.rp-toast.positive')).toContainText('Global settings written');
+  const writes = requests.filter(request => request.method() === 'PUT').map(request => new URL(request.url()).pathname);
+  expect(writes).toEqual([`/api/v1/config/sources/${main.id}`]);
+  expect(sent.length).toBeGreaterThan(0);
+  expect(sent.every(ids => ids.length === 1 && ids[0] === main.id)).toBe(true);
+});
+
 test('a global write that cannot be read back keeps the draft and offers Retry', async ({page}) => {
   const backend = await mockBackend(page);
   const {api} = backend;
