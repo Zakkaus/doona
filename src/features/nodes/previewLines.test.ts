@@ -27,3 +27,12 @@ it('lists every line in the order pasted, an imported one with its warnings and 
     [4, 'hk-03', 'vless', true, 'Will import']
   ]);
 });
+
+it('shows a skip code from a newer backend as sent', () => {
+  const skipped = [
+    {line: 1, code: 'new-code'},
+    {line: 2, code: 'new-code', field: 'nodes.server'}
+  ];
+  const newer = {...preview, importable: [], skipped} as unknown as HonkNodeLinkPreview;
+  expect(previewLines(newer, t).map(line => line.text)).toEqual(['new-code', 'new-code (nodes.server)']);
+});

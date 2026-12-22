@@ -112,6 +112,12 @@ export function useNodesPage({go, query}: PageProps) {
   const headerRows = headers ?? xhttp?.headers ?? [];
   const headerDuplicates = duplicateXhttpHeaders(headerRows);
   const headerError = !byFields && headerDuplicates.size ? t('nodes.xhttp.headerDuplicate') : null;
+  const downloadPort = xhttp?.download?.port;
+  const portError =
+    !byFields && downloadPort !== undefined && !(/^\d+$/.test(downloadPort) && Number(downloadPort) >= 1 && Number(downloadPort) <= 65535)
+      ? t('nodes.manual.portInvalid')
+      : null;
+  const xhttpError = headerError ?? portError;
   const headerEdited = headers !== null && JSON.stringify(headers) !== JSON.stringify(xhttp?.headers ?? []);
   const session = useDialogSession();
   const [batchProgress, setBatchProgress] = useState<string | null>(null);
@@ -457,6 +463,13 @@ export function useNodesPage({go, query}: PageProps) {
     setPendingDialog(dialog);
     const isCurrent = session.start();
     const at = shown.current;
+    // A list narrowed to the old name follows the rename.
+    const follow = (from: string, to: string) => {
+      if (isCurrent() && at !== null && shown.current === at && (params.has('node') || params.has('nodes') || params.get('q') === from)) {
+        guard.clear();
+        go('nodes', within(at, {q: to, node: null, nodes: null}), {replace: true});
+      }
+    };
     // A refusal after the dialog closed has nowhere inline to go.
     const refuse = (text: string, toastText = text, error?: unknown, kind: Notice['kind'] = 'negative', refused?: Pick<Notice, 'lines' | 'backend'>) => {
       if (isCurrent()) setProblem(prev => ({id: (prev?.id ?? 0) + 1, text, kind, lines: refused?.lines, backend: refused?.backend}));
@@ -505,6 +518,7 @@ export function useNodesPage({go, query}: PageProps) {
         if (problem) refuseNotice(problem);
         if (result.kind !== 'ok') return;
         reload();
+        if (dialog.kind === 'editChain') follow(dialog.entry.name, next.name);
         const joined = dialog.kind === 'node' ? await joinPickedGroups([next.name]) : 'none';
         if (joined !== 'failed')
           toast(
@@ -580,10 +594,7 @@ export function useNodesPage({go, query}: PageProps) {
         if (problem) refuseNotice(problem);
         if (result.kind !== 'ok') return;
         reload();
-        if (isCurrent() && at !== null && shown.current === at && (params.has('node') || params.has('nodes') || params.get('q') === dialog.entry.name)) {
-          guard.clear();
-          go('nodes', within(at, {q: form.name.trim(), node: null, nodes: null}), {replace: true});
-        }
+        follow(dialog.entry.name, form.name.trim());
         toast('positive', t('nodes.edited', {name: form.name.trim()}));
       } else if (dialog.kind === 'editProvider') {
         const tag = form.name.trim();
@@ -719,13 +730,13 @@ export function useNodesPage({go, query}: PageProps) {
   const nodeFormValid = batch
     ? !batch.error && batch.rows.some(row => !row.error)
     : dialog?.kind === 'editNode'
-      ? nodeState!.valid && !headerError
+      ? nodeState!.valid && !xhttpError
       : dialog?.kind === 'editProvider'
         ? subscriptionEdit.valid
         : dialog?.kind === 'provider'
           ? nodeFormReason('provider', form.name, form.value, t) === null && !agentError && intervalSeconds !== null
           : dialog?.kind === 'node'
-            ? newName !== '' && !!nodeValue.trim() && nodeFormReason('node', newName, nodeValue, t) === null && !nodeNameError && !linkError && !headerError
+            ? newName !== '' && !!nodeValue.trim() && nodeFormReason('node', newName, nodeValue, t) === null && !nodeNameError && !linkError && !xhttpError
             : dialog?.kind === 'removeNodes'
               ? removeNodes.length > 0
               : dialog?.kind !== 'removeNode' || !nodeModule || removableNodes.has(dialog.item.id);
@@ -793,6 +804,7 @@ export function useNodesPage({go, query}: PageProps) {
     source,
     joinable,
     canManage: !!resources?.nodes.can_manage,
+    batchNodes: removableNodes,
     shareLinks: (capabilities?.extensions?.['x-honk'] as HonkResources | undefined)?.node_share_link?.available === true,
     busy: !!manage.busy || pendingDialog?.kind === 'removeNodes',
     reload: refetchNodes,
@@ -881,6 +893,7 @@ export function useNodesPage({go, query}: PageProps) {
     },
     xhttp: !batch && xhttp && {...xhttp, headers: headerRows},
     headerDuplicates,
+    xhttpPortError: portError ?? undefined,
     setXhttp: (change: XhttpChange) => {
       if (submitting.current === dialog) return;
       if (change.headers !== undefined) setHeaders(change.headers);
@@ -895,7 +908,7 @@ export function useNodesPage({go, query}: PageProps) {
     formReason: batch
       ? batch.error
       : dialog?.kind === 'editNode'
-        ? (nodeState!.reason ?? headerError)
+        ? (nodeState!.reason ?? xhttpError)
         : dialog?.kind === 'editProvider'
           ? // A name error is shown on its field alone.
             subscriptionEdit.reason
@@ -904,7 +917,7 @@ export function useNodesPage({go, query}: PageProps) {
             (dialog?.kind === 'node' && !nodeValue.trim()
               ? t(byFields ? 'nodes.manual.incomplete' : 'nodes.linkInvalid')
               : nodeFormReason(dialog?.kind, dialog?.kind === 'node' ? newName : form.name, dialog?.kind === 'node' ? nodeValue : form.value, t)) ??
-            headerError ??
+            xhttpError ??
             agentError ??
             intervalError),
     submit,

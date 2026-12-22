@@ -1,6 +1,7 @@
 import type {Group, ProbeResult} from '../../api/model';
 import {parseU64} from '../../api/u64';
 import {formatNumber, type Key, type Translator} from '../../i18n';
+import {enumLabel} from '../../i18n/enum';
 import {count} from '../shared/outboundTraffic';
 
 type Score = NonNullable<Group['runtime']['score']>;
@@ -27,7 +28,7 @@ export function scoreFacts(score: Score, locale: string, t: Translator) {
   const coverage = score.coverage ?? null;
   return {
     switchedAt: score.last_switch_at ?? null,
-    reason: score.last_switch_reason ? t(switchReasons[score.last_switch_reason]) : '—',
+    reason: score.last_switch_reason ? enumLabel(switchReasons, score.last_switch_reason, t) : '—',
     rollbacks: count(score.canary_rollbacks, locale),
     started: count(score.connections_started, locale),
     trials: trials

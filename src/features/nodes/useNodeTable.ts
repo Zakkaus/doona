@@ -45,6 +45,8 @@ type NodeTableInput = {
   // The groups a node can join: each declared once in a writable, complete source, where the group editor writes.
   joinable: GroupEntry[];
   canManage: boolean;
+  // The nodes a batch removal takes, which leaves out some that their own row can remove.
+  batchNodes: {has: (id: string) => boolean};
   // Whether the backend writes a node as a share link.
   shareLinks: boolean;
   busy: boolean;
@@ -190,7 +192,9 @@ export function useNodeTable(input: NodeTableInput) {
     () => members.filter(node => (!selectedKeys.size || selectedKeys.has(node.id)) && choices(node).length > 0),
     [members, choices, selectedKeys]
   );
-  const removable = new Set(rows.filter(row => selectedKeys.has(row.id) && row.removable && !row.removeReason).map(row => row.id));
+  const removable = new Set(
+    rows.filter(row => selectedKeys.has(row.id) && row.removable && !row.removeReason && input.batchNodes.has(row.id)).map(row => row.id)
+  );
   const clearSelection = () => setSelected({scope: selectionScope, keys: new Set<string>()});
   const onSelectionChange = (keys: Selection) =>
     setSelected({scope: selectionScope, keys: keys === 'all' ? new Set(rows.map(row => row.id)) : (keys as Set<string>)});

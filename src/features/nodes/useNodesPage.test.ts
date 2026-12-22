@@ -4,6 +4,7 @@ import type {ConfigSource, Node, Provider} from '../../api/model';
 import {toast} from '../../ui/ui';
 import {deferred, hookHarness} from '../../store/testHelpers';
 import {formatList, translate} from '../../i18n';
+import {readChainEntries} from '../../dae/nodes';
 import {subscriptionActionKind} from './view';
 import {runSubscriptionAction, useNodesPage} from './useNodesPage';
 
@@ -455,6 +456,38 @@ it.each([
   expect(store.apply).toHaveBeenCalledTimes(outcome === 'write' ? 1 : 0);
   if (outcome === 'write') expect(store.apply.mock.calls[0][0](content)).toBe("node {\n  hk: 'socks5://h:1'\n}\n");
   expect(read().problem?.text ?? null).toBe(outcome === 'refuse' ? translate('en', 'nodes.removeInclude') : null);
+});
+
+it('keeps a list filtered to a renamed chain on it', async () => {
+  const content = "node {\n  hk: 'socks5://h:1'\n  jp: 'socks5://j:1'\n  relay: hk -> jp\n}\n";
+  const source = {id: 'main', kind: 'main', writable: true, content} as ConfigSource;
+  store.writable = true;
+  store.sources = [source];
+  store.nodes = ['hk', 'jp', 'relay'].map(
+    name => ({id: name, name, protocol: name === 'relay' ? 'chain' : 'socks5', provider_id: 'inline', group_ids: []}) as unknown as Node
+  );
+  store.apply.mockResolvedValue({kind: 'ok'});
+  const go = vi.fn();
+  const page = () => hookHarness.render(() => useNodesPage({go, query: 'q=relay'}));
+  page().setDialog({kind: 'editChain', source, entry: readChainEntries(content)[0]});
+  page().chain!.onHops(['hk', 'jp']);
+  page().chain!.onName('relay2');
+  await page().submit(vi.fn());
+  expect(go).toHaveBeenCalledWith('nodes', 'q=relay2', {replace: true});
+});
+
+it.each([
+  ['443', true],
+  ['', false],
+  ['0', false],
+  ['70000', false],
+  ['abc', false]
+])('takes an XHTTP download port of "%s": %s', (port, valid) => {
+  const extra = encodeURIComponent(JSON.stringify({downloadSettings: {address: 'down.example', port}}));
+  read().addNode!();
+  read().setNodeLink(`vless://00000000-0000-4000-8000-000000000001@example.com:443?security=tls&type=xhttp&extra=${extra}#edge`);
+  expect(read().formValid).toBe(valid);
+  expect(read().xhttpPortError ?? null).toBe(valid ? null : translate('en', 'nodes.manual.portInvalid'));
 });
 
 // Adding a node rewrites the configuration, so the groups are joined against the source read after the add.

@@ -155,6 +155,31 @@ it.each(['digest', 'source', 'section'])('blocks a draft after its %s changes', 
   expect(editor.apply).not.toHaveBeenCalled();
 });
 
+it('keeps a draft over a file changed on disk', async () => {
+  const source = config.data!.sources[0];
+  source.content = 'global { log_level: warn }\n';
+  field('mptcp').change('true');
+  const fresh = {...source, content: 'global { log_level: info }\n', content_sha256: 'changed'};
+  config.data!.sources[0] = fresh;
+  read().keep!();
+  expect(read().conflict).toBe(false);
+  await read().save();
+  expect(editor.apply).toHaveBeenCalledWith(fresh, 'global { log_level: info \n  mptcp: true\n}\n');
+});
+
+it.each([
+  ['the section is gone', 'routing {}\n'],
+  ['a second section appeared', 'global {}\nglobal {}\n'],
+  ['an edited key is written twice', 'global { mptcp: false mptcp: false }\n']
+])('offers no keep when %s', (_, content) => {
+  const source = config.data!.sources[0];
+  source.content = 'global { log_level: warn }\n';
+  field('mptcp').change('true');
+  config.data!.sources[0] = {...source, content, content_sha256: 'changed'};
+  expect(read().conflict).toBe(true);
+  expect(read().keep).toBeNull();
+});
+
 it.each(['validation', 'apply', '422', 'restart'])('explains %s refusals and counts only errors', async mode => {
   const diagnostic: ConfigDiagnostic = {
     level: 'error',

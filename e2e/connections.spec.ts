@@ -862,6 +862,27 @@ test('a failed connection read is shown on both tabs with a retry', async ({page
   await expect(alert).toHaveCount(0);
 });
 
+test('a filtered list leaves the Traffic tab reporting its own failed read', async ({page}) => {
+  const backend = await mockBackend(page);
+  backend.handlers['GET connections'] = async request => {
+    if (new URL(request.url()).searchParams.get('type') === 'all') throw new ApiError(503, 'unavailable', 'Connection table unavailable');
+    return backend.api.connections(query(request));
+  };
+  await page.goto('/#/connections?tab=traffic&network=tcp');
+  await expect(page.getByRole('alert').filter({hasText: 'Connection table unavailable'})).toBeVisible();
+});
+
+test('Back leaves the details instead of stepping through the rows selected', async ({page}) => {
+  await page.goto('/#/connections?tab=list');
+  const selected = page.locator('.rp-table [aria-selected="true"]');
+  await page.locator('.rp-table [data-key="c-0002"]').click();
+  await page.keyboard.press('ArrowDown');
+  await expect(selected).toHaveAttribute('data-key', 'c-0003');
+  await page.goBack();
+  await expect(page.locator('.rp-panel')).toHaveCount(0);
+  await expect(page).toHaveURL(/#\/connections\?tab=list$/);
+});
+
 test('only public destination addresses open the IP site picker without background requests', async ({page}) => {
   const {api, handlers} = await mockBackend(page);
   const list = await api.connections({detail: 'full', limit: 1000});
