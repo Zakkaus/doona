@@ -42,7 +42,7 @@ export {Skeleton, SkeletonBody, SkeletonBar, SkeletonCard, SkeletonGroup} from '
 export {ErrorMessage, InlineAlert, ProblemAlert, type Problem} from './Alert';
 export {toast, closeToast, toastFailure, toastErrorDetail, Toasts, type ToastPlacement} from './Toast';
 export {NoticeLog} from './NoticeLog';
-export {Light, Lights, Note, Badge} from './Badge';
+export {Light, Lights, Note, Badge, NotificationBadge} from './Badge';
 export {Bar, Meter} from './Meter';
 export {Kv, KvSections, type KvItem} from './Kv';
 export {ContextualHelp, IconTip, HelpRow, type Help} from './ContextualHelp';

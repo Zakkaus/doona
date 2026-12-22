@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import type {ApiEvent, Connection, ConnectionList, GroupSummary, RuntimeOutbounds} from './model';
+import type {ApiEvent, Connection, ConnectionList, GroupSummary, Provider, RuntimeOutbounds} from './model';
 import {
   addressPort,
   connectionRows,
@@ -16,7 +16,8 @@ import {
   preferredObservation,
   resolveSelectedLeaf,
   routineGap,
-  shortId
+  shortId,
+  subscriptionReasons
 } from './selectors';
 import {formatNumber, LOCALE, readLang, translate} from '../i18n';
 import {createMockApi} from '../../mock';
@@ -196,4 +197,21 @@ it('reads an outbound counters by kind and name, and none for a name listed twic
   expect(outboundTraffic(snapshot, 'node', 'hk')).toBeNull();
   expect(outboundTraffic(snapshot, 'group', 'gone')).toBeNull();
   expect(outboundTraffic(undefined, 'group', 'proxy')).toBeNull();
+});
+
+const now = Date.parse('2026-03-01T00:00:00Z');
+const after = (ms: number) => new Date(now + ms).toISOString();
+const traffic = (used: string) => ({upload_bytes: '0', download_bytes: used, total_bytes: '1000'});
+it.each([
+  {name: 'expires in exactly 72 hours', expires_at: after(72 * 3600_000), traffic: null, reasons: ['expiring']},
+  {name: 'expires just past 72 hours', expires_at: after(72 * 3600_000 + 1), traffic: null, reasons: []},
+  {name: 'has expired', expires_at: after(-1), traffic: null, reasons: ['expired']},
+  {name: 'has used 90%', expires_at: null, traffic: traffic('900'), reasons: ['usage']},
+  {name: 'has used 89.9%', expires_at: null, traffic: traffic('899'), reasons: []},
+  {name: 'is out of time and traffic', expires_at: after(-1), traffic: traffic('1200'), reasons: ['expired', 'usage']},
+  {name: 'reports neither', expires_at: null, traffic: null, reasons: []},
+  {name: 'reports no allowance', expires_at: null, traffic: {...traffic('900'), total_bytes: null}, reasons: []}
+])('names why a subscription that $name is due', ({expires_at, traffic, reasons}) => {
+  const provider = {id: 'a', kind: 'subscription', expires_at, traffic} as Provider;
+  expect(subscriptionReasons([provider], now)).toEqual(reasons.map(reason => `a ${reason} ${expires_at}`));
 });

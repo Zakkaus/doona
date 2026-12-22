@@ -8,6 +8,7 @@ import {
   outboundTraffic,
   preferredHealth,
   probeKinds,
+  providerUsage,
   pseudoOwner,
   pseudoOwnerId,
   type PseudoOwner
@@ -19,7 +20,6 @@ import {completeSubscriptionUrl, isSubscriptionUrl, urlHost, type SubscriptionOp
 import {formatList, formatNumber, type Lang, type Translator} from '../../i18n';
 import type {Key} from '../../i18n';
 import type {OutboundNames} from '../../api/selectors';
-import {addU64, pctU64} from '../../api/u64';
 import {compareNames, localMinute, localTime, formatBytes, formatBytesFraction, formatLatency} from '../../i18n/format';
 import {backendCode, backendMessage, knownCode, oneLine} from '../../i18n/backend';
 import {latencyTone} from '../../ui/ui';
@@ -444,9 +444,8 @@ export function providerRowView(item: ProviderRow, seconds: number | null | unde
   const pseudo = item.kind === 'builtin' || item.kind === 'unattributed';
   // stale also covers a subscription that holds nothing yet: never loaded, and no failure to say why.
   const never = item.kind === 'subscription' && item.status === 'stale' && item.updated_at === null && item.last_error === null;
-  const used = item.traffic ? addU64(item.traffic.upload_bytes, item.traffic.download_bytes) : null;
-  // The share of the allowance used, for a meter; none without a reported, non-zero allowance.
-  const share = used !== null && item.traffic?.total_bytes && item.traffic.total_bytes !== '0' ? pctU64(used, item.traffic.total_bytes) : null;
+  // The share of the allowance used, for a meter.
+  const {used, share} = providerUsage(item.traffic);
   // undefined: no configuration entry to write; null: an entry without an interval, which can still get one.
   const interval = item.kind === 'subscription' ? seconds : undefined;
   const name = item.displayName ?? item.name;
@@ -460,6 +459,8 @@ export function providerRowView(item: ProviderRow, seconds: number | null | unde
     usage: used === null ? '—' : item.traffic?.total_bytes ? formatBytesFraction(used, item.traffic.total_bytes, locale, t) : formatBytes(used, locale),
     updatedAt: pseudo ? null : item.updated_at,
     expires: item.expires_at ? localTime(item.expires_at, locale) : '—',
+    // The date a subscription runs out, which its card tones as it nears.
+    expiresAt: item.kind === 'subscription' ? item.expires_at : null,
     // To the minute, for a card too narrow for the seconds; `expires` is its full form.
     expiresShort: item.expires_at ? localMinute(item.expires_at, locale) : '—',
     quota: share === null ? null : {pct: share, tone: memoryTone(share)},

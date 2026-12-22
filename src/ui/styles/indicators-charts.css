@@ -64,6 +64,32 @@
 .rp-light.muted {
   color: var(--rp-subtle);
 }
+/* S2's indicator-only NotificationBadge. At the end of a side navigation row; on a bottom bar, at the top end corner
+   of the hub's icon. */
+.rp-notification-badge {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--rp-negative);
+  flex-shrink: 0;
+}
+.rp-nav > .rp-notification-badge {
+  margin-inline-start: auto;
+}
+.rp-hubbar-pill {
+  position: relative;
+}
+.rp-hubbar-pill > .rp-notification-badge {
+  position: absolute;
+  inset-block-start: 4px;
+  inset-inline-end: 14px;
+}
+@media (forced-colors: active) {
+  .rp-notification-badge {
+    forced-color-adjust: none;
+    background: Highlight;
+  }
+}
 .rp-bar {
   display: flex;
   flex-direction: column;
