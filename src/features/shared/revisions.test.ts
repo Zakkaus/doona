@@ -33,6 +33,14 @@ it.each([true, false])('projects metadata and head independently of the opaque r
 it('keeps absent history empty without claiming an unrecorded store', () => {
   expect(historyView(undefined, undefined, false, 'en-US', t)).toEqual({unrecorded: false, named: false, headNumber: undefined, rows: []});
 });
+it.each([
+  {restored_from: 1234, originText: 'Restored from backup 1,234'},
+  {restored_from: null, originText: 'Switch'},
+  {restored_from: undefined, originText: 'Switch'}
+])('names the backup a switch restored when the backend says (restored_from=$restored_from)', ({restored_from, originText}) => {
+  const revision = {...list.revisions[0], origin: 'activate', restored_from};
+  expect(historyView({...list, revisions: [revision]}, undefined, true, 'en-US', t).rows[0].originText).toBe(originText);
+});
 it.each(['en-US', 'de-DE', 'zh-TW'])('formats the confirmation head like the revision title in %s', locale => {
   const revision = {...list.revisions[0], revision: 12345};
   const view = historyView({...list, active: 12345, revisions: [revision]}, undefined, true, locale, t, 12345);

@@ -140,7 +140,7 @@ export function ConfigHistory() {
       >
         {h.detail && (
           <>
-            <Kv items={h.detail.metadata} />
+            <Kv items={[...h.detail.metadata, [t('config.revisions.origin'), h.detail.originText]]} />
             {h.canRename && <RevisionName key={h.detail.id} name={h.detail.name ?? ''} rename={h.rename} />}
             {h.compared && (
               <DialogSection title={t('config.revisions.changes')}>

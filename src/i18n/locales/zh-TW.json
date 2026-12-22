@@ -287,6 +287,7 @@
   "config.revisions.origin": "來源",
   "config.revisions.origin.activate": "切換",
   "config.revisions.origin.import": "匯入",
+  "config.revisions.origin.restored": "還原自備份 {revision}",
   "config.revisions.origin.write": "寫入",
   "config.revisions.parent": "上一份備份",
   "config.revisions.principal": "操作者",

@@ -329,6 +329,7 @@
   "config.revisions.origin": "Origin",
   "config.revisions.origin.activate": "Switch",
   "config.revisions.origin.import": "Import",
+  "config.revisions.origin.restored": "Restored from backup {revision}",
   "config.revisions.origin.write": "Write",
   "config.revisions.parent": "Previous backup",
   "config.revisions.principal": "Changed by",
