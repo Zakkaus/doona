@@ -253,6 +253,7 @@ test('a Clash API with a saved secret explains that the native API is missing', 
   await page.addInitScript(() => {
     localStorage.setItem('doona-profiles', JSON.stringify([{id: 'home', name: 'Home', api: location.origin, token: 'clash-secret'}]));
     localStorage.setItem('doona-profile', 'home');
+    localStorage.setItem('doona-session', JSON.stringify({profileId: 'home', api: location.origin, token: 'hnk1_session'}));
   });
   await page.route(/\/api(\/.*)?$/, route =>
     route.request().headers()['authorization']
@@ -262,6 +263,8 @@ test('a Clash API with a saved secret explains that the native API is missing', 
   await page.goto('/#/activity');
   const login = page.locator('.rp-login-page');
   await expect(login.getByRole('heading', {level: 1})).toHaveText('This backend does not provide the native API');
+  // A missing API refused no credential, so a password session is kept.
+  expect(await page.evaluate(() => localStorage.getItem('doona-session'))).not.toBeNull();
   await expect(login.locator('.rp-alert')).toHaveCount(0);
   await expect(login.getByLabel('Token', {exact: true})).toHaveCount(0);
 });
@@ -323,7 +326,7 @@ test.describe('secret field geometry', () => {
     });
   }
 });
-for (const when of ['before opening Settings', 'before saving'] as const) {
+for (const when of ['before opening Settings', 'before saving', 'in the form'] as const) {
   test(`a challenged token cannot follow a changed API ${when}`, async ({page}) => {
     expectLoadFailures(page, /\/api(\/|$)/);
     await page.addInitScript(() => {
@@ -354,9 +357,10 @@ for (const when of ['before opening Settings', 'before saving'] as const) {
       location.hash = `#/settings?${query}`;
     });
     const card = page.getByRole('region', {name: 'Backend', exact: true});
-    if (when === 'before saving') {
+    if (when !== 'before opening Settings') {
+      if (when === 'in the form') await card.locator('[name=api]').fill(new URL(page.url()).origin + '/other');
       await card.locator('[name=token]').fill('a-secret');
-      await change();
+      if (when === 'before saving') await change();
       await card.getByRole('button', {name: 'Save', exact: true}).click();
     }
     await expect(card.getByRole('button', {name: 'Save', exact: true})).toBeDisabled();

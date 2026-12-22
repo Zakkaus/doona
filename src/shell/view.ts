@@ -118,13 +118,16 @@ export function shellView(
   // Capabilities that answer 404 even with the saved credential come from a backend without the native API.
   const missingApi = capabilityError instanceof ApiError && capabilityError.status === 404;
   const needsLogin = refused(capabilityError) || missingApi;
+  const target = profile?.api;
+  const backend = profile?.name ?? '';
   const content: ShellView['content'] =
     needsLogin && !feature.offline
       ? {
           kind: 'login',
           profileId: profile?.id ?? '',
           api: profile?.api ?? '',
-          backend: profile?.name ?? profile?.api ?? '',
+          // The address credentials go to is named beside a profile name that is not that address.
+          backend: isDemoApi(target) || backend === target ? backend : t('ui.aside', {text: backend, note: target}),
           rejected: !!profile?.token,
           missingApi
         }

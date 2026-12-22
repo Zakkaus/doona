@@ -1,4 +1,5 @@
 import {ApiError, LocalError, type OperationRef} from './error';
+import {pinnedProfile} from './profiles';
 
 // The last API failures and unknown operation outcomes, kept in memory only so a person can copy them into a bug report
 // without opening the browser console. Request bodies and configuration text are never stored.
@@ -38,12 +39,22 @@ const MAX_TEXT = 300;
 const MAX_ITEMS = 20;
 const MAX_DEPTH = 4;
 
-// A string without credentials in a URL or a bearer token, and without a query string, cut to a readable length.
-export function scrubText(text: string): string {
+// A URL's host and port, after any user info, and its path.
+const URL_PARTS = /^(?:[^/?#]*@)?((?:\[[^\]]*\]|[^:@/?#]+)(?::\d+)?)(?![^/?#])([^?#]*)/;
+// A URL cut to its scheme and host; a request to the backend's own API keeps its path. Outside http(s), user info or a
+// host that is no address marks a share link, whose payload goes as a whole.
+function scrubUrl(scheme: string, rest: string, api: string | undefined): string {
+  const [, host, path] = URL_PARTS.exec(rest) ?? [];
+  const web = /^https?:/i.test(scheme);
+  if (!host || (!web && (rest.includes('@') || !/[.:]/.test(host)))) return scheme + '[redacted]';
+  return scheme + host + (web && api && `${scheme}${host}${path}/`.startsWith(`${api}/api/`) ? path : '');
+}
+
+// A string without a bearer token and with its URLs cut to what a bug report needs, cut to a readable length.
+export function scrubText(text: string, api = pinnedProfile()?.api): string {
   const clean = text
     .replace(/(\bbearer\s+)[\w.~+/=-]+/gi, '$1[redacted]')
-    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/@]*@/gi, '$1')
-    .replace(/(https?:\/\/[^\s?#]*)\?[^\s#]*/gi, '$1');
+    .replace(/\b([a-z][a-z0-9+.-]*:\/\/)([^\s"<>]*[^\s"<>.,:;)'])/gi, (_, scheme: string, rest: string) => scrubUrl(scheme, rest, api));
   return clean.length > MAX_TEXT ? clean.slice(0, MAX_TEXT) + '…' : clean;
 }
 

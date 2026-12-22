@@ -33,10 +33,12 @@ export class ApiError extends Error {
   }
 }
 
+// The longest wait taken from a Retry-After, in seconds; a larger value would overflow a browser timer and end at once.
+const MAX_RETRY_AFTER = 3600;
 // The seconds a response's Retry-After asks for, or null when it is absent or not a positive number.
 export const parseRetryAfter = (response: Response): number | null => {
   const seconds = Number(response.headers.get('Retry-After'));
-  return seconds > 0 ? seconds : null;
+  return seconds > 0 ? Math.min(seconds, MAX_RETRY_AFTER) : null;
 };
 
 // A 503 snapshot_unavailable with a Retry-After: the backend cannot hold the listing snapshot now, and asks for a wait

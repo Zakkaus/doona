@@ -1,7 +1,7 @@
 import type {Api} from './api';
 import {createApi} from './client';
 import {createServerClock, selectServerClock} from './serverClock';
-import {isDemoApi, pinnedProfile, storageRevision, touchStorage, type Profile} from './profiles';
+import {followStorage, isDemoApi, pinnedProfile, storageRevision, type Profile} from './profiles';
 import {sessionToken} from './session';
 
 let selected: Api | undefined;
@@ -9,7 +9,7 @@ let configuration = '';
 let mockFactory: typeof import('../../mock').createMockApi | undefined;
 // Every store hook asks for the client on every render; storage is read again only once something may have changed it.
 let checked = -1;
-if (typeof window !== 'undefined') window.addEventListener('storage', touchStorage);
+if (typeof window !== 'undefined') window.addEventListener('storage', followStorage);
 
 export async function initializeApi(): Promise<Api> {
   const base = pinnedProfile()?.api;
@@ -30,7 +30,8 @@ export const expectsAccess = () => !pinnedProfile() || holdsCredential();
 
 export function getApi(): Api {
   if (selected && checked === storageRevision()) return selected;
-  // Another tab editing or deleting this tab's profile does not move this tab: it keeps that backend until it is reloaded.
+  // Another tab editing or deleting this tab's profile does not move this tab: it keeps that backend until it is reloaded,
+  // and its token until another tab signs out.
   const profile = pinnedProfile();
   const base = profile?.api;
   const token = credential(profile);

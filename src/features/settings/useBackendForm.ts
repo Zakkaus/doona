@@ -26,6 +26,15 @@ function readPairing(query: string): {api: string; token: string} | null {
   return api ? {api, token: params.get('token') ?? ''} : null;
 }
 
+// The origin a token in the form belongs to; null while the address is not one.
+function originOf(api: string): string | null {
+  try {
+    return new URL(normalizeApi(api)).origin;
+  } catch {
+    return null;
+  }
+}
+
 // `startApi` fills the address field in place of the saved backend's.
 export function useBackendForm(query: string, startPage: RoutePath = defaultRoute, startApi?: string) {
   const t = useT();
@@ -142,6 +151,10 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
     }
   };
   const changeApi = (value: string) => {
+    // A token stays with the origin it was entered for: another origin starts without one, the saved one gets its own back.
+    // A pairing link's address may be another backend on the saved origin, so it never gets the saved token.
+    const origin = originOf(value);
+    if (origin !== originOf(api)) setToken(!paired && origin !== null && origin === originOf(saved.api ?? '') ? saved.token : '');
     setApi(value);
     validate(value);
     resetProbe();
@@ -178,56 +191,72 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
   // Whatever other form holds unsaved changes is answered for before the saved backend changes, not at the reload.
   const persist = (profiles: Profile[], activeId: string, destination?: {route: RoutePath; query: string}) =>
     guard.leave(() => write(profiles, activeId, destination));
+  // Read again for each write: another tab may have saved, deleted or signed out of a profile since this page opened.
+  const stored = () => readProfiles().profiles;
+  // The saved profiles with one for this address, named by its host unless it is known already.
+  const withBackend = (base: string, token: string) => {
+    const profiles = stored();
+    const known = profiles.find(profile => profile.api === base);
+    const profile = known ?? {id: uuid(), name: isDemoApi(base) ? t('shell.backend.demo') : new URL(base).host, api: base, token: ''};
+    const next = {...profile, token: token || profile.token};
+    return {profiles: known ? profiles.map(item => (item === known ? next : item)) : [...profiles, next], activeId: next.id};
+  };
   const editedProfiles = () => {
     const base = validate(api);
     if (base === null) return null;
-    const profile = {...(active ?? {id: uuid(), name: t('settings.backend')}), api: base, token};
-    return active ? saved.profiles.map(item => (item.id === active.id ? profile : item)) : [profile];
+    // An address a pairing link brought never takes over the active profile.
+    if (paired && base !== active?.api) return withBackend(base, token);
+    const profiles = stored();
+    const current = profiles.find(profile => profile.id === saved.activeId);
+    // An unedited token gives way to what another tab saved for this address since, or signed out of.
+    const unedited = token === saved.token || (paired && !token);
+    const kept = unedited && current && (current.api === base || !current.token) ? current.token : token;
+    const profile = {...(current ?? active ?? {id: uuid(), name: t('settings.backend')}), api: base, token: kept};
+    return {profiles: current ? profiles.map(item => (item === current ? profile : item)) : [...profiles, profile], activeId: profile.id};
   };
   const save = () => {
     if (staleLogin || invalid) return;
-    let profiles = editedProfiles();
-    if (profiles && loginProfile !== null) {
+    const edited = editedProfiles();
+    if (!edited) {
+      toast('negative', t('settings.invalidUrl'));
+      return;
+    }
+    let {profiles} = edited;
+    if (loginProfile !== null) {
       try {
         const current = readProfiles();
         const original = current.profiles.find(profile => profile.id === loginProfile);
-        if (current.activeId !== loginProfile || !original || original.api !== loginApi) {
+        // The token is meant for the address that rejected the sign-in, so it is saved with no other.
+        if (current.activeId !== loginProfile || !original || original.api !== loginApi || normalizeApi(api) !== loginApi) {
           setChangedLogin(true);
           return;
         }
-        const edited = profiles.find(profile => profile.id === loginProfile)!;
-        profiles = current.profiles.map(profile => (profile.id === loginProfile ? {...profile, api: edited.api, token: edited.token.trim()} : profile));
+        profiles = current.profiles.map(profile => (profile.id === loginProfile ? {...profile, token: token.trim()} : profile));
       } catch {
         toast('negative', t('settings.saveError'));
         return;
       }
     }
-    if (profiles) {
-      const back = params.get('return');
-      if (loginProfile === saved.activeId && back?.startsWith('#/')) {
-        const destination = parseHash(back);
-        persist(profiles, active?.id ?? profiles[0].id, destination);
-      } else
-        persist(
-          profiles,
-          active?.id ?? profiles[0].id,
-          saved.api === null || dirty ? {route: startPage === 'settings' ? defaultRoute : startPage, query: ''} : undefined
-        );
-    } else toast('negative', t('settings.invalidUrl'));
+    const back = params.get('return');
+    if (loginProfile === saved.activeId && back?.startsWith('#/')) {
+      const destination = parseHash(back);
+      persist(profiles, edited.activeId, destination);
+    } else
+      persist(profiles, edited.activeId, saved.api === null || dirty ? {route: startPage === 'settings' ? defaultRoute : startPage, query: ''} : undefined);
   };
   // A first run may keep the built-in demo instead: saved as its own profile, it ends the first run as a backend would.
   const keepDemo = () => {
-    const profile = {id: uuid(), name: t('shell.backend.demo'), api: DEMO_API, token: ''};
-    persist([profile], profile.id, {route: startPage === 'settings' ? defaultRoute : startPage, query: ''});
+    const {profiles, activeId} = withBackend(DEMO_API, '');
+    persist(profiles, activeId, {route: startPage === 'settings' ? defaultRoute : startPage, query: ''});
   };
   const [switchId, setSwitchId] = useState<string | null>(null);
   const switchProfile = (id: string) => {
     if (id === saved.activeId || !saved.profiles.some(profile => profile.id === id)) return;
     if (dirty) setSwitchId(id);
-    else persist(saved.profiles, id);
+    else persist(stored(), id);
   };
   const confirmSwitch = () => {
-    if (switchId !== null) persist(saved.profiles, switchId);
+    if (switchId !== null) persist(stored(), switchId);
   };
   const testConnection = async () => {
     if (running()) return;
@@ -261,7 +290,7 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
     if (base === null) return;
     // The form shows only on the demo, so its address keeps the active profile.
     if (isDemoApi(base)) {
-      persist(saved.profiles, saved.activeId);
+      persist(stored(), saved.activeId);
       return;
     }
     await runProbe(base, '', outcome => {
@@ -270,11 +299,8 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
         setResult({...outcome.failure, error: true, requestId: outcome.requestId});
         return;
       }
-      // Another tab may have saved a profile while this one waited.
-      const {profiles} = readProfiles();
-      const known = profiles.find(profile => profile.api === base);
-      const profile = known ?? {id: uuid(), name: new URL(base).host, api: base, token: ''};
-      persist(known ? profiles : [...profiles, profile], profile.id);
+      const {profiles, activeId} = withBackend(base, '');
+      persist(profiles, activeId);
     });
   };
 
@@ -287,7 +313,7 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
   const [name, setName] = useState('');
   const confirmProfile = () => {
     if (dialog === 'delete') {
-      const profiles = saved.profiles.filter(profile => profile.id !== active?.id);
+      const profiles = stored().filter(profile => profile.id !== active?.id);
       persist(profiles, profiles[0]?.id ?? '');
       return;
     }
@@ -295,10 +321,10 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
     // The saved profiles, not the form: an unsaved URL or token is written only by Save.
     if (dialog === 'add') {
       const profile = {id: uuid(), name: name.trim(), api: DEMO_API, token: ''};
-      persist([...saved.profiles, profile], profile.id);
+      persist([...stored(), profile], profile.id);
     } else {
       persist(
-        saved.profiles.map(profile => (profile.id === active?.id ? {...profile, name: name.trim()} : profile)),
+        stored().map(profile => (profile.id === active?.id ? {...profile, name: name.trim()} : profile)),
         saved.activeId
       );
     }

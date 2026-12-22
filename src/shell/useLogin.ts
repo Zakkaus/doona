@@ -126,8 +126,9 @@ export function useLogin(profileId: string, api: string, backend: string, reject
   const t = useT();
   const lang = useLang();
   // A session this browser held and the backend no longer accepts has ended; it is dropped before asking again.
-  // endSession is idempotent for the page load, so running it in the initializer is safe under StrictMode.
-  const [ended] = useState(() => endSession(profileId, api));
+  // endSession is idempotent for the page load, so running it in the initializer is safe under StrictMode. A missing API
+  // refused nothing, so the session stays.
+  const [ended] = useState(() => !missingApi && endSession(profileId, api));
   const [discovered, setKind] = useState<SignIn | 'no-api' | null>(null);
   // Discovery runs without the saved credential, so a Clash API guarded by a secret answers 401 there and passes for a
   // token backend; the shell's capabilities read, made with the credential, already found no native API.
@@ -183,11 +184,12 @@ export function useLogin(profileId: string, api: string, backend: string, reject
     if (Object.keys(found).length) return;
     setBusy(true);
     const refused = await signIn(profileId, api, mode, {username, password});
+    // Cleared before the reload too: a draft's leave prompt can keep the page open.
+    setBusy(false);
     if (!refused) {
       location.reload();
       return;
     }
-    setBusy(false);
     if ('error' in refused) {
       setFailure(t('login.failed', {error: errorText(refused.error, t)}));
       return;
