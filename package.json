@@ -42,7 +42,7 @@
     "check": "pnpm check:case && pnpm typecheck && pnpm lint && pnpm check:i18n && pnpm format:check && pnpm test && pnpm check:gen"
   },
   "sizeBudget": {
-    "startupLogin": 227700,
+    "startupLogin": 228400,
     "startupActivity": 354200,
     "startupCss": 30000,
     "locale": 29200,

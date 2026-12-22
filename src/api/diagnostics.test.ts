@@ -17,11 +17,17 @@ it('keeps the newest entries up to the limit and tells its listeners', () => {
 
 it.each([
   ['a bearer token', 'denied for Bearer abc.def-1', 'denied for Bearer [redacted]'],
-  ['URL credentials and query', 'GET https://user:pw@host/a/b?token=1&x=2 failed', 'GET https://host/a/b failed'],
+  ['URL credentials and query', 'GET https://user:pw@host/a/b?token=1&x=2 failed', 'GET https://host failed'],
+  ['the path of another address', 'Get "https://sub.example:8443/s/abc123": timeout', 'Get "https://sub.example:8443": timeout'],
+  ['the query of the backend API', 'GET http://router:9527/api/v1/nodes?q=home: 502', 'GET http://router:9527/api/v1/nodes: 502'],
+  ['the path of another page on the backend host', 'http://router:9527/sub/abc123', 'http://router:9527'],
+  ['an encoded share link', 'bad node vmess://eyJhZGQiOiJoIn0=', 'bad node vmess://[redacted]'],
+  ['a readable share link', 'vless://uuid@host:443?sni=a#n, ss://aes:p/w@host:1', 'vless://[redacted], ss://[redacted]'],
+  ['a query outside http', 'dial hysteria://host.example:443?auth=pw', 'dial hysteria://host.example:443'],
   ['a long text', 'x'.repeat(400), 'x'.repeat(300) + '…'],
   ['plain text', 'upstream unreachable', 'upstream unreachable']
 ])('scrubs %s from text', (_name, text, expected) => {
-  expect(scrubText(text)).toBe(expected);
+  expect(scrubText(text, 'http://router:9527')).toBe(expected);
 });
 
 it.each([
@@ -31,7 +37,7 @@ it.each([
     {secret: '[redacted]', api_token: '[redacted]', Password: '[redacted]', nested: {Authorization: '[redacted]'}}
   ],
   ['body keys', {content: 'config text', body: 'b', text: 't', stage: 'write'}, {content: '[omitted]', body: '[omitted]', text: '[omitted]', stage: 'write'}],
-  ['strings in arrays', {urls: ['http://h/p?key=1']}, {urls: ['http://h/p']}],
+  ['strings in arrays', {urls: ['http://h/p?key=1']}, {urls: ['http://h']}],
   ['deep values', {a: {b: {c: {d: {e: 1}}}}}, {a: {b: {c: {d: '[omitted]'}}}}],
   ['scalars', {written: false, count: 3, none: null}, {written: false, count: 3, none: null}]
 ])('redacts %s', (_name, value, expected) => {

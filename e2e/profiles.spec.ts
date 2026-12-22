@@ -56,6 +56,33 @@ test('profiles add, rename, switch, and delete without losing the route', async 
   await expect(page.locator('[name=api]')).toHaveValue(`http://${new URL(origin).hostname}:9527`);
 });
 
+for (const action of ['rename', 'save'] as const)
+  test(`a ${action} keeps a token forgotten that another tab signed out of meanwhile`, async ({page}) => {
+    expectLoadFailures(page, /\/home\/api/);
+    await page.route(/\/home\/api/, route =>
+      route.fulfill({status: 401, json: {error: {code: 'authentication_required', message: 'Token required', details: null}, request_id: 'profiles'}})
+    );
+    await page.addInitScript(() => {
+      if (localStorage.getItem('doona-profiles')) return;
+      localStorage.setItem('doona-profiles', JSON.stringify([{id: 'home', name: 'Home', api: location.origin + '/home', token: 'home-secret'}]));
+      localStorage.setItem('doona-profile', 'home');
+    });
+    await page.goto('/#/settings');
+    await expect(page.locator('[name=token]')).toHaveValue('home-secret');
+    await page.evaluate(() => localStorage.setItem('doona-profiles', localStorage.getItem('doona-profiles')!.replace('home-secret', '')));
+    let scope = page.locator('form');
+    if (action === 'rename') {
+      await page.getByRole('button', {name: 'Rename profile', exact: true}).click();
+      scope = page.getByRole('dialog', {name: 'Rename profile'});
+      await scope.getByRole('textbox', {name: 'Profile name'}).fill('Router');
+    } else await page.locator('[name=api]').fill(new URL(page.url()).origin + '/home/api-root');
+    await Promise.all([page.waitForEvent('load'), scope.getByRole('button', {name: 'Save', exact: true}).click()]);
+    const profiles = await page.evaluate(() => JSON.parse(localStorage.getItem('doona-profiles')!));
+    expect(profiles).toEqual([
+      {id: 'home', name: action === 'rename' ? 'Router' : 'Home', api: expect.stringMatching(action === 'rename' ? /home$/ : /api-root$/), token: ''}
+    ]);
+  });
+
 test('corrupt stored profiles show one error without overwriting the stored data', async ({page}) => {
   await page.addInitScript(() => localStorage.setItem('doona-profiles', '{'));
   await page.goto('/#/activity');

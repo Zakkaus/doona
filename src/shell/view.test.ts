@@ -64,10 +64,13 @@ it('waits for discovery and yields protected pages to login without blocking set
     kind: 'login',
     profileId: 'router',
     api: 'https://router.test',
-    backend: 'Router',
+    backend: 'Router (https://router.test)',
     rejected: true,
     missingApi: false
   });
+  // A profile named by its address is not named twice.
+  const unnamed = {...configured, profiles: [{...configured.profiles[0], name: 'https://router.test'}]};
+  expect(shellView(unnamed, 'connections', undefined, error, undefined, null, t).content).toMatchObject({backend: 'https://router.test'});
   expect(shellView(configured, 'settings', undefined, error, undefined, null, t).content.kind).toBe('page');
   const missing = new ApiError(404, 'resource_not_found', 'not found');
   expect(shellView(configured, 'connections', undefined, missing, undefined, null, t).content).toMatchObject({kind: 'login', missingApi: true});

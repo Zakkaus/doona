@@ -36,6 +36,46 @@ test('a pairing link fills the backend draft and removes credentials from the ad
   await expect(page.locator('[name=token]')).toHaveValue('');
 });
 
+test('a pairing link for another backend is saved as its own profile, whose sign-in names the address', async ({page}) => {
+  const home = {id: 'home', name: 'Home', api: 'http://home.test', token: 'home-token'};
+  await page.addInitScript(profile => {
+    if (localStorage.getItem('doona-profiles')) return;
+    localStorage.setItem('doona-profiles', JSON.stringify([profile]));
+    localStorage.setItem('doona-profile', profile.id);
+  }, home);
+  expectLoadFailures(page, /\/api(\/|$)/);
+  await page.route(/\/api(\/.*)?$/, route =>
+    route.fulfill({
+      status: 401,
+      headers: {'Access-Control-Allow-Origin': '*', 'Access-Control-Allow-Headers': '*, Authorization'},
+      json: {error: {code: 'authentication_required', message: 'Token required', details: null}, request_id: 'r'}
+    })
+  );
+  await page.goto('/#/settings');
+  const api = page.locator('[name=api]');
+  const token = page.locator('[name=token]');
+  // A saved token stays with its origin: a path keeps it, another origin starts without one.
+  await api.fill('http://home.test/proxy');
+  await expect(token).toHaveValue('home-token');
+  await api.fill('http://router.test');
+  await expect(token).toHaveValue('');
+  await api.fill('http://home.test');
+  await expect(token).toHaveValue('home-token');
+  await page.evaluate(() => {
+    location.hash = '#/settings?api=http://router.test/honk&token=paired';
+  });
+  await expect(token).toHaveValue('paired');
+  // Another backend on the saved origin does not get the saved token.
+  await api.fill('http://home.test/other');
+  await expect(token).toHaveValue('');
+  await api.fill('http://router.test/honk');
+  await token.fill('paired');
+  await Promise.all([page.waitForEvent('load'), page.getByRole('button', {name: t('settings.save'), exact: true}).click()]);
+  await expect(page.locator('.rp-login-note')).toContainText('router.test (http://router.test/honk)');
+  const profiles = await page.evaluate(() => JSON.parse(localStorage.getItem('doona-profiles')!));
+  expect(profiles).toEqual([home, {id: expect.any(String), name: 'router.test', api: 'http://router.test/honk', token: 'paired'}]);
+});
+
 test('leaving a paired draft and staying does not write the token back into the address bar', async ({page}) => {
   await page.goto('/#/settings?api=http://router:9527&token=secret-token');
   await expect(page.locator('[name=token]')).toHaveValue('secret-token');

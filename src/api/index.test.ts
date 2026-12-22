@@ -116,6 +116,25 @@ it("keeps its backend when another tab edits the address or token of this tab's 
   expect(fetches).toEqual([[expect.stringMatching(/^https:\/\/home\.example\//), 'Bearer a']]);
 });
 
+it('drops the saved token another tab signed out of', async () => {
+  const profile = {id: 'home', name: 'Home', api: 'https://home.example', token: 'a'};
+  const values = new Map([
+    ['doona-profiles', JSON.stringify([profile])],
+    ['doona-profile', 'home']
+  ]);
+  const window = new EventTarget();
+  vi.stubGlobal('localStorage', storage(values));
+  vi.stubGlobal('window', window);
+  vi.resetModules();
+  const {getApi, holdsCredential} = await import('./index');
+  const signedIn = getApi();
+  expect(holdsCredential()).toBe(true);
+  values.set('doona-profiles', JSON.stringify([{...profile, token: ''}]));
+  window.dispatchEvent(new Event('storage'));
+  expect(holdsCredential()).toBe(false);
+  expect(getApi()).not.toBe(signedIn);
+});
+
 it('drops the password session another tab signed out of', async () => {
   const values = new Map([
     ['doona-profiles', JSON.stringify([{id: 'home', name: 'Home', api: 'https://home.example', token: ''}])],

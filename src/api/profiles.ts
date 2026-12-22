@@ -54,7 +54,8 @@ export const touchStorage = () => void revision++;
 
 let cachedProfiles: {raw: string; profiles: Profile[]} | undefined;
 // The profile this page load talks to, endpoint and token included. Another tab choosing or editing a profile changes
-// what is saved, not this tab's backend; this tab moves when it saves itself (which reloads) or is reloaded.
+// what is saved, not this tab's backend; this tab moves when it saves itself (which reloads) or is reloaded. Only
+// signing out in another tab reaches it.
 let pinned: Profile | undefined;
 let profileReadError = false;
 
@@ -123,6 +124,12 @@ export function writeProfiles({profiles, activeId}: Profiles, storage?: StorageP
     write();
   }
   if (!storage) pinned = normalized.find(profile => profile.id === id);
+  touchStorage();
+}
+
+// Another tab changed what is saved. Signing out there empties the token of this tab's backend, so this tab forgets it too.
+export function followStorage(): void {
+  if (pinned?.token && readProfiles().profiles.some(({id, api, token}) => id === pinned?.id && api === pinned.api && !token)) pinned = {...pinned, token: ''};
   touchStorage();
 }
 

@@ -173,6 +173,8 @@ it('reads Retry-After as a positive number of seconds and as null otherwise', ()
   const answer = (headers?: HeadersInit) => new Response(null, {status: 503, headers});
   expect(parseRetryAfter(answer({'Retry-After': '3'}))).toBe(3);
   expect(parseRetryAfter(answer({'Retry-After': '0.5'}))).toBe(0.5);
+  // An hour at most, so the wait always fits a browser timer.
+  for (const long of ['3601', '3000000', 'Infinity']) expect(parseRetryAfter(answer({'Retry-After': long}))).toBe(3600);
   for (const header of [undefined, {'Retry-After': '0'}, {'Retry-After': '-2'}, {'Retry-After': 'soon'}]) expect(parseRetryAfter(answer(header))).toBeNull();
 });
 
