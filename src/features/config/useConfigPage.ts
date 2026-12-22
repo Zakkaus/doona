@@ -1,6 +1,7 @@
 import {sourceForms} from './sourceForms';
 import {useEffect, useMemo, useRef, useState} from 'react';
 import {useT, useLang, LOCALE, formatNumber} from '../../i18n';
+import {validationBodyLimit} from '../../dae/fitsBody';
 import {useCapabilities, useConfig, useConfigEditor, useVersion, useRules, useDnsRules, useGroups} from '../../store';
 import {readGroupEntries} from '../../dae/groups';
 import {groupQuery} from '../shared/link';
@@ -245,7 +246,7 @@ export function useSourceCard({
   );
   useEffect(() => editor.cancel, [editor.cancel, guard.revision]);
   const draftText = draft?.text;
-  const candidates = useValidationSources(sources, isComplete, {id: source.id, content: text}, discovery?.limits.max_json_body_bytes);
+  const candidates = useValidationSources(sources, isComplete, {id: source.id, content: text}, validationBodyLimit(discovery));
   useBackgroundValidation(canValidate && draftText !== undefined ? candidates : null, setFound);
   const checkedDraft = found !== null || saveErrors !== null;
   const pending = dirty && !checkedDraft;

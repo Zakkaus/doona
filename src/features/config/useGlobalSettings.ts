@@ -8,7 +8,7 @@ import {engineOf} from '../../api/engines';
 import type {ConfigDiagnostic, ConfigSource} from '../../api/model';
 import {blockFields, scanConfig} from '../../dae/text';
 import {numberSetting, serializeSetting, settingGroups, settingValue, writeSettings, type SettingField} from '../../dae/settings';
-import {fitsBody} from '../../dae/fitsBody';
+import {fitsBody, validationBodyLimit} from '../../dae/fitsBody';
 import {fileName, restartSettings, validationSources} from '../../dae/sources';
 import {useDraftGuard} from '../../shell/draft';
 import {within} from '../../shell/route';
@@ -127,7 +127,7 @@ export function useGlobalSettings({query, go}: PageProps) {
   const save = async () => {
     if (blocked || busy || !schema || !chosen) return;
     const content = writeSettings(draft.source.content, schema, chosen.index, patch);
-    const limit = discovery?.limits.max_json_body_bytes;
+    const limit = validationBodyLimit(discovery);
     const candidates = validationSources(
       sources.filter(source => complete(source)),
       {id: source.id, content},
