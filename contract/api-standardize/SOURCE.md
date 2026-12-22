@@ -1,6 +1,6 @@
 Pin: honk ea7a33b93 fixture + group delete from honk #597
 
-SHA-256: 1334fe7aad9619bcfba21bdac778efc6d83e6aadb6a8c0448b2f1d76c65568fa
+SHA-256: 539255a281af935aa5c0a0b6ce284cc6b0f6d632459f369ce3a20c857dd40187
 
 openapi.yaml is `crates/honk-core/tests/fixtures/native_api_openapi.yaml` from
 daeuniverse/honk `main` at commit ea7a33b93, the merge of honk pull request 483
@@ -31,6 +31,9 @@ Deviations from the fixture:
   report still conforms: EffectiveConfig.x-honk omits `store` and is itself
   optional, `resources.config.x-honk` omits `store` and `create_include_in`,
   and `resources.config_validate.x-honk` omits `diff`.
+- ProbeResultItem.socket_error comes from the fixture on daeuniverse/honk
+  `main`, where it is required; here it is optional, so a honk without it still
+  conforms.
 - The other changes honk made to its fixture after ea7a33b93 are not taken.
 - HonkRevisionDetail.files inlines the `path` and `sha256` properties
   instead of a $ref into HonkRevision.sources.items, which openapi-typescript

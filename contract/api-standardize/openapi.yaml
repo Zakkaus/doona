@@ -12269,6 +12269,11 @@ components:
           type:
             - string
             - 'null'
+        socket_error:
+          description: Physical first-hop socket failure when known; null otherwise.
+          oneOf:
+            - type: 'null'
+            - $ref: '#/components/schemas/HonkSocketError'
         observed_at:
           $ref: '#/components/schemas/Timestamp'
       allOf:

@@ -3242,6 +3242,8 @@ export interface components {
             latency_ms: number | null;
             health_updated: boolean;
             error: string | null;
+            /** @description Physical first-hop socket failure when known; null otherwise. */
+            socket_error?: null | components["schemas"]["HonkSocketError"];
             observed_at: components["schemas"]["Timestamp"];
         } & unknown;
         ProbeResult: {

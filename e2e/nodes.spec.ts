@@ -973,6 +973,14 @@ test('a probe toast names its reason in words, never as a backend code', async (
   await expect(page.locator('.rp-toast')).not.toContainText(['probe_failed']);
 });
 
+test('a failed probe toast says why the first hop could not be reached', async ({page}) => {
+  const socket_error = {dialed_ip: '203.0.113.5', os_error: 'host_unreachable' as const};
+  await udpOnlyNode(page, row => ({...row, state: 'unavailable', latency_ms: null, error: 'probe_failed', socket_error}));
+  await page.goto('/#/nodes?provider=inline');
+  await page.getByRole('button', {name: 'Test hk-01', exact: true}).click();
+  await expect(page.locator('.rp-toast.negative')).toContainText('hk-01: unreachable, host unreachable (203.0.113.5)');
+});
+
 test('an unknown probe result gives its reason in words', async ({page}) => {
   await udpOnlyNode(page, row => ({...row, state: 'unknown', latency_ms: null, error: 'deadline'}));
   await page.goto('/#/nodes?provider=inline');
