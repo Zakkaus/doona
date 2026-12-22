@@ -182,6 +182,26 @@ describe('node rows', () => {
     expect(nodeRows(nodes, '', '', '', {column: 'latency', direction: 'ascending'}, contains, 'en-US').map(item => item.id)).toEqual(ascending);
     expect(nodeRows(nodes, '', '', '', {column: 'latency', direction: 'descending'}, contains, 'en-US').map(item => item.id)).toEqual([...ascending].reverse());
   });
+
+  it('sorts stability by share then attempts then name, with nodes without a figure where missing latency goes', () => {
+    const probed = (name: string, successes: number, attempts: number) =>
+      node(name, {
+        health: [{transport: 'tcp', purpose: 'data', stability: {window: 10, attempts, successes, jitter_ms: null}}] as unknown as Node['health']
+      });
+    const nodes = [
+      node('missing'),
+      probed('full-10', 10, 10),
+      probed('full-2', 2, 2),
+      probed('untried', 0, 0),
+      probed('lossy-b', 7, 10),
+      probed('lossy-a', 7, 10)
+    ];
+    const ascending = ['lossy-a', 'lossy-b', 'full-2', 'full-10', 'missing', 'untried'];
+    expect(nodeRows(nodes, '', '', '', {column: 'stability', direction: 'ascending'}, contains, 'en-US').map(item => item.id)).toEqual(ascending);
+    expect(nodeRows(nodes, '', '', '', {column: 'stability', direction: 'descending'}, contains, 'en-US').map(item => item.id)).toEqual(
+      [...ascending].reverse()
+    );
+  });
 });
 
 it.each([
