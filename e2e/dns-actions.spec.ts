@@ -27,7 +27,7 @@ test('cache deletion removes one entry and flushing requires confirmation', asyn
   await page.getByRole('button', {name: 'Clear all cache', exact: true}).click();
   await dialog.getByRole('button', {name: 'Clear all cache', exact: true}).click();
   await expect(page.getByText('No cache entries', {exact: true})).toBeVisible();
-  await expect(page.locator('.rp-toast.positive').last()).toContainText(`matched: ${cached - 1}, deleted: ${cached - 1}`);
+  await expect(page.locator('.rp-toast.positive').first()).toContainText(`matched: ${cached - 1}, deleted: ${cached - 1}`);
   expect(requests.filter(request => request.method() !== 'GET').map(request => [request.method(), new URL(request.url()).pathname])).toEqual([
     ['DELETE', `/api/v1/dns/cache/${encodeURIComponent(entries[0].entry_id)}`],
     ['POST', '/api/v1/dns/cache/flush']
