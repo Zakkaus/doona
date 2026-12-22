@@ -35,13 +35,13 @@ it('groups null rules into one unknown-rule bucket per source', () => {
   ]);
 });
 
-it('sorts snapshot counts and computes shares without accumulating repeated polls', () => {
+it('counts a snapshot and computes shares without accumulating repeated polls', () => {
   const second = {...flow, rule_id: 'r2'};
   const input = [flow, second, {...second, id: 'another-flow'}];
   const rows = ruleDistribution(input);
   expect(rows.map(row => [row.id, row.count, row.share])).toEqual([
-    ['r2', 2, 2 / 3],
-    ['r1', 1, 1 / 3]
+    ['r1', 1, 1 / 3],
+    ['r2', 2, 2 / 3]
   ]);
   expect(rows.reduce((sum, row) => sum + row.share, 0)).toBeCloseTo(1);
   expect(ruleDistribution(input)).toEqual(rows);

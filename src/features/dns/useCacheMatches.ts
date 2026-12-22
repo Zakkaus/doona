@@ -54,8 +54,14 @@ export function useCacheMatches(entries: Entries | undefined, pattern: {kind: Ma
     const matcher = dnsMatcher(pattern.kind, pattern.text);
     return {matches: matcher ? candidates.filter(entry => matcher(entry.domain)) : [], error: matcher ? undefined : ('dns.invalidName' as const)};
   }, [asynchronous, candidates, pattern]);
-  if (synchronous) return {...synchronous, pending: false};
   // Old results cannot enable deletion after the pattern, type or cache listing changes.
   const current = completed?.candidates === candidates && completed.pattern === pattern;
-  return {matches: current ? completed.matches : [], error: current ? completed.error : undefined, pending: !current};
+  const {matches, error, pending} = synchronous
+    ? {...synchronous, pending: false}
+    : {matches: current ? completed.matches : [], error: current ? completed.error : undefined, pending: !current};
+  // The table keeps the last matches of a listing until the next are found; null before there are any.
+  const [last, setLast] = useState<Entries | null>(null);
+  const shown = !entries ? null : pending ? last : matches;
+  if (shown !== last) setLast(shown);
+  return {matches, shown, error, pending};
 }

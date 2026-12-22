@@ -3,7 +3,10 @@ import type {Profile} from '../../api/profiles';
 import {storageKeys} from '../../api/storage';
 import {readFold, saveFold} from './folds';
 const profile = vi.hoisted(() => ({current: undefined as Profile | undefined}));
-vi.mock('../../api/profiles', async importOriginal => ({...(await importOriginal<object>()), pinnedProfile: () => profile.current}));
+vi.mock('../../api/profiles', async importOriginal => {
+  const actual = await importOriginal<typeof import('../../api/profiles')>();
+  return {...actual, pinnedOwner: () => actual.profileOwner(profile.current?.id ?? '', profile.current?.api ?? '')};
+});
 const home: Profile = {id: 'home', name: 'Home', api: 'http://router:2023', token: ''};
 const office: Profile = {id: 'office', name: 'Office', api: 'http://office:2023', token: ''};
 let stored: Map<string, string>;

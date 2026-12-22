@@ -108,6 +108,12 @@ export function pinnedProfile(): Profile | undefined {
   return pinned;
 }
 
+// The backend this page load talks to, as per-backend storage names it.
+export function pinnedOwner(): string {
+  const profile = pinnedProfile();
+  return profileOwner(profile?.id ?? '', profile?.api ?? '');
+}
+
 export function writeProfiles({profiles, activeId}: Profiles, storage?: StoragePort): void {
   const store = storage ?? localStorage;
   const normalized = profiles.map(profile => ({...profile, name: profile.name.trim() || profile.id, api: normalizeApi(profile.api)}));

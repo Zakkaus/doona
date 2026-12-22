@@ -1,30 +1,19 @@
 import {useSyncExternalStore} from 'react';
-import {pinnedProfile, profileOwner} from '../../api/profiles';
-import {storageKeys} from '../../api/storage';
+import {pinnedOwner} from '../../api/profiles';
+import {readRecord, storageKeys} from '../../api/storage';
 
 // The page notices the reader closed, kept per backend with the cause each had: it stays closed while the cause holds.
 export type Notice = 'dns' | 'flows' | 'rules' | 'config-unrecorded' | 'config-read-only';
 type Closed = Record<string, Record<string, string>>;
 // What this page load closed, for when storage is unavailable.
 const session: Closed = {};
-const owner = () => {
-  const profile = pinnedProfile();
-  return profileOwner(profile?.id ?? '', profile?.api ?? '');
-};
-function readClosed(): Closed {
-  try {
-    const value: unknown = JSON.parse(localStorage.getItem(storageKeys.dismissedNotices) ?? '{}');
-    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Closed) : {};
-  } catch {
-    return {};
-  }
-}
+const readClosed = () => readRecord<Closed[string]>(storageKeys.dismissedNotices);
 export function isDismissed(notice: Notice, cause: string): boolean {
-  const key = owner();
+  const key = pinnedOwner();
   return session[key]?.[notice] === cause || readClosed()[key]?.[notice] === cause;
 }
 export function dismiss(notice: Notice, cause: string) {
-  const key = owner();
+  const key = pinnedOwner();
   session[key] = {...session[key], [notice]: cause};
   const closed = readClosed();
   closed[key] = {...closed[key], [notice]: cause};

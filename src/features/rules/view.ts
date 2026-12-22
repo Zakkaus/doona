@@ -396,7 +396,8 @@ type DistributionRow = {
   id: string;
   ruleId: string;
   expression: string;
-  expressionClass: string | undefined;
+  // The recorder named the rule, so `expression` is its text rather than a label.
+  known: boolean;
   source: string;
   sourceTip: string;
   hits: string;
@@ -438,7 +439,7 @@ export function distributionView(list: FlowList | undefined, source: string, t: 
         id: row.key,
         ruleId: row.id ?? '—',
         expression: row.expression ?? t('rule.unknownRule'),
-        expressionClass: row.expression ? 'rp-code' : undefined,
+        known: !!row.expression,
         source: enumLabel(sources, row.source, t),
         sourceTip: t(sourceHelp[row.source] ?? 'rule.sourceHelp.unknown'),
         hits: formatNumber(row.count, locale),

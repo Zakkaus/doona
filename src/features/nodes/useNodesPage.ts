@@ -13,7 +13,7 @@ import {
   useVersion
 } from '../../store';
 import {useCompleteness, useConfig} from '../../store/config';
-import type {ConfigSource, HonkResources, Node, Provider} from '../../api/model';
+import type {ConfigSource, Node, Provider} from '../../api/model';
 import {toast, toastFailure, type Problem} from '../../ui/ui';
 import {useMainSourceEdit} from '../../store/mainSource';
 import {editProblem, editToast} from '../shared/pending';
@@ -70,7 +70,7 @@ import {useDialogSession, useDraftGuard} from '../../shell/draft';
 import {ApiError, errorText, noticeText, requestIdOf, type Notice} from '../../api/error';
 import {href, pickTab, tabQuery, within} from '../../shell/route';
 import {noNodeSources} from '../../api/selectors';
-import {offered} from '../../api/capabilities';
+import {honkResources, offered} from '../../api/capabilities';
 import {diagnosticMessage, oneLine} from '../../i18n/backend';
 import {nodesTabs} from './tabs';
 import type {SubscriptionDraft, SubscriptionFieldSet} from './SubscriptionFields';
@@ -207,7 +207,7 @@ export function useNodesPage({go, query}: PageProps) {
     );
   const batch = parsed && parsed.multiple ? parsed : null;
   // honk's reading of the pasted links, where it offers one: asked of the link tab only.
-  const previewOffer = (capabilities?.extensions?.['x-honk'] as HonkResources | undefined)?.node_link_preview;
+  const previewOffer = honkResources(capabilities)?.node_link_preview;
   const preview = useLinkPreview(form.value, dialog?.kind === 'node' && addMode === 'link' && previewOffer?.available ? previewOffer : null);
   // A single link is named like a batch row: its #fragment, else its host.
   const newName = byFields ? draft.name.trim() : parsed && !batch ? (parsed.rows[0]?.name ?? '') : '';
@@ -805,7 +805,7 @@ export function useNodesPage({go, query}: PageProps) {
     joinable,
     canManage: !!resources?.nodes.can_manage,
     batchNodes: removableNodes,
-    shareLinks: (capabilities?.extensions?.['x-honk'] as HonkResources | undefined)?.node_share_link?.available === true,
+    shareLinks: honkResources(capabilities)?.node_share_link?.available === true,
     busy: !!manage.busy || pendingDialog?.kind === 'removeNodes',
     reload: refetchNodes,
     joinGroup: joinExistingGroup,

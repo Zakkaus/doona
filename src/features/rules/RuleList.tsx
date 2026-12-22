@@ -247,6 +247,7 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
         if (!row) return [];
         const view = latest.current;
         return [
+          ...(row.modeManaged ? [{label: t('rule.editOutboundMode'), onAction: () => view.openEdit?.(row.id)}] : []),
           ...(editable && !row.modeManaged && !row.paused && !busy && row.editReason === null
             ? [{label: t('rule.edit'), onAction: () => view.openEdit?.(row.id)}]
             : []),
@@ -349,7 +350,7 @@ function Distribution({view, viewSwitch}: {view: Model; viewSwitch?: ReactNode})
         minWidth: 240,
         grow: 3,
         isRowHeader: true,
-        render: row => (row.expressionClass ? <DaeCode text={row.expression} /> : row.expression)
+        render: row => (row.known ? <DaeCode text={row.expression} /> : row.expression)
       },
       {id: 'source', label: t('rule.distributionSource'), minWidth: 120, grow: 0, drop: 1, render: row => <Badge tip={row.sourceTip}>{row.source}</Badge>},
       {id: 'hits', label: t('rule.hits'), minWidth: 96, grow: 0, render: row => row.hits},

@@ -44,11 +44,10 @@ export function useRoutingTrace({form, setForm, advanced, setAdvanced, touched}:
   const providers = useProviders(!!accepted && providersListed);
   const groupsListed = offered(resources, 'groups', {whileLoading: false});
   const {busy, error, run} = useAction<'trace'>();
-  const problem = error ?? capabilities.error;
   const report = useEffectEvent((error: Error) => toast('negative', t('rule.traceFailed'), toastErrorDetail(error, t)));
   useEffect(() => {
-    if (problem) report(problem);
-  }, [problem]);
+    if (error) report(error);
+  }, [error]);
   const invalid: TraceProblem | null =
     !form.domain.trim() && !form.dst_ip.trim()
       ? {field: 'domain', key: 'rule.invalidTarget'}
