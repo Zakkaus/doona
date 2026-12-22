@@ -1,4 +1,4 @@
-import {memo, useRef, useState} from 'react';
+import {lazy, memo, Suspense, useRef, useState} from 'react';
 import {PhoneWidgets} from './widgets/host';
 import {About} from './About';
 import {BackendMenuPopover} from './Backend';
@@ -16,6 +16,7 @@ import Translate from '../ui/icons/Translate';
 import logo from '../logo.svg';
 import {useT, type Lang} from '../i18n';
 import {Button, ChoiceMenu, Divider, Link} from '../ui/ui';
+import {LoadBoundary} from '../ui/LoadBoundary';
 import {ProgressCircle} from '../ui/ProgressCircle';
 import {issuesUrl} from '../api/problemReport';
 import {ReloadConfirm} from '../features/shared/ReloadConfirm';
@@ -28,6 +29,8 @@ import {useRevisionMenu} from './useRevisionMenu';
 import {preloadSearch} from './search/load';
 import {href} from './route';
 import {LanguageMenu, PaletteMenu, SchemeToggle, usePaletteChoices} from './AppearanceControls';
+
+const SaveConfigDialog = lazy(() => import('../features/shared/SaveConfigDialog').then(module => ({default: module.SaveConfigDialog})));
 
 type Appearance = NonNullable<React.ContextType<typeof SettingsContext>>['ap'];
 
@@ -185,6 +188,13 @@ export const TopBar = memo(function TopBar({
         </span>
       </div>
       {revisions && <RevisionConfirm h={revisions.restore} />}
+      {revisions?.saving && (
+        <LoadBoundary>
+          <Suspense fallback={null}>
+            <SaveConfigDialog onClose={revisions.closeSave} />
+          </Suspense>
+        </LoadBoundary>
+      )}
       <ReloadConfirm
         isOpen={confirmReload && !!commands.reload}
         onCancel={() => setConfirmReload(false)}

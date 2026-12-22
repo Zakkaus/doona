@@ -18,6 +18,7 @@ vi.mock('react', async original => ({
   useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read()
 }));
 vi.mock('../../store', () => ({useCapabilities: () => ({data: capabilities}), useConfig: () => ({data: config}), useVersion: () => ({data: version})}));
+vi.mock('../../store/runtime', () => ({useCapabilities: () => ({data: capabilities})}));
 vi.mock('../../store/config', async original => ({
   ...(await original<typeof import('../../store/config')>()),
   useConfigRevisions: () => list,

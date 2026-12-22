@@ -1,7 +1,7 @@
 import {ApiError, clientError} from '../api/error';
 import {useCallback, useEffect, useMemo, useRef, useState} from 'react';
 import {getApi} from '../api/index';
-import type {ConfigSource, ConfigValidationRequest, ConfigValidationResult, OperationAccepted} from '../api/model';
+import type {ConfigRevisionList, ConfigSource, ConfigValidationRequest, ConfigValidationResult, EffectiveConfig, OperationAccepted} from '../api/model';
 import {LocalError} from '../api/error';
 import {sha256} from '../api/hash';
 import {useResource} from './resource';
@@ -13,10 +13,23 @@ import {refetchAll} from './resourceCore';
 import {sourceAt} from '../dae/newSource';
 import {fitsBody} from '../dae/fitsBody';
 import {sharedControl, useSharedControl} from './sharedControl';
+import {followSave, saveMove} from './configSaves';
 
+// What the watched configuration last read, for a hook that must not read it itself.
+const CONFIG_READ = 'config-read';
 export function useConfig(enabled = true) {
   const api = getApi();
-  return useResource({key: ['config'], every: 0, fetch: signal => api.config(signal)}, {enabled});
+  const fetch = async (signal: AbortSignal) => {
+    const config = await api.config(signal);
+    sharedControl<EffectiveConfig | undefined>(api, CONFIG_READ, undefined).set(config);
+    return config;
+  };
+  return useResource({key: ['config'], every: 0, fetch}, {enabled});
+}
+// The latest revision as the last read of the watched configuration reported it.
+export function useConfigHead(config: EngineConfig | null) {
+  const [read] = useSharedControl<EffectiveConfig | undefined>(CONFIG_READ, undefined);
+  return config?.store(read)?.revision;
 }
 
 // The configuration as the backend holds it now, read past the watched resource, for a check that must see the
@@ -265,7 +278,7 @@ export function useConfigRevisionAction(config: EngineConfig | null) {
     ...action,
     pending,
     // With `follow` the list is read once more, for the revision this activation recorded: the active one, if the head it
-    // replaced is its parent.
+    // replaced is its parent. `left` is that head's name, which the save it belongs to may only just have moved to it.
     apply: (revision: number | null, replace: boolean, head: number | null | undefined, follow = false) =>
       action.run(revision === null ? 'import' : 'activate', async signal => {
         if (!config || sharedControl<RevisionPending | null>(api, 'config-revisions-pending', null).value) return;
@@ -273,6 +286,8 @@ export function useConfigRevisionAction(config: EngineConfig | null) {
           if (head !== undefined) {
             const fresh = await api.configRevisions(config, signal);
             if (fresh.active !== head) return {changed: fresh.active};
+            // Once the head is replaced, nothing leads from it to its save, so a failure here stops the switch.
+            await followSave(api, config, fresh, true, signal);
           }
           const accepted = await (
             revision === null ? api.importConfig(config, replace, signal) : api.activateConfigRevision(config, revision, signal, head)
@@ -287,7 +302,11 @@ export function useConfigRevisionAction(config: EngineConfig | null) {
           setPending(null);
           const result = finished(operation, 'reload');
           const list = follow ? await api.configRevisions(config, signal).catch(() => null) : null;
-          return {result, recorded: list?.revisions.find(row => row.revision === list.active && row.parent === head)?.revision};
+          return {
+            result,
+            recorded: list?.revisions.find(row => row.revision === list.active && row.parent === head)?.revision,
+            left: list?.revisions.find(row => row.revision === head)?.name
+          };
         } finally {
           if (getApi() === api) void refetchAll();
         }
@@ -299,10 +318,82 @@ export function useConfigRevisionAction(config: EngineConfig | null) {
         try {
           const operation = await settle(api, retained.operation, signal);
           setPending(null);
-          return {result: finished(operation, 'reload'), recorded: undefined};
+          return {result: finished(operation, 'reload'), recorded: undefined, left: undefined};
         } finally {
           if (getApi() === api) void refetchAll();
         }
+      })
+  };
+}
+
+// Two saves never share a name.
+const checkName = ({revisions}: ConfigRevisionList, name: string, revision?: number) => {
+  if (revisions.some(row => row.name === name && row.revision !== revision)) throw new LocalError('config.revisions.nameTaken');
+};
+export function useConfigNaming(config: EngineConfig | null, scope?: unknown) {
+  const api = getApi();
+  const {busy, error, run} = useAction<'rename' | 'save'>({scope});
+  // The list and the configuration are read again below, once the name is set.
+  const editor = useConfigEditor(() => undefined, {rethrow: true});
+  const act = (kind: 'rename' | 'save', action: (config: EngineConfig, signal: AbortSignal) => Promise<unknown>) =>
+    run(kind, async signal => {
+      if (!config) return false;
+      try {
+        await action(config, signal);
+        return true;
+      } finally {
+        if (getApi() === api) void refetchAll();
+      }
+    });
+  return {
+    busy: busy !== null,
+    error,
+    // A first name for a backup the running configuration came from would move on to that configuration. So the running
+    // one is saved too, as `running`, unless it belongs to a save already.
+    rename: (revision: number, name: string | null, running: string) =>
+      act('rename', async (config, signal) => {
+        const list = await api.configRevisions(config, signal);
+        const {active, revisions} = list;
+        // Without its name, the running save would take the name of the save it was made from.
+        if (!name && revision === active) {
+          const cleared = revisions.map(row => (row.revision === revision ? {...row, name: null} : row));
+          if (saveMove({active, revisions: cleared}, true)) throw new LocalError('config.revisions.nameRunning');
+        }
+        if (name) {
+          checkName(list, name, revision);
+          const unnamed = revisions.some(row => row.revision === revision && !row.name);
+          const named = revisions.map(row => (row.revision === revision ? {...row, name} : row));
+          if (unnamed && active !== revision && saveMove({active, revisions: named}, true)?.from === revision) {
+            if (!(await followSave(api, config, list, true, signal))) {
+              let free = running;
+              for (let n = 2; named.some(row => row.name === free); n++) free = `${running} ${n}`;
+              await api.renameConfigRevision(config, active!, free, signal);
+            }
+          }
+        }
+        await api.renameConfigRevision(config, revision, name, signal);
+      }),
+    // Saves the running configuration under a new name. A head that carries another save's name keeps it: the unchanged
+    // main source is written again, and the revision that records takes the new name.
+    save: (name: string) =>
+      act('save', async (config, signal) => {
+        const list = await api.configRevisions(config, signal);
+        checkName(list, name);
+        const moved = await followSave(api, config, list, false, signal);
+        let target = list.revisions.find(row => row.revision === list.active);
+        if (moved || target?.name) {
+          const fresh = await readConfigFresh(api, signal);
+          // Another client that switches meanwhile must not have its save copied or renamed.
+          if (config.store(fresh)?.revision !== list.active) throw new LocalError('config.changedMeanwhile');
+          await editor.apply(
+            fresh.sources.find(source => source.kind === 'main')!,
+            text => text
+          );
+          const {active, revisions} = await api.configRevisions(config, signal);
+          target = revisions.find(row => row.revision === active && row.parent === list.active && row.origin === 'write' && !row.name);
+        }
+        if (!target) throw new LocalError('config.changedMeanwhile');
+        await api.renameConfigRevision(config, target.revision, name, signal);
       })
   };
 }

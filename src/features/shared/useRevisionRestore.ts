@@ -66,7 +66,7 @@ export function useRevisionRestore(load: boolean) {
         }
         return;
       }
-      const name = view.rows.find(row => row.revision === head)?.name;
+      const name = result.left;
       toast(
         'positive',
         revision === null ? t('config.backup.imported') : t('config.revisions.restored', {revision}),
@@ -119,6 +119,7 @@ export function useRevisionRestore(load: boolean) {
     list,
     store,
     view,
+    canSave: view.named && management.canActivate && store?.recorded === true,
     confirmation,
     target,
     problem,

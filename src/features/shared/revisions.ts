@@ -2,6 +2,7 @@ import type {ConfigRevisionList} from '../../api/model';
 import type {Translator} from '../../i18n';
 import {formatNumber} from '../../i18n';
 import {formatBytes, localTime} from '../../i18n/format';
+import {saveMove} from '../../store/configSaves';
 
 export function historyView(
   list: ConfigRevisionList | undefined,
@@ -47,14 +48,16 @@ export function historyView(
   };
 }
 
-// The revisions worth switching between: named ones, then recent ones, each content once. The current one is the row
-// with the active revision's content, since switching records that content again under a new number; none is when the
-// running configuration is not recorded.
+// The revisions worth switching between: every save, then recent backups, each content once. The current one is the save
+// the active revision belongs to, or else the backup with its content, since switching records that content again under a
+// new number; none is when the running configuration is not recorded.
 export function revisionChoices({rows, unrecorded}: ReturnType<typeof historyView>) {
-  const seen = new Set<string>();
-  const choices = [...rows.filter(row => row.name), ...rows.filter(row => !row.name)]
-    .filter(row => !seen.has(row.content_sha256) && seen.add(row.content_sha256))
-    .slice(0, 5);
-  const active = unrecorded ? undefined : rows.find(row => row.head)?.content_sha256;
-  return {choices, current: choices.find(row => row.content_sha256 === active)?.id ?? ''};
+  const saves = rows.filter(row => row.name);
+  const seen = new Set(saves.map(row => row.content_sha256));
+  const backups = rows.filter(row => !row.name && !seen.has(row.content_sha256) && seen.add(row.content_sha256));
+  const choices = [...saves, ...backups.slice(0, Math.max(0, 5 - saves.length))];
+  const head = rows.find(row => row.head);
+  if (!head || unrecorded) return {choices, current: ''};
+  const save = head.name ? head.revision : saveMove({active: head.revision, revisions: rows}, true)?.from;
+  return {choices, current: choices.find(row => (save ? row.revision === save : !row.name && row.content_sha256 === head.content_sha256))?.id ?? ''};
 }

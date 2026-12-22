@@ -34,7 +34,15 @@ export function createRevisions(
         bytes: new TextEncoder().encode(content).length,
         sources: snapshot.map(source => ({path: source.path, sha256: source.content_sha256}))
       };
-      entries = [{metadata, sources: snapshot}, ...entries].slice(0, max);
+      const all = [{metadata, sources: snapshot}, ...entries];
+      // Named and unnamed revisions each have the limit to themselves; a link to a pruned one becomes null.
+      const tier = (named: boolean) => all.filter(entry => (entry.metadata.name !== null) === named).slice(0, max);
+      const kept = new Set([...tier(true), ...tier(false)].map(entry => entry.metadata.revision));
+      entries = all.filter(entry => kept.has(entry.metadata.revision));
+      for (const {metadata} of entries) {
+        if (!kept.has(metadata.parent!)) metadata.parent = null;
+        if (!kept.has(metadata.restored_from!)) metadata.restored_from = null;
+      }
     };
   }
   const requireCapability = (available: boolean) => {

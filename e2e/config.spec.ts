@@ -1502,6 +1502,49 @@ test('the top bar switches at once and back again', async ({page}) => {
   ]);
 });
 
+test('a save keeps its later edits after switching away and back', async ({page}) => {
+  const {api, handlers} = await revisionBackend(page);
+  for (let n = 1; n <= 8; n++) {
+    handlers[`PATCH x-honk/config/revisions/${n}`] = request => api.renameConfigRevision(honkConfig, n, request.postDataJSON().name);
+    handlers[`POST x-honk/config/revisions/${n}/activate`] = () => api.activateConfigRevision(honkConfig, n);
+  }
+  const main = async () => (await api.config()).sources.find(source => source.kind === 'main')!;
+  const menu = page.getByRole('button', {name: 'Switch configuration', exact: true});
+  const toast = page.locator('.rp-toast.positive');
+  const saveAs = async (name: string) => {
+    await menu.click();
+    await page.getByRole('menuitem', {name: 'Save current configuration as…'}).click();
+    const dialog = page.getByRole('dialog', {name: 'Save current configuration'});
+    await dialog.getByLabel('Name').fill(name);
+    await dialog.getByRole('button', {name: 'Save', exact: true}).click();
+    return dialog;
+  };
+  const {id} = await main();
+  await page.goto(`/#/config?tab=source&source=${id}`);
+  await expect(await saveAs('Office')).toHaveCount(0);
+  const taken = await saveAs('Office');
+  await expect(taken).toContainText('Another backup already has this name');
+  await taken.getByLabel('Name').fill('Home');
+  await taken.getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(taken).toHaveCount(0);
+  await page.locator('.cm-content').click();
+  await page.keyboard.press('ControlOrMeta+End');
+  await page.keyboard.insertText('\n# edited at home\n');
+  await page.getByRole('button', {name: 'Apply', exact: true}).click();
+  await confirmApply(page);
+  await expect.poll(async () => (await main()).content).toContain('# edited at home');
+  await menu.click();
+  await expect(page.getByRole('menuitemradio', {name: 'Home'})).toBeChecked();
+  await page.getByRole('menuitemradio', {name: 'Office'}).click();
+  await expect(toast.getByRole('button', {name: 'Switch back to backup Home', exact: true})).toBeVisible();
+  expect((await main()).content).not.toContain('# edited at home');
+  await menu.click();
+  await expect(page.getByRole('menuitemradio', {name: 'Office'})).toBeChecked();
+  await page.getByRole('menuitemradio', {name: 'Home'}).click();
+  await expect(toast.getByRole('button', {name: 'Switch back to backup Office', exact: true})).toBeVisible();
+  expect((await main()).content).toContain('# edited at home');
+});
+
 test('a switch from the top bar that validation refuses opens the dialog with its diagnostics', async ({page}) => {
   const {api, handlers, requests} = await revisionBackend(page);
   const main = (await api.config()).sources.find(source => source.kind === 'main')!;

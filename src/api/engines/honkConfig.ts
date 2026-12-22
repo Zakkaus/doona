@@ -27,7 +27,7 @@ function management(capabilities: Capabilities | undefined): ConfigManagement {
 }
 function configStore(config: EffectiveConfig | undefined) {
   const store = (config as HonkConfig | undefined)?.['x-honk']?.store;
-  return store ? {recorded: store.recorded} : undefined;
+  return store ? {recorded: store.recorded, revision: store.revision} : undefined;
 }
 // The effect stands in for the code, which only tells the reasons apart; the message carries the reason.
 const compatibility: EngineConfig['compatibility'] = (resource, report) => {
