@@ -37,7 +37,7 @@ it('names the setting of a recorder the configuration turns off', () => {
 
 it('links Settings for a recorder set to Off there, with or without a reason from the engine', () => {
   const off = {allowed: true, mode: 'off', active: false} as const;
-  const expected = {text: 'DNS log: turned off in Settings', link: settings};
+  const expected = {cause: 'mode-off', text: 'DNS log: turned off in Settings', link: settings} as const;
   expect(look('dns_log', () => {}, off)).toEqual(expected);
   expect(look('dns_log', () => {}, off, other)).toEqual(expected);
   expect(renderToStaticMarkup(<MissingLine inline missing={expected} />)).toContain('href="#/settings?card=runtime"');
@@ -52,6 +52,7 @@ it('explains flows recorded on demand', () => {
 
 it('says a feature is not in this version and links the version requirements', () => {
   expect(look('events', resources => (resources.events.available = false))).toEqual({
+    cause: 'build-lacks',
     text: 'Events: not in this version',
     link: {href: docsHref('en', 'honk-version'), text: t('ov.lim.docsVersion'), external: true}
   });

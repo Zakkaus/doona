@@ -18,6 +18,7 @@ import {
 } from '../../ui/ui';
 import Download from '../../ui/icons/Download';
 import {useConfigHistory} from './useConfigHistory';
+import {useDismissed} from '../shared/useDismissed';
 import {NameForm, SaveConfigDialog} from '../shared/SaveConfigDialog';
 import {RevisionConfirm} from '../shared/RevisionConfirm';
 
@@ -26,6 +27,7 @@ const renameForm = 'config-rename-form';
 export function ConfigHistory() {
   const t = useT();
   const h = useConfigHistory();
+  const [unrecordedClosed, closeUnrecorded] = useDismissed('config-unrecorded', 'config.revisions.unrecorded');
   return (
     <>
       <div className="rp-cluster">
@@ -48,7 +50,11 @@ export function ConfigHistory() {
         )}
       </div>
       <ErrorMessage error={h.exportError} message={error => t('config.backup.exportFailed', {error})} />
-      {h.view.unrecorded && <InlineAlert tone="informative">{t('config.revisions.unrecorded')}</InlineAlert>}
+      {h.view.unrecorded && !unrecordedClosed && (
+        <InlineAlert tone="informative" onClose={closeUnrecorded}>
+          {t('config.revisions.unrecorded')}
+        </InlineAlert>
+      )}
       {h.management.revisions && (
         <>
           <ErrorMessage error={h.list.error} onRetry={h.list.refetch} />

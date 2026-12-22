@@ -25,7 +25,7 @@ import Close from '../../ui/icons/Close';
 import Edit from '../../ui/icons/Edit';
 import FileText from '../../ui/icons/FileText';
 import {Coverage} from '../shared/Coverage';
-import {MissingLine} from '../shared/MissingData';
+import {MissingLine, MissingNotice} from '../shared/MissingData';
 import {BackendText} from '../shared/BackendText';
 import type {PageProps} from '../../shell/routes';
 import {ruleListSkeleton} from './skeleton';
@@ -281,7 +281,8 @@ export function RuleDictionary({view, viewSwitch}: {view: DictionaryModel; viewS
         </Card>
       )}
       <ErrorMessage error={view.error} onRetry={view.retry} />
-      {view.missing && <MissingLine alert missing={view.missing} />}
+      {/* The table stands without its hits, so a closed notice still leaves the reason. */}
+      {view.missing && <MissingNotice notice="rules" missing={view.missing} keepLine />}
       <DataTable
         label={view.copy.label}
         loading={view.loading}

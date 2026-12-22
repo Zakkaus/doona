@@ -35,7 +35,7 @@ import {useFlowRecords} from './useFlowRecords';
 import {ruleHref} from '../shared/link';
 import {QuickRuleButton, RuleDialog} from '../shared/RuleDialog';
 import {useFlowsPage} from './useFlowsPage';
-import {MissingLine} from '../shared/MissingData';
+import {MissingLine, MissingNotice} from '../shared/MissingData';
 import {TableCards} from '../../ui/TableCards';
 
 type FlowRow = ReturnType<typeof useFlowRecords>['rows'][number];
@@ -66,7 +66,8 @@ function RoutingMap(props: PageProps) {
         </Button>
       </Toolbar>
       <ErrorMessage error={view.error} onRetry={view.retry} />
-      {view.missing && view.state === 'ready' && <MissingLine alert missing={view.missing} />}
+      {/* The tree draws the rules without any flow, so a closed notice still leaves the reason. */}
+      {view.missing && view.state === 'ready' && <MissingNotice notice="flows" missing={view.missing} keepLine />}
       <Card
         title={t('flow.topology')}
         note={t('flow.topologyNote')}
