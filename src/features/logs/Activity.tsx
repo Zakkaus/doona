@@ -83,16 +83,21 @@ export function LogActivity({
     };
   }, [map, span, clock, heads, p, t]);
   const note = (n: number) => (replay === undefined ? t('log.chart.sample', {n, limit}) : t('log.chart.sampleReplay', {n, limit, replay}));
-  // Loaded and empty (cleared, or a filter that matches nothing) still shows the capacity note; only the hold's skeleton goes.
-  if (!records.length)
+  if (!records.length && waiting)
     return (
       <ActivityHold
         heads={heads}
         levels={map.rows.map(row => row.level)}
         time={clock.format(0)}
         note={t('log.chart.sampleReplay', {n: 0, limit, replay: replay ?? limit})}
-        waiting={waiting}
       />
+    );
+  // Loaded and empty (cleared, or a filter that matches nothing) keeps only the capacity note.
+  if (!records.length)
+    return (
+      <div className="rp-chart-page">
+        <Card title={t('log.chart.title')} note={note(0)} />
+      </div>
     );
   const busiest = map.busiest;
   const facts: ChartFact[] = !busiest
@@ -118,19 +123,7 @@ export function LogActivity({
 
 // The strip and the card laid out as loaded, hidden, each with a skeleton block over it: it takes the loaded chart's
 // height exactly, with a row per level and the time marks below them.
-function ActivityHold({
-  heads,
-  levels,
-  time,
-  note,
-  waiting
-}: {
-  heads: Map<LogLevel, {text: string; label: ReactNode}>;
-  levels: LogLevel[];
-  time: string;
-  note: string;
-  waiting: boolean;
-}) {
+function ActivityHold({heads, levels, time, note}: {heads: Map<LogLevel, {text: string; label: ReactNode}>; levels: LogLevel[]; time: string; note: string}) {
   const t = useT();
   const facts: ChartFact[] = [
     {label: t('log.chart.errors'), value: t('log.chart.count', {n: 0}), icon: <AlertTriangle />, tint: 'c5'},
@@ -138,16 +131,16 @@ function ActivityHold({
   ];
   const rows = levels.map(level => ({id: level, color: 'transparent', label: heads.get(level)!.label, counts: [0], titles: ['']}));
   return (
-    <div className="rp-chart-page" inert={waiting || undefined} aria-hidden={waiting || undefined}>
+    <div className="rp-chart-page" inert aria-hidden>
       <div className="rp-chart-hold">
         <FactStrip facts={facts} />
-        {waiting && <SkeletonCover />}
+        <SkeletonCover />
       </div>
       <div className="rp-chart-hold">
         <Card title={t('log.chart.title')} note={note}>
           <Heatmap label={t('log.chart.title')} columns={[time]} rows={rows} />
         </Card>
-        {waiting && <SkeletonCover />}
+        <SkeletonCover />
       </div>
     </div>
   );

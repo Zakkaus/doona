@@ -1,6 +1,6 @@
 import {ProbeOptionsDialog} from '../shared/ProbeOptionsDialog';
 import {createContext, useContext, useLayoutEffect, useMemo, useRef, type ComponentProps, type ReactNode} from 'react';
-import {copyText} from '../shared/copy';
+import {copyAndToast} from '../shared/copyAndToast';
 import {LOCALE, useLang, useT} from '../../i18n';
 import {formatBytes} from '../../i18n/format';
 import {addU64} from '../../api/u64';
@@ -21,7 +21,6 @@ import {
   SkeletonBar,
   SkeletonGroup,
   type TableColumn,
-  toast,
   Toolbar
 } from '../../ui/ui';
 import {NodeName, FlagEditingContext} from '../../ui/NodeName';
@@ -238,7 +237,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
         return [
           ...(row.canProbe && !latest.current.probeBusy ? [{label: t('nodes.testLatency'), onAction: row.probe}] : []),
           ...(open ? [{label: t('act.viewDetails'), onAction: open}] : []),
-          {label: t('ui.copyName'), onAction: () => void copyText(row.name).then(ok => ok && toast('positive', t('ui.copied')))},
+          {label: t('ui.copyName'), onAction: () => void copyAndToast(row.name, t, 'ui.copied')},
           ...(row.shareLink ? [{label: t('nodes.copyShareLink'), onAction: row.shareLink}] : []),
           ...(row.edit ? [{label: t('nodes.editAction'), onAction: row.edit}] : [])
         ];

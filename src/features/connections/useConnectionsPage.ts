@@ -23,7 +23,7 @@ import {compareNames} from '../../i18n/format';
 import type {PageProps} from '../../shell/routes';
 import {columns, readView, viewKey, collapseAll, expandGroup, revealTarget, toggleGroup, type ConnectionView, type GroupCollapse} from './viewState';
 import {closableState, closeSelection, connectionsExport, connectionDetail, connectionTrace, filterMenu, type CloseSelection} from './view';
-import {copyText} from '../shared/copy';
+import {copyAndToast} from '../shared/copyAndToast';
 import {connectionsView, connectionTableView} from './tableRows';
 import {offered} from '../../api/capabilities';
 import {pathLatency} from './latency';
@@ -83,7 +83,8 @@ export function useConnectionsPage({go, query}: PageProps) {
   useEffect(() => {
     latest.current = query;
   });
-  const select = (id: string | null) => go('connections', stay(latest.current, {id}));
+  // Opening a connection adds a history entry; moving between connections or closing replaces it, so Back skips the rows.
+  const select = (id: string | null) => go('connections', stay(latest.current, {id}), {replace: new URLSearchParams(latest.current).has('id')});
   // Filtering follows typing at React's pace, not a fixed delay, so an export or close right after typing sees it.
   const settledText = useDeferredValue(text);
   // A MAC address in any form the backend reads, written as it reports them. One it cannot read is still sent, so its
@@ -278,10 +279,13 @@ export function useConnectionsPage({go, query}: PageProps) {
       setText('');
       go('connections', stay(query, {network: null, out: null, rule: null, q: null, src: null, mac: null}));
     },
-    error: resource.error,
-    retry: resource.refetch,
+    // The banner and the chart report the read behind the open tab: with a protocol chosen, the two differ.
+    error: tab === 'traffic' ? traffic.error : resource.error,
+    retry: tab === 'traffic' ? traffic.refetch : resource.refetch,
     loading: resource.loading && !resource.data,
     truncated: !!resource.data?.truncated,
+    trafficLoading: traffic.loading && !traffic.data,
+    trafficTruncated: !!traffic.data?.truncated,
     canClose,
     canViewFlow,
     closeAll: {
@@ -332,7 +336,7 @@ export function useConnectionsPage({go, query}: PageProps) {
         const target = row.domain || row.dst;
         const trace = offered(capabilities.data?.resources, 'routing_trace', {whileLoading: false}) && connectionTrace(row);
         return [
-          ...(target ? [{label: t('conn.copyTarget'), onAction: () => void copyText(target).then(ok => ok && toast('positive', t('ui.copied')))}] : []),
+          ...(target ? [{label: t('conn.copyTarget'), onAction: () => void copyAndToast(target, t, 'ui.copied')}] : []),
           ...(trace ? [{label: t('conn.trace'), onAction: () => go('rules', trace)}] : []),
           ...(canClose && !closing.busy && closableState(row.state) && row.observed_by !== 'ebpf'
             ? [{label: t('conn.close'), onAction: () => void close(id)}]

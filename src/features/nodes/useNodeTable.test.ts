@@ -51,6 +51,7 @@ const input: Parameters<typeof useNodeTable>[0] = {
   source: {writable: false, busy: false, main: null} as Parameters<typeof useNodeTable>[0]['source'],
   joinable: [],
   canManage: false,
+  batchNodes: new Set(nodes.map(node => node.id)),
   shareLinks: false,
   busy: false,
   reload: vi.fn(),
@@ -188,6 +189,19 @@ it('offers no removal for a selection containing only subscription and include n
   expect(read().deleteSelectedLabel).toBeNull();
   read().removeSelected();
   expect(input.onRemoveSelected).not.toHaveBeenCalled();
+});
+it('counts only the selected nodes a batch removal takes, leaving their row removal', () => {
+  overrides = {
+    canManage: true,
+    providers: [{id: 'inline', kind: 'inline'}] as typeof input.providers,
+    nodes: nodes.map(node => ({...node, provider_id: 'inline'})),
+    batchNodes: new Set([nodes[0].id])
+  };
+  read().selection.onChange(new Set([nodes[0].id, nodes[1].id]));
+  expect(read().deleteSelectedLabel).toBe('Remove selected (1)');
+  expect(read().rows[1].removable).toBe(true);
+  read().selection.onChange(new Set([nodes[1].id]));
+  expect(read().deleteSelectedLabel).toBeNull();
 });
 it('does not fall back to all nodes when the selected nodes cannot be probed', () => {
   read().selection.onChange(new Set([nodes[3].id]));

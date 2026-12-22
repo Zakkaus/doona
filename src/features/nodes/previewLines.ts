@@ -1,4 +1,5 @@
 import type {Key, Translator} from '../../i18n';
+import {enumLabel} from '../../i18n/enum';
 import type {HonkNodeLinkPreview} from '../../api/model';
 
 // Why honk skips a pasted line, by its fixed code.
@@ -32,7 +33,7 @@ export function previewLines(preview: HonkNodeLinkPreview, t: Translator): Previ
     name: '—',
     protocol: '—',
     imports: false,
-    text: row.field ? t('ui.aside', {text: t(skipKeys[row.code]), note: row.field}) : t(skipKeys[row.code])
+    text: row.field ? t('ui.aside', {text: enumLabel(skipKeys, row.code, t), note: row.field}) : enumLabel(skipKeys, row.code, t)
   }));
   return [...imported, ...skipped].sort((a, b) => a.line - b.line);
 }

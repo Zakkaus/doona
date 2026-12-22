@@ -1,16 +1,18 @@
 import {useT} from '../../i18n';
-import {Disclosure, LabeledSelect, Switch, TextField, Toolbar} from '../../ui/ui';
+import {Disclosure, LabeledSelect, NumberField, numberFromText, Switch, TextField, textFromNumber, Toolbar} from '../../ui/ui';
 import {xhttpModes, type XhttpChange, type XhttpDownload, type XhttpFields} from '../../dae/xhttp';
 
 // The controller owns the draft, its validation and the link these fields update.
 export function XhttpOptions({
   fields,
   duplicates,
+  portError,
   onChange: set,
   isDisabled
 }: {
   fields: XhttpFields;
   duplicates: ReadonlySet<number>;
+  portError?: string;
   onChange: (change: XhttpChange) => void;
   isDisabled?: boolean;
 }) {
@@ -104,12 +106,17 @@ export function XhttpOptions({
               spellCheck={false}
               onChange={address => setDownload({address})}
             />
-            <TextField
+            <NumberField
+              isRequired
               isDisabled={isDisabled}
               label={t('nodes.xhttp.downloadPort')}
-              value={fields.download.port}
-              width={96}
-              onChange={port => setDownload({port})}
+              width={120}
+              value={numberFromText(fields.download.port)}
+              minValue={1}
+              maxValue={65535}
+              step={1}
+              error={portError}
+              onChange={value => setDownload({port: textFromNumber(value)})}
             />
           </Toolbar>
           <TextField

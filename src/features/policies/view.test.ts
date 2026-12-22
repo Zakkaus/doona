@@ -707,6 +707,7 @@ it('reads a Score group switch, trials and coverage', () => {
   );
   expect(idle).toMatchObject({trials: null, reason: '—', switchedAt: null});
   expect(scoreFacts({...score, trials_failed: '30'}, locale, t).trials?.tone).toBe('warn');
+  expect(scoreFacts({...score, last_switch_reason: 'new_reason' as 'initial'}, locale, t).reason).toBe('new_reason');
   // A missing count leaves the share unknown instead of reading as zero.
   const missing = {...score, trials_failed: null, canary_rollbacks: undefined} as unknown as typeof score;
   expect(scoreFacts(missing, locale, t)).toMatchObject({trials: null, rollbacks: '—'});

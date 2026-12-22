@@ -258,10 +258,10 @@ export function Connections(props: PageProps) {
         latency={vm.latency}
         latencyError={vm.latencyError}
         retryLatency={vm.retryLatency}
-        truncated={vm.truncated}
+        truncated={vm.trafficTruncated}
         uncounted={vm.trafficUncounted}
         onSelect={vm.openInList}
-        loading={vm.loading}
+        loading={vm.trafficLoading}
       />
     )
   };

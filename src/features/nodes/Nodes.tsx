@@ -74,6 +74,7 @@ export function Nodes(props: PageProps) {
     setJoinPicked,
     xhttp,
     headerDuplicates,
+    xhttpPortError,
     setXhttp,
     removing,
     dialogTitle,
@@ -209,7 +210,7 @@ export function Nodes(props: PageProps) {
       ))}
       {xhttp && (
         <Suspense fallback={null}>
-          <XhttpOptions fields={xhttp} duplicates={headerDuplicates} isDisabled={pending} onChange={setXhttp} />
+          <XhttpOptions fields={xhttp} duplicates={headerDuplicates} portError={xhttpPortError} isDisabled={pending} onChange={setXhttp} />
         </Suspense>
       )}
     </>

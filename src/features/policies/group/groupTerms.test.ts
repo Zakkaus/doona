@@ -1,6 +1,7 @@
 import {expect, it, vi} from 'vitest';
 import {ApiError} from '../../../api/error';
-import type {Node} from '../../../api/model';
+import type {ConfigSource, Node} from '../../../api/model';
+import {readGroupEntries} from '../../../dae/groups';
 import {newGroupCondition, type GroupConditionKind, type GroupConditionRow} from '../../../dae/groupConditions';
 import {addAlternative, changeTerm, conditionTerms, kindChoices, removeAlternative} from './groupTerms';
 
@@ -73,7 +74,10 @@ vi.mock('../../../store', () => ({
 const config = vi.hoisted(() => ({data: undefined as {sources: unknown[]} | undefined}));
 const version = vi.hoisted(() => ({data: undefined as {engine: {name: string}} | undefined}));
 vi.mock('../../../store/config', () => ({useConfig: () => ({data: config.data})}));
-vi.mock('../../../shell/draft', () => ({useDraftGuard: () => ({clear: vi.fn()}), useDialogSession: () => ({next: vi.fn(), start: () => () => true})}));
+vi.mock('../../../shell/draft', async original => ({
+  ...(await original<typeof import('../../../shell/draft')>()),
+  useDraftGuard: () => ({clear: vi.fn()})
+}));
 vi.mock('../../../i18n', async original => ({
   ...(await original<typeof import('../../../i18n')>()),
   useLang: () => 'en',
@@ -177,4 +181,55 @@ it('offers a group exit only on honk, among the nodes a chain can tunnel through
   read().save(vi.fn());
   expect(apply.mock.calls[0][0]('')).toContain("exit: 'jp 01'");
   version.data = undefined;
+});
+
+it('opens no created group whose dialog was closed while the write ran', async () => {
+  hookHarness.reset();
+  const onCreated = vi.fn();
+  const apply = vi.fn().mockResolvedValue({kind: 'ok'});
+  const read = () =>
+    hookHarness.render(() =>
+      useGroupDialog({
+        mode: 'create',
+        source: {main: null, writable: true, busy: false, apply},
+        taken: new Set(),
+        outbounds: {groups: [], nodes: [], links: new Map()},
+        nodes: [],
+        onCreated
+      })
+    );
+  read().show();
+  read().name!.change('work');
+  read().save(vi.fn());
+  read().close();
+  await Promise.resolve();
+  await Promise.resolve();
+  expect(onCreated).not.toHaveBeenCalled();
+});
+
+it('saves against the group as read again after a refusal and an undo', async () => {
+  hookHarness.reset();
+  const content = 'group { g { policy: min } }';
+  const apply = vi.fn().mockResolvedValue({kind: 'failed', error: new ApiError(412, 'precondition_failed', 'changed')});
+  let origin = {content, writable: true, kind: 'main'} as ConfigSource;
+  const read = () =>
+    hookHarness.render(() =>
+      useGroupDialog({
+        mode: 'edit',
+        name: 'g',
+        source: {main: origin, writable: true, busy: false, apply, error: null, retry: vi.fn()},
+        declaration: {owner: {entry: readGroupEntries(content)[0], origin}, complete: true, loaded: true, error: null},
+        context: {g: undefined, members: [], outbounds: {groups: [], nodes: [], links: new Map()}}
+      })
+    );
+  read().show();
+  read().setPolicy('random');
+  read().save(vi.fn());
+  await vi.waitFor(() => expect(read().problem).not.toBeNull());
+  const fresh = {...origin, content: `# changed\n${content}`};
+  origin = fresh;
+  read().undo();
+  read().setPolicy('random');
+  read().save(vi.fn());
+  expect(apply.mock.calls[1][1]).toBe(fresh);
 });

@@ -66,6 +66,14 @@ test('logs filter the stream, pause incoming rows, export and clear', async ({pa
   await expect(page.getByRole('button', {name: 'Export', exact: true})).toBeDisabled();
 });
 
+test('a filter that matches nothing keeps the capacity note and holds no chart space', async ({page}) => {
+  await page.goto('/#/logs');
+  await expect(page.getByRole('group', {name: 'Log activity over time'})).toBeVisible();
+  await page.getByRole('searchbox', {name: 'Module', exact: true}).fill('no-such-module');
+  await expect(page.getByText(/^From the latest 0 records/)).toBeVisible();
+  await expect(page.locator('.rp-chart-hold')).toHaveCount(0);
+});
+
 test('the log stream holds still placeholder rows under the header until it opens', async ({page}) => {
   const {api} = await mockBackend(page);
   const runtime = await api.runtime();

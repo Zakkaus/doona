@@ -118,6 +118,23 @@ export function useGlobalSettings({query, go}: PageProps) {
     complete(source) === true &&
     !engine.holdsCredentials(source);
   const busy = !!editor.busy;
+  // The draft can move onto the file as it is now only where its section is plainly the same one: no more than one
+  // before and after, and no edited key written twice.
+  const sections = (content: string) => {
+    const {blocks, tokens} = scanConfig(content);
+    return blocks.filter(block => block.name === schema?.name).map(block => blockFields(content, block, tokens));
+  };
+  const before = conflict ? sections(draft.source.content) : [];
+  const after = conflict ? sections(source?.content ?? '') : [];
+  const rebase =
+    conflict &&
+    source &&
+    draft.id === chosen.id &&
+    before.length <= 1 &&
+    before.length === after.length &&
+    !Object.keys(patch).some(key => (after[0] ?? []).filter(field => field.name === key).length > 1)
+      ? {...draft, source}
+      : null;
   const blocked = !draft || !writable || conflict || fields.some(field => field.key in patch && field.invalid);
   const rejected = refusalDetails(editor.error)?.diagnostics ?? null;
   const unread = editor.error instanceof LocalError && editor.error.key === 'ui.writtenNotRead';
@@ -177,6 +194,13 @@ export function useGlobalSettings({query, go}: PageProps) {
     writable,
     dirty: !!draft,
     conflict,
+    keep: rebase
+      ? () => {
+          editor.cancel();
+          setFailure(null);
+          setDraft(rebase);
+        }
+      : null,
     failure: Array.isArray(refusal) ? (restart.length ? null : t('config.invalid', {n: refusal.filter(item => item.level === 'error').length})) : refusal,
     restart,
     restartCommand: engine.restartCommand,

@@ -1,4 +1,4 @@
-import {useMemo, useRef, useState} from 'react';
+import {useMemo, useRef, useState, useEffect} from 'react';
 import {useLang, useT} from '../../../i18n';
 import {offered} from '../../../api/capabilities';
 import {useCapabilities, useNodes, useProviders, useVersion} from '../../../store';
@@ -269,6 +269,8 @@ export function useGroupDialog(input: Input): GroupDialogView {
   const saving = useRef(false);
   const nameProblem = creating && draft ? groupNameError(draft.name.trim(), input.taken, t, dae) : null;
   const session = useDialogSession();
+  // Leaving the page ends the session, as Cancel does.
+  useEffect(() => session.next, [session]);
   const [problem, setProblem] = useState<GroupDialogView['problem']>(null);
   const refuse = (text: string, kind?: Problem['kind'], refused?: Pick<Problem, 'lines' | 'backend'>) =>
     setProblem(prev => ({id: (prev?.id ?? 0) + 1, text, kind, lines: refused?.lines, backend: refused?.backend}));
@@ -346,8 +348,8 @@ export function useGroupDialog(input: Input): GroupDialogView {
           if (open) {
             guard.clear();
             close();
+            if (creating && input.onCreated) input.onCreated(group);
           }
-          if (creating && input.onCreated) input.onCreated(group);
           toast('positive', t('policy.updated', {name: group}));
         }
         const problem = editProblem(result, config.data?.sources ?? [], t);
@@ -499,7 +501,8 @@ export function useGroupDialog(input: Input): GroupDialogView {
     canUndo: history.length > 0,
     undo: () => {
       if (!busy && !saving.current && history.length) {
-        setDraft(history.at(-1)!);
+        // A refusal outlives the undo: the next save still merges into the group as read again.
+        setDraft({...history.at(-1)!, refused: draft!.refused});
         setHistory(history.slice(0, -1));
       }
     },

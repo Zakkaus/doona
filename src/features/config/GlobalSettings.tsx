@@ -16,6 +16,7 @@ import {
   textFromNumber
 } from '../../ui/ui';
 import type {PageProps} from '../../shell/routes';
+import {ChangedOnDisk} from './ChangedOnDisk';
 import {RestartNotice} from './RestartNotice';
 import {useGlobalSettings} from './useGlobalSettings';
 import {useDismissed} from '../shared/useDismissed';
@@ -80,7 +81,7 @@ export function GlobalSettings(props: PageProps) {
       <ErrorMessage error={m.error} onRetry={m.retry} />
       {m.failure && <InlineAlert>{m.failure}</InlineAlert>}
       {m.restart.length > 0 && <RestartNotice settings={m.restart} sources={m.sources} command={m.restartCommand} />}
-      {m.conflict && <InlineAlert>{t('config.changedOnDisk')}</InlineAlert>}
+      {m.conflict && <ChangedOnDisk message={t('config.changedOnDisk')} busy={m.busy} keep={m.keep} />}
       {m.source && !m.writable && !readOnlyClosed && (
         <InlineAlert tone="informative" onClose={closeReadOnly}>
           {t('config.readOnly')}

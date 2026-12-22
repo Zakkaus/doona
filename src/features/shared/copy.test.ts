@@ -1,5 +1,9 @@
 import {afterEach, expect, it, vi} from 'vitest';
+import {toast} from '../../ui/ui';
 import {copyLater, copyText} from './copy';
+import {copyAndToast} from './copyAndToast';
+
+vi.mock('../../ui/ui', () => ({toast: vi.fn()}));
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -44,4 +48,22 @@ it('starts the clipboard write before the text is read, and fails with the error
   expect(write).toHaveBeenCalled();
   fail(new Error('refused'));
   await expect(copied).rejects.toThrow('refused');
+});
+
+it.each([
+  [true, 'positive', 'ui.copied'],
+  [false, 'negative', 'ui.copyFailed']
+])('says whether the copy worked: %s', async (works, tone, key) => {
+  const writeText = works ? vi.fn().mockResolvedValue(undefined) : vi.fn().mockRejectedValue(new Error('refused'));
+  vi.stubGlobal('navigator', {clipboard: {writeText}});
+  vi.stubGlobal('window', {isSecureContext: true});
+  vi.stubGlobal('HTMLElement', class {});
+  vi.stubGlobal('document', {
+    activeElement: null,
+    body: {append: vi.fn()},
+    createElement: () => ({style: {}, setAttribute: vi.fn(), select: vi.fn(), remove: vi.fn()}),
+    execCommand: () => false
+  });
+  await copyAndToast('node-01', key => key, 'ui.copied');
+  expect(toast).toHaveBeenLastCalledWith(tone, key);
 });
