@@ -13,7 +13,8 @@ import {Text} from '@astryxdesign/core/Text';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {useToast} from '@astryxdesign/core/Toast';
 import {useRef, useState, type ReactNode} from 'react';
-import {blockFields, isBareName, isQuotable, quote, scanConfig, unquote, type TextField} from '../../../src/dae/text';
+import {isDnsServerName, isDnsServerUrl} from '../../../src/dae/dnsServers';
+import {blockFields, quote, scanConfig, unquote, type TextField} from '../../../src/dae/text';
 import {useMessages} from './i18n';
 import {addDraftRule, editDraftRule, ensureBlock, findBlocks, parseRuleList, setFallback} from './ruleDraft';
 import {EditDialog} from './ui/EditDialog';
@@ -22,16 +23,6 @@ import {usePageCommand, useSearchTarget} from './ui/commands';
 import {RowEntrance} from './ui/motion/RowEntrance';
 import {revealRow} from './ui/motion/revealRow';
 
-// Protocol spellings from honk-config/src/parser/dns.rs; the API validates the final configuration too.
-const schemes = ['udp:', 'tcp:', 'tcp+udp:', 'udp+tcp:', 'tls:', 'https:', 'quic:', 'h3:', 'http3:'];
-function validUrl(value: string): boolean {
-  try {
-    const url = new URL(value);
-    return schemes.includes(url.protocol) && !!url.hostname && (!url.port || (+url.port > 0 && +url.port <= 65535)) && isQuotable(value) && !/\s/.test(value);
-  } catch {
-    return false;
-  }
-}
 export function DnsUpstreams({
   text,
   change,
@@ -83,9 +74,8 @@ export function DnsUpstreams({
   const original = editing && editing !== 'new' ? editing : undefined;
   const blocked = !!original && name.trim() !== original.name && referenced(original);
   const valid =
-    isBareName(name.trim()) &&
-    !['asis', 'reject', 'accept'].includes(name.trim().toLowerCase()) &&
-    validUrl(url.trim()) &&
+    isDnsServerName(name.trim()) &&
+    isDnsServerUrl(url.trim()) &&
     !fields.some(field => field.from !== original?.from && field.name.toLowerCase() === name.trim().toLowerCase());
   const open = (field?: TextField) => {
     setEditing(field ?? 'new');
@@ -97,10 +87,10 @@ export function DnsUpstreams({
   usePageCommand('add-upstream', !disabled && blocks.length <= 1, () => open());
   useSearchTarget('upstream', !loading, target => {
     const field = fields.find(field => field.name === target.id);
-    if (field && !disabled && validUrl(unquote(field.value))) {
+    if (field && !disabled && isDnsServerUrl(unquote(field.value))) {
       searchFocus.current = field.name;
       open(field);
-    } else if (field && !validUrl(unquote(field.value))) editText();
+    } else if (field && !isDnsServerUrl(unquote(field.value))) editText();
     else
       requestAnimationFrame(() => {
         const item = document.querySelector<HTMLElement>(`[data-upstream="${CSS.escape(target.id)}"]`);
@@ -158,7 +148,7 @@ export function DnsUpstreams({
                       color="primary"
                       weight="medium"
                       isDisabled={disabled}
-                      onClick={() => (validUrl(unquote(field.value)) ? open(field) : editText())}
+                      onClick={() => (isDnsServerUrl(unquote(field.value)) ? open(field) : editText())}
                     />
                   }
                   description={
@@ -210,8 +200,8 @@ export function DnsUpstreams({
                           }
                         },
                         {
-                          label: validUrl(unquote(field.value)) ? t.edit : t.editAsText,
-                          onClick: () => (validUrl(unquote(field.value)) ? open(field) : editText())
+                          label: isDnsServerUrl(unquote(field.value)) ? t.edit : t.editAsText,
+                          onClick: () => (isDnsServerUrl(unquote(field.value)) ? open(field) : editText())
                         },
                         {label: t.delete, onClick: () => setDeleting(field)}
                       ]}

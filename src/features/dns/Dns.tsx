@@ -38,6 +38,7 @@ import {
 import type {PageProps} from '../../shell/routes';
 import {useDns, useDnsCacheTab, useDnsLogTab, type DnsRowRule} from './useDns';
 import {DnsStats} from './Analysis';
+import {DnsServers} from './Servers';
 import {MissingLine, useMissing} from '../shared/MissingData';
 import type {MatchKind} from './match';
 import type {dnsAnswerView} from './view';
@@ -157,7 +158,8 @@ export function Dns(props: PageProps) {
     stats: <DnsStats enabled={vm.logEnabled} links={{cache: vm.cacheHref, log: vm.logHref}} />,
     query: queryTab,
     cache: <DnsCache domain={vm.filterDomain} clearFilter={vm.clearCacheFilter} rule={vm.rule} />,
-    log: <DnsLog enabled={vm.logEnabled} initialName={vm.filterDomain} initialSrc={vm.filterDevice} links={vm.logLinks} rule={vm.rule} />
+    log: <DnsLog enabled={vm.logEnabled} initialName={vm.filterDomain} initialSrc={vm.filterDevice} links={vm.logLinks} rule={vm.rule} />,
+    servers: <DnsServers {...props} />
   };
   return (
     <div className="rp-page">
