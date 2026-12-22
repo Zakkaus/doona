@@ -49,9 +49,9 @@ export function useGeodataSettings() {
   const [pending, setPending] = useState<GeoDataSettingsPatch>(null);
   const [custom, setCustom] = useState<GeodataUrls | null>(null);
   const [routeChoice, setRouteChoice] = useState<Route | null>(null);
-  // A preset lacking categories the rules use, waiting for confirmation; the shown source stays as it was.
   // Removing every override waits for confirmation, since it also drops the values the configuration file named.
   const [resetting, setResetting] = useState(false);
+  // A preset lacking categories the rules use, waiting for confirmation; the shown source stays as it was.
   const [lacking, setLacking] = useState<{preset: GeodataPreset; codes: string} | null>(null);
   const busy = settings.busy || geodata.busy;
   const canUpdate = !!caps.data?.resources.geodata.can_update;

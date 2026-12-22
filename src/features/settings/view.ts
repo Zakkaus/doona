@@ -127,7 +127,6 @@ export function profileView(
       : null
   };
 }
-// Shared by the profile select, Rename and Delete.
 export function runtimeApplyReason({busy, invalid}: {busy: boolean; invalid: string | null}, t: Translator): string | null {
   return !busy && invalid ? t('settings.runtimeInvalid', {field: invalid}) : null;
 }

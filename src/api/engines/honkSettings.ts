@@ -8,7 +8,15 @@ export const honkGlobal: SettingsSection = {
     {key: 'wan_interface', label: 'config.global.wan_interface', group: 'interfaces', type: 'list', bareItems: true},
     {key: 'tproxy_port', label: 'config.global.tproxy_port', group: 'interfaces', type: 'integer', max: '65535'},
     {key: 'tproxy_port_protect', label: 'config.global.tproxy_port_protect', group: 'interfaces', type: 'boolean'},
-    {key: 'so_mark_from_dae', label: 'config.global.so_mark_from_dae', group: 'interfaces', type: 'integer', max: '1073741823', hexMax: '4294967295'},
+    {
+      key: 'so_mark_from_dae',
+      label: 'config.global.so_mark_from_dae',
+      group: 'interfaces',
+      type: 'integer',
+      max: '1073741823',
+      hexMax: '4294967295',
+      help: 'config.socketMarkHelp'
+    },
     {key: 'pprof_port', label: 'config.global.pprof_port', group: 'interfaces', type: 'integer', max: '65535'},
     {key: 'auto_config_kernel_parameter', label: 'config.global.auto_config_kernel_parameter', group: 'interfaces', type: 'boolean'},
     {key: 'disable_waiting_network', label: 'config.global.disable_waiting_network', group: 'interfaces', type: 'boolean'},

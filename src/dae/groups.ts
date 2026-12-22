@@ -324,6 +324,9 @@ export function describeFilters(filters: string[]) {
   return {everyNode, groups: [...new Set(groups)], rules};
 }
 
+// A group without a filter line, or with one that takes every node, holds a new node already; a name filter would narrow it.
+export const includesEveryNode = (filters: string[]) => !filters.some(filter => filter.trim()) || describeFilters(filters).everyNode;
+
 // Whether a filter written as an expression (`subtag(a) && name(keyword: HK)`, `!subtag(a)`) passes the tag as a plain
 // `subtag` argument. A `keyword:` or `regex:` value, or an argument of another call, is not a subscription tag.
 const expressionNames = (entry: Pick<GroupEntry, 'filters'>, tag: string) =>

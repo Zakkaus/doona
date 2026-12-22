@@ -38,9 +38,9 @@ import {
 import {
   addNodesToGroup,
   citingGroups,
-  describeFilters,
   exactTokens,
   groupsNamingTag,
+  includesEveryNode,
   isWritableName,
   namedInExpression,
   noNodes,
@@ -528,10 +528,6 @@ export function joinableOwners(
     owner !== 'ambiguous' && owner.origin.writable && isComplete(owner.origin) === true && !isBusy(owner.origin) ? [owner] : []
   );
 }
-export const joinableGroups = (...args: Parameters<typeof joinableOwners>): GroupEntry[] => joinableOwners(...args).map(owner => owner.entry);
-
-// A group without a filter line, or with one that takes every node, holds a new node already; a name filter would narrow it.
-export const holdsEveryNode = (entry: Pick<GroupEntry, 'filters'>) => !entry.filters.some(filter => filter.trim()) || describeFilters(entry.filters).everyNode;
 
 // A custom group lists its nodes by exact name, or holds the empty placeholder; any other filter (subscription, region,
 // keyword, regex, nested group) selects by a rule that a node name does not belong in.
@@ -547,7 +543,7 @@ export function joinNodesToGroups(text: string, groups: string[], names: string[
       .filter(item => item.name === group)
       .at(-1);
     if (!entry) return null;
-    if (holdsEveryNode(entry)) continue;
+    if (includesEveryNode(entry.filters)) continue;
     // The placeholder says the group is empty; it goes once the group names a node.
     if (entry.filters.some(filter => filter.trim() === noNodes))
       out = writeGroupEntry(out, group, {filters: entry.filters.filter(filter => filter.trim() !== noNodes), policy: entry.policy});

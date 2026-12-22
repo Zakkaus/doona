@@ -8,6 +8,7 @@ import {backendMessage, oneLine} from '../../i18n/backend';
 import type {Help, KvItem} from '../../ui/ui';
 import {resourceLabels} from '../shared/limitHint';
 import {docsHref} from '../shared/docs';
+import {recordingSettingsHref} from '../shared/link';
 import type {LimitGroup} from '../shared/limits';
 import {engineStatus} from '../shared/engineStatus';
 import {engineOf} from '../../api/engines';
@@ -30,7 +31,7 @@ const resourcePages: Record<keyof typeof resourceLabels, string> = {
   rules: href('rules', {tab: 'list'}),
   config: href('config'),
   config_validate: href('config', {tab: 'validate'}),
-  runtime_settings: href('settings', {card: 'runtime'}),
+  runtime_settings: recordingSettingsHref,
   geodata: href('settings', {card: 'geodata'})
 };
 const datapathValues: Record<string, Key> = {

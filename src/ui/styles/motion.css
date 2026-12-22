@@ -52,7 +52,6 @@
 .rp-select[data-size='L'] {
   --rp-press-perspective: calc(2 * var(--rp-control-lg));
 }
-.rp-card-link,
 .rp-card:has(.rp-tile-val > .rp-link) {
   --rp-press-perspective: calc(4 * var(--rp-control));
 }
@@ -70,7 +69,6 @@
       .rp-tab,
       .rp-tag-link,
       .rp-tag-more,
-      .rp-card-link,
       .rp-node,
       .rp-tree-tile,
       .rp-disclosure-trigger.rp-group,

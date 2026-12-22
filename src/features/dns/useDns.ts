@@ -27,7 +27,7 @@ import {wait} from '../../api/wait';
 import {cacheCard, cacheCardState} from './cache';
 import {dnsPattern, matchKinds, matchListMax, type MatchKind} from './match';
 import {useCacheMatches} from './useCacheMatches';
-import {sectionSourceHref} from '../shared/link';
+import {recordingSettingsQuery, sectionSourceHref} from '../shared/link';
 import {useQuickRule} from '../shared/useQuickRule';
 import type {QuickRuleSeed} from '../shared/rule';
 
@@ -143,7 +143,7 @@ export function useDns({go, query}: PageProps) {
     rulesHref: offered(resources, 'dns_rules', {whileLoading: false}) ? href('rules', {tab: 'dns'}) : null,
     // The log's toolbar leads to the settings that record it.
     logLinks: resources?.runtime_settings.available
-      ? [{id: 'recording', label: t('ui.recordingSettings'), onAction: () => go('settings', 'card=runtime')}]
+      ? [{id: 'recording', label: t('ui.recordingSettings'), onAction: () => go('settings', recordingSettingsQuery)}]
       : [],
     // undefined while capabilities are still loading: the tab must not claim the backend lacks a log yet.
     logEnabled: resources?.dns_log.available,

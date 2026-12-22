@@ -178,15 +178,6 @@
   height: 100%;
   background: var(--meter, var(--rp-accent));
 }
-/* S2 Meter, size S: the small field label (12px, subdued) and a 4px track. */
-.rp-meter[data-size='S'] {
-  font-size: var(--rp-text-xs);
-  line-height: var(--rp-line-caption);
-}
-.rp-meter[data-size='S'] .l {
-  color: var(--rp-subtle);
-}
-.rp-meter[data-size='S'] .track,
 .rp-kv-meter .track {
   height: 4px;
   border-radius: 2px;

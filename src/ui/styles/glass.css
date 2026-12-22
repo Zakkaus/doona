@@ -194,7 +194,6 @@
 }
 :root[data-family='glass'] .rp-main {
   background: var(--rp-column);
-  border-color: transparent;
 }
 :root[data-family='glass'] :is(.rp-vrule, .rp-hrule) {
   background: var(--rp-line);
@@ -312,11 +311,6 @@
   background: linear-gradient(transparent 35%, color-mix(in srgb, var(--rp-solid-chrome) 88%, transparent) 60%), var(--rp-chrome);
   backdrop-filter: var(--rp-hubbar-filter, var(--rp-chrome-filter));
 }
-/* The dialog's underlay dims without a blur of its own, which would hide the page from the dialog's glass. */
-:root[data-family='glass'] .rp-underlay {
-  backdrop-filter: none;
-}
-
 /* Toasts float like menus, tinted by their tone over the floating fill. */
 :root[data-family='glass'] .rp-toast {
   background: color-mix(in srgb, var(--rp-text) 86%, var(--rp-float-fill));

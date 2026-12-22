@@ -85,6 +85,7 @@ export function useGlobalSettings({query, go}: PageProps) {
       group: definition.group,
       label: t(definition.label),
       hint: hint(definition),
+      help: definition.help ? t(definition.help) : null,
       // A picker lists the accepted values, plus a stored value outside them so it still shows as it is.
       items: picked
         ? [

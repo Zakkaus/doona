@@ -11,9 +11,6 @@
 .rp-chart-wait.swarm {
   min-height: 381px;
 }
-.rp-chart-wait.bars {
-  min-height: 136px;
-}
 /* The runtime settings form: a row of described fields, the recorders and the apply row. */
 .rp-chart-wait.form {
   min-height: 204px;
@@ -243,22 +240,6 @@
   .rp-skeleton-text {
     animation: rp-skeleton var(--rp-duration-skeleton) ease-in-out infinite;
   }
-}
-.rp-card-link {
-  color: inherit;
-  text-decoration: none;
-  cursor: pointer;
-  outline: none;
-  transition:
-    border-color var(--rp-duration) var(--rp-ease),
-    background var(--rp-duration) var(--rp-ease),
-    transform var(--rp-duration) var(--rp-ease);
-}
-.rp-card-link[data-hovered] {
-  border-color: var(--rp-accent);
-}
-.rp-card-link[data-pressed] {
-  background: var(--rp-overlay);
 }
 .rp-card {
   scroll-margin-block-start: calc(var(--rp-topbar) + var(--rp-space-4));
