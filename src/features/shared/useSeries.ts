@@ -24,8 +24,8 @@ export function useTrafficSeries(
   const rings = useRings('traffic', preview ? undefined : runtime, trafficSample, foldTraffic, true, preview);
   const samples = useMemo(() => (history.data ? historyTrafficSamples(history.data) : []), [history.data]);
   const series = useMemo(
-    () => trafficWindow(rings, samples, windowSeconds, anchored ? samples.at(-1)?.time : undefined),
-    [rings, samples, windowSeconds, anchored]
+    () => trafficWindow(rings, samples, windowSeconds, anchored ? samples.at(-1)?.time : undefined, undefined, history.data),
+    [rings, samples, history.data, windowSeconds, anchored]
   );
   return {history, rings, samples, series};
 }

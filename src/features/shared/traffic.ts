@@ -57,16 +57,36 @@ type TrafficSeries = {
   connections: Array<number | null>;
   since: number;
   until: number;
+  peak: {down: number | null; up: number | null};
 };
 
-export function trafficWindow(rings: Rings<TrafficSample>, ring: TrafficSample[], windowSeconds: number, now?: number, maxPoints?: number): TrafficSeries {
+type Recorded = Pick<TrafficHistory, 'sampled_every_seconds' | 'peak_upload_bytes_per_second' | 'peak_download_bytes_per_second'>;
+const highest = (values: Array<number | null>) => values.reduce((top, value) => (value !== null && (top === null || value > top) ? value : top), null);
+
+export function trafficWindow(
+  rings: Rings<TrafficSample>,
+  ring: TrafficSample[],
+  windowSeconds: number,
+  now?: number,
+  maxPoints?: number,
+  recorded?: Recorded
+): TrafficSeries {
   const {samples, since, until} = window(rings, ring, windowSeconds, foldTraffic, now, maxPoints);
+  // The highest sample before this chart thins them. The backend's own peak has no time, so an old answer's can lie
+  // before the window: it counts only where the backend, which records each second, thinned samples away.
+  const all = window(rings, ring, windowSeconds, foldTraffic, until, Infinity).samples;
+  const thinned = recorded && recorded.sampled_every_seconds >= 2 ? recorded : undefined;
+  const peak = {
+    down: highest([rate(thinned?.peak_download_bytes_per_second), ...all.map(s => s.down)]),
+    up: highest([rate(thinned?.peak_upload_bytes_per_second), ...all.map(s => s.up)])
+  };
   return {
     timestamps: samples.map(s => s.time),
     down: samples.map(s => s.down),
     up: samples.map(s => s.up),
     connections: samples.map(s => s.connections),
     since,
-    until
+    until,
+    peak
   };
 }

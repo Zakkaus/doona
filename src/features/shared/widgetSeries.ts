@@ -50,11 +50,16 @@ export function sparkWindow<T extends CpuSample>(rings: Rings<T>, windowSeconds:
   return {timestamps: samples.map(sample => sample.time), values: samples.map(sample => sample.value)};
 }
 
-// A wide card's statistics column: each series' peak and average over the samples the chart draws.
-export function seriesFacts(series: {label: string; values: (number | null)[]}[], fmt: (value: number) => string, t: Translator): ChartFact[] {
-  return series.flatMap(({label, values}) => {
+// A wide card's statistics column: each series' peak and average over the samples the chart draws, or the peak the
+// series brings.
+export function seriesFacts(
+  series: {label: string; values: (number | null)[]; peak?: number | null}[],
+  fmt: (value: number) => string,
+  t: Translator
+): ChartFact[] {
+  return series.flatMap(({label, values, peak: brought}) => {
     const stat = seriesStats(values);
-    const [peak, average] = stat ? [fmt(stat.peak), fmt(stat.average)] : ['—', '—'];
+    const [peak, average] = stat ? [fmt(brought ?? stat.peak), fmt(stat.average)] : ['—', '—'];
     return [
       {label: t('widgets.peak', {series: label}), value: peak},
       {label: t('widgets.average', {series: label}), value: average}

@@ -47,7 +47,7 @@ test('a dashboard key-value metric two thirds wide or wider lists its statistics
   const cell = (id: string) => page.locator(`.rp-dashboard-cell[data-instance="${id}"]`);
   for (const [id, facts] of [
     ['speed', 4],
-    ['memory', 4]
+    ['memory', 6]
   ] as const) {
     const strip = cell(id).locator('.rp-chart-stats > .rp-facts');
     await expect(strip).toBeVisible();

@@ -1251,7 +1251,8 @@ for (const [width, scheme] of [
       const plot = card.locator('.rp-area-plot > svg');
       await expect(plot).toBeVisible();
       await expect(card.locator('.rp-facts')).toHaveCount(0);
-      await expect(card.locator('.rp-legend .it')).toHaveCount(2);
+      // Each series' live value, then each one's peak.
+      await expect(card.locator('.rp-legend .it')).toHaveCount(4);
       await expect(card.locator('.rp-area-marks')).toHaveCount(2);
       await page.evaluate(() => document.fonts.ready);
       const geometry = await card.evaluate(card => {
@@ -1319,10 +1320,11 @@ for (const [width, scheme] of [
       expect(geometry.gutter, 'value gutter').toBeLessThanOrEqual(geometry.gaps.gutter + 1.5);
       expect(Math.abs(geometry.plotStart), 'plot at the text inset').toBeLessThanOrEqual(1);
       expect(Math.abs(geometry.band), 'no band under the plot').toBeLessThanOrEqual(1);
-      expect(geometry.legendLines, 'legend on one line').toBe(1);
+      expect(geometry.legendLines, 'legend lines').toBeLessThanOrEqual(2);
       expect(Math.abs(geometry.legendStart), 'legend at the text inset').toBeLessThanOrEqual(1);
       expect(geometry.legendEnd, 'legend within the card').toBeLessThanOrEqual(1);
-      for (const entry of geometry.entries) expect(entry).toEqual(['I', '#text', '#text', 'B']);
+      // A peak is not a line of its own, so it has no swatch.
+      expect(geometry.entries).toEqual([...Array(2).fill(['I', '#text', '#text', 'B']), ...Array(2).fill(['#text', '#text', 'B'])]);
       expect(geometry.description).toMatch(/^下載峰值：.+下載平均：.+上傳峰值：.+上傳平均：/);
       expect(geometry.labels.length).toBeGreaterThan(4);
       for (const label of geometry.labels) {

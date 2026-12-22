@@ -200,7 +200,7 @@ export function AreaPlot({
     const name = series[index].label;
     return stat && !bare
       ? [
-          t('ui.valuePair', {label: t('widgets.peak', {series: name}), value: fmt(stat.peak)}),
+          t('ui.valuePair', {label: t('widgets.peak', {series: name}), value: fmt(series[index].peak ?? stat.peak)}),
           t('ui.valuePair', {label: t('widgets.average', {series: name}), value: fmt(stat.average)})
         ]
       : [];
@@ -211,7 +211,7 @@ export function AreaPlot({
     rows: series.map((s, index) => {
       const value = s.values[at];
       const stat = stats[index];
-      return {swatch: s.color, cells: [s.label, value == null ? '—' : fmt(value), stat ? fmt(stat.peak) : '—', stat ? fmt(stat.average) : '—']};
+      return {swatch: s.color, cells: [s.label, value == null ? '—' : fmt(value), stat ? fmt(s.peak ?? stat.peak) : '—', stat ? fmt(stat.average) : '—']};
     })
   });
   // With a pin and another sample: their times over a row per series, its value at each and the change between them.

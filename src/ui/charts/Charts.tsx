@@ -4,7 +4,8 @@ import {useT} from '../../i18n';
 import {LoadBoundary} from '../LoadBoundary';
 import {LegendItem} from './LegendItem';
 import {Link} from '../Link';
-export type Series = {label: string; color: string; values: Array<number | null>};
+// `peak`: the series' highest value where it is known to lie above the drawn samples, as before thinning.
+export type Series = {label: string; color: string; values: Array<number | null>; peak?: number | null};
 const LazyAreaChart = lazy(() => import('./AreaChart').then(module => ({default: module.AreaPlot})));
 const LazySpark = lazy(() => import('./Sparkline').then(module => ({default: module.SparkPlot})));
 const LazyDonut = lazy(() => import('./Donut').then(module => ({default: module.DonutPlot})));
@@ -14,23 +15,29 @@ export function seriesTipLines(series: Series[], index: number, fmt: (v: number)
     .sort((a, b) => (a.label < b.label ? -1 : a.label > b.label ? 1 : 0))
     .map(s => t('ui.valuePair', {label: s.label, value: fmt(s.values[index]!)}));
 }
-// Each entry's value is its series' latest, unless `value` picks another, as a period's total.
+// Each entry's value is its series' latest, unless `value` picks another, as a period's total. `peaks` names each
+// series' peak after them.
 export function Legend({
   series,
   fmt,
   widest,
-  value = s => s.values[s.values.length - 1]
+  value = s => s.values[s.values.length - 1],
+  peaks = false
 }: {
   series: Series[];
   fmt: (v: number | null | undefined) => string;
   widest?: string;
   value?: (s: Series) => number | null | undefined;
+  peaks?: boolean;
 }) {
+  const t = useT();
   return (
     <div className="rp-legend">
       {series.map(s => (
         <LegendItem key={s.label} swatch={s.color} label={s.label} value={fmt(value(s))} widest={widest} />
       ))}
+      {peaks &&
+        series.map(s => <LegendItem key={'peak ' + s.label} swatch={null} label={t('widgets.peak', {series: s.label})} value={fmt(s.peak)} widest={widest} />)}
     </div>
   );
 }
