@@ -234,3 +234,34 @@ it('puts the cgroup path or hook of a non-interface attachment in the interface 
     ['Other: sockmap', '—']
   ]);
 });
+
+it('shows what the userspace datapath reports for TUN and XDP, and no more without it', () => {
+  const userspace = {...healthy, kind: 'userspace' as const, visibility: 'partial' as const, ebpf: null};
+  const labels = (items: KvItem[]) => items.map(item => (Array.isArray(item) ? item[0] : item.label));
+  const base = [t('ov.f.kind'), t('ov.f.state'), t('ov.f.visibility')];
+  const bare = overviewView({datapath: userspace}, loading, 'en-US', t).datapath;
+  expect(labels(bare.fields)).toEqual(base);
+  expect(bare.countNote).toBeNull();
+  expect(bare.help).toBe(t('ov.datapathHelpUserspace'));
+  const routing = {state: 'published' as const, generation_id: 'g'};
+  const tun = overviewView({datapath: {...userspace, 'x-honk': {routing, tun_write_pressure_drops: '1234'}}}, loading, 'en-US', t).datapath;
+  expect(labels(tun.fields)).toEqual([...base, t('ov.f.routing'), t('ov.f.tunDrops')]);
+  expect(field(tun.fields, t('ov.f.tunDrops'))?.value).toBe('1,234');
+  expect(tun.countNote).toBe(t('ov.datapathCounts'));
+  const xdp = {
+    state: 'active',
+    queue_count: 2,
+    direct_attach_fallback_failed: '1',
+    dns_projection_state: 'degraded_fallback'
+  };
+  const rows = (value: object) => datapathFields({...userspace, 'x-honk': {routing, xdp: value as never}}, 'unknown', t, 'en-US');
+  expect(rows(xdp).slice(3)).toEqual([
+    [t('ov.f.routing'), t('ov.v.published')],
+    [t('ov.f.xdp'), t('ov.v.active')],
+    [t('ov.f.xdpQueues'), '2'],
+    [t('ov.f.xdpFallbackFailed'), '1'],
+    [t('ov.f.xdpDns'), t('ov.v.fallback')]
+  ]);
+  const note = overviewView({datapath: {...userspace, 'x-honk': {routing, xdp: xdp as never}}}, loading, 'en-US', t).datapath.countNote;
+  expect(note).toBe(t('ov.datapathCountsXdp'));
+});

@@ -40,6 +40,14 @@ export type HonkDnsUpstreams = Schema['HonkDnsUpstreams'];
 export type HonkUsageQuery = NonNullable<operations['getHonkTrafficUsage']['parameters']['query']>;
 export type MemoryHistoryQuery = operations['getMemoryHistory']['parameters']['query'];
 export type Datapath = Schema['Datapath'];
+// The part of honk's XDP diagnostics (`x-honk.xdp` of the datapath) that is shown. The contract leaves the object open,
+// and counters are decimal strings.
+export type HonkXdp = {
+  state?: string;
+  queue_count?: number;
+  direct_attach_fallback_failed?: string;
+  dns_projection_state?: string;
+};
 export type DatapathDetail = components['parameters']['Detail'];
 export type RuntimeMemory = Schema['RuntimeMemory'];
 export type Node = Schema['Node'];
