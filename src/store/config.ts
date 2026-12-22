@@ -11,6 +11,7 @@ import type {Api} from '../api/api';
 import type {EngineConfig} from '../api/engines';
 import {refetchAll} from './resourceCore';
 import {sourceAt} from '../dae/newSource';
+import {fitsBody} from '../dae/fitsBody';
 import {sharedControl, useSharedControl} from './sharedControl';
 
 export function useConfig(enabled = true) {
@@ -204,9 +205,13 @@ export function useConfigEditor(refetch: () => unknown, {rethrow = false, shared
           signal.throwIfAborted();
           if (content === null) return undefined;
           if (canValidate && source.kind === 'main' && source.path !== '<redacted>') {
-            const check = await validateConfig({sources: [{id: source.id, path: source.path, content}], mode: 'full'}, signal);
-            signal.throwIfAborted();
-            if (!check.valid) return {diagnostics: check.diagnostics};
+            const sources = [{id: source.id, path: source.path, content}];
+            // A check too large to send is left to the write, which the backend validates itself.
+            if (fitsBody(sources, body)) {
+              const check = await validateConfig({sources, mode: 'full'}, signal);
+              signal.throwIfAborted();
+              if (!check.valid) return {diagnostics: check.diagnostics};
+            }
           }
           const accepted = await withinLimits({content: writeMax, body}, content, {content}, () =>
             api.replaceConfigSource(source.id, content, etag(source.content_sha256), signal)

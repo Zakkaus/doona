@@ -191,7 +191,8 @@ export function useSourceCard({
   const locale = LOCALE[useLang()];
   const version = useVersion().data;
   const engine = engineOf(version);
-  const capabilities = useCapabilities().data?.resources;
+  const discovery = useCapabilities().data;
+  const capabilities = discovery?.resources;
   const routing = useRules(!!focusLine && capabilities?.rules.available === true).data;
   const dns = useDnsRules(!!focusLine && capabilities?.dns_rules.available === true).data;
   const groups = useGroups(!!focusLine && capabilities?.groups.available === true).data;
@@ -244,7 +245,7 @@ export function useSourceCard({
   );
   useEffect(() => editor.cancel, [editor.cancel, guard.revision]);
   const draftText = draft?.text;
-  const candidates = useValidationSources(sources, isComplete, {id: source.id, content: text});
+  const candidates = useValidationSources(sources, isComplete, {id: source.id, content: text}, discovery?.limits.max_json_body_bytes);
   useBackgroundValidation(canValidate && draftText !== undefined ? candidates : null, setFound);
   const checkedDraft = found !== null || saveErrors !== null;
   const pending = dirty && !checkedDraft;
@@ -262,8 +263,9 @@ export function useSourceCard({
     const first = result.diagnostics.find(d => d.source_id === source.id && d.level === 'error' && d.line !== null);
     jumpTo(first ? first.line : null);
     const restart = restartSettings(result.diagnostics);
-    // A named setting the sent files do not contain is honk's startup downgrade, not an edit of the draft.
-    const unwritten = restart.length > 0 && unwrittenRestartSettings(restart, candidates ?? []).length === restart.length;
+    // A named setting no file contains is honk's startup downgrade, not an edit of the draft.
+    const files = sources.filter(item => item.kind === 'main' || item.kind === 'include').map(item => (item.id === source.id ? {content: text} : item));
+    const unwritten = restart.length > 0 && unwrittenRestartSettings(restart, files).length === restart.length;
     if (!result.valid)
       toast(
         'negative',

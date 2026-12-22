@@ -1,5 +1,6 @@
 import type {ConfigDiagnostic, ConfigSource, ConfigValidationRequest} from '../api/model';
 import type {Key} from '../i18n';
+import {fitsBody} from './fitsBody';
 import {readGroupEntries, type GroupEntry} from './groups';
 import {dnsUpstreamNames} from './ruleText';
 import {unquote} from './text';
@@ -25,17 +26,26 @@ export const redacted = (source: {path: string}) => source.path === '<redacted>'
 export const fileName = (source: {id: string; kind: string; path: string}) =>
   redacted(source) ? (source.kind === 'main' ? 'config.dae' : `${source.kind}-${source.id.slice(0, 8)}.dae`) : source.path.split('/').pop() || 'config.dae';
 
-// IDs identify diagnostics only; paths provide include-resolution identities.
-export function validationSources(sources: ConfigSource[], replacement?: {id: string; content: string}): ConfigValidationRequest['sources'] | null {
+// IDs identify diagnostics only; paths provide include-resolution identities. A request over `limit` carries only the
+// main file and the edited one: the backend reads the includes it is not sent from its own store.
+export function validationSources(
+  sources: ConfigSource[],
+  replacement?: {id: string; content: string},
+  limit?: number
+): ConfigValidationRequest['sources'] | null {
   const main = sources.find(source => source.kind === 'main');
   if (!main) return null;
   const authored = [main, ...sources.filter(source => source.kind === 'include' && !redacted(source))];
   if (replacement && !authored.some(source => source.id === replacement.id)) return null;
-  return authored.map(source => ({
-    id: source.id,
-    ...(redacted(source) ? {} : {path: source.path}),
-    content: source.id === replacement?.id ? replacement.content : source.content
-  }));
+  const submit = (list: ConfigSource[]) =>
+    list.map(source => ({
+      id: source.id,
+      ...(redacted(source) ? {} : {path: source.path}),
+      content: source.id === replacement?.id ? replacement.content : source.content
+    }));
+  const all = submit(authored);
+  if (fitsBody(all, limit)) return all;
+  return submit(authored.filter(source => source === main || (source.id === replacement?.id && source.content !== replacement.content)));
 }
 
 // honk refuses a write that changes a setting only a restart applies, one error per setting, and names the setting in

@@ -18,6 +18,7 @@ import {
 } from './view';
 import {diagnosticRows} from '../shared/diagnosticRows';
 import type {ConfigSource} from '../../api/model';
+import {fitsBody} from '../../dae/fitsBody';
 import {validationSources} from '../../dae/sources';
 import {diagnose} from '../../../mock/config';
 const t: Translator = (key, params) => translate('en', key, params);
@@ -352,6 +353,23 @@ it('does not submit pathless includes or validate an omitted replacement source'
   const include = {...source('routing {}', 'include'), path: '<redacted>'};
   expect(validationSources([main, include])).toEqual([{id: main.id, path: main.path, content: main.content}]);
   expect(validationSources([main, include], {id: include.id, content: 'routing { fallback: direct }'})).toBeNull();
+});
+
+it('sends only the main file and the edited one when the whole request is over the limit', () => {
+  const main = source("include { 'rules.dae' }");
+  const include = source('routing {}', 'include');
+  const other = {...source(`# ${'x'.repeat(2000)}`, 'include'), id: 'other', path: '/etc/honk/other.dae'};
+  const all = [main, include, other];
+  const ids = (replacement?: {id: string; content: string}, limit = 1000) => validationSources(all, replacement, limit)!.map(item => item.id);
+  expect(ids(undefined, 4000)).toEqual([main.id, include.id, other.id]);
+  expect(ids({id: include.id, content: 'routing { fallback: direct }'})).toEqual([main.id, include.id]);
+  expect(ids({id: include.id, content: include.content})).toEqual([main.id]);
+  expect(ids({id: main.id, content: 'routing {}'})).toEqual([main.id]);
+  expect(ids()).toEqual([main.id]);
+  // Still over the limit: the reduced request is returned for the caller to refuse or skip.
+  const large = {id: include.id, content: 'x'.repeat(2000)};
+  expect(ids(large)).toEqual([main.id, include.id]);
+  expect(fitsBody(validationSources(all, large, 1000)!, 1000)).toBe(false);
 });
 
 it('counts groups without listing their policies', () => {
