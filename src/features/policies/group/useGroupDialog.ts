@@ -1,5 +1,5 @@
 import {useMemo, useRef, useState, useEffect} from 'react';
-import {useLang, useT} from '../../../i18n';
+import {formatList, useLang, useT} from '../../../i18n';
 import {offered} from '../../../api/capabilities';
 import {useCapabilities, useNodes, useProviders, useVersion} from '../../../store';
 import {engineOf} from '../../../api/engines';
@@ -30,6 +30,8 @@ import {
   type IncludeKind
 } from './groupIncludes';
 import {draftMembers} from './draftMembers';
+import {subscriptionSources} from '../view';
+import {declaredSubscriptions, uniqueEntries} from '../../shared/subscriptionEntries';
 import {nameText, readGroupEntries, writeGroupEntry, type GroupEntry, type GroupEntryUpdate} from '../../../dae/groups';
 import {href} from '../../../shell/route';
 import {unquote} from '../../../dae/text';
@@ -249,9 +251,14 @@ export function useGroupDialog(input: Input): GroupDialogView {
     (draft.filters.some(filter => groupFilterText(filter) === null) ||
       (dae && draft.policy !== entry?.policy && !daePolicyValid(draft.policy)) ||
       (!!indexed && memberCount !== undefined && Number(indexed[2]) >= memberCount));
+  // Each node's subscription by node id, named as the member tiles name it.
+  const nodeSources = useMemo(
+    () => subscriptionSources(providers.data?.providers ?? [], nodes, uniqueEntries(declaredSubscriptions(config.data?.sources ?? []))),
+    [providers.data, nodes, config.data]
+  );
   const choices = useMemo(
-    () => includeChoices(filters, nodes, providers.data?.providers ?? [], lang, declaredTags, !dae),
-    [filters, nodes, providers.data, lang, declaredTags, dae]
+    () => includeChoices(filters, nodes, providers.data?.providers ?? [], lang, declaredTags, !dae, nodeSources),
+    [filters, nodes, providers.data, lang, declaredTags, dae, nodeSources]
   );
   const routes: RouteField[] = dae
     ? []
@@ -262,7 +269,7 @@ export function useGroupDialog(input: Input): GroupDialogView {
       : routeFields(context.g, draft?.policy ?? null);
   // The entry's keys the save writes as names.
   const nameKeys = [...routes.map(id => routeKeys[id]), ...(exitShown ? (['exit'] as const) : [])];
-  const members = !dae && draft && manualPolicy(draft.policy) ? draftMembers(filters, nodes, t) : creating ? [] : context.members;
+  const members = !dae && draft && manualPolicy(draft.policy) ? draftMembers(filters, nodes, t, nodeSources) : creating ? [] : context.members;
   const groupName = creating ? (draft?.name.trim() ?? '') : (draft?.name ?? '');
   const excluded = finalExcluded(groupName, context.outbounds.links);
   const [tried, setTried] = useState(false);
@@ -446,7 +453,13 @@ export function useGroupDialog(input: Input): GroupDialogView {
           label: t('group.subscriptionCount', {name: item.label, n: item.count}),
           isDisabled: item.disabled
         })),
-        node: choices.node.map(item => ({id: item.id, label: item.label, nodeName: true, isDisabled: item.disabled})),
+        node: choices.node.map(item => ({
+          id: item.id,
+          label: item.label,
+          nodeName: true,
+          description: item.sources.length ? formatList(lang, item.sources) : undefined,
+          isDisabled: item.disabled
+        })),
         group: (nestedGroups ? [...new Set([...context.outbounds.groups, ...selected.group])] : []).map(name => ({
           id: name,
           label: name,
@@ -516,7 +529,7 @@ export function useGroupDialog(input: Input): GroupDialogView {
             description: t(routeHelp[id]),
             searchLabel: t(id === 'default_member_id' ? 'ui.filterMembers' : 'ui.filterOutbounds'),
             value: routeChoiceId(draft[key]),
-            sections: id === 'default_member_id' ? memberSections(members, held, t) : finalSections(groupName, context.outbounds, held, t),
+            sections: id === 'default_member_id' ? memberSections(members, held, t) : finalSections(groupName, context.outbounds, held, t, nodeSources),
             change: (choice: string) => edit(prev => ({...prev, [key]: routeChoiceValue(choice)}))
           };
         })

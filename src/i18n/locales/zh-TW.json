@@ -1564,6 +1564,8 @@
   "policy.membersDown": "{n} 個成員，{down} 個無法使用",
   "policy.network": "為 {name} 選擇網路",
   "policy.noProbe": "此群組無法使用「測試全部」",
+  "policy.nodeNameRepeated": "{backendNameSubject} 使用第一個同名節點",
+  "policy.nodeNameTaken": "與群組或內建出站同名",
   "policy.noneSelected": "尚未選出成員",
   "policy.note": "手動選擇的群組可直接切換成員，TCP 與 UDP 可分別選擇。",
   "policy.observedVia": "{transport}（{purpose}）",

@@ -40,7 +40,11 @@ export const routeWritable = (value: string | null, written: string | null) => v
 
 // What a final outbound can name, from what the page already reads: every group, every node with its latency, and
 // the groups each declared group points at through `group(...)` filters and its own `final`.
-export type OutboundCatalogue = {groups: string[]; nodes: Array<{name: string; tcp?: number; alive?: boolean}>; links: ReadonlyMap<string, string[]>};
+export type OutboundCatalogue = {
+  groups: string[];
+  nodes: Array<{id: string; name: string; tcp?: number; alive?: boolean}>;
+  links: ReadonlyMap<string, string[]>;
+};
 export function outboundLinks(owners: ReadonlyMap<string, GroupOwner>): Map<string, string[]> {
   const links = new Map<string, string[]>();
   for (const [name, owner] of owners) {
@@ -82,30 +86,40 @@ const noneFirst = (values: SearchItem[], held: Array<string | null>, t: Translat
       .map(value => ({id: routeChoiceId(value), label: value}))
   ]
 });
-// Keeps the first of each name: the picker's ids are names, and honk resolves a repeated name to its first declaration.
-function firstOfEach<T>(items: T[], name: (item: T) => string, taken = new Set<string>()): T[] {
-  return items.filter(item => {
-    const key = name(item);
-    if (taken.has(key)) return false;
-    taken.add(key);
-    return true;
-  });
-}
+// A node row's description: what its status says and the subscription it comes from, or why it cannot be chosen.
+const described = (parts: Array<string | undefined>, t: Translator) => parts.filter(Boolean).join(t('ui.separator'));
 const nodeTone = (node: {tcp?: number; alive?: boolean}) => (node.alive === false ? 'err' : node.tcp === undefined ? undefined : latencyTone(node.tcp));
 // The final outbound's choices in sections: None, then direct and block, the groups that close no cycle, and the nodes
-// with their latency as the node menus show it. `held`: the values the dialog opened with and holds now.
-export function finalSections(name: string, catalogue: OutboundCatalogue, held: Array<string | null>, t: Translator): SearchSection[] {
+// with their latency as the node menus show it. `held`: the values the dialog opened with and holds now. `sources` names
+// each node's subscription by node id. honk resolves a repeated name to its first declaration, and the picker's ids are
+// names, so a later node of a name, or one whose name a group or built-in has, is listed disabled under an id of its own.
+export function finalSections(
+  name: string,
+  catalogue: OutboundCatalogue,
+  held: Array<string | null>,
+  t: Translator,
+  sources?: ReadonlyMap<string, string>
+): SearchSection[] {
   const excluded = finalExcluded(name, catalogue.links);
   const taken = new Set([...builtinOutboundNames, ...catalogue.groups]);
+  const listed = new Set<string>();
   const builtin = builtinOutboundNames.map(value => ({id: routeChoiceId(value), label: value}));
   const groups = catalogue.groups.filter(group => !excluded.has(group)).map(group => ({id: routeChoiceId(group), label: group}));
-  const nodes = firstOfEach(catalogue.nodes, node => node.name, taken).map(node => ({
-    id: routeChoiceId(node.name),
-    label: node.name,
-    nodeName: true,
-    desc: node.alive === false ? t('ui.unavailable') : node.tcp === undefined ? '—' : formatLatency(node.tcp, t),
-    tone: nodeTone(node)
-  }));
+  const nodes = catalogue.nodes.map((node, index): SearchItem => {
+    const problem = taken.has(node.name) ? t('policy.nodeNameTaken') : listed.has(node.name) ? t('policy.nodeNameRepeated') : undefined;
+    listed.add(node.name);
+    const source = sources?.get(node.id);
+    const status = node.alive === false ? t('ui.unavailable') : node.tcp === undefined ? '—' : formatLatency(node.tcp, t);
+    return {
+      id: problem ? `unreachable:${index}` : routeChoiceId(node.name),
+      label: node.name,
+      nodeName: true,
+      desc: described(problem ? [source, problem] : [status, source], t),
+      tone: problem ? undefined : nodeTone(node),
+      keywords: source,
+      isDisabled: !!problem
+    };
+  });
   const all = [...builtin, ...groups, ...nodes];
   return [
     noneFirst(all, held, t),
@@ -127,22 +141,36 @@ export function exitSections(nodes: readonly Node[], held: Array<string | null>,
     });
   return [noneFirst(items, held, t), {id: 'nodes', title: t('policy.pickNodes'), items}].filter(section => section.items.length);
 }
-// The default member's choices: None, then the group's direct members with the status their tiles show.
+// The default member's choices: None, then the group's direct members with the status their tiles show and each node's
+// subscription. A later node of a name is listed disabled, as in finalSections.
 export function memberSections(
-  members: Array<{name: string; nodeName?: boolean; status: NodeStatus}>,
+  members: Array<{name: string; nodeName?: boolean; source?: string; status: NodeStatus}>,
   held: Array<string | null>,
   t: Translator
 ): SearchSection[] {
-  const items = firstOfEach(members, member => member.name).map(member => ({
-    id: routeChoiceId(member.name),
-    label: member.name,
-    nodeName: member.nodeName,
-    desc:
+  // Whether the member that holds each name is a node.
+  const listed = new Map<string, boolean | undefined>();
+  const items = members.flatMap((member, index): SearchItem[] => {
+    const repeated = listed.has(member.name);
+    if (repeated && !member.nodeName) return [];
+    const problem = repeated ? t(listed.get(member.name) ? 'policy.nodeNameRepeated' : 'policy.nodeNameTaken') : undefined;
+    if (!repeated) listed.set(member.name, member.nodeName);
+    const status =
       member.status.badge && member.status.text
         ? t('ui.valuePair', {label: member.status.badge, value: member.status.text})
-        : member.status.text || member.status.badge,
-    tone: member.status.tone
-  }));
+        : member.status.text || member.status.badge;
+    return [
+      {
+        id: problem ? `unreachable:${index}` : routeChoiceId(member.name),
+        label: member.name,
+        nodeName: member.nodeName,
+        desc: described(problem ? [member.source, problem] : [status, member.source], t),
+        tone: problem ? undefined : member.status.tone,
+        keywords: member.source,
+        isDisabled: !!problem
+      }
+    ];
+  });
   return [noneFirst(items, held, t), {id: 'members', title: t('policy.pickMembers'), items}].filter(section => section.items.length);
 }
 

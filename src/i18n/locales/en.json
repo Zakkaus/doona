@@ -1753,6 +1753,8 @@
   },
   "policy.network": "Select network for {name}",
   "policy.noProbe": "Test all is not available for this group",
+  "policy.nodeNameRepeated": "{backendNameSubject} uses the first node with this name",
+  "policy.nodeNameTaken": "A group or built-in outbound has this name",
   "policy.noneSelected": "no member selected yet",
   "policy.note": "Manual groups switch members directly, and TCP and UDP can be selected separately.",
   "policy.observedVia": "{transport} ({purpose})",
