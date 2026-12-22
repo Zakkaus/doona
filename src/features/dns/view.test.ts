@@ -3,6 +3,7 @@ import {capabilities, capabilitiesBase, dnsCache} from '../../../mock/fixtures';
 import type {ConfigSource, DnsLogRecord, DnsQueryResponse} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
 import {dnsTabs} from '../shared/dnsNav';
+import {dnsServerProblems, dnsServerRefusal, dnsServerRows} from './serverRows';
 import {
   appendDnsLog,
   dnsAnswerView,
@@ -49,16 +50,21 @@ it('uses the same nullable field and answer projection for queries and log detai
 
 const tabIds = (...args: Parameters<typeof dnsTabs>) => dnsTabs(...args).map(tab => tab.id);
 it('lists the statistics and the two listings before the query', () => {
-  expect(tabIds(capabilities)).toEqual(['stats', 'log', 'cache', 'query']);
-  expect(tabIds(undefined)).toEqual(['stats', 'log', 'cache', 'query']);
+  expect(tabIds(capabilities)).toEqual(['stats', 'log', 'cache', 'query', 'servers']);
+  expect(tabIds(undefined)).toEqual(['stats', 'log', 'cache', 'query', 'servers']);
 });
 
 it('keeps the tabs of the log without one only on honk', () => {
   const resources = {...capabilities.resources, dns_log: {available: false as const}};
+  expect(tabIds({...capabilities, resources})).toEqual(['stats', 'log', 'cache', 'query', 'servers']);
+  expect(tabIds({...capabilities, resources: {...resources, dns_cache: {available: false}}})).toEqual(['stats', 'log', 'query', 'servers']);
+  expect(tabIds({...capabilitiesBase, resources})).toEqual(['cache', 'query', 'servers']);
+  expect(tabIds({...capabilitiesBase, resources: capabilities.resources})).toEqual(['stats', 'log', 'cache', 'query', 'servers']);
+});
+
+it('has no servers tab without the configuration', () => {
+  const resources = {...capabilities.resources, config: {available: false as const, create: false as const}};
   expect(tabIds({...capabilities, resources})).toEqual(['stats', 'log', 'cache', 'query']);
-  expect(tabIds({...capabilities, resources: {...resources, dns_cache: {available: false}}})).toEqual(['stats', 'log', 'query']);
-  expect(tabIds({...capabilitiesBase, resources})).toEqual(['cache', 'query']);
-  expect(tabIds({...capabilitiesBase, resources: capabilities.resources})).toEqual(['stats', 'log', 'cache', 'query']);
 });
 
 const honkTabs = ['stats', 'log', 'cache', 'query'];
@@ -282,4 +288,32 @@ it('leads each answer with its data, links public addresses and names the owner 
   ];
   expect(dnsQueryView(result, capabilities.resources, 'A', 'example.com', false, t).cards[0].answers).toEqual(expected);
   expect(dnsLogDetail(data, record.id, 'en-US', t)?.answers).toEqual(expected);
+});
+
+const serverSource = (content: string) => ({id: 'main', path: '/etc/honk/config.dae', kind: 'main', writable: true, content}) as ConfigSource;
+it('gives every server row its own id, also for two blocks on one line', () => {
+  const rows = dnsServerRows([serverSource("dns { upstream { a: 'udp://1.1.1.1' } upstream { b: 'udp://1.0.0.1' } }")], null, t);
+  expect(new Set(rows.map(row => row.id)).size).toBe(2);
+});
+
+it('counts default as used while no request fallback is written', () => {
+  expect(dnsServerRefusal([serverSource("dns { upstream { default: 'udp://1.1.1.1' } }")], 'default', [], t)).toBe(t('dns.server.defaultInUse'));
+});
+
+it.each([
+  ['', 'alidns', t('dns.server.nameDefault')],
+  ['', 'default', null],
+  ['dns { routing { fallback: alidns } }', 'alidns', null],
+  ["dns { upstream { default: 'udp://1.1.1.1' } }", 'alidns', null]
+])('has the first server named default unless a fallback is written (%j, %s)', (content, name, reason) => {
+  expect(dnsServerProblems({name, address: 'udp://1.1.1.1'}, null, [serverSource(content)], t).reason).toBe(reason);
+});
+
+it.each([
+  ['HTTPS://1.1.1.1/dns-query', 'b', t('dns.server.addressInvalid')],
+  ['https:1.1.1.1/dns-query', 'b', t('dns.server.addressInvalid')],
+  ['9.9.9.9:53', 'b', null]
+])('checks the address %s of a renamed server', (address, name, reason) => {
+  const [{server}] = dnsServerRows([serverSource('dns { upstream { a: 9.9.9.9:53 } }')], null, t);
+  expect(dnsServerProblems({name, address}, server, [], t).reason).toBe(reason);
 });

@@ -9,9 +9,9 @@ export const dnsCountersOffered = (capabilities: Capabilities | undefined) => ho
 export const dnsLogTabs = (capabilities: Capabilities | undefined) =>
   offered(capabilities?.resources, 'dns_log', {whileLoading: true}) || honkResources(capabilities) !== undefined;
 
-// What the log says comes first and is the default, then the two listings, the log and the cache; a query is an
-// occasional action and comes last.
-export function dnsTabs(capabilities: Capabilities | undefined): Array<{id: 'stats' | 'log' | 'query' | 'cache'; titleKey: Key}> {
+// What the log says comes first and is the default, then the two listings, the log and the cache; a query and the
+// upstream servers in the configuration are occasional and come last.
+export function dnsTabs(capabilities: Capabilities | undefined): Array<{id: 'stats' | 'log' | 'query' | 'cache' | 'servers'; titleKey: Key}> {
   const resources = capabilities?.resources;
   return [
     ...(dnsLogTabs(capabilities)
@@ -21,6 +21,7 @@ export function dnsTabs(capabilities: Capabilities | undefined): Array<{id: 'sta
         ]
       : []),
     ...(offered(resources, 'dns_cache', {whileLoading: true}) ? [{id: 'cache' as const, titleKey: 'ui.cache' as const}] : []),
-    ...(offered(resources, 'dns_query', {whileLoading: true}) ? [{id: 'query' as const, titleKey: 'dns.query' as const}] : [])
+    ...(offered(resources, 'dns_query', {whileLoading: true}) ? [{id: 'query' as const, titleKey: 'dns.query' as const}] : []),
+    ...(offered(resources, 'config', {whileLoading: true}) ? [{id: 'servers' as const, titleKey: 'dns.tab.servers' as const}] : [])
   ];
 }

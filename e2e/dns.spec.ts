@@ -482,7 +482,7 @@ test('without the log the page keeps its tabs and cards, and each empty one says
   const {requests, capabilities} = await mockBackend(page);
   capabilities.resources.dns_log.available = false;
   await page.goto('/#/dns');
-  await expect(page.getByRole('tab')).toHaveText(['Statistics', 'Resolution log', 'Cache', 'Query']);
+  await expect(page.getByRole('tab')).toHaveText(['Statistics', 'Resolution log', 'Cache', 'Query', 'Upstream servers']);
   await expect(page.getByRole('tab', {name: 'Statistics', exact: true})).toHaveAttribute('aria-selected', 'true');
   const why = 'DNS log: turned off in the configuration';
   await expect(page.getByRole('status').filter({hasText: why})).toBeVisible();
