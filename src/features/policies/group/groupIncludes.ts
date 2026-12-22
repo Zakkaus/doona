@@ -154,7 +154,16 @@ export function selectedIncludeLabels(filters: string[], nodes: Node[], provider
     subscriptions: new Map(selectedIncludes(filters, 'subscription').map(tag => [tag, subscriptionLabel(tag, nodes, providers)]))
   };
 }
-export function includeChoices(filters: string[], nodes: Node[], providers: Provider[], locale: string, declaredTags: string[] = [], preview = true) {
+// `sources` names each node's subscription by node id.
+export function includeChoices(
+  filters: string[],
+  nodes: Node[],
+  providers: Provider[],
+  locale: string,
+  declaredTags: string[] = [],
+  preview = true,
+  sources?: ReadonlyMap<string, string>
+) {
   // dae uses regexp2, not honk's Rust regex dialect. Only offer region presets and local match counts with honk's matcher.
   const matches = preview ? includeMatches(filters, nodes) : null;
   const names = new Map(flagChoices(locale).map(region => [region.id, region.label]));
@@ -176,12 +185,18 @@ export function includeChoices(filters: string[], nodes: Node[], providers: Prov
     disabled: !isWritableName(tag)
   }));
   const nodeCounts = new Map<string, number>();
-  for (const node of nodes) nodeCounts.set(node.name, (nodeCounts.get(node.name) ?? 0) + 1);
+  const nodeSources = new Map<string, Set<string>>();
+  for (const node of nodes) {
+    nodeCounts.set(node.name, (nodeCounts.get(node.name) ?? 0) + 1);
+    const source = sources?.get(node.id);
+    if (source) nodeSources.set(node.name, (nodeSources.get(node.name) ?? new Set()).add(source));
+  }
   const nodeNames = new Set([...nodeCounts.keys(), ...selectedIncludes(filters, 'node')]);
   const individual = [...nodeNames].map(name => ({
     id: name,
     label: name,
     count: nodeCounts.get(name) ?? 0,
+    sources: [...(nodeSources.get(name) ?? [])],
     disabled: !isWritableName(name)
   }));
   return {region: regions, subscription: subscriptions, node: individual, matchedNodes: matches?.selected ?? []};

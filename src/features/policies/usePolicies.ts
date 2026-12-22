@@ -98,7 +98,7 @@ export function usePolicies({go, query}: PageProps) {
       groups: groupKey ? groupKey.split('\n') : [],
       nodes: named.nodes.map(node => {
         const observed = health.map.get(node.id);
-        return {name: node.name, tcp: healthMillis(observed), alive: observed?.state === 'unavailable' ? false : undefined};
+        return {id: node.id, name: node.name, tcp: healthMillis(observed), alive: observed?.state === 'unavailable' ? false : undefined};
       }),
       links: outboundLinks(owners)
     }),

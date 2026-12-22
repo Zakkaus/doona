@@ -540,23 +540,33 @@ it('keeps a final outbound from naming its group or any group that leads back to
   // proxy nests hk; relay nests proxy; jp is nested by proxy but does not contain hk.
   expect([...finalExcluded('hk', links)].sort()).toEqual(['hk', 'proxy', 'relay']);
   expect([...finalExcluded('solo', links)]).toEqual(['solo']);
-  const sections = finalSections(
-    'hk',
-    {groups: ['hk', 'relay', 'proxy', 'jp', 'solo'], nodes: [{name: 'a', tcp: 42}, {name: 'b', alive: false}, {name: 'c'}, {name: 'jp'}, {name: 'a'}], links},
-    ['relay', 'gone'],
-    t
-  );
+  const nodes = [
+    {id: '1', name: 'a', tcp: 42},
+    {id: '2', name: 'b', alive: false},
+    {id: '3', name: 'c'},
+    {id: '4', name: 'jp'},
+    {id: '5', name: 'a'}
+  ];
+  const subscriptions = new Map([
+    ['1', 'Alpha'],
+    ['5', 'Beta']
+  ]);
+  const sections = finalSections('hk', {groups: ['hk', 'relay', 'proxy', 'jp', 'solo'], nodes, links}, ['relay', 'gone'], t, subscriptions);
   expect(sections.map(section => [section.title, section.items.map(item => routeChoiceValue(item.id))])).toEqual([
     [undefined, [null, 'relay', 'gone']],
     ['Built-in', ['direct', 'block']],
     ['Groups', ['jp', 'solo']],
-    ['Nodes', ['a', 'b', 'c']]
+    ['Nodes', ['a', 'b', 'c', null, null]]
   ]);
-  expect(sections[3].items.map(item => [item.desc, item.tone])).toEqual([
-    ['42 ms', 'ok'],
-    [t('ui.unavailable'), 'err'],
-    ['—', undefined]
+  expect(sections[3].items.map(item => [item.label, item.desc, item.tone, item.isDisabled])).toEqual([
+    ['a', `42 ms${t('ui.separator')}Alpha`, 'ok', false],
+    ['b', t('ui.unavailable'), 'err', false],
+    ['c', '—', undefined, false],
+    ['jp', t('policy.nodeNameTaken'), undefined, true],
+    ['a', `Beta${t('ui.separator')}${t('policy.nodeNameRepeated')}`, undefined, true]
   ]);
+  expect(new Set(sections[3].items.map(item => item.id)).size).toBe(5);
+  expect(sections[3].items[4].keywords).toBe('Beta');
 });
 
 it('offers the direct members as default members, and only the fields the group can change', () => {
@@ -568,6 +578,19 @@ it('offers the direct members as default members, and only the fields the group 
   expect(list.items.map(item => item.label)).toEqual(members.map(member => member.name));
   expect(list.items.map(item => item.nodeName)).toEqual(members.map(member => member.nodeName));
   expect(list.items.find(item => item.label === 'jp-01')).toMatchObject({desc: t('ui.unavailable'), tone: 'err'});
+  const status = {text: '42 ms'};
+  const [, repeated] = memberSections(
+    [
+      {name: 'a', nodeName: true, source: 'Alpha', status},
+      {name: 'a', nodeName: true, source: 'Beta', status}
+    ],
+    [],
+    t
+  );
+  expect(repeated.items.map(item => [routeChoiceValue(item.id), item.desc, item.isDisabled])).toEqual([
+    ['a', `42 ms${t('ui.separator')}Alpha`, false],
+    [null, `Beta${t('ui.separator')}${t('policy.nodeNameRepeated')}`, true]
+  ]);
   expect(routeFields(undefined, null)).toEqual([]);
   expect(routeFields({...groups[0], capabilities: {...groups[0].capabilities, mutable_config: ['final_outbound']}}, null)).toEqual(['final_outbound']);
 });
@@ -641,7 +664,11 @@ it('marks node names by member kind even when badge presentation changes', () =>
 
 it('marks a final outbound from the node catalogue while keeping groups and built-ins plain', () => {
   const g = nodeFixtures(0).groups[0];
-  const outbounds = {groups: ['resilient'], nodes: ['jp-01', 'resilient', 'direct', 'block'].map(name => ({name})), links: new Map<string, string[]>()};
+  const outbounds = {
+    groups: ['resilient'],
+    nodes: ['jp-01', 'resilient', 'direct', 'block'].map(name => ({id: name, name})),
+    links: new Map<string, string[]>()
+  };
   for (const final of ['jp-01', 'resilient', 'direct', 'block']) {
     const fields = policyCardView({...g, config: {...g.config, final_outbound: final}}, [], 'both', t, outbounds).fields;
     expect(fields.find(field => !Array.isArray(field) && field.label === t('policy.cfg.finalOutbound'))).toMatchObject({

@@ -1564,6 +1564,8 @@
   "policy.membersDown": "{n} 个成员，{down} 个不可用",
   "policy.network": "为 {name} 选择网络",
   "policy.noProbe": "此组无法使用“测试全部”",
+  "policy.nodeNameRepeated": "{backendNameSubject} 使用第一个同名节点",
+  "policy.nodeNameTaken": "与组或内置出站同名",
   "policy.noneSelected": "尚未选出成员",
   "policy.note": "手动选择的组可直接切换成员，TCP 与 UDP 可分别选择。",
   "policy.observedVia": "{transport}（{purpose}）",

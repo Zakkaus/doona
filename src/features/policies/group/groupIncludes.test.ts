@@ -103,7 +103,15 @@ describe('visual group includes', () => {
     expect(choices.region.find(region => region.id === 'HK')?.count).toBe(nodes.filter(compileFilters([hk])).length);
     expect(choices.subscription).toContainEqual({id: 'unfetched', label: 'unfetched', count: 0, disabled: false});
     expect(choices.subscription).toContainEqual({id: 'missing', label: 'missing', count: 0, disabled: false});
-    expect(choices.node).toContainEqual({id: 'offline node', label: 'offline node', count: 0, disabled: false});
+    expect(choices.node).toContainEqual({id: 'offline node', label: 'offline node', count: 0, sources: [], disabled: false});
+    const shared = ['1', '2'].map(id => ({...nodes[0], id, name: 'shared'}));
+    const subscriptions = new Map([
+      ['1', 'Alpha'],
+      ['2', 'Beta']
+    ]);
+    expect(includeChoices([], shared, [], 'en', [], true, subscriptions).node).toEqual([
+      {id: 'shared', label: 'shared', count: 2, sources: ['Alpha', 'Beta'], disabled: false}
+    ]);
     expect(setIncludes([], 'node', ["O'Hare"])).toEqual([]);
   });
 });
