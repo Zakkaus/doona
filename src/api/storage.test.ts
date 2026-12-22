@@ -33,6 +33,7 @@ it('keeps the keys browsers already hold', () => {
     'doona-alive-only',
     'doona-getting-started',
     'doona-device-aliases',
+    'doona-subscription-seen',
     'doona-session',
     'doona-saved',
     'doona-hub-pages'

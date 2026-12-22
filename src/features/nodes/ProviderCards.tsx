@@ -1,11 +1,25 @@
 import {useCallback, type ReactNode} from 'react';
 import {useT} from '../../i18n';
+import {expiryState} from '../../api/selectors';
+import {useClock} from '../../ui/clock';
 import {ActionGroup, ActionHelp, Badge, Button, CardView, CardViewItem, HelpRow, Kv, Light, MoreMenu, TextTooltip, TimeCell, Toolbar} from '../../ui/ui';
 import Refresh from '../../ui/icons/Refresh';
 import './provider-cards.css';
 import type {ProviderTableView} from './useProviderTable';
 
 type Row = ProviderTableView['rows'][number];
+
+// The expiry of a subscription running out, toned: a warning within three days, an error once past.
+function Expiry({at, text}: {at: string; text: string}) {
+  const state = useClock(now => expiryState(at, now));
+  return state ? (
+    <Light small tone={state === 'expired' ? 'err' : 'warn'}>
+      {text}
+    </Light>
+  ) : (
+    text
+  );
+}
 
 // The node sources as cards: the selected one chooses the nodes listed below. Every card lists the same facts, so the
 // cards of a row line up; usage closes the facts on a row of its own, metered under its value when there is a quota.
@@ -71,7 +85,12 @@ export function ProviderCards({model: m, intro}: {model: ProviderTableView; intr
             [t('nav.nodes'), row.count],
             [t('nodes.updated'), <TimeCell key="updated" at={row.updatedAt} />],
             [t('nodes.interval'), row.interval],
-            {label: t('nodes.expires'), value: row.expiresShort, fit: true, full: row.expiresShort === '—' ? undefined : row.expires},
+            {
+              label: t('nodes.expires'),
+              value: row.expiresAt ? <Expiry at={row.expiresAt} text={row.expiresShort} /> : row.expiresShort,
+              fit: true,
+              full: row.expiresShort === '—' ? undefined : row.expires
+            },
             {label: t('nodes.usage'), value: row.usage, wide: true, meter: row.quota ? {value: row.quota.pct, tone: row.quota.tone} : undefined}
           ]}
         />

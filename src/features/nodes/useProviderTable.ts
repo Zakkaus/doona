@@ -88,6 +88,7 @@ export type ProviderTableView = {
     quota: ReturnType<typeof providerRowView>['quota'];
     updatedAt: string | null;
     expires: string;
+    expiresAt: string | null;
     expiresShort: string;
     interval: string;
     status: string | null;

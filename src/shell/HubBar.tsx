@@ -1,7 +1,7 @@
 import {useEffect, useState} from 'react';
 import {useT} from '../i18n';
 import {storageKeys} from '../api/storage';
-import {Link} from '../ui/ui';
+import {Link, NotificationBadge} from '../ui/ui';
 import type {NavGroup} from './view';
 
 const key = storageKeys.hubPages;
@@ -32,14 +32,18 @@ export function HubBar({groups}: {groups: NavGroup[]}) {
     <nav className="rp-hubbar" aria-label={t('shell.hubs')}>
       {groups.map(group => {
         const Icon = group.items[0].Icon;
+        const dot = group.items.find(item => item.dot)?.dot;
         return (
           <Link
             key={group.id}
             href={(group.items.find(item => item.path === last[group.id]) ?? group.items[0]).href}
             aria-current={open?.[0] === group.id ? 'page' : undefined}
+            label={dot && group.label}
+            aria-describedby={dot && `hub-${group.id}-dot`}
           >
             <span className="rp-hubbar-pill">
               <Icon />
+              {dot && <NotificationBadge id={`hub-${group.id}-dot`} label={dot} />}
             </span>
             {group.label}
           </Link>

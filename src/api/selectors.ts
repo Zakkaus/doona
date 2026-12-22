@@ -234,6 +234,31 @@ export const lifecycleStates: Record<Runtime['lifecycle']['state'], Key> = {
 export const lifecycleTone = (state: Runtime['lifecycle']['state'] | undefined) => (state === 'running' ? 'ok' : state === 'failed' ? 'err' : 'warn');
 // Memory use as a share of the limit: past 90% it is near the limit, past 75% high.
 export const memoryTone = (percent: number): 'ok' | 'warn' | 'err' => (percent > 90 ? 'err' : percent > 75 ? 'warn' : 'ok');
+// A provider's traffic as used so far and as the share of its allowance; no share without a reported, non-zero one.
+export function providerUsage(traffic: Provider['traffic']) {
+  const used = traffic ? addU64(traffic.upload_bytes, traffic.download_bytes) : null;
+  const share = used !== null && traffic?.total_bytes && traffic.total_bytes !== '0' ? pctU64(used, traffic.total_bytes) : null;
+  return {used, share};
+}
+const EXPIRY_WARNING_MS = 72 * 3600_000;
+const USAGE_WARNING_PCT = 90;
+// Whether an expiry is past, within three days, or neither.
+export function expiryState(expiresAt: string | null, now: number): 'expired' | 'expiring' | null {
+  const left = expiresAt ? Date.parse(expiresAt) - now : NaN;
+  return left <= 0 ? 'expired' : left <= EXPIRY_WARNING_MS ? 'expiring' : null;
+}
+// One key for each reason a subscription is running out: expired or about to, or 90% of its traffic used. A renewed
+// expiry date makes new keys, while usage that grows further keeps its key.
+export function subscriptionReasons(providers: Provider[], now: number): string[] {
+  return providers.flatMap(item => {
+    if (item.kind !== 'subscription') return [];
+    const expiry = expiryState(item.expires_at, now);
+    const {share} = providerUsage(item.traffic);
+    return [expiry, share !== null && share >= USAGE_WARNING_PCT ? 'usage' : null].flatMap(reason =>
+      reason ? [`${item.id} ${reason} ${item.expires_at}`] : []
+    );
+  });
+}
 // Nothing closed is a failure; some skipped (already gone or not closable) is worth a look.
 export const closedAllTone = (tally: {closed: number; skipped: number}) => (!tally.closed ? 'negative' : tally.skipped ? 'info' : 'positive');
 export const connectionStates: Record<Connection['state'], Key> = {

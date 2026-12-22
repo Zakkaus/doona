@@ -14,6 +14,7 @@ import {useHeldScroll} from './heldScroll';
 import {TopBar} from './TopBar';
 import {AboutContext, type ShellModel} from './useShell';
 import {useShellFrame} from './useShellController';
+import {useSubscriptionDue} from './useSubscriptionDue';
 import {topBarCommands} from './view';
 import {LazyPageMissing} from './missingLazy';
 import {LoadBoundary} from '../ui/LoadBoundary';
@@ -75,7 +76,13 @@ function Layout({lang, pickLang, ap, route, query, go, openSearch, mac, view}: F
   const {commands, apply, reload} = useCommands();
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const Page = view.current.Page;
-  const hub = view.groups.find(group => group.items.some(item => item.current));
+  const due = useSubscriptionDue(route === 'nodes');
+  const groups = useMemo(() => {
+    if (!due) return view.groups;
+    const dot = t('shell.subscriptionDue');
+    return view.groups.map(group => ({...group, items: group.items.map(item => (item.id === 'nodes' ? {...item, dot} : item))}));
+  }, [view.groups, due, t]);
+  const hub = groups.find(group => group.items.some(item => item.current));
   return (
     <div className="rp-shell">
       <TopBar
@@ -97,7 +104,7 @@ function Layout({lang, pickLang, ap, route, query, go, openSearch, mac, view}: F
         paletteSections={paletteSections}
         menu={menu}
       />
-      <SideNav route={route} groups={view.groups} busy={view.busy} backend={view.backend} honk={view.honk} />
+      <SideNav route={route} groups={groups} busy={view.busy} backend={view.backend} honk={view.honk} />
       <main className="rp-main">
         <div className="rp-content">
           <PageHead title={view.current.title} hint={view.current.hint} hub={hub} actions={setActions} />
@@ -131,7 +138,7 @@ function Layout({lang, pickLang, ap, route, query, go, openSearch, mac, view}: F
           </PageActionsTarget>
         </div>
       </main>
-      <HubBar groups={view.groups} />
+      <HubBar groups={groups} />
     </div>
   );
 }

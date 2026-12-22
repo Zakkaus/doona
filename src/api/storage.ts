@@ -37,6 +37,8 @@ export const storageKeys = {
   gettingStarted: 'doona-getting-started',
   // The names the reader gave devices by MAC address; see store/deviceAliases.ts.
   deviceAliases: 'doona-device-aliases',
+  // Each backend's subscription warnings the reader has seen on the Nodes page; see shell/seenReasons.ts.
+  subscriptionSeen: 'doona-subscription-seen',
   // The password session; see api/session.ts.
   session: 'doona-session',
   // sessionStorage

@@ -1,7 +1,7 @@
 import {memo, useState} from 'react';
 import {SidebarWidgets} from './widgets/host';
 import {readNavGroups, saveNavGroups} from './navGroups';
-import {Disclosure, Link} from '../ui/ui';
+import {Disclosure, Link, NotificationBadge} from '../ui/ui';
 import {useMoreBelow, useSlider} from '../ui/hooks';
 import {warmPage} from './registry';
 import type {BackendView, NavGroup} from './view';
@@ -43,12 +43,15 @@ export const SideNav = memo(function SideNav({route, groups, busy, backend, honk
                   href={item.href}
                   aria-current={item.current ? 'page' : undefined}
                   data-unavailable={item.unavailable ? '' : undefined}
+                  label={item.dot && item.label}
                   aria-description={item.description}
+                  aria-describedby={item.dot && `side-${item.id}-dot`}
                   onHoverStart={() => warmPage(item.id)}
                   onFocus={() => warmPage(item.id)}
                 >
                   <item.Icon />
                   {item.label}
+                  {item.dot && <NotificationBadge id={`side-${item.id}-dot`} label={item.dot} />}
                 </Link>
               ))}
             </Disclosure>

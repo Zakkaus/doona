@@ -40,3 +40,7 @@ function subscribe(notify: () => void) {
 export function useNow() {
   return useSyncExternalStore(subscribe, () => now);
 }
+// What `select` reads off the clock; a tick that leaves it as it was renders nothing.
+export function useClock<T extends string | null>(select: (now: number) => T): T {
+  return useSyncExternalStore(subscribe, () => select(now));
+}

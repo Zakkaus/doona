@@ -34,6 +34,8 @@ type NavItem = {
   current: boolean;
   unavailable: boolean;
   description: string | undefined;
+  // Why the page's entry carries a notification dot, when it does.
+  dot?: string;
 };
 export type NavGroup = {id: string; label: string; items: NavItem[]};
 type BackendTone = 'ok' | 'warn' | 'err' | 'neutral';
