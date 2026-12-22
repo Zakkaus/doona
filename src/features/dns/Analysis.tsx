@@ -78,7 +78,7 @@ function DnsAnalysis({
   // True while the first read is on its way.
   pending: ReactNode | true;
   notice: ReactNode;
-  // There is no log, so `pending` says why and honk's counters give the hit rate and the outcomes.
+  // There is no log, so `pending` says why and honk's counters give the hit rate, failure rate and outcomes.
   unlogged?: boolean;
   cacheListed: boolean;
   // honk's counters, when it offers them.
@@ -132,10 +132,12 @@ function DnsAnalysis({
     {label: t('dns.chart.cacheRate'), value: counted?.hitRate != null ? percent(counted.hitRate) : known(percent(a.cacheRate)), icon: <Data />, tint: 'c2'},
     {
       label: t('dns.chart.failureRate'),
-      value: known(percent(a.failureRate)),
+      value: counted?.failureRate != null ? shareText(counted.failed, counted.total) : known(percent(a.failureRate)),
+      // The counters cover other queries than the log does, so the figure says which.
+      caption: unlogged && counters ? t('dns.chart.failureSinceStart') : undefined,
       icon: <AlertTriangle />,
       tint: 'c5',
-      tone: a.counts.failed ? 'negative' : undefined
+      tone: (counted?.failureRate != null ? counted.failed : a.counts.failed) ? 'negative' : undefined
     }
   ];
   return (

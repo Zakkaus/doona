@@ -51,13 +51,17 @@ export function dnsCounters(stats: HonkDnsStats, locale: string, t: Translator) 
   }));
 }
 
-// The same counters where there is no log to chart: the cache's hit rate and the share of queries that ended each way. A
-// counter that is missing or no count is left at none.
+// The same counters where there is no log to chart: the cache's hit rate, the share of queries that ended each way and
+// the share that failed. A counter that is missing or no count is left at none, and leaves the failure rate unknown.
 export function dnsCounterShares(stats: HonkDnsStats) {
   const count = (counter: Row[0]) => parseU64(stats.counters[counter]);
   const hit = count('cache_hit');
   const miss = count('cache_miss');
   const asked = hit === null || miss === null ? 0 : Number(hit + miss);
   const outcomes = groups[2].rows.map(([id, label]) => ({id, label, count: Number(count(id) ?? 0n)}));
-  return {hitRate: asked ? Number(hit) / asked : null, outcomes, total: outcomes.reduce((sum, row) => sum + row.count, 0)};
+  const total = outcomes.reduce((sum, row) => sum + row.count, 0);
+  // Of all queries, cache hits included. A query a rule rejects did not fail.
+  const whole = groups[2].rows.every(([id]) => count(id) !== null);
+  const failed = Number((count('outcome_servfail') ?? 0n) + (count('outcome_error') ?? 0n));
+  return {hitRate: asked ? Number(hit) / asked : null, outcomes, total, failed, failureRate: whole && total ? failed / total : null};
 }
