@@ -38,6 +38,7 @@ import {
 import type {PageProps} from '../../shell/routes';
 import {useDns, useDnsCacheTab, useDnsLogTab, type DnsRowRule} from './useDns';
 import {DnsStats} from './Analysis';
+import {MissingLine, useMissing} from '../shared/MissingData';
 import type {MatchKind} from './match';
 import type {dnsAnswerView} from './view';
 import {QuickRuleButton, RuleDialog} from '../shared/RuleDialog';
@@ -313,6 +314,7 @@ function DnsLog({
 }) {
   const t = useT();
   const vm = useDnsLogTab(enabled, initialName, initialSrc);
+  const missing = useMissing('dns_log', enabled === false || vm.nothing);
   // Stable column definitions: a new array on every poll would re-render every visible row.
   const columns = useMemo(
     (): TableColumn<DnsLogRow>[] => [
@@ -363,6 +365,8 @@ function DnsLog({
     ],
     [t, rule]
   );
+  if (missing) return <MissingLine missing={missing} />;
+  if (enabled === false) return <Empty>{t('dns.logUnavailable')}</Empty>;
   return (
     <>
       <Toolbar page>

@@ -15,6 +15,7 @@ import {TopBar} from './TopBar';
 import {AboutContext, type ShellModel} from './useShell';
 import {useShellFrame} from './useShellController';
 import {topBarCommands} from './view';
+import {LazyPageMissing} from './missingLazy';
 import {LoadBoundary} from '../ui/LoadBoundary';
 import type {PageProps} from './routes';
 import {RefusalWait} from './RefusalWait';
@@ -116,10 +117,12 @@ function Layout({lang, pickLang, ap, route, query, go, openSearch, mac, view}: F
                     <PageSkeleton />
                   ) : (
                     view.content.kind === 'unavailable' && (
-                      <Empty>
-                        {t('shell.notOffered')}
-                        <Button onPress={() => go('activity')}>{t('shell.toActivity')}</Button>
-                      </Empty>
+                      <LazyPageMissing path={route}>
+                        <Empty>
+                          {t('shell.notOffered')}
+                          <Button onPress={() => go('activity')}>{t('shell.toActivity')}</Button>
+                        </Empty>
+                      </LazyPageMissing>
                     )
                   )}
                 </SettingsContext.Provider>

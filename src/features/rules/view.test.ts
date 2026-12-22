@@ -15,6 +15,7 @@ import {
   dnsDictionaryView,
   dnsPipelineView,
   dnsView,
+  hitsCounted,
   queryView,
   evaluationView,
   removalView,
@@ -36,6 +37,26 @@ it('labels the dictionary caption with a translated term and the unchanged gener
   expect(translate('zh-TW', 'rule.dictionaryCaption', {n: 2, generation: 'gen-77'})).toMatch(/世代 gen-77$/);
   expect(translate('zh-CN', 'ui.generation')).toBe('世代');
   expect(translate('zh-TW', 'ui.generation')).toBe('世代');
+});
+
+it.each([
+  ['on', undefined, false, true],
+  ['off', undefined, true, false],
+  ['auto', undefined, true, true],
+  ['auto', undefined, false, false],
+  // The settings are newer than the capabilities.
+  ['auto', {allowed: true, mode: 'off', active: false}, true, false],
+  ['off', {allowed: true, mode: 'auto', active: false}, true, true],
+  ['on', {allowed: false, mode: 'on', active: false}, true, false]
+] as const)('knows whether flows recorded %s with settings %o and demand %s count the hits', async (recording, recorder, demanded, expected) => {
+  const {resources} = await createMockApi().capabilities();
+  expect(hitsCounted({...resources, flows: {...resources.flows, recording}}, recorder, demanded)).toBe(expected);
+});
+
+it('counts no hits without flows, and says nothing while loading', async () => {
+  const {resources} = await createMockApi().capabilities();
+  expect(hitsCounted({...resources, flows: {available: false}}, undefined, true)).toBe(false);
+  expect(hitsCounted(undefined, undefined, false)).toBe(true);
 });
 
 it('lists the first place and the end first in the position picker, and finds the others by their rule', async () => {

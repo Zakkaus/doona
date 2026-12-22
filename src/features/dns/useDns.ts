@@ -11,6 +11,7 @@ import type {PageProps} from '../../shell/routes';
 import {
   appendDnsLog,
   dnsCacheView,
+  dnsDefaultTab,
   dnsEffectiveUpstreams,
   dnsLogDetail,
   dnsLogsExport,
@@ -19,7 +20,7 @@ import {
   dnsQueryUpstreams,
   dnsQueryView
 } from './view';
-import {dnsCountersOffered} from '../shared/dnsNav';
+import {dnsCountersOffered, dnsTabs} from '../shared/dnsNav';
 import {href, pickTab, within, tabQuery} from '../../shell/route';
 import {ApiError, errorText, isSnapshotRefusal} from '../../api/error';
 import {wait} from '../../api/wait';
@@ -49,13 +50,11 @@ export function useDns({go, query}: PageProps) {
   const [result, setResult] = useState<DnsQueryResponse | null>(null);
   const {busy, error, run} = useAction<'query'>({rethrow: true});
   const resources = capabilities.data?.resources;
-  const counters = dnsCountersOffered(capabilities.data);
-  const view = useMemo(() => dnsQueryView(result, resources, type, domain, !!busy, t, counters), [result, resources, type, domain, busy, t, counters]);
-  // The statistics open the page, but a link that filters the log by domain or device opens the log. Without a log the
-  // query opens it: the cache is a listing to browse, not a starting point.
-  const ids = view.tabs.map(item => item.id);
+  const view = useMemo(() => dnsQueryView(result, resources, type, domain, !!busy, t), [result, resources, type, domain, busy, t]);
+  const tabs = dnsTabs(capabilities.data).map(item => ({id: item.id, label: t(item.titleKey)}));
+  const ids: string[] = tabs.map(item => item.id);
   const linked = params.has('domain') || params.has('device');
-  const fallback = ids.includes('log') ? (linked ? 'log' : 'stats') : ids.includes('query') ? 'query' : (ids[0] ?? 'query');
+  const fallback = dnsDefaultTab(ids, offered(resources, 'dns_log', {whileLoading: true}), params);
   const tab = pickTab(query, ids, fallback);
   // The upstreams a query can be sent to are the ones honk reports in effect, where it offers them, else the ones the
   // configuration defines; either is read once the query tab opens, and the configuration also when honk's read fails.
@@ -116,6 +115,7 @@ export function useDns({go, query}: PageProps) {
   }, [runLinked]);
   return {
     ...view,
+    tabs,
     rule: {
       ...rule,
       label: (domain: string) => t(offered(resources, 'dns_rules', {whileLoading: false}) ? 'dns.addRequestRuleFor' : 'dns.addRoutingRuleFor', {domain})
@@ -286,7 +286,7 @@ export function useDnsStatsTab(enabled: boolean | undefined) {
   const counters = useDnsStats(enabled !== undefined && countersOffered, hidden);
   // The upstreams the statistics chart, and the rules that pick them, are written in the configuration's `dns` section.
   const configReadable = offered(resources, 'config', {whileLoading: false});
-  const config = useConfig(enabled === true && configReadable);
+  const config = useConfig(enabled !== undefined && configReadable);
   // Shown once the sources are read, so the link never opens the file before the section's line is known.
   const sources = config.data?.sources;
   const configHref = useMemo(() => (configReadable && sources ? sectionSourceHref(sources, 'dns') : null), [configReadable, sources]);

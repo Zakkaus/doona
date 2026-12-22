@@ -351,7 +351,7 @@ test.describe('without configuration readback', () => {
   test('the page is hidden from navigation and says so when opened', async ({page}) => {
     await page.goto('/#/config');
     await expect(page.locator('.rp-nav[href="#/config"]')).toHaveAttribute('data-unavailable', '');
-    await expect(page.locator('.rp-content')).toContainText('This backend does not provide this page');
+    await expect(page.locator('.rp-content')).toContainText('The configuration cannot be read');
   });
 });
 

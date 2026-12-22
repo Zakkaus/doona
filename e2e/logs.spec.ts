@@ -192,7 +192,10 @@ test('an empty log list says when the configuration forbids recording', async ({
     };
   }, ready);
   await page.goto('/#/logs');
-  await expect(page.getByText('Log recording is disabled in the configuration', {exact: true})).toBeVisible();
+  await expect(page.getByText('Logs: turned off in the configuration')).toBeVisible();
+  await expect(page.getByRole('grid')).toHaveCount(0);
+  await page.getByRole('button', {name: 'How to turn on'}).click();
+  await expect(page.getByRole('dialog').locator('pre')).toContainText('record_logs: true');
 });
 
 test('the log toolbar opens the recording settings', async ({page}) => {

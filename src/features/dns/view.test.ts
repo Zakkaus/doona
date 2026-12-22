@@ -1,8 +1,20 @@
 import {expect, it} from 'vitest';
-import {capabilities, dnsCache} from '../../../mock/fixtures';
+import {capabilities, capabilitiesBase, dnsCache} from '../../../mock/fixtures';
 import type {ConfigSource, DnsLogRecord, DnsQueryResponse} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
-import {appendDnsLog, dnsAnswerView, dnsCacheView, dnsLogDetail, dnsLogsExport, dnsLogView, dnsLogWindow, dnsQueryUpstreams, dnsQueryView} from './view';
+import {dnsTabs} from '../shared/dnsNav';
+import {
+  appendDnsLog,
+  dnsAnswerView,
+  dnsCacheView,
+  dnsDefaultTab,
+  dnsLogDetail,
+  dnsLogsExport,
+  dnsLogView,
+  dnsLogWindow,
+  dnsQueryUpstreams,
+  dnsQueryView
+} from './view';
 const t: Translator = (key, params) => translate('en', key, params);
 const record: DnsLogRecord = {
   id: 'dns-1',
@@ -35,8 +47,39 @@ it('uses the same nullable field and answer projection for queries and log detai
   expect(dnsLogsExport([record])).toContain('192.0.2.1');
 });
 
+const tabIds = (...args: Parameters<typeof dnsTabs>) => dnsTabs(...args).map(tab => tab.id);
 it('lists the statistics and the two listings before the query', () => {
-  expect(dnsQueryView(null, capabilities.resources, 'A', '', false, t).tabs.map(tab => tab.id)).toEqual(['stats', 'log', 'cache', 'query']);
+  expect(tabIds(capabilities)).toEqual(['stats', 'log', 'cache', 'query']);
+  expect(tabIds(undefined)).toEqual(['stats', 'log', 'cache', 'query']);
+});
+
+it('keeps the tabs of the log without one only on honk', () => {
+  const resources = {...capabilities.resources, dns_log: {available: false as const}};
+  expect(tabIds({...capabilities, resources})).toEqual(['stats', 'log', 'cache', 'query']);
+  expect(tabIds({...capabilities, resources: {...resources, dns_cache: {available: false}}})).toEqual(['stats', 'log', 'query']);
+  expect(tabIds({...capabilitiesBase, resources})).toEqual(['cache', 'query']);
+  expect(tabIds({...capabilitiesBase, resources: capabilities.resources})).toEqual(['stats', 'log', 'cache', 'query']);
+});
+
+const honkTabs = ['stats', 'log', 'cache', 'query'];
+it.each([
+  ['the statistics', honkTabs, true, '', 'stats'],
+  ['the log for a domain', honkTabs, true, 'domain=a.example', 'log'],
+  ['the log for a device', honkTabs, true, 'device=10.0.0.2', 'log'],
+  ['the statistics without a log', honkTabs, false, '', 'stats'],
+  ['the query for a domain without a log', honkTabs, false, 'domain=a.example', 'query'],
+  ['the log for a device without a log', honkTabs, false, 'device=10.0.0.2', 'log'],
+  ['the log for a domain without a log or a query', ['stats', 'log'], false, 'domain=a.example', 'log'],
+  ['the query without the tabs of the log', ['cache', 'query'], false, '', 'query'],
+  ['the query for a device without the tabs of the log', ['cache', 'query'], false, 'device=10.0.0.2', 'query'],
+  ['the cache alone', ['cache'], false, '', 'cache']
+])('opens %s', (_, ids, logged, query, expected) => expect(dnsDefaultTab(ids, logged, new URLSearchParams(query))).toBe(expected));
+
+it('tells an empty log from filters that match nothing', () => {
+  const list = {observed_at: record.observed_at, next_cursor: null, records: []};
+  expect(dnsLogView({...list, total: 0}, true, t).nothing).toBe(true);
+  expect(dnsLogView({...list, total: 3}, true, t).nothing).toBe(false);
+  expect(dnsLogView(undefined, true, t).nothing).toBe(false);
 });
 
 const source = (content: string | undefined) => ({id: 'main', content}) as ConfigSource;
@@ -61,14 +104,11 @@ it.each([
   expect(dnsQueryUpstreams(sources as ConfigSource[] | undefined, t)).toEqual(expected);
 });
 
-it('disables unsupported query types and omits explicitly unavailable tabs', () => {
-  const resources = {...capabilities.resources, dns_query: {...capabilities.resources.dns_query, record_types: ['A']}, dns_log: {available: false as const}};
+it('disables unsupported query types', () => {
+  const resources = {...capabilities.resources, dns_query: {...capabilities.resources.dns_query, record_types: ['A']}};
   expect(dnsQueryView(null, resources, 'AAAA', 'example.com', false, t).disabled).toBe(true);
   expect(dnsQueryView(null, resources, 'all', 'example.com', false, t).disabled).toBe(false);
   expect(dnsQueryView(null, resources, 'A', ' ', false, t).disabled).toBe(true);
-  expect(dnsQueryView(null, resources, 'A', 'example.com', false, t).tabs.map(tab => tab.id)).toEqual(['cache', 'query']);
-  // honk's counters keep the statistics without the log.
-  expect(dnsQueryView(null, resources, 'A', 'example.com', false, t, true).tabs.map(tab => tab.id)).toEqual(['stats', 'cache', 'query']);
 });
 
 it('names a filter only when one narrows an empty cache listing', () => {

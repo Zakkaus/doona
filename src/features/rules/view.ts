@@ -219,6 +219,14 @@ function listedRows<R extends Listed>(
     ].filter(section => section.items.length)
   };
 }
+// Whether flows are recorded for the rules' hits to count while the page is open. The runtime settings are newer than the
+// capabilities once the recorder's mode has changed; on demand the page's own events stream (`demanded`) records them.
+export function hitsCounted(resources: Capabilities['resources'] | undefined, recorder: RecorderState | undefined, demanded: boolean): boolean {
+  if (!resources) return true;
+  if (!resources.flows.available) return false;
+  const mode = !recorder ? resources.flows.recording : recorder.allowed ? recorder.mode : 'off';
+  return mode !== 'off' && (mode !== 'auto' || demanded);
+}
 export function dictionaryView(
   rules: RoutingRule[],
   generation: string | undefined,

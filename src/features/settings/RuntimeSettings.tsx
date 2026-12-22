@@ -21,6 +21,7 @@ import {
 } from '../../ui/ui';
 import {useRuntimeSettingsForm} from './useRuntimeSettingsForm';
 import {recordingLimitsHref} from '../shared/link';
+import {MissingData} from '../shared/MissingData';
 import {runtimeFieldLabels, settingsCard} from './nav';
 
 const card = settingsCard('runtime');
@@ -40,7 +41,9 @@ export function RuntimeSettingsCard() {
         <ErrorMessage error={m.capsError} onRetry={m.retryCaps} />
       ) : (
         // The note's line is held while capabilities load, so the form's reserved box below starts where the form will.
-        <span className="rp-label">{m.waiting ? '\u00a0' : m.note}</span>
+        <MissingData id={m.waiting ? null : 'runtime_settings'} inline titled>
+          <span className="rp-label">{m.waiting ? '\u00a0' : m.note}</span>
+        </MissingData>
       )}
       {!m.waiting && m.persistent && (
         <div className="rp-cluster">

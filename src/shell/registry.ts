@@ -11,7 +11,7 @@ import {configSkeleton} from '../features/config/skeleton';
 import {overviewSkeleton} from '../features/overview/skeleton';
 import {connectionsTabs} from '../features/connections/nav';
 import {flowsTabs} from '../features/flows/nav';
-import {dnsCountersOffered, dnsTabs} from '../features/shared/dnsNav';
+import {dnsCountersOffered, dnsLogTabs, dnsTabs} from '../features/shared/dnsNav';
 import {allRuleTabs} from '../features/rules/tabs';
 import {nodesTabs} from '../features/nodes/tabs';
 import {settingsTabs, settingsTabTitle} from '../features/settings/tabs';
@@ -85,12 +85,33 @@ const dnsHead: PageShape = [
   }
 ];
 
+// Without a log a line above the figures says why, and the outcomes come from honk's counters, which name more of them.
+const dnsUnlogged = (counters: boolean): PageShape => [
+  dnsHead[0],
+  {toolbar: 1, height: [82, 86]},
+  dnsHead[1],
+  {
+    cards: [
+      [counters ? 543 : 459, 459],
+      [counters ? 543 : 459, counters ? 547 : 459]
+    ],
+    columns: '2fr 1fr'
+  }
+];
+
 const dnsClosing = {
   cards: [
     [330, 334],
     [330, 288]
   ],
   columns: '2fr 1fr'
+} as const;
+const dnsUnloggedClosing = {
+  ...dnsClosing,
+  cards: [
+    [342, 346],
+    [342, 288]
+  ]
 } as const;
 
 // Before the capabilities arrive, startup cannot tell whether honk adds its counters card below the last block, so the
@@ -133,8 +154,14 @@ const definitions = {
   dns: {
     skeleton: dnsSkeleton,
     // honk's counters card closes the statistics tab where it offers them.
-    skeletonFor: (capabilities: Capabilities) =>
-      dnsCountersOffered(capabilities) ? [...dnsHead, dnsClosing, {cards: [220], typical: true}] : [...dnsHead, dnsClosing],
+    skeletonFor: (capabilities: Capabilities) => {
+      const counters = dnsCountersOffered(capabilities);
+      // Without the log's tabs the page has no statistics to say it in.
+      const logged = capabilities.resources.dns_log.available || !dnsLogTabs(capabilities);
+      const head = logged ? dnsHead : dnsUnlogged(counters);
+      const closing = logged ? dnsClosing : dnsUnloggedClosing;
+      return counters ? [...head, closing, {cards: [220], typical: true}] : [...head, closing];
+    },
     shortcut: 'd',
     nav: {titleKey: 'nav.dns', hintKey: 'hint.dns', Icon: GlobeGrid},
     ...lazyPage(withCatalogue('rest', () => import('../features/dns/Dns').then(m => ({default: m.Dns})))),

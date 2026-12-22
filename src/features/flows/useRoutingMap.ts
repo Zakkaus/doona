@@ -6,6 +6,7 @@ import type {PageProps} from '../../shell/routes';
 import {flowsThrough, routingTree, type TreeBy} from './map';
 import {routingMapView} from './view';
 import {offered} from '../../api/capabilities';
+import {useMissing} from '../shared/MissingData';
 
 export function useRoutingMap({go, query}: PageProps) {
   const t = useT();
@@ -30,7 +31,10 @@ export function useRoutingMap({go, query}: PageProps) {
   const count = useMemo(() => (pinned ? flowsThrough(resource.data?.flows ?? [], pinned, rules.data).length : 0), [resource.data, pinned, rules.data]);
   // The tree waits for every source so it is laid out once rather than growing or renaming tiles as each one lands.
   const settled = [resource, rules, groups, nodes].every(item => item.data !== undefined || item.error || !item.loading);
+  // While flows are recorded on demand this page's own reads record them, so an empty map only waits for the first.
+  const missing = useMissing('flows', resource.data?.flows.length === 0 && resources?.flows.recording !== 'auto');
   return {
+    missing,
     ...routingMapView(tree, settled && !!(resource.data || rules.data || groups.data), !!resource.error, pinned, count, t),
     by,
     pinned,

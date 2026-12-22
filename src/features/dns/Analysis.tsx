@@ -2,16 +2,15 @@ import {formatLatency, localTime} from '../../i18n/format';
 import {useMemo, useState, type ReactNode} from 'react';
 import {LOCALE, useLang, useT} from '../../i18n';
 import {useDnsCacheCard, useDnsStatsTab} from './useDns';
+import {MissingData, MissingLine, useMissing} from '../shared/MissingData';
 import {Card, Bar, ChartWait, Empty, ErrorMessage, Kv, Link, Meter, Note, Segmented, SkeletonBody, TextTooltip} from '../../ui/ui';
 import type {DnsLogRecord} from '../../api/model';
 import {usePalette, Beeswarm, FactStrip, LegendItem, Waffle, type ChartFact, type SwarmPoint} from '../../ui/charts';
 import {dnsAnalysis, dnsOutcomes, shortPage, type DnsAnalysis as Analysis, type DnsOutcome} from './stats';
-import {dnsCounters, dnsCounterStats} from './counters';
+import {dnsCounters, dnsCounterShares} from './counters';
 import AlertTriangle from '../../ui/icons/AlertTriangle';
-import CheckmarkCircle from '../../ui/icons/CheckmarkCircle';
 import Clock from '../../ui/icons/Clock';
 import Data from '../../ui/icons/Data';
-import Search from '../../ui/icons/Search';
 import SpeedFast from '../../ui/icons/SpeedFast';
 
 const labels: Record<DnsOutcome, 'dns.outcome.cached' | 'dns.outcome.answered' | 'dns.outcome.nxdomain' | 'dns.outcome.failed'> = {
@@ -27,9 +26,21 @@ type StatsLinks = {cache: string | null; log: (by: 'domain' | 'device', value: s
 export function DnsStats({enabled, links}: {enabled: boolean | undefined; links: StatsLinks}) {
   const t = useT();
   const {log, counters, cacheListed, configHref} = useDnsStatsTab(enabled);
-  // Without a log the tab is offered for honk's counters, which then take the places of the log's figures.
-  if (enabled === false)
-    return counters ? <CounterStats read={counters} cacheListed={cacheListed} cacheHref={links.cache} /> : <Empty>{t('dns.logUnavailable')}</Empty>;
+  // A log switched off in Settings and holding nothing counts as no log.
+  const missing = useMissing('dns_log', enabled === false || log.data?.records.length === 0);
+  // Without a log the page keeps its cards: honk's counters take the places they can, the others say why they are empty.
+  if (enabled === false || missing)
+    return (
+      <DnsAnalysis
+        records={noRecords}
+        pending={<Empty>{missing?.text ?? t('dns.logUnavailable')}</Empty>}
+        notice={missing ? <MissingLine alert missing={missing} /> : <Note>{t('dns.logUnavailable')}</Note>}
+        unlogged
+        cacheListed={cacheListed}
+        counters={counters}
+        links={{...links, config: configHref}}
+      />
+    );
   // Not known yet, or capabilities failed: the page says why above the tabs.
   if (enabled === undefined) return null;
   // A failed log read shows once above the charts it feeds, which only say they have nothing; the cache card reads
@@ -58,6 +69,7 @@ function DnsAnalysis({
   records,
   pending,
   notice,
+  unlogged = false,
   cacheListed,
   counters,
   links
@@ -66,6 +78,8 @@ function DnsAnalysis({
   // True while the first read is on its way.
   pending: ReactNode | true;
   notice: ReactNode;
+  // There is no log, so `pending` says why and honk's counters give the hit rate and the outcomes.
+  unlogged?: boolean;
   cacheListed: boolean;
   // honk's counters, when it offers them.
   counters: ReturnType<typeof useDnsStatsTab>['counters'];
@@ -101,23 +115,36 @@ function DnsAnalysis({
           <SkeletonBody shape="block" typical />
         </ChartWait>
       )
+    ) : unlogged ? (
+      // The reason, centred at the height of the chart it stands for.
+      <ChartWait holds={shape === 'bars' ? 'tall' : 'swarm'}>{pending}</ChartWait>
     ) : (
       (pending ?? (a.total < 5 ? <Empty>{t('dns.chart.tooFew')}</Empty> : null))
     );
   const chartStandIn = standIn('block');
+  const counted = unlogged && counters?.data ? dnsCounterShares(counters.data) : null;
+  const counting = unlogged && !!counters && !counters.data && !counters.error;
+  const outcomeColors = [2, 0, 3, 5, 1, 4].map(i => p.cat[i]);
+  const known = (value: string) => (unlogged ? '—' : value);
   const facts: ChartFact[] = [
-    {label: t('dns.chart.median'), value: formatLatency(a.typical, t), icon: <SpeedFast />, tint: 'c1'},
-    {label: t('dns.chart.p95'), value: formatLatency(a.slowest, t), icon: <Clock />, tint: 'c4'},
-    {label: t('dns.chart.cacheRate'), value: percent(a.cacheRate), icon: <Data />, tint: 'c2'},
-    {label: t('dns.chart.failureRate'), value: percent(a.failureRate), icon: <AlertTriangle />, tint: 'c5', tone: a.counts.failed ? 'negative' : undefined}
+    {label: t('dns.chart.median'), value: known(formatLatency(a.typical, t)), icon: <SpeedFast />, tint: 'c1'},
+    {label: t('dns.chart.p95'), value: known(formatLatency(a.slowest, t)), icon: <Clock />, tint: 'c4'},
+    {label: t('dns.chart.cacheRate'), value: counted?.hitRate != null ? percent(counted.hitRate) : known(percent(a.cacheRate)), icon: <Data />, tint: 'c2'},
+    {
+      label: t('dns.chart.failureRate'),
+      value: known(percent(a.failureRate)),
+      icon: <AlertTriangle />,
+      tint: 'c5',
+      tone: a.counts.failed ? 'negative' : undefined
+    }
   ];
   return (
     <div className="rp-chart-page">
       {notice}
-      {(loading || !chartStandIn) && <FactStrip facts={facts} loading={loading} />}
+      {(loading || unlogged || !chartStandIn) && <FactStrip facts={facts} loading={loading || counting} />}
       <div className="rp-g21">
         <Card
-          title={t('dns.chart.speed', {n: a.samples.length})}
+          title={unlogged ? t('dns.chart.latency') : t('dns.chart.speed', {n: a.samples.length})}
           note={chartStandIn ? undefined : t('dns.chart.sample', {n: a.total, uncached: a.uncached, upstream: a.samples.length})}
           aside={
             links.config && (
@@ -158,18 +185,35 @@ function DnsAnalysis({
             </>
           )}
         </Card>
-        <Card title={t('dns.chart.outcomes')}>
-          {chartStandIn ?? (
+        <Card title={t('dns.chart.outcomes')} note={counted ? t('dns.counters.since', {time: localTime(counters!.data!.counter_since, locale)}) : undefined}>
+          {counted && counted.total > 0 ? (
             <Waffle
               label={t('dns.chart.outcomes')}
-              shares={dnsOutcomes.map(outcome => ({
-                id: outcome,
-                label: t(labels[outcome]),
-                count: a.counts[outcome],
-                color: colors[outcome],
-                text: t('dns.chart.share', {n: a.counts[outcome], share: shareText(a.counts[outcome], a.total)})
+              shares={counted.outcomes.map(({id, label, count}, i) => ({
+                id: String(id),
+                label: t(label),
+                count,
+                color: outcomeColors[i],
+                text: shareText(count, counted.total)
               }))}
             />
+          ) : counting ? (
+            <ChartWait holds="swarm">
+              <SkeletonBody shape="block" typical />
+            </ChartWait>
+          ) : (
+            (chartStandIn ?? (
+              <Waffle
+                label={t('dns.chart.outcomes')}
+                shares={dnsOutcomes.map(outcome => ({
+                  id: outcome,
+                  label: t(labels[outcome]),
+                  count: a.counts[outcome],
+                  color: colors[outcome],
+                  text: t('dns.chart.share', {n: a.counts[outcome], share: shareText(a.counts[outcome], a.total)})
+                }))}
+              />
+            ))
           )}
         </Card>
       </div>
@@ -183,42 +227,6 @@ function DnsAnalysis({
 }
 
 type CountersRead = NonNullable<ReturnType<typeof useDnsStatsTab>['counters']>;
-
-// The statistics from honk's counters alone, laid out as the log's: figures, how queries ended beside the cache, then
-// the queries it coalesced.
-function CounterStats({read, cacheListed, cacheHref}: {read: CountersRead; cacheListed: boolean; cacheHref: string | null}) {
-  const t = useT();
-  const p = usePalette();
-  const locale = LOCALE[useLang()];
-  const view = useMemo(() => dnsCounterStats(read.data, locale, t), [read.data, locale, t]);
-  const failed = !read.data && read.error;
-  const icons = [<Data key="rate" />, <CheckmarkCircle key="hit" />, <Search key="miss" />, <Clock key="stale" />];
-  const tints = ['c2', 'c1', 'c4', 'c5'] as const;
-  return (
-    <div className="rp-chart-page">
-      <p className="rp-note">{t('dns.logUnavailable')}</p>
-      {read.data && read.error && <ErrorMessage error={read.error} onRetry={read.refetch} />}
-      {!failed && <FactStrip facts={view.cache.map((fact, i) => ({...fact, icon: icons[i], tint: tints[i]}))} loading={!read.data} />}
-      <div className="rp-g21">
-        <Card title={t('dns.chart.outcomes')} note={read.data ? t('dns.counters.since', {time: localTime(read.data.counter_since, locale)}) : undefined}>
-          {failed ? (
-            <ErrorMessage error={failed} onRetry={read.refetch} />
-          ) : !read.data ? (
-            <SkeletonBody shape="bars" count={6} typical />
-          ) : (
-            <div className="rp-list">
-              {view.outcomes.map(row => (
-                <Bar key={row.label} {...row} color={p.cat[0]} />
-              ))}
-            </div>
-          )}
-        </Card>
-        <CacheCard listed={cacheListed} href={cacheHref} />
-      </div>
-      {!failed && <Card title={t('dns.counters.coalesced')}>{read.data ? <Kv items={view.coalesced} /> : <SkeletonBody shape="rows" typical />}</Card>}
-    </div>
-  );
-}
 
 // What honk's DNS engine counted since it started: cache hits and misses, queries it coalesced and how they ended.
 function CountersCard({read}: {read: CountersRead}) {
@@ -264,7 +272,9 @@ function CacheCard({listed, href}: {listed: boolean; href: string | null}) {
       }
     >
       {vm.state === 'unlisted' ? (
-        <Empty>{t('dns.cacheUnavailable')}</Empty>
+        <MissingData id="dns_cache">
+          <Empty>{t('dns.cacheUnavailable')}</Empty>
+        </MissingData>
       ) : vm.state === 'unavailable' ? (
         <Empty>{t('dns.cacheBusy')}</Empty>
       ) : vm.state === 'error' ? (

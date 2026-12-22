@@ -20,6 +20,7 @@ import {
 } from '../../ui/ui';
 import {useLogs} from './useLogs';
 import {logRowText} from './view';
+import {MissingLine} from '../shared/MissingData';
 import {useCopyRecord} from '../shared/useCopyRecord';
 import Copy from '../../ui/icons/Copy';
 import Download from '../../ui/icons/Download';
@@ -104,6 +105,12 @@ export function Logs({go}: PageProps) {
     ),
     [t]
   );
+  if (vm.missing)
+    return (
+      <div className="rp-page">
+        <MissingLine missing={vm.missing} />
+      </div>
+    );
   return (
     <div className="rp-page">
       <ConfirmDialog {...vm.confirmClear} title={t('log.clear')} confirmLabel={t('log.clear')}>

@@ -679,6 +679,6 @@ test('the latency probes card shows the unavailable note without probes', async 
   capabilities.resources.probes.available = false;
   await page.goto('/#/settings');
   const card = page.getByRole('region', {name: 'Latency probes', exact: true});
-  await expect(card).toContainText('This backend does not provide latency probes');
+  await expect(card).toContainText('honk is starting or stopping.');
   await expect(card.getByRole('button', {name: /Probe method/})).toHaveCount(0);
 });

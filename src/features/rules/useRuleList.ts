@@ -1,5 +1,5 @@
 import {useEffect, useMemo, useState} from 'react';
-import {pendingRules, useCapabilities, useConfig, useFlows, useGroups, usePendingRules, useRules, useRuntimeSettings} from '../../store';
+import {pendingRules, useCapabilities, useConfig, useFlows, useGroups, usePendingRules, useRules, useRuntimeSettings, wantsFlowDemand} from '../../store';
 import {pendingView} from '../shared/pending';
 import {useApplyHeld} from '../shared/usePendingApply';
 import {useLang, useT} from '../../i18n';
@@ -9,8 +9,10 @@ import type {PageProps} from '../../shell/routes';
 import {within} from '../../shell/route';
 import {ruleAnchor} from '../../dae/ruleText';
 import {parseRuleSeed} from '../shared/link';
-import {dictionaryView, distributionView, type DictionaryView, type DistributionView} from './view';
+import {dictionaryView, distributionView, hitsCounted, type DictionaryView, type DistributionView} from './view';
 import {offered} from '../../api/capabilities';
+import {useMissing} from '../shared/MissingData';
+import type {Missing} from '../shared/missing';
 import {useRuleEditor, type RuleEditorModel} from './useRuleEditor';
 
 const noDictionary: DictionaryView = {rows: [], caption: null, positions: [], positionSections: [], outbounds: [], outboundSections: null};
@@ -59,6 +61,8 @@ export type DictionaryModel = RuleEditorModel & {
   openSource: (query: string) => void;
   // Each list edits a rule from its row.
   openEdit?: (id: string) => void;
+  // Why no flow is counted, when recording is off.
+  missing?: Missing;
 };
 export type RuleListModel = DictionaryModel & {
   kind: 'dictionary' | 'distribution';
@@ -97,10 +101,15 @@ export function useRuleList({go, query}: PageProps, simple: boolean): RuleListMo
         : noDictionary,
     [dictionary, rules.data, flows.data, config.data, groups.data, t, lang]
   );
-  const recorder = useRuntimeSettings(!dictionary && (resources?.runtime_settings.available ?? false)).data?.recording?.flows;
+  const recorder = useRuntimeSettings(!(dictionary && simple) && (resources?.runtime_settings.available ?? false)).data?.recording?.flows;
   const distribution = useMemo(
     () => (dictionary ? noDistribution : distributionView(flows.data, source, t, lang, recorder)),
     [dictionary, flows.data, source, t, lang, recorder]
+  );
+  const missing = useMissing(
+    'flows',
+    dictionary ? !simple && !!rules.data && !hitsCounted(resources, recorder, wantsFlowDemand(resources)) : source === 'all' && flows.data?.flows.length === 0,
+    dictionary ? t('rule.hitsSource') : undefined
   );
   // `add` prefills a new rule's condition; `edit`, which Connections links to, opens an existing rule.
   const seed = params.get('add');
@@ -144,6 +153,7 @@ export function useRuleList({go, query}: PageProps, simple: boolean): RuleListMo
       hits: true
     },
     distribution,
+    missing,
     source,
     setSource,
     selected,

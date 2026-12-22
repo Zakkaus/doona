@@ -1,4 +1,4 @@
-import {engineOf, type EngineReason} from '../../api/engines';
+import {engineOf, type Engine, type EngineReason} from '../../api/engines';
 import type {Capabilities, RuntimeSettings, Version} from '../../api/model';
 import {formatList, type Key, type Lang, type Translator as LabelFn} from '../../i18n';
 import {docsHref, type DocsAnchor} from './docs';
@@ -75,6 +75,15 @@ export type LimitLink = {href: string; text: string; external?: boolean};
 // docs section.
 export type LimitHint = {text: string; setting?: string; link: LimitLink};
 
+export type LimitHelp = {
+  label: string;
+  text: string;
+  // The engine's configuration text with the settings that lift the limit; absent when the engine names none.
+  snippet?: string;
+  // The docs on the cause, then each feature's requirements.
+  links: LimitLink[];
+};
+
 // The help text for each engine reason, with the docs section on it. `build-lacks` changes the headline instead.
 export const reasonHelp: Partial<Record<EngineReason['code'], {text: Key; docs?: [DocsAnchor, Key]}>> = {
   'config-unloaded': {text: 'ov.lim.configMissing'},
@@ -99,6 +108,20 @@ export const reasonText = (t: LabelFn, reason: EngineReason) =>
         ? {key: reason.writeSwitch}
         : undefined
   );
+// The help for the reasons of one or more features: the first reason the engine gives explains them, and the settings of
+// all of them go into one snippet.
+export function reasonsHelp(reasons: (EngineReason | undefined)[], engine: Engine, t: LabelFn, lang: Lang): LimitHelp | undefined {
+  const first = reasons.find(r => r !== undefined);
+  const entry = first && reasonHelp[first.code];
+  if (!entry) return undefined;
+  const links: LimitLink[] = entry.docs ? [{href: docsHref(lang, entry.docs[0]), text: t(entry.docs[1]), external: true}] : [];
+  // Features with the same reason name its settings once.
+  const settings = reasons
+    .flatMap(r => (r && 'settings' in r ? r.settings : []))
+    .filter((setting, i, all) => all.findIndex(other => other.key === setting.key) === i);
+  const text = reasonText(t, first);
+  return settings.length > 0 ? {label: t('ov.lim.howTo'), text, snippet: engine.snippet(settings), links} : {label: t('ov.lim.why'), text, links};
+}
 // A feature's requirements; geodata that is available but cannot be updated links the update section.
 export function featureLink(t: LabelFn, lang: Lang, id: LimitId, code?: EngineReason['code']): LimitLink {
   const anchor = id === 'geodata' && code !== 'geodata-mismatch' ? 'req-geodata-update' : limitInfo[id][1];

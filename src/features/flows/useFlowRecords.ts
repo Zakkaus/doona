@@ -9,6 +9,7 @@ import {flowsThrough, pinnedLabel} from './map';
 import {flowDetailView, flowRecordsView} from './view';
 import {offered} from '../../api/capabilities';
 import {outboundTag, recordingSettingsHref} from '../shared/link';
+import {useMissing} from '../shared/MissingData';
 import {useQuickRule} from '../shared/useQuickRule';
 import {storageKeys} from '../../api/storage';
 
@@ -58,7 +59,10 @@ export function useFlowRecords({go, query}: PageProps) {
   }, [detail.data, t, lang, row, groups]);
   const quick = useQuickRule(go);
   const [picked, setPicked] = useState(readPicked);
+  const filtered = network !== 'all' || state !== 'all' || !!connectionId || !!pinned || !!id;
+  const missing = useMissing('flows', !filtered && resource.data?.flows.length === 0);
   return {
+    missing,
     optionalColumns: optionalColumns.map(id => ({id, label: t(id === 'duration' ? 'flow.duration' : 'flow.traceStatus')})),
     shownColumns: picked,
     toggleColumn: (key: string | number) => {
