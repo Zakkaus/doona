@@ -10,7 +10,7 @@ import type {OutboundNames} from '../../api/selectors';
 import {cachedRows, toast, toastFailure, useLinked, type TableSort} from '../../ui/ui';
 import {namedIn, type GroupEntry} from '../../dae/groups';
 import type {MainSourceEdit} from '../../store/mainSource';
-import {chainHopsView, nodeRows, nodeRowView, nodeTraffic, protocolText} from './view';
+import {chainHopsView, nodeRows, nodeRowView, nodeTraffic, protocolText, reportsStability} from './view';
 import {useOutboundTraffic} from '../shared/outboundTraffic';
 import type {OutboundTraffic} from '../../api/selectors';
 import {compareNames} from '../../i18n/format';
@@ -109,6 +109,8 @@ export function useNodeTable(input: NodeTableInput) {
     () => nodeRows(nodes, search, activeGroup, activeProtocol, sort, contains, locale),
     [nodes, search, activeGroup, activeProtocol, sort, contains, locale]
   );
+  // Read from every source's nodes, so the column does not come and go with the source on show.
+  const showStability = useMemo(() => reportsStability(all), [all]);
   const entries = useMemo(() => input.joinable.map(entry => ({...entry, names: new Set(namedIn(entry))})), [input.joinable]);
   const canCreate = source.writable && !source.busy && !!source.groupTarget;
   const inlineProviders = useMemo(() => new Set(providers.filter(provider => provider.kind === 'inline').map(provider => provider.id)), [providers]);
@@ -207,6 +209,7 @@ export function useNodeTable(input: NodeTableInput) {
   };
   return {
     rows,
+    showStability,
     chains,
     traffic,
     selection: {keys: selectedKeys, onChange: onSelectionChange},
@@ -282,6 +285,8 @@ export function useNodeTable(input: NodeTableInput) {
   };
 }
 export type NodeTableView = {
+  // False where no node reports its recent probes, and the table has no column for them.
+  showStability: boolean;
   chains: ReadonlyMap<string, ReturnType<typeof chainHopsView>>;
   traffic: ReadonlyMap<string, OutboundTraffic | null>;
   selection: {keys: Set<string>; onChange: (keys: Selection) => void};
@@ -295,6 +300,7 @@ export type NodeTableView = {
     protocol: string;
     latency: string;
     latencyClass: string;
+    stability: string;
     groups: string;
     groupLinks: Array<{id: string; label: string; href: string}>;
     probeKinds: Array<{label: string; value: string; tone: string; at: string}>;

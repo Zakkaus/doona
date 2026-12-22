@@ -12,6 +12,7 @@ import {
   pseudoOwnerId,
   type PseudoOwner
 } from '../../api/selectors';
+import {healthOf, stabilityOf} from '../../api/embedv2';
 import type {TableSort} from '../../ui/ui';
 import type {SearchItem} from '../../ui/SearchSelect';
 import {completeSubscriptionUrl, isSubscriptionUrl, urlHost, type SubscriptionOption, type SubscriptionText} from '../../dae/subscriptions';
@@ -66,15 +67,29 @@ export function protocolText(node: Pick<Node, 'protocol' | 'stream_transport'>, 
   return transport ? t('ui.aside', {text: protocol, note: streamTransportLabels.get(transport) ?? transport}) : protocol;
 }
 
+// How many of the last probes answered, from the health row the details card reads; undefined for a node without one.
+function nodeStability(node: Node) {
+  const stability = stabilityOf(healthOf(node)?.find(health => health.transport === 'tcp' && health.purpose !== 'dns'));
+  return stability?.attempts ? stability : undefined;
+}
+export const reportsStability = (nodes: readonly Node[]) => nodes.some(node => nodeStability(node));
+// Least stable first, then fewer attempts; a node without the figure sorts as a missing latency does.
+function compareStability(a: ReturnType<typeof nodeStability>, b: ReturnType<typeof nodeStability>) {
+  const share = (stability: typeof a) => (stability ? stability.successes / stability.attempts : Infinity);
+  return share(a) - share(b) || (a?.attempts ?? 0) - (b?.attempts ?? 0);
+}
+
 export function nodeRowView(node: Node, names: OutboundNames, lang: Lang, t: Translator) {
   const latency = healthView(preferredHealth(node), t);
   const kinds = probeKindLines(node, t);
+  const stability = nodeStability(node);
   return {
     id: node.id,
     name: node.name,
     protocol: protocolText(node, t),
     latency: latency.value,
     latencyClass: latency.tone,
+    stability: stability ? t('ui.fraction', {part: stability.successes, whole: stability.attempts}) : '—',
     groups: node.group_ids.length
       ? formatList(
           lang,
@@ -341,10 +356,12 @@ export function nodeRows(
   const sign = sort.direction === 'ascending' ? 1 : -1;
   const byName = compareNames(locale);
   const latency = sort.column === 'latency' ? new Map(kept.map(node => [node.id, latencyOf(node)])) : new Map();
+  const stability = sort.column === 'stability' ? new Map(kept.map(node => [node.id, nodeStability(node)])) : new Map();
   const by: Record<string, (a: Node, b: Node) => number> = {
     name: (a, b) => byName(a.name, b.name),
     protocol: (a, b) => byName(a.protocol ?? '', b.protocol ?? ''),
-    latency: (a, b) => compareLatency(latency.get(a.id), latency.get(b.id)) || byName(a.name, b.name)
+    latency: (a, b) => compareLatency(latency.get(a.id), latency.get(b.id)) || byName(a.name, b.name),
+    stability: (a, b) => compareStability(stability.get(a.id), stability.get(b.id)) || byName(a.name, b.name)
   };
   return kept.sort((a, b) => sign * (by[sort.column] ?? by.name)(a, b));
 }

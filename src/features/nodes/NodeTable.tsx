@@ -103,7 +103,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
   const phone = useMediaQuery(phoneQuery);
   const settings = useContext(SettingsContext);
   const editFlag = useContext(FlagEditingContext);
-  const {canManage, canJoin, canCreate, busy, across} = m;
+  const {canManage, canJoin, canCreate, busy, across, showStability} = m;
   const columns = useMemo<TableColumn<NodeTableView['rows'][number]>[]>(
     () => [
       {
@@ -140,6 +140,20 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
         sortable: true,
         render: row => <span className={row.latencyClass}>{row.latency}</span>
       },
+      // Left to the details on a phone, as traffic is.
+      ...(phone || !showStability
+        ? []
+        : [
+            {
+              id: 'stability',
+              label: t('widgets.stability'),
+              minWidth: 112,
+              grow: 0,
+              drop: 1,
+              sortable: true,
+              render: (row: NodeTableView['rows'][number]) => row.stability
+            }
+          ]),
       // A phone list leaves traffic to the details, so the columns that matter on a phone stay within reach.
       ...(phone
         ? []
@@ -207,7 +221,7 @@ export function NodeTable({model: m}: {model: NodeTableView}) {
         )
       }
     ],
-    [t, editFlag, across, canManage, canJoin, canCreate, busy, phone]
+    [t, editFlag, across, canManage, canJoin, canCreate, busy, phone, showStability]
   );
   const cols = useMemo(() => (phone ? primaryFirst(columns, 'latency') : columns), [columns, phone]);
   // The row's menu offers the row's own actions: its test, its details, its name and share link to copy and its edit.
