@@ -1,4 +1,4 @@
-import {useContext} from 'react';
+import {useContext, type ComponentProps} from 'react';
 import {useLang, useT, LOCALE} from '../../i18n';
 import {ResourcePreview} from '../../store/preview';
 import {Card, ChoiceMenu, useNearViewport} from '../../ui/ui';
@@ -8,6 +8,8 @@ import {freshnessText, missingText, ModuleState} from '../../ui/ModuleState';
 import {WidgetSection} from '../../ui/WidgetPanel';
 import {CellHold, WideCell} from '../../ui/DashboardTile';
 import {modules} from './modules';
+import {LazyMissingData} from '../missingLazy';
+import {useCapabilities} from '../../store';
 import {canonicalForm, registry, WidgetSurface, type Surface, type Widget} from './layout';
 import '../../ui/styles/widget-content.css';
 
@@ -19,6 +21,27 @@ function useModule(item: Widget, surface: Surface, onChange: ((item: Widget) => 
   const read = body.use(item, change, surface);
   const form = canonicalForm(item, surface);
   return {body, state: read.state, View: body.views[form], props: {item: {...item, form}, form, data: read.data, surface, wide, change}};
+}
+
+// A chart over a span only the backend's history can fill; without it the chart starts with this page's own samples.
+const historyOf = ({id, form, range}: Widget) =>
+  id === 'history' && range && range !== 'live' ? 'traffic_history' : id === 'resources' && form !== 'kv' ? 'memory_history' : null;
+// A module's body in its read's state; one with nothing to draw because its feature is off says why instead, and a chart
+// without its history says so below, once it is drawn.
+function WidgetBody({item, ...props}: ComponentProps<typeof ModuleState> & {item: Widget}) {
+  const resources = useCapabilities().data?.resources;
+  const {missing, empty, loading, error, stale} = props.state;
+  const none = missing ? missing === 'unsupported' : !!empty && !loading && !error;
+  const body = <ModuleState {...props} />;
+  if (props.quiet) return body;
+  if (none) return <LazyMissingData id={registry[item.id].resource}>{body}</LazyMissingData>;
+  const history = !missing && !loading && (!error || stale) && historyOf(item);
+  return (
+    <>
+      {body}
+      {history && resources?.[history].available === false && <LazyMissingData id={history} />}
+    </>
+  );
 }
 
 // The dashboard's one card renderer: every module is a Card with its title and header, its body in its read's state.
@@ -75,9 +98,9 @@ export function WidgetCard({item, onChange}: {item: Widget; onChange?: (item: Wi
           reason={head.reason}
           className={head.className}
         >
-          <ModuleState state={state} quiet={quiet} held={!!held} lines={body.lines} chart={body.chart}>
+          <WidgetBody item={props.item} state={state} quiet={quiet} held={!!held} lines={body.lines} chart={body.chart}>
             {View && <View {...props} />}
-          </ModuleState>
+          </WidgetBody>
         </Card>
       </HeldCard>
     </WidgetSurface>
@@ -113,9 +136,15 @@ function PanelBody({item, sample = false, onChange}: {item: Widget; sample?: boo
   const {body, state, View, props} = useModule(item, 'panel', onChange, false);
   return (
     <WidgetSection label={t(registry[item.id].label)} hideLabel={item.size === 'small' || registry[item.id].untitled || (item.id === 'divider' && !sample)}>
-      <ModuleState state={state} quiet={quiet && !sample} lines={item.rows ?? body.lines} chart={item.size !== 'small' ? body.chart && 48 : undefined}>
+      <WidgetBody
+        item={props.item}
+        state={state}
+        quiet={quiet && !sample}
+        lines={item.rows ?? body.lines}
+        chart={item.size !== 'small' ? body.chart && 48 : undefined}
+      >
         {View && <View {...props} />}
-      </ModuleState>
+      </WidgetBody>
     </WidgetSection>
   );
 }

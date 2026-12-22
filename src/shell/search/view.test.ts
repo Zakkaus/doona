@@ -103,6 +103,10 @@ it('excludes unavailable DNS and Rules destinations even when their parent page 
   const t = translate.bind(null, 'en');
   expect(searchView('query', sources, t).byId.has('page:dns?tab=query')).toBe(false);
   expect(searchView('cache', sources, t).byId.has('page:dns?tab=cache')).toBe(true);
+  // honk keeps the statistics without a log; another engine has none then.
+  expect(searchView('statistics', sources, t).byId.has('page:dns?tab=stats')).toBe(true);
+  const other = {...sources, capabilities: {data: {...capabilities, extensions: {}}}};
+  expect(searchView('statistics', other, t).byId.has('page:dns?tab=stats')).toBe(false);
   expect(searchView('trace', sources, t).byId.has('page:rules?tab=trace')).toBe(false);
   expect(searchView('record', sources, t).byId.has('page:flows?tab=records')).toBe(true);
 });

@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
 import type {HonkDnsStats} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
-import {dnsCounters, dnsCounterStats} from './counters';
+import {dnsCounters, dnsCounterShares} from './counters';
 
 const t: Translator = (key, params) => translate('en', key, params);
 
@@ -28,16 +28,10 @@ it('reads a counter that is missing or no count as a dash', () => {
   ]);
 });
 
-it('gives the figures and bars a tab without a log shows, dashes while there is nothing to count', () => {
-  const view = dnsCounterStats(stats({cache_hit: '300', cache_miss: '100', outcome_positive: '200', outcome_nxdomain: '50'}), 'en-US', t);
-  expect(view.cache.slice(0, 2).map(fact => fact.value)).toEqual(['75%', '300']);
-  expect(view.outcomes.map(row => [row.value, row.pct])).toEqual([
-    ['200', 100],
-    ['—', 0],
-    ['50', 25],
-    ['—', 0],
-    ['—', 0],
-    ['—', 0]
-  ]);
-  expect(dnsCounterStats(undefined, 'en-US', t).cache.map(fact => fact.value)).toEqual(['—', '—', '—', '—']);
+it('gives the hit rate and the outcomes a page without a log shows', () => {
+  const view = dnsCounterShares(stats({cache_hit: '300', cache_miss: '100', outcome_positive: '200', outcome_nxdomain: '50'}));
+  expect(view.hitRate).toBe(0.75);
+  expect(view.outcomes.map(row => row.count)).toEqual([200, 0, 50, 0, 0, 0]);
+  expect(view.total).toBe(250);
+  expect(dnsCounterShares(stats({cache_hit: '300'})).hitRate).toBeNull();
 });

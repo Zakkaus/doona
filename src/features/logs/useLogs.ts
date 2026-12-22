@@ -4,6 +4,7 @@ import type {LogLevel} from '../../api/model';
 import {useT, useLang, LOCALE} from '../../i18n';
 import {downloadFile, exportName, useDebounced} from '../../ui/ui';
 import {logEmpty, logLevel, logStatus, logsExport, logView} from './view';
+import {useMissing} from '../shared/MissingData';
 import type {PageProps} from '../../shell/routes';
 
 // One array while no levels are advertised, so the heatmap's memo holds between renders.
@@ -32,8 +33,11 @@ export function useLogs({go}: Pick<PageProps, 'go'>) {
     () => logView(feed.records, resource?.levels ?? [], version.data?.engine.name, locale, t, feed.gaps, recorded),
     [feed.records, feed.gaps, resource, version.data, locale, t, recorded]
   );
+  const loading = !capabilities.error && !feed.error && !feed.connected && !feed.records.length;
+  const missing = useMissing('logs', !loading && !feed.error && !feed.records.length && requestedLevel === 'info' && !target);
   return {
     ...view,
+    missing,
     // The recorded level is a read of its own, and its line shows once it arrives.
     recordedPending: runtime.loading && !settings,
     empty: logEmpty(settings?.recording?.logs, !!targetFilter, t),
@@ -52,7 +56,7 @@ export function useLogs({go}: Pick<PageProps, 'go'>) {
     setPaused,
     // The shell reports a failed capabilities read above every page; this page reports only its stream.
     error: feed.error,
-    loading: !capabilities.error && !feed.error && !feed.connected && !feed.records.length,
+    loading,
     clear: () => setClearing(true),
     confirmClear: {
       isOpen: clearing,

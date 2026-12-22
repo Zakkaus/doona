@@ -4,7 +4,7 @@ import {formatList, type Key, type Lang, type Translator as LabelFn} from '../..
 import {href} from '../../shell/route';
 import {docsHref, type DocsAnchor} from './docs';
 import {classifyLimits, type LimitCause, type LimitId} from './limitCauses';
-import {featureLink, limitInfo, reasonHelp, reasonText, type LimitLink} from './limitHint';
+import {featureLink, limitInfo, reasonHelp, reasonsHelp, reasonText, type LimitHelp, type LimitLink} from './limitHint';
 
 export type {LimitCause};
 
@@ -18,14 +18,6 @@ export type LimitGroup = {
   // One action beside the headline: help on the cause and how to lift it, or one link.
   help?: LimitHelp;
   link?: LimitLink;
-};
-export type LimitHelp = {
-  label: string;
-  text: string;
-  // The engine's configuration text with the settings that lift the limit; absent when the engine names none.
-  snippet?: string;
-  // The docs on the cause, then each feature's requirements.
-  links: LimitLink[];
 };
 
 // The headline of a not-running group that holds one service.
@@ -50,20 +42,7 @@ export function backendLimits(
   const reason = (id: LimitId) => engine.reason(id, capabilities, recording);
   const docs = (anchor: DocsAnchor, text: Key): LimitLink => ({href: docsHref(lang, anchor), text: t(text), external: true});
   const why = (text: Key, link?: LimitLink): LimitHelp => ({label: t('ov.lim.why'), text: t(text), links: link ? [link] : []});
-  // The help for the reasons of a group's features: the first reason the engine gives explains the group, and the
-  // settings of all of them go into one snippet.
-  const helpFor = (reasons: (EngineReason | undefined)[]): LimitHelp | undefined => {
-    const first = reasons.find(r => r !== undefined);
-    const entry = first && reasonHelp[first.code];
-    if (!entry) return undefined;
-    const links = entry.docs ? [docs(...entry.docs)] : [];
-    // Features with the same reason name its settings once.
-    const settings = reasons
-      .flatMap(r => (r && 'settings' in r ? r.settings : []))
-      .filter((setting, i, all) => all.findIndex(other => other.key === setting.key) === i);
-    const text = reasonText(t, first);
-    return settings.length > 0 ? {label: t('ov.lim.howTo'), text, snippet: engine.snippet(settings), links} : {label: t('ov.lim.why'), text, links};
-  };
+  const helpFor = (reasons: (EngineReason | undefined)[]) => reasonsHelp(reasons, engine, t, lang);
 
   // Settings can turn flow recording on only through the record_flows switch.
   const flowsSwitch = resources.runtime_settings.available && (resources.runtime_settings.fields ?? []).includes('record_flows');

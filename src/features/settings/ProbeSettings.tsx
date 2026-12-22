@@ -5,6 +5,7 @@ import {engineOf} from '../../api/engines';
 import {href} from '../../shell/route';
 import {latencyProbeChoice, probeChoices, saveProbeOptions, useProbeOptions, type ProbeFamily} from '../../store/probeOptions';
 import {Card, ErrorMessage, LabeledSelect, Link, SkeletonBody, Toolbar, ChartWait} from '../../ui/ui';
+import {MissingData} from '../shared/MissingData';
 import {settingsCard} from './nav';
 
 const card = settingsCard('probes');
@@ -30,7 +31,9 @@ export function ProbeSettingsCard() {
           </ChartWait>
         )
       ) : !choices.length ? (
-        <span className="rp-label">{t('settings.probesUnavailable')}</span>
+        <MissingData id="probes" inline titled>
+          <span className="rp-label">{t('settings.probesUnavailable')}</span>
+        </MissingData>
       ) : (
         <>
           <span className="rp-label">{t('settings.probesNote')}</span>
