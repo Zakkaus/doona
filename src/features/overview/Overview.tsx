@@ -11,6 +11,7 @@ import {
   Kv,
   Light,
   Link,
+  Note,
   TextLink,
   TextTooltip,
   ErrorMessage,
@@ -112,11 +113,12 @@ export function Overview({query}: PageProps) {
         </Card>
       </div>
       <div className="rp-g21 rp-overview-lower">
-        <Card title={t('ov.datapath')} titleId={cardHeadings.datapath} help={{title: t('ov.datapath'), text: t('ov.datapathHelp')}}>
+        <Card title={t('ov.datapath')} titleId={cardHeadings.datapath} help={{title: t('ov.datapath'), text: vm.datapath.help}}>
           <ErrorMessage error={vm.errors.datapath} onRetry={vm.retry.datapath} />
           {vm.datapath.state === 'ready' ? (
             <>
               <Kv items={vm.datapath.fields} />
+              {vm.datapath.countNote && <Note>{vm.datapath.countNote}</Note>}
               {vm.datapath.showAttachments && (
                 <DataTable
                   label={t('ov.attachments')}
@@ -133,7 +135,11 @@ export function Overview({query}: PageProps) {
               )}
             </>
           ) : vm.datapath.state === 'loading' ? (
-            <Skeleton facts={10} below={attachmentsHeight} typical />
+            vm.datapath.userspace ? (
+              <Skeleton facts={5} below="caption" typical />
+            ) : (
+              <Skeleton facts={10} below={attachmentsHeight} typical />
+            )
           ) : vm.errors.datapath ? null : (
             <Empty>{t('ov.unavailable')}</Empty>
           )}

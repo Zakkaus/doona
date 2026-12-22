@@ -10240,6 +10240,26 @@ components:
         x-honk:
           type: object
           properties:
+            tcp_admission:
+              description: Plane-lifetime terminal TCP admission failures on embedded bare TUN only.
+              type: object
+              additionalProperties: false
+              required:
+                - pre_accept_capacity_drops
+                - post_accept_budget_aborts
+              properties:
+                pre_accept_capacity_drops:
+                  $ref: '#/components/schemas/UInt64'
+                post_accept_budget_aborts:
+                  $ref: '#/components/schemas/UInt64'
+            tun_write_pressure_drops:
+              $ref: '#/components/schemas/UInt64'
+              description: Cumulative TUN output writes dropped under write pressure when TUN or bare TUN is active.
+            xdp:
+              oneOf:
+                - type: 'null'
+                - type: object
+              description: XDP capture and queue diagnostics when the XDP datapath is active.
             routing:
               description: Routing policy observed by the userspace packet backend.
               $ref: '#/components/schemas/EbpfRoutingSummary'

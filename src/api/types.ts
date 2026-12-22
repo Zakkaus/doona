@@ -2489,6 +2489,15 @@ export interface components {
             ebpf: null | components["schemas"]["EbpfDetail"];
             errors: components["schemas"]["SafeError"][];
             "x-honk"?: {
+                /** @description Plane-lifetime terminal TCP admission failures on embedded bare TUN only. */
+                tcp_admission?: {
+                    pre_accept_capacity_drops: components["schemas"]["UInt64"];
+                    post_accept_budget_aborts: components["schemas"]["UInt64"];
+                };
+                /** @description Cumulative TUN output writes dropped under write pressure when TUN or bare TUN is active. */
+                tun_write_pressure_drops?: components["schemas"]["UInt64"];
+                /** @description XDP capture and queue diagnostics when the XDP datapath is active. */
+                xdp?: null | Record<string, never>;
                 /** @description Routing policy observed by the userspace packet backend. */
                 routing?: components["schemas"]["EbpfRoutingSummary"];
             };

@@ -1,4 +1,4 @@
-import type {Capabilities, Datapath, Runtime, RuntimeMemory, Version} from '../../api/model';
+import type {Capabilities, Datapath, HonkXdp, Runtime, RuntimeMemory, Version} from '../../api/model';
 import type {Key, Lang} from '../../i18n';
 import {formatDuration, localTime, formatBytes, formatBytesFraction, formatCpu} from '../../i18n/format';
 import {memoryTone, shortId} from '../../api/selectors';
@@ -59,6 +59,19 @@ const datapathValues: Record<string, Key> = {
   ingress: 'ov.v.ingress',
   egress: 'ov.v.egress'
 };
+// The states of honk's XDP capture and of its DNS direct routing, by the words honk reports.
+const xdpValues: Record<string, Key> = {
+  starting: 'ov.v.starting',
+  active: 'ov.v.active',
+  closing: 'ov.v.closing',
+  closed: 'ov.v.closed',
+  failed_retained: 'ov.v.failedRetained',
+  disabled_by_config: 'ov.v.disabled',
+  inactive_no_domain_rules: 'ov.v.noDomainRules',
+  staged_closed: 'ov.v.staged',
+  active_tcp_udp: 'ov.v.active',
+  degraded_fallback: 'ov.v.fallback'
+};
 export function datapathValue(value: string, label: LabelFn): string {
   return datapathValues[value] ? label(datapathValues[value]) : value;
 }
@@ -74,6 +87,40 @@ function hookHelp(value: string, unchecked: string[], label: LabelFn, locale: st
   if (value !== 'unknown' || !unchecked.length) return undefined;
   const hooks = new Intl.ListFormat(locale, {type: 'conjunction'}).format(unchecked);
   return {title: label('ov.v.notVerified'), text: label('ov.notVerifiedHelp', {hooks})};
+}
+// The figures of honk's XDP capture that tell whether it works. A field honk does not send makes no row.
+function xdpFields(xdp: HonkXdp, label: LabelFn, locale: string): {rows: KvItem[]; counted: boolean} {
+  const rows: KvItem[] = [];
+  let counted = false;
+  const state = (key: Key, value: string | undefined) => {
+    if (value !== undefined) rows.push([label(key), xdpValues[value] ? label(xdpValues[value]) : value]);
+  };
+  const count = (key: Key, value: ReturnType<typeof parseU64>) => {
+    if (value === null) return;
+    counted = true;
+    rows.push([label(key), formatNumber(value, locale)]);
+  };
+  state('ov.f.xdp', xdp.state);
+  if (xdp.queue_count !== undefined) rows.push([label('ov.f.xdpQueues'), formatNumber(xdp.queue_count, locale)]);
+  count('ov.f.xdpFallbackFailed', parseU64(xdp.direct_attach_fallback_failed ?? null));
+  state('ov.f.xdpDns', xdp.dns_projection_state);
+  return {rows, counted};
+}
+// What the userspace datapath (TUN or XDP) reports about itself, under `x-honk`. `counts` names the start
+// of the cumulative counts shown: TUN's run since honk started, XDP's since its capture did.
+function userspaceFields(datapath: Datapath, label: LabelFn, locale: string, runtimeDegraded = false): {rows: KvItem[]; counts: Key | null} {
+  const extension = datapath.kind === 'userspace' ? datapath['x-honk'] : undefined;
+  const rows: KvItem[] = [];
+  const routing = extension?.routing?.state;
+  if (routing) {
+    const help = valueHelp(routing, runtimeDegraded, label);
+    const value = datapathValue(routing, label);
+    rows.push(help ? {label: label('ov.f.routing'), value, help} : [label('ov.f.routing'), value]);
+  }
+  const drops = parseU64(extension?.tun_write_pressure_drops ?? null);
+  if (drops !== null) rows.push([label('ov.f.tunDrops'), formatNumber(drops, locale)]);
+  const xdp = extension?.xdp ? xdpFields(extension.xdp as HonkXdp, label, locale) : undefined;
+  return {rows: [...rows, ...(xdp?.rows ?? [])], counts: xdp?.counted ? 'ov.datapathCountsXdp' : drops !== null ? 'ov.datapathCounts' : null};
 }
 export function datapathFields(
   datapath: Datapath,
@@ -96,6 +143,7 @@ export function datapathFields(
     row('ov.f.state', datapath.state),
     // The eBPF backend checks only the hooks on host interfaces, so its partial visibility says nothing and is left out.
     ...(datapath.visibility === 'partial' && ebpf ? [] : [row('ov.f.visibility', datapath.visibility)]),
+    ...userspaceFields(datapath, label, locale, runtimeDegraded).rows,
     ...(ebpf
       ? [
           row('ov.f.backend', ebpf.backend),
@@ -167,6 +215,9 @@ export function overviewView(
 ) {
   const {capabilities, runtime, version, memory, datapath, limits = []} = data;
   const unchecked = engineOf(version).uncheckedHooks;
+  // The runtime already tells the datapath's kind while the datapath itself loads.
+  const userspace = (datapath?.kind ?? runtime?.datapath.kind) === 'userspace';
+  const counts = datapath ? userspaceFields(datapath, t, locale).counts : null;
   const state = runtime?.lifecycle.state;
   const revision = runtime?.generation.config_revision ?? '—';
   const reload = runtime?.last_reload;
@@ -258,6 +309,9 @@ export function overviewView(
     datapath: {
       state: section(!!datapath, loading.capabilities || loading.datapath),
       fields: datapath ? datapathFields(datapath, t('ov.unknown'), t, locale, state === 'degraded', unchecked) : [],
+      userspace,
+      help: t(userspace ? 'ov.datapathHelpUserspace' : 'ov.datapathHelp'),
+      countNote: counts ? t(counts) : null,
       showAttachments: !!datapath?.ebpf,
       attachments: (datapath?.ebpf?.attachments ?? []).map((a, i) => ({
         id: String(i),
