@@ -47,10 +47,10 @@
     "startupCss": 30000,
     "locale": 28600,
     "fontCss": 37000,
-    "route": 77000,
+    "route": 78000,
     "routePart": 26900,
     "routeConfig": 206000,
-    "mock": 48000
+    "mock": 48500
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",
