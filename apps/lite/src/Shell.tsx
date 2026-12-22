@@ -14,9 +14,10 @@ import {SideNav, SideNavHeading, SideNavItem, SideNavSection, useSideNavCollapse
 import {StatusDot} from '@astryxdesign/core/StatusDot';
 import {Text} from '@astryxdesign/core/Text';
 import {Tooltip} from '@astryxdesign/core/Tooltip';
+import {useToast} from '@astryxdesign/core/Toast';
 import {useMediaQuery} from '@astryxdesign/core/hooks';
 import {useCallback, useContext, useRef, useState, type ComponentProps, type ReactNode} from 'react';
-import {errorKey, type Connection} from './api';
+import {errorKey, signOut, type Connection} from './api';
 import {docsHref} from './docs';
 import {DraftContext} from './ui/draftGuard';
 import {ExportDraftContext, type ExportDraft} from './ui/exportDraft';
@@ -67,7 +68,9 @@ function ShellContent({
   children,
   onSettings,
   setBusy,
-  onCommands
+  onCommands,
+  leave,
+  onSignedOut
 }: {
   screen: Screen;
   busy: boolean;
@@ -76,6 +79,8 @@ function ShellContent({
   onSettings: () => void;
   setBusy: (busy: boolean) => void;
   onCommands: () => void;
+  leave: (action: () => void) => void;
+  onSignedOut: () => void;
 }) {
   const t = useMessages();
   const parentDirty = useContext(DraftContext);
@@ -107,6 +112,7 @@ function ShellContent({
   } as const;
   const state = runtime.data?.lifecycle.state;
   const task = useTask(setBusy);
+  const toast = useToast();
   useNoticeToast(task.notice);
   const [pauseOpen, setPauseOpen] = useState(false);
   const resources = connection.capabilities.resources;
@@ -128,7 +134,6 @@ function ShellContent({
       const starts = {suspend: connection.api.startSuspend, resume: connection.api.startResume, reload: connection.api.startReload};
       try {
         finished(await settle(connection.api, await starts[kind]()), kind);
-        await runtime.reload();
         setPauseOpen(false);
         return {key: kind === 'reload' ? 'reloadDone' : kind === 'suspend' ? 'pauseDone' : 'resumeDone'};
       } finally {
@@ -136,11 +141,28 @@ function ShellContent({
       }
     });
   };
-  const actions = (['suspend', 'resume', 'reload'] as const).filter(applicable).map(kind => ({
+  const actions: BackendAction[] = (['suspend', 'resume', 'reload'] as const).filter(applicable).map(kind => ({
     label: t[kind === 'suspend' ? 'pauseBackend' : kind === 'resume' ? 'resumeBackend' : 'reloadBackend'],
     onClick: () => (kind === 'suspend' ? setPauseOpen(true) : act(kind))
   }));
   if (resources.config.available && !busy && !exporter.pending) actions.push({label: t.exportConfig, onClick: exporter.start});
+  const stored = connection.stored;
+  if (stored?.token && !busy)
+    actions.push({
+      label: t.signOut,
+      description: stored.session ? undefined : t.signOutTokenHelp,
+      onClick: () =>
+        leave(
+          () =>
+            void task.run('sign-out', async () => {
+              await signOut(stored).catch(() => {
+                toast({body: t.signOutFailed, type: 'error', isAutoHide: false});
+              });
+              onSignedOut();
+              return undefined;
+            })
+        )
+    });
   useCommand(command => {
     const kind = command.replace('backend:', '');
     if (command.startsWith('backend:') && ['suspend', 'resume', 'reload'].includes(kind) && applicable(kind as 'suspend' | 'resume' | 'reload')) {
@@ -274,6 +296,8 @@ function NavigationItem(props: ComponentProps<typeof SideNavItem>) {
   );
 }
 
+type BackendAction = {label: string; description?: string; onClick: () => void};
+
 function BackendStatus({
   address,
   label,
@@ -288,7 +312,7 @@ function BackendStatus({
   tone: ComponentProps<typeof StatusDot>['variant'];
   cause?: string;
   docs: boolean;
-  actions: Array<{label: string; onClick: () => void}>;
+  actions: BackendAction[];
   pending: boolean;
 }) {
   const t = useMessages();

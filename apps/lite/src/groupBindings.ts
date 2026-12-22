@@ -1,5 +1,5 @@
 import type {Node, Provider} from '../../../src/api/model';
-import {quote} from '../../../src/dae/text';
+import {isQuotable, quote} from '../../../src/dae/text';
 import {rustRegexToJs} from '../../../src/dae/rustRegex';
 import {parseConditionValues, parseGroupConditions} from '../../../src/dae/groupConditions';
 import {allRegions, capitalOnlyRegionCodes, regionFlag} from '../../../src/dae/regions';
@@ -14,9 +14,11 @@ export function regexLiterals(pattern: string): string[] | null {
   return parts.length && parts.every(part => part && !/[\\^$.*+?()[\]{}|]/.test(part)) ? parts : null;
 }
 export type Binding = {id: string; label: string; description: string; filter: string; provider?: string};
-export function nodeBinding(node: Node, providers: Provider[], manual: string): Binding {
+// Null for a node whose name or subscription a filter cannot quote.
+export function nodeBinding(node: Node, providers: Provider[], manual: string): Binding | null {
   const provider = providers.find(item => item.id === node.provider_id);
   const subscription = node.subscription_tag || (provider?.kind === 'subscription' ? provider.name : null);
+  if (!isQuotable(node.name) || (subscription && !isQuotable(subscription))) return null;
   return {
     id: `node:${node.id}`,
     label: node.name || node.id,

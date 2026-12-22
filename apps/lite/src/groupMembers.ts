@@ -1,12 +1,12 @@
 import type {Node, Provider} from '../../../src/api/model';
 import {readNodeEntries} from '../../../src/dae/nodes';
 import {readSubscriptionEntries} from '../../../src/dae/subscriptions';
-import {quote} from '../../../src/dae/text';
+import {isQuotable, quote} from '../../../src/dae/text';
 import {linkInfo} from './config';
 import {nodeBinding, subscriptionFilter, type Binding} from './groupBindings';
 
 // Member choices for a group, as the draft would declare them: staged nodes and subscriptions
-// are offered, and resources the draft removed are not.
+// are offered; resources the draft removed and names a filter cannot quote are not.
 export function memberOptions({
   original,
   content,
@@ -32,14 +32,16 @@ export function memberOptions({
   const currentNodes = nodes.filter(node => !removedSubscriptions.includes(node.subscription_tag ?? '') && !(removedNodes.includes(node.name) && inline(node)));
   const addedNodes = declaredNodes.filter(entry => !currentNodes.some(node => node.name === entry.name && inline(node)));
   const options: Binding[] = [
-    ...addedNodes.map(entry => ({
-      id: `node:draft:${entry.name}`,
-      label: entry.name,
-      description: `${linkInfo(entry.link).protocol} / ${labels.node}`,
-      filter: `!subtag(regex: '.*') && name(${quote(entry.name)})`
-    })),
+    ...addedNodes
+      .filter(entry => isQuotable(entry.name))
+      .map(entry => ({
+        id: `node:draft:${entry.name}`,
+        label: entry.name,
+        description: `${linkInfo(entry.link).protocol} / ${labels.node}`,
+        filter: `!subtag(regex: '.*') && name(${quote(entry.name)})`
+      })),
     ...declaredSubscriptions
-      .filter(entry => !providers.some(provider => provider.name === entry.tag))
+      .filter(entry => isQuotable(entry.tag) && !providers.some(provider => provider.name === entry.tag))
       .map(entry => ({
         id: `sub:draft:${entry.tag}`,
         label: entry.tag,
@@ -48,9 +50,9 @@ export function memberOptions({
         filter: subscriptionFilter(entry.tag, '')!
       })),
     ...providers
-      .filter(item => item.kind === 'subscription' && !removedSubscriptions.includes(item.name))
+      .filter(item => item.kind === 'subscription' && isQuotable(item.name) && !removedSubscriptions.includes(item.name))
       .map(item => ({id: `sub:${item.id}`, label: item.name, description: labels.subscription, provider: item.id, filter: subscriptionFilter(item.name, '')!})),
-    ...currentNodes.map(item => nodeBinding(item, providers, labels.node))
+    ...currentNodes.flatMap(item => nodeBinding(item, providers, labels.node) ?? [])
   ];
   const matchable = [...currentNodes, ...addedNodes.map(entry => ({name: entry.name, subscription_tag: null}))];
   return {options, matchable};

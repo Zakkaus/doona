@@ -141,7 +141,7 @@ export function Connect({
           };
         }
       }
-      onConnect(await connect(address, credential));
+      onConnect(await connect(address, credential, kind !== 'token'));
       setToken('');
       setPassword('');
       setConfirm('');

@@ -3,6 +3,7 @@ import {findBlocks} from './ruleDraft';
 import {describeRule, describeTarget, phraseText} from './describe';
 import type {Messages} from './i18n/en';
 import {parseRuleList, type RuleListKind} from './ruleDraft';
+import {noticeText} from './state';
 
 export function ruleReview(before: string, after: string, kind: RuleListKind, t: Messages): string[] {
   const previous = parseRuleList(before, kind).rows;
@@ -17,16 +18,17 @@ export function ruleReview(before: string, after: string, kind: RuleListKind, t:
     }
   }
   const summary = [
-    ...removed.map(row => t.reviewRuleRemoved.replace('{rule}', phraseText(describeRule(row.conditions, row.target), t))),
-    ...added.map(row => t.reviewRuleAdded.replace('{rule}', phraseText(describeRule(row.conditions, row.target), t)))
+    ...removed.map(row => noticeText(t.reviewRuleRemoved, {rule: phraseText(describeRule(row.conditions, row.target), t)})),
+    ...added.map(row => noticeText(t.reviewRuleAdded, {rule: phraseText(describeRule(row.conditions, row.target), t)}))
   ];
   const oldFallback = previous.find(row => row.fallback)?.target;
   const fallback = next.find(row => row.fallback)?.target;
   if (oldFallback !== fallback)
     summary.push(
-      t.reviewRuleFallback
-        .replace('{label}', kind === 'routing' ? t.fallback : kind === 'request' ? t.dnsFallback : t.dnsResponseFallback)
-        .replace('{target}', fallback ? phraseText(describeTarget(fallback), t) : t.defaultValue)
+      noticeText(t.reviewRuleFallback, {
+        label: kind === 'routing' ? t.fallback : kind === 'request' ? t.dnsFallback : t.dnsResponseFallback,
+        target: fallback ? phraseText(describeTarget(fallback), t) : t.defaultValue
+      })
     );
   if (!summary.length && before !== after) summary.push(t.reviewRuleOrder);
   return summary;
@@ -36,11 +38,11 @@ export function dnsReview(before: string, after: string, t: Messages): string[] 
   const servers = (text: string) => findBlocks(text, ['dns', 'upstream']).flatMap(block => blockFields(text, block, scanConfig(text).tokens));
   const previous = servers(before);
   const next = servers(after);
-  const summary = previous.filter(field => !next.some(item => item.name === field.name)).map(field => t.reviewServerRemoved.replace('{name}', field.name));
+  const summary = previous.filter(field => !next.some(item => item.name === field.name)).map(field => noticeText(t.reviewServerRemoved, {name: field.name}));
   for (const field of next) {
     const old = previous.find(item => item.name === field.name);
     if (!old || old.value !== field.value)
-      summary.push((old ? t.reviewServerChanged : t.reviewServerAdded).replace('{name}', field.name).replace('{url}', unquote(field.value)));
+      summary.push(noticeText(old ? t.reviewServerChanged : t.reviewServerAdded, {name: field.name, url: unquote(field.value)}));
   }
   for (const kind of ['request', 'response'] as const) {
     const section = (text: string) => {

@@ -24,7 +24,7 @@ import {RuleTester} from './RuleTester';
 import {useExportDraft} from './ui/exportDraft';
 import {RuleList} from './RuleList';
 import {ruleReview} from './ruleReview';
-import {useDraftBase, useFocusRefresh, useRead, useTask} from './state';
+import {noticeText, useDraftBase, useFocusRefresh, useRead, useTask} from './state';
 import {Feedback, ReadOnlyNote, ReadState, useNoticeToast} from './ui';
 import {hasPendingRuleCommand, requestPageCommand, useCommand} from './ui/commands';
 import {DraftBar} from './ui/DraftBar';
@@ -348,7 +348,7 @@ export function Routing({connection, setBusy}: {connection: Connection; setBusy:
                 pending={task.busy !== null}
                 disabled={!enabled}
                 summary={[
-                  ...(modeDirty && draft ? [t.reviewModeChange.replace('{before}', label(current)).replace('{after}', label(draft))] : []),
+                  ...(modeDirty && draft ? [noticeText(t.reviewModeChange, {before: label(current), after: label(draft)})] : []),
                   ...(rules !== null && rules !== originalRules ? ruleReview(writeMode(originalRules, {mode: 'rule'}), authoredRules, 'routing', t) : [])
                 ]}
                 before={base?.content ?? ''}

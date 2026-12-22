@@ -70,8 +70,9 @@ export function useDraftBase<T>(current: T | undefined, editing: boolean) {
 }
 
 export type Notice = {key: MessageKey; values?: Record<string, string>} | {error: unknown};
-export const noticeText = (template: string, values?: Record<string, string>) =>
-  Object.entries(values ?? {}).reduce((text, [name, value]) => text.replaceAll(`{${name}}`, value), template);
+// One pass with a function: a name that contains `$&` or another placeholder is inserted as it is.
+export const noticeText = (template: string, values: Record<string, string> = {}) =>
+  template.replace(/\{(\w+)\}/g, (match, name: string) => (Object.hasOwn(values, name) ? values[name] : match));
 
 // Pages read again when the window regains focus, at most every 15 s, unless a draft is open.
 export function useFocusRefresh(reload: () => Promise<unknown>, enabled: boolean) {

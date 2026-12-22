@@ -5,6 +5,7 @@ import {exactTokens, nestedIn} from '../../../src/dae/groups';
 import {unquote} from '../../../src/dae/text';
 import {EMPTY_GROUP_FILTER, readSubscriptionBinding, regexLiterals} from './groupBindings';
 import {regionLabel} from './regions';
+import {noticeText} from './state';
 import type {GroupChange} from './groupDraft';
 import type {MessageKey} from './i18n';
 import type {Messages} from './i18n/en';
@@ -133,7 +134,8 @@ const policyKeys: Record<string, MessageKey> = {
 // picks the lowest latency, loadbalance rotates across alive nodes, fallback keeps the first alive node in order,
 // and score picks by real connection outcomes.
 export function policyKey(keyword: string | null | undefined): MessageKey {
-  return policyKeys[(keyword ?? 'select').split('(')[0].trim().toLowerCase()] ?? 'policyManual';
+  const name = (keyword ?? 'select').split('(')[0].trim().toLowerCase();
+  return Object.hasOwn(policyKeys, name) ? policyKeys[name] : 'policyManual';
 }
 
 const geositeNames: Record<string, MessageKey> = {
@@ -195,7 +197,10 @@ export function describeCondition(condition: DescribedCondition): Phrase | Phras
   const known = geoValues[condition.kind];
   const base = phrase('condValue', {
     kind: kindKeys.has(condition.kind) ? phrase(`kind_${condition.kind}` as MessageKey) : phrase('customRule'),
-    values: {parts: values.map(value => (known?.[value] ? phrase(known[value]) : condition.kind === 'l4proto' ? value.toUpperCase() : value)), join: 'sep'}
+    values: {
+      parts: values.map(value => (known && Object.hasOwn(known, value) ? phrase(known[value]) : condition.kind === 'l4proto' ? value.toUpperCase() : value)),
+      join: 'sep'
+    }
   });
   return condition.negate ? phrase('condNegated', {cond: base}) : base;
 }
@@ -205,7 +210,7 @@ export function describeTarget(target: string): PhraseValue {
   const must = /^(.*)\(must\)$/.exec(target.trim());
   const name = (must ? must[1] : target).trim();
   const builtIn: Record<string, MessageKey> = {direct: 'out_direct', block: 'out_block', reject: 'out_block', accept: 'out_accept', asis: 'out_asis'};
-  const base: PhraseValue = builtIn[name] ? phrase(builtIn[name]) : name;
+  const base: PhraseValue = Object.hasOwn(builtIn, name) ? phrase(builtIn[name]) : name;
   return must ? phrase('mustTarget', {target: base}) : base;
 }
 
@@ -224,7 +229,7 @@ export function phraseText(value: PhraseValue, t: Messages): string {
   if (typeof value === 'string') return value;
   if ('regions' in value) return value.regions.map(iso => regionLabel(iso, t.locale)).join(t.listSep);
   if ('items' in value) {
-    const items = value.quote ? value.items.map(item => t.listQuote.replace('{v}', item)) : value.items;
+    const items = value.quote ? value.items.map(item => noticeText(t.listQuote, {v: item})) : value.items;
     if (value.join === 'sep' || items.length < 2) return items.join(t.listSep);
     return `${items.slice(0, -1).join(t.listSep)}${t.listOr}${items.at(-1)}`;
   }

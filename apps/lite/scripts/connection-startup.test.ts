@@ -1,6 +1,8 @@
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {capabilities} from '../../../mock/fixtures/capabilities';
+import {signOut, type Connection} from '../src/api';
 import {connectionStartup} from '../src/connectionStartup';
+import {readConnection} from '../src/connectionStore';
 import {ApiError} from '../../../src/api/error';
 
 const loc = {origin: 'https://honk.example', pathname: '/router/ui/', protocol: 'https:'};
@@ -86,6 +88,26 @@ it('restores a saved backend with its credential without probing the page origin
   await expect(connectionStartup(saved, false, loc)).resolves.toMatchObject({connection: {address: saved.address}});
   expect(requests.map(request => request.url)).toEqual([`${saved.address}/api/v1/capabilities`]);
   expect(requests[0].headers.get('Authorization')).toBe('Bearer saved-session');
+});
+
+it.each([true, undefined])('forgets a connection on sign-out and ends only a password session (session: %s)', async session => {
+  backend();
+  const saved = {address: 'https://saved.example', token: 'saved', ...(session && {session})};
+  const result = await connectionStartup(saved, false, loc);
+  const stored = (result as {connection: Connection}).connection.stored!;
+  expect(stored).toEqual(saved);
+  expect(readConnection()).toEqual(saved);
+  requests.length = 0;
+  fetcher.mockImplementation(async (input, init) => {
+    requests.push(new Request(input, init));
+    throw new TypeError('offline');
+  });
+  if (session) await expect(signOut(stored)).rejects.toBeInstanceOf(ApiError);
+  else await signOut(stored);
+  expect(requests.map(request => [request.url, request.headers.get('Authorization')])).toEqual(
+    session ? [['https://saved.example/api/v1/auth/logout', 'Bearer saved']] : []
+  );
+  expect(values.size).toBe(0);
 });
 
 it('ignores saved demo connections without contacting a backend', async () => {

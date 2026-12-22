@@ -26,6 +26,10 @@ describe('lossless draft boundaries', () => {
     expect(moveRule(moved, 'routing', 0, 1)).toBe(text);
     expect(editDraftRule(text, doc.rows[0], doc.rows[0].conditions!, 'block')).toContain('domain( suffix: example.net )  -> block # trailing');
   });
+  it.each(['\n', '\r\n'])('moves a rule that shares its line with the closing brace (%j)', eol => {
+    const inline = ['routing {', '  a -> x', '  b -> y }', ''].join(eol);
+    expect(moveRule(inline, 'routing', 1, 0)).toBe(['routing {', '  b -> y', '  a -> x', ' }', ''].join(eol));
+  });
   it('adds before fallback and changes only the fallback target', () => {
     const added = addDraftRule(text, 'routing', 'dport(443) && l4proto(udp)', 'block');
     expect(added.indexOf('dport(443)')).toBeLessThan(added.indexOf('fallback:'));

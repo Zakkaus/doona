@@ -11,6 +11,7 @@ import {ApiError} from '../../../src/api/error';
 import {LiteError, type Connection} from './api';
 import {describeRule, describeTarget, phraseText} from './describe';
 import {useMessages} from './i18n';
+import {noticeText} from './state';
 import {parseRuleList} from './ruleDraft';
 import {matchedRule, runRoutingTest, sourceRule, testInput, type RoutingTestResult} from './routingTest';
 import {DocsLink} from './ui';
@@ -159,7 +160,7 @@ export function RuleTester({
               return (
                 <VStack key={i} gap={2}>
                   <Heading level={2}>
-                    {determinate ? t.testWillUse.replace('{outbound}', phraseText(describeTarget(evaluation.outbound!), t)) : t.testIndeterminate}
+                    {determinate ? noticeText(t.testWillUse, {outbound: phraseText(describeTarget(evaluation.outbound!), t)}) : t.testIndeterminate}
                   </Heading>
                   {evaluation.dst_ip && result.traces.flatMap(trace => trace.evaluations).length > 1 && <Text color="secondary">{evaluation.dst_ip}</Text>}
                   {determinate &&
@@ -167,9 +168,7 @@ export function RuleTester({
                       <Text>{t.testNoMatch}</Text>
                     ) : rule && row ? (
                       <Text>
-                        {t.testMatched
-                          .replace('{n}', String(Number(rule.index) + 1))
-                          .replace('{rule}', phraseText(describeRule(row.conditions, row.target), t))}
+                        {noticeText(t.testMatched, {n: String(Number(rule.index) + 1), rule: phraseText(describeRule(row.conditions, row.target), t)})}
                       </Text>
                     ) : (
                       <Text>{t.testRuleUnavailable}</Text>

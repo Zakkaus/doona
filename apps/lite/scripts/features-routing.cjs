@@ -80,7 +80,18 @@ async function fixture(browser, locale = 'zh-CN', width = 1440, theme = 'light')
   p.setDefaultTimeout(10000);
   const errors = [];
   p.on('pageerror', e => errors.push(e.message));
-  const state = {requests: [], traceAvailable: true, fail: false, generation: 'one', resolveModes: ['none', 'live'], dns: false, queries: []};
+  const state = {
+    requests: [],
+    traceAvailable: true,
+    fail: false,
+    generation: 'one',
+    resolveModes: ['none', 'live'],
+    dns: false,
+    queries: [],
+    fail503: [],
+    text: null,
+    nodes: []
+  };
   await p.addInitScript(
     ({locale, theme, backend}) => {
       localStorage.setItem('doona-lite.locale', locale);
@@ -94,6 +105,17 @@ async function fixture(browser, locale = 'zh-CN', width = 1440, theme = 'light')
       pathname = new URL(request.url()).pathname;
     const json = (body, status = 200) => route.fulfill({status, contentType: 'application/json', body: JSON.stringify(body)});
     if (request.method() === 'OPTIONS') return json({});
+    if (state.fail503.some(path => pathname.endsWith(path))) return json({}, 503);
+    if (request.method() === 'PUT' && pathname.endsWith('/config/sources/main')) state.text = request.postDataJSON().content;
+    if (request.method() === 'PUT' || pathname.endsWith('/operations/reload'))
+      return json({operation_id: 'op', kind: 'reload', status: 'queued', href: '/api/v1/operations/op'}, 202);
+    if (pathname.endsWith('/operations/op')) {
+      state.fail503 = state.failAfterOperation ?? [];
+      return json({operation_id: 'op', kind: 'reload', status: 'succeeded', result: {}});
+    }
+    if (pathname.endsWith('/config/validate')) return json({valid: true, diagnostics: []});
+    if (pathname.endsWith('/nodes')) return json({nodes: state.nodes, next_cursor: null});
+    if (pathname.endsWith('/providers')) return json({providers: [{id: 'inline', name: 'inline', kind: 'inline'}], next_cursor: null});
     if (pathname.endsWith('/capabilities'))
       return json({
         profiles: ['base'],
@@ -101,6 +123,8 @@ async function fixture(browser, locale = 'zh-CN', width = 1440, theme = 'light')
         limits: {},
         resources: {
           groups: {available: true},
+          nodes: {available: true},
+          providers: {available: true},
           config: {available: true, writable: true},
           config_validate: {available: true, modes: ['full']},
           operations: {available: true},
@@ -113,6 +137,11 @@ async function fixture(browser, locale = 'zh-CN', width = 1440, theme = 'light')
       });
     if (pathname.endsWith('/runtime')) return json({lifecycle: {state: 'running'}, last_reload: null});
     if (pathname.endsWith('/groups')) return json([]);
+    if (pathname.endsWith('/config') && state.text !== null)
+      return json({
+        generation_id: 'one',
+        sources: [{...source, content: state.text, content_sha256: createHash('sha256').update(state.text).digest('hex')}]
+      });
     if (pathname.endsWith('/config')) return json({generation_id: 'one', sources: [{...source, content: state.sourceContent ?? content}]});
     if (pathname.endsWith('/rules')) return json({generation_id: 'one', rules, fallback: {outbound: 'block', source: rules[1].source}});
     if (pathname.endsWith('/dns/query')) {
@@ -241,9 +270,10 @@ async function download(p, action) {
     }
     await p.locator('[data-backend-status]').click();
     await shot(p, 'status-export');
-    // Export is the last backend action; About lives in Settings, not this menu.
+    // Export is the last backend action, before signing out; About lives in Settings, not this menu.
     const items = (await p.getByRole('menuitem').allTextContents()).map(text => text.trim());
-    expect(items.at(-1)).toBe(l.export);
+    expect(items.at(-2)).toBe(l.export);
+    expect(items.at(-1)).toContain('退出登录');
     expect(items.filter(text => /^(About|关于|關於)/.test(text))).toEqual([]);
     expect(await download(p, () => p.getByRole('menuitem', {name: l.export, exact: true}).click())).toBe(content);
     await p.getByRole('button', {name: l.add, exact: true}).click();
@@ -307,6 +337,54 @@ async function download(p, action) {
     expect(await download(p, () => p.getByRole('menuitem', {name: l.export, exact: true}).click())).toBe(state.sourceContent);
     expect(errors).toEqual([]);
     await p.close();
+    {
+      const {p, state, errors} = await fixture(browser);
+      const node = {id: 'one', name: 'one', protocol: 'anytls', server: 'one.example', port: 443, tls: true, provider_id: 'inline', subscription_tag: null};
+      state.text = content + "node {\n  one: 'anytls://demo@one.example:443'\n}\n";
+      state.nodes = [node];
+      const status = p.locator('[data-backend-status]');
+      const toast = p.locator('.astryx-toast');
+      // The reload succeeds although the status cannot be read right after it.
+      state.failAfterOperation = ['/runtime'];
+      await status.click();
+      await p.getByRole('menuitem', {name: '重新加载配置', exact: true}).click();
+      await expect(toast.filter({hasText: '已重新加载配置。'})).toBeVisible();
+      state.fail503 = [];
+      // The nodes are deleted although they cannot be read again.
+      await p.getByRole('link', {name: '节点', exact: true}).click();
+      await p.locator('thead:visible input[type="checkbox"]').check();
+      await p.getByRole('button', {name: '删除所选节点', exact: true}).click();
+      state.failAfterOperation = ['/nodes'];
+      await p.getByRole('dialog').getByRole('button', {name: '删除', exact: true}).click();
+      await expect(toast.filter({hasText: '变更已应用，但无法读回，请重新加载确认。'})).toBeVisible();
+      await expect(p.locator('dialog[open]')).toHaveCount(0);
+      expect(state.text).not.toContain('anytls:');
+      // A configuration that cannot be read is an error to retry, not a read-only one.
+      state.fail503 = ['/config'];
+      await p.getByRole('link', {name: '订阅', exact: true}).click();
+      const retry = p.getByRole('button', {name: '重新加载', exact: true}).filter({visible: true});
+      await expect(retry).toBeVisible();
+      await expect(p.getByText('主配置为只读。', {exact: true}).filter({visible: true})).toHaveCount(0);
+      state.fail503 = [];
+      await retry.click();
+      await expect(retry).toHaveCount(0);
+      // Signing out asks about a draft first.
+      await p.getByRole('link', {name: '路由', exact: true}).click();
+      await p.getByRole('radio', {name: '全局代理', exact: true}).click();
+      const signOut = async button => {
+        await status.click();
+        await p.getByRole('menuitem', {name: '退出登录'}).click();
+        await p.getByRole('dialog', {name: '放弃未保存的更改？', exact: true}).getByRole('button', {name: button, exact: true}).click();
+      };
+      const stored = () => p.evaluate(() => localStorage.getItem('doona-lite.connection'));
+      await signOut('取消');
+      expect(await stored()).not.toBeNull();
+      await signOut('放弃更改');
+      await expect(p.locator('input[autocomplete="url"]')).toBeVisible();
+      expect(await stored()).toBeNull();
+      expect(errors).toEqual([]);
+      await p.close();
+    }
     for (const [locale, width, theme] of [
       ['zh-TW', 1440, 'light'],
       ['en', 1440, 'light'],
@@ -329,7 +407,9 @@ async function download(p, action) {
       expect(errors).toEqual([]);
       await p.close();
     }
-    console.log('PASS routing trace, reveal, fallback, drafts, export bytes, input normalization, capability gating, errors, locales and layouts');
+    console.log(
+      'PASS routing trace, reveal, fallback, drafts, failed re-reads, sign-out, export bytes, input normalization, capability gating, errors, locales and layouts'
+    );
   } finally {
     await browser.close();
   }

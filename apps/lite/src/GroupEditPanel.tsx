@@ -29,6 +29,7 @@ import {EMPTY_GROUP_FILTER, honkPolicy, readSubscriptionBinding, type Binding, t
 import {renameGroup} from './groupDraft';
 import {memberOptions} from './groupMembers';
 import {useMessages} from './i18n';
+import {noticeText} from './state';
 import {useDragItems} from './ui/DragItems';
 import {policyLabel} from './ui/groupLabels';
 import {Add, Close, DragHandle} from './ui/icons';
@@ -149,17 +150,17 @@ export function GroupEditPanel({
     write(next);
     memberPage.showIndex(next.indexOf(added[0]));
     setReveal(added[0]);
-    drag.finish(t.memberAdded.replace('{name}', items.map(item => item.label).join(', ')), () => null);
+    drag.finish(noticeText(t.memberAdded, {name: items.map(item => item.label).join(', ')}), () => null);
   };
   const replace = (from: string, to: string, label: string) => {
     if (!editable || allNodes) return;
     write([...new Set(chosen.map(filter => (filter === from ? to : filter)))]);
-    drag.finish(t.memberAdded.replace('{name}', label), focusRow(`[data-member-filter="${CSS.escape(to)}"] button`));
+    drag.finish(noticeText(t.memberAdded, {name: label}), focusRow(`[data-member-filter="${CSS.escape(to)}"] button`));
   };
   const remove = (item: Binding) => {
     if (!editable || allNodes) return;
     write(chosen.filter(filter => filter !== item.filter));
-    drag.finish(t.memberRemoved.replace('{name}', item.label), () => {
+    drag.finish(noticeText(t.memberRemoved, {name: item.label}), () => {
       focusRow('[data-transfer="available"] [data-add-member]')()?.focus({preventScroll: true});
       return null;
     });
@@ -173,7 +174,7 @@ export function GroupEditPanel({
     next.splice(to, 0, filter);
     write(next);
     drag.finish(
-      t.memberMoved.replace('{name}', members[from].label).replace('{n}', String(to + 1)),
+      noticeText(t.memberMoved, {name: members[from].label, n: String(to + 1)}),
       focusRow(`[data-member-filter="${CSS.escape(filter)}"] [data-grip]`)
     );
   };
@@ -349,7 +350,7 @@ export function GroupEditPanel({
                           description={item.description}
                           startContent={
                             <IconButton
-                              label={t.dragItem.replace('{name}', item.label)}
+                              label={noticeText(t.dragItem, {name: item.label})}
                               data-grip
                               aria-pressed={session?.filter === item.filter}
                               variant="ghost"

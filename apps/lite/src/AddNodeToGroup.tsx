@@ -12,6 +12,7 @@ import {compileFilters} from '../../../src/dae/groupFilters';
 import {readGroupEntries, writeGroupEntry} from '../../../src/dae/groups';
 import {EMPTY_GROUP_FILTER, nodeBinding} from './groupBindings';
 import {useMessages} from './i18n';
+import {noticeText} from './state';
 import {EditDialog} from './ui/EditDialog';
 import {RowEntrance} from './ui/motion';
 
@@ -36,6 +37,7 @@ export function AddNodeToGroup({
   const groups = entries.filter(entry => entries.filter(other => other.name === entry.name).length === 1);
   const contains = (entry: (typeof groups)[number]) => compileFilters(entry.filters)(node);
   const chosen = groups.find(entry => entry.name === selected);
+  const binding = nodeBinding(node, providers, t.node);
   const filtered = groups.filter(entry => entry.name.toLocaleLowerCase().includes(query.toLocaleLowerCase()));
   if (!groups.length || groups.every(contains)) {
     return (
@@ -82,16 +84,15 @@ export function AddNodeToGroup({
       close={close}
       pending={false}
       label={t.add}
-      disabled={!chosen || contains(chosen)}
-      disabledReason={t.chooseGroup}
+      disabled={!binding || !chosen || contains(chosen)}
+      disabledReason={binding ? t.chooseGroup : t.invalidField}
       confirm={() => {
-        if (!chosen || contains(chosen)) return;
-        const filter = nodeBinding(node, providers, t.node).filter;
+        if (!binding || !chosen || contains(chosen)) return;
         const next = writeGroupEntry(content, chosen.name, {
           policy: chosen.policy,
-          filters: [...chosen.filters.filter(item => item !== EMPTY_GROUP_FILTER), filter]
+          filters: [...chosen.filters.filter(item => item !== EMPTY_GROUP_FILTER), binding.filter]
         });
-        const summary = t.nodeAddedToGroup.replace('{node}', node.name || node.id).replace('{group}', chosen.name);
+        const summary = noticeText(t.nodeAddedToGroup, {node: node.name || node.id, group: chosen.name});
         stage(next, `group:${chosen.name}:${node.id}`, summary);
         toast({body: summary});
         close();
