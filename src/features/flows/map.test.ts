@@ -2,7 +2,7 @@ import {expect, it} from 'vitest';
 import {createMockApi} from '../../../mock';
 import type {GroupSummary} from '../../api/model';
 import {isBuiltinOutbound} from '../../dae/vocab';
-import {flowsThrough, nodeNames, pinnedLabel, routingTree, treeIndex, treeRows} from './map';
+import {flowDevices, flowsThrough, nodeNames, pinnedLabel, routingTree, treeIndex, treeRows} from './map';
 
 it('lays the config out as a tree and weights it with retained flows', async () => {
   const api = createMockApi();
@@ -188,4 +188,24 @@ it('keeps missing stages distinct from backend values literally named unknown', 
     expect(pinnedLabel(absent.id, [], names, name => name ?? 'Missing')).toBe('Missing');
   }
   expect(pinnedLabel(tree.nodes.find(item => !item.unknown)!.id, [], names, String)).toBe('Known node');
+});
+
+it('groups flows by device, one for every address of a MAC address, labelled with the name the reader gave it', async () => {
+  const {flows} = await createMockApi().flows({detail: 'full'});
+  const from = (id: string, src: string, src_mac: string | null) => ({...flows[0], id, input: {...flows[0].input!, src, src_mac}});
+  const mac = '00:00:5e:00:53:09';
+  const list = [from('a', '[2001:db8::9]:80', mac), from('b', '[2001:db8::10]:80', mac), from('c', '10.0.0.12:80', null)];
+  const clients = (aliases: Record<string, string>) =>
+    routingTree(list, [], [], undefined, 'client', aliases).leaves.map(({id, label, count}) => ({id, label, count}));
+  expect(clients({})).toEqual([
+    {id: 'client:' + mac, label: '2001:db8::9', count: 2},
+    {id: 'client:10.0.0.12', label: '10.0.0.12', count: 1}
+  ]);
+  expect(clients({[mac]: 'Printer'})[0]).toEqual({id: 'client:' + mac, label: 'Printer', count: 2});
+  expect(flowsThrough(list, 'client:' + mac, undefined).map(flow => flow.id)).toEqual(['a', 'b']);
+  const label = (name: string | null) => name ?? 'Unknown';
+  expect(pinnedLabel('client:' + mac, [], new Map(), label, flowDevices(list, {[mac]: 'Printer'}))).toBe('Printer');
+  // An address pinned before the backend reported its MAC address matches nothing and still reads as the address.
+  expect(flowsThrough(list, 'client:2001:db8::9', undefined)).toEqual([]);
+  expect(pinnedLabel('client:2001:db8::9', [], new Map(), label, flowDevices(list, {}))).toBe('2001:db8::9');
 });

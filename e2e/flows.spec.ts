@@ -269,6 +269,18 @@ test('the tree can be seen by device, with the toggle in the address and pins ca
   await expect(topology.locator('[data-stage="rule"]').first()).toBeVisible();
 });
 
+test.describe(() => {
+  test.use({storage: {'doona-device-aliases': JSON.stringify({'00:00:5e:00:53:07': 'Study laptop'})}});
+  test('a device the reader named reads as that name on the map and in its pin', async ({page}) => {
+    await page.goto('/#/flows?tab=map&by=client');
+    const topology = page.getByRole('region', {name: 'Connection topology', exact: true});
+    await topology.locator('[data-stage="client"]').filter({hasText: 'Study laptop'}).click();
+    await expect(page).toHaveURL(/path=client%3A00%3A00%3A5e%3A00%3A53%3A07/);
+    await page.getByRole('button', {name: /^Show the \d+ flows on this path$/}).click();
+    await expect(page.getByRole('button', {name: 'Clear path filter: Path: Study laptop', exact: true})).toBeVisible();
+  });
+});
+
 test.describe('narrow screens', () => {
   test.use({viewport: {width: 390, height: 844}});
 

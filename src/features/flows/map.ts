@@ -1,7 +1,8 @@
 import type {FlowSummary, GroupSummary, Node, RoutingRule, RuleList} from '../../api/model';
 import {readTag, tagId} from '../shared/taggedId';
 import {isBuiltinOutbound} from '../../dae/vocab';
-import {healthMillis, preferredHealth, resolveSelectedLeaf, sourceIp} from '../../api/selectors';
+import {healthMillis, preferredHealth, resolveSelectedLeaf} from '../../api/selectors';
+import {deviceKey, deviceNames} from '../shared/ranking';
 
 export type TreeBy = 'rule' | 'client';
 export type TreeItem = {id: string; label: string; count: number; unknown?: boolean};
@@ -26,11 +27,26 @@ function ruleKey(flow: FlowSummary, generation: string | undefined): string | un
   if (!flow.rule_id) return undefined;
   return flow.rule_generation_id !== null && flow.rule_generation_id === generation ? flow.rule_id : flow.rule_id + HISTORICAL + flow.rule_expression;
 }
-function stagePart(flow: FlowSummary, stage: Stage, names: NodeNames, generation: string | undefined): {label: string; unknown: boolean; key?: string} | null {
+type Names = Readonly<Record<string, string>>;
+const source = (flow: FlowSummary) => ({src: flow.input?.src ?? undefined, src_mac: flow.input?.src_mac ?? null});
+// What each device known by its MAC address reads as, from the flows and the names the reader gave (deviceNames).
+export const flowDevices = (flows: FlowSummary[], aliases: Names) =>
+  deviceNames(
+    flows.map(flow => ({...source(flow), started_at: flow.started_at})),
+    aliases
+  );
+function stagePart(
+  flow: FlowSummary,
+  stage: Stage,
+  names: NodeNames,
+  generation: string | undefined,
+  devices: Names = {}
+): {label: string; unknown: boolean; key?: string} | null {
   switch (stage) {
     case 'client': {
-      const client = sourceIp(flow.input?.src ?? undefined);
-      return {label: client ?? 'unknown', unknown: !client};
+      const row = source(flow);
+      const client = deviceKey(row);
+      return client ? {label: (row.src_mac && devices[client]) || client, unknown: false, key: client} : {label: 'unknown', unknown: true};
     }
     case 'rule':
       return flow.rule_expression ? {label: flow.rule_expression, unknown: false, key: ruleKey(flow, generation)} : {label: 'unknown', unknown: true};
@@ -59,19 +75,27 @@ export function flowsThrough(flows: FlowSummary[], id: string, rules: RuleList |
   });
 }
 
-export function pinnedLabel(id: string, rules: RoutingRule[], names: NodeNames, label: (name: string | null) => string): string {
+export function pinnedLabel(id: string, rules: RoutingRule[], names: NodeNames, label: (name: string | null) => string, devices: Names = {}): string {
   const tag = readTag(id, stages);
   if (!tag || tag.value === '') return label(null);
   const {kind: stage, value: key} = tag;
   if (stage === 'rule')
     return key.includes(HISTORICAL) ? key.slice(key.indexOf(HISTORICAL) + 1) : (rules.find(rule => rule.rule_id === key)?.expression ?? key);
   if (stage === 'node') return names.get(key) ?? key;
-  if (stage === 'client') return key;
+  if (stage === 'client') return devices[key] || key;
   return label(key);
 }
 
-export function routingTree(flows: FlowSummary[], groups: GroupSummary[], nodes: Node[], rules: RuleList | undefined, by: TreeBy = 'rule'): RoutingTree {
+export function routingTree(
+  flows: FlowSummary[],
+  groups: GroupSummary[],
+  nodes: Node[],
+  rules: RuleList | undefined,
+  by: TreeBy = 'rule',
+  aliases: Names = {}
+): RoutingTree {
   const names = nodeNames(nodes);
+  const devices = by === 'client' ? flowDevices(flows, aliases) : {};
   const byId = new Map(groups.map(group => [group.id, group]));
   const groupsByName = new Map(groups.map(group => [group.name, group]));
   const nodesById = new Map(nodes.map(node => [node.id, node]));
@@ -135,7 +159,7 @@ export function routingTree(flows: FlowSummary[], groups: GroupSummary[], nodes:
   for (const flow of flows) {
     let previous: TreeItem | undefined;
     for (const stage of path) {
-      const part = stagePart(flow, stage, names, rules?.generation_id);
+      const part = stagePart(flow, stage, names, rules?.generation_id, devices);
       if (!part) break;
       const current =
         stage === 'outbound'
