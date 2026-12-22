@@ -142,19 +142,20 @@ export function exitSections(nodes: readonly Node[], held: Array<string | null>,
   return [noneFirst(items, held, t), {id: 'nodes', title: t('policy.pickNodes'), items}].filter(section => section.items.length);
 }
 // The default member's choices: None, then the group's direct members with the status their tiles show and each node's
-// subscription. A later node of a name is listed disabled, as in finalSections.
+// subscription. honk takes the first node of a name among the members, before a group of that name: a later node is listed
+// disabled, as in finalSections, and the group is left out.
 export function memberSections(
   members: Array<{name: string; nodeName?: boolean; source?: string; status: NodeStatus}>,
   held: Array<string | null>,
   t: Translator
 ): SearchSection[] {
-  // Whether the member that holds each name is a node.
-  const listed = new Map<string, boolean | undefined>();
+  const nodeNames = new Set(members.filter(member => member.nodeName).map(member => member.name));
+  const listed = new Set<string>();
   const items = members.flatMap((member, index): SearchItem[] => {
     const repeated = listed.has(member.name);
-    if (repeated && !member.nodeName) return [];
-    const problem = repeated ? t(listed.get(member.name) ? 'policy.nodeNameRepeated' : 'policy.nodeNameTaken') : undefined;
-    if (!repeated) listed.set(member.name, member.nodeName);
+    if (!member.nodeName && (repeated || nodeNames.has(member.name))) return [];
+    const problem = repeated ? t('policy.nodeNameRepeated') : undefined;
+    listed.add(member.name);
     const status =
       member.status.badge && member.status.text
         ? t('ui.valuePair', {label: member.status.badge, value: member.status.text})

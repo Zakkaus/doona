@@ -15,6 +15,7 @@ import {useNearViewport} from '../../ui/ui';
 import {useLanding} from '../../ui/landing';
 import {useGroupDialog} from './group/useGroupDialog';
 import {quoteName, isWritableName} from '../../dae/groups';
+import {isBuiltinOutbound} from '../../dae/vocab';
 import {useT} from '../../i18n';
 import {declaredSubscriptions, uniqueEntries} from '../shared/subscriptionEntries';
 
@@ -92,7 +93,9 @@ export function usePolicies({go, query}: PageProps) {
   const groupKey = (runtimeGroups ? (groups.data ?? []).map(group => group.name) : [...owners.keys()]).join('\n');
   const nodeKey = (nodes.data ?? []).map(node => `${node.id}\u0000${node.name}`).join('\n');
   const [named, setNamed] = useState<{key: string; nodes: Array<{id: string; name: string}>}>({key: '', nodes: []});
-  if (named.key !== nodeKey) setNamed({key: nodeKey, nodes: (nodes.data ?? []).map(({id, name}) => ({id, name}))});
+  // The engine's own direct and block are offered apart from the nodes.
+  if (named.key !== nodeKey)
+    setNamed({key: nodeKey, nodes: (nodes.data ?? []).filter(node => !isBuiltinOutbound(node.protocol)).map(({id, name}) => ({id, name}))});
   const outbounds = useMemo<OutboundCatalogue>(
     () => ({
       groups: groupKey ? groupKey.split('\n') : [],
