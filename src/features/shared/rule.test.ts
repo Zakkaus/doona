@@ -2,13 +2,15 @@ import {expect, it} from 'vitest';
 import type {PendingRule} from '../../store';
 import {createMockApi} from '../../../mock';
 import {translate, type Translator} from '../../i18n';
-import {ruleLine} from '../../dae/ruleText';
+import {ruleLine, type DnsPipelineRule} from '../../dae/ruleText';
 import {
   acceptedRule,
   answerAddresses,
   answeredUpstream,
   conditionKey,
   dnsActions,
+  dnsFlatPlace,
+  dnsFlatPositions,
   dnsRulePositions,
   dnsUpstreamChoices,
   duplicateOf,
@@ -280,6 +282,34 @@ it('places a DNS rule before a written fallback, else at the list end, in a new 
       t
     )
   ).toEqual([]);
+});
+
+it('places a request rule in a flat DNS list before its fallback, or after its last rule when it has none', async () => {
+  const [base] = (await createMockApi().config()).sources;
+  const row = (index: number, kind: 'rule' | 'fallback', expression: string): DnsPipelineRule => ({
+    rule_id: `routing:${kind === 'fallback' ? kind : index}`,
+    index,
+    kind,
+    expression,
+    target: '[]',
+    source: {file: 'config.dae', source_id: base.id, line: 3 + index, column: 5}
+  });
+  const content = 'dns {\n  routing {\n    qtype(A) -> local\n    fallback: local\n  }\n}\n';
+  const sources = [{...base, content, writable: true}];
+  const rules = [row(0, 'rule', 'qtype(A) -> local'), row(1, 'fallback', 'fallback: local')];
+  const places = (list: DnsPipelineRule[], from = sources) => dnsFlatPositions(list, from, t).map(({id, label}) => [id, label]);
+  expect(places(rules)).toEqual([
+    ['routing:fallback', 'Last, before the fallback'],
+    ['routing:0', 'First']
+  ]);
+  expect(dnsFlatPlace('routing:fallback', rules, sources)).toEqual({list: 'dnsRouting', before: rules[1], sourceId: base.id});
+  const open = [{...sources[0], content: content.replace('    fallback: local\n', '')}];
+  expect(places(rules.slice(0, 1), open)).toEqual([
+    ['end', 'Last'],
+    ['routing:0', 'First']
+  ]);
+  expect(dnsFlatPlace('end', rules.slice(0, 1), open)).toEqual({list: 'dnsRouting', before: null, last: rules[0], sourceId: base.id});
+  expect(places(rules, [{...sources[0], writable: false}])).toEqual([]);
 });
 
 it('offers the DNS actions of each list and picks the upstream that answered only when one upstream matches it', async () => {

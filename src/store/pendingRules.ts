@@ -1,10 +1,16 @@
 import {useSyncExternalStore} from 'react';
 import type {DnsRoutingRule, RoutingRule} from '../api/model';
+import type {DnsPipelineRule} from '../dae/ruleText';
 
 // Where a held rule goes: its list, and the rule of that list it goes in front of, as the list read it when the rule
 // was held. A DNS list that writes no fallback has no such rule at its end, so `before` is null there and the rule
-// goes where the list ends when it is written, in a block of its own when the list has none yet.
-export type PendingPlace = {list: 'routing'; before: RoutingRule} | {list: 'request' | 'response'; before: DnsRoutingRule | null};
+// goes where the list ends when it is written, in a block of its own when the list has none yet. The end of honk's flat
+// DNS list is found from its last rule, so a rule for that end names it.
+export type PendingPlace =
+  | {list: 'routing'; before: RoutingRule}
+  | {list: 'request' | 'response'; before: DnsRoutingRule | null}
+  | {list: 'dnsRouting'; before: DnsPipelineRule}
+  | {list: 'dnsRouting'; before: null; last: DnsPipelineRule};
 // A rule held to be written with the others at the next apply, one reload per file instead of one per rule.
 // `outbound` is what the rule writes after its arrow: an outbound, or a DNS action or upstream. `sourceId` is the
 // file it was placed in; an apply writes it there or not at all.

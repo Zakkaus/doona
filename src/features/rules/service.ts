@@ -3,16 +3,18 @@ import {parseConditions, serializeConditions} from '../../dae/conditions';
 import {conditionKinds} from '../../dae/groups';
 import {geodataKinds, missingCategories, type GeodataPreset} from '../../dae/geodata';
 import {scanConfig, unquote} from '../../dae/text';
-import {dnsListEnd, dnsRuleAnchor, sourceFor} from '../../dae/ruleText';
+import {dnsListEnd, dnsRuleAnchor, sourceFor, type DnsPipelineRule} from '../../dae/ruleText';
 import {serviceSections} from '../../dae/templates';
 import {isBuiltinOutbound} from '../../dae/vocab';
 import type {HeldRule} from '../../store';
-import {ruleWritable} from '../shared/rule';
+import {dnsFlatPlace, ruleWritable} from '../shared/rule';
 
 type ServiceInput = {
   sources: ConfigSource[];
   rules: RoutingRule[];
   dnsRules: DnsRoutingRule[];
+  // The flat DNS list, when the configuration uses it in place of the request list.
+  dnsFlat?: DnsPipelineRule[];
   selected: string[];
   outbound: string;
   steamCn: boolean;
@@ -60,7 +62,7 @@ const regionalCategories = {
 
 const telegramDns = /\bqname\s*\([^)]*geosite\s*:\s*["']?telegram["']?\s*[,)]/i;
 
-export function serviceRules({sources, rules, dnsRules, selected, outbound, steamCn, preset, held = []}: ServiceInput): ServiceRules {
+export function serviceRules({sources, rules, dnsRules, dnsFlat, selected, outbound, steamCn, preset, held = []}: ServiceInput): ServiceRules {
   const result: ServiceRules = {rules: [], skipped: [], dnsSkipped: false, refusal: true};
   const fallback = rules.find(rule => rule.kind === 'fallback' && ruleWritable(rule, sources));
   const source = sourceFor(sources, fallback?.source);
@@ -136,15 +138,22 @@ export function serviceRules({sources, rules, dnsRules, selected, outbound, stea
     add('dip(geoip:telegram)', outbound);
     // A Telegram DNS rule already listed or held is kept as it is.
     if (
-      [...dnsRules.map(rule => rule.expression), ...held.filter(item => item.list === 'request').map(item => item.condition)].some(text =>
-        telegramDns.test(text)
-      )
+      [
+        ...(dnsFlat ?? dnsRules).map(rule => rule.expression),
+        ...held.filter(item => item.list === (dnsFlat ? 'dnsRouting' : 'request')).map(item => item.condition)
+      ].some(text => telegramDns.test(text))
     )
       continue;
     const condition = serializeConditions([
       {kind: 'qnameGeosite', value: 'telegram', negate: false},
       {kind: 'qtype', value: 'https, svcb', negate: false}
     ])!;
+    if (dnsFlat) {
+      const place = dnsFlatPlace(dnsFlat.find(rule => rule.kind === 'fallback')?.rule_id ?? 'end', dnsFlat, sources);
+      if (place?.sourceId === source.id) result.rules.push({...place, condition, outbound: 'reject', must: false});
+      else result.dnsSkipped = true;
+      continue;
+    }
     const dnsFallback = dnsRules.find(rule => rule.kind === 'fallback');
     const before = dnsFallback?.source ? dnsFallback : null;
     const placed = before ? !!dnsRuleAnchor(source, before, 'request', scan) : dnsListEnd(sources, 'request')?.source.id === source.id;

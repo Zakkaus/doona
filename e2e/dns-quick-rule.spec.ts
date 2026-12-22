@@ -1,4 +1,4 @@
-import {detail, expect, mockBackend, test, rejectedReload, setupIncludedRouting} from './fixtures';
+import {detail, expect, mockBackend, test, rejectedReload, setupFlatDns, setupIncludedRouting} from './fixtures';
 import {createMockApi} from '../mock';
 
 type Page = import('@playwright/test').Page;
@@ -246,6 +246,36 @@ test('rules held for an absent response list are written in one new block', asyn
     .postDataJSON().content;
   expect(written.match(/response \{/g)).toHaveLength(1);
   expect(written).toContain('    response {\n      ip(192.0.2.14/32) -> accept\n      ip(192.0.2.14/32) -> reject\n    }\n  }\n');
+});
+
+test('on a flat DNS configuration the rule goes into the flat list, and no response rule is offered', async ({page}) => {
+  const {content, written} = await setupFlatDns(await backend(page));
+  await page.goto('/#/dns?tab=log');
+  const first = page.locator('.rp-table [role=rowgroup]:last-child [role=row][data-key]').first();
+  const name = (await first.getByRole('rowheader').innerText()).trim().replace(/\.$/, '');
+  await first.getByRole('button', {name: /^Add DNS request rule for /}).click();
+  const dialog = dialogOf(page);
+  await expect(dialog.getByRole('button', {name: /Insert$/})).toContainText('Last, before the fallback');
+  await dialog.getByRole('button', {name: /Rule list$/}).click();
+  await expect(page.getByRole('option')).toHaveText(['DNS request rules', 'Routing rules']);
+  await page.getByRole('option', {name: 'DNS request rules', exact: true}).click();
+  await dialog.getByRole('button', {name: /Action$/}).click();
+  await expect(page.getByRole('option')).toHaveText([/^cloudflare/, /^alidns/, /^smart_cn/, /^asis/, /^reject/]);
+  await page.getByRole('option', {name: 'smart_cn', exact: true}).click();
+  await dialog.getByRole('button', {name: 'Hold', exact: true}).click();
+  await page.locator('.rp-toast.positive', {hasText: 'Rule held; not written yet'}).getByRole('button', {name: 'Review held rules', exact: true}).click();
+  const held = page.getByRole('region', {name: 'DNS routing rules', exact: true}).getByRole('region', {name: 'Pending: 1'});
+  await expect(held).toBeFocused();
+  await expect(held).toContainText(`qname(full: ${name}) -> smart_cn`);
+  await expect(held).toContainText('Last, before the fallback');
+  await top(page).getByRole('button', {name: 'Apply 1 rule', exact: true}).click();
+  await expect(page.locator('.rp-toast.positive', {hasText: '1 rule is in effect'})).toBeVisible();
+  expect(written()).toEqual([content.replace('    fallback: smart_cn\n', `    qname(full: ${name}) -> smart_cn\n    fallback: smart_cn\n`)]);
+  // An answered address has only the routing rules left.
+  const card = await query(page);
+  await card.getByRole('button', {name: 'Add a rule for 192.0.2.14', exact: true}).click();
+  await expect(dialog.locator('.rp-code')).toHaveText('dip(192.0.2.14/32)');
+  await expect(dialog.getByRole('button', {name: /Rule list$/})).toHaveCount(0);
 });
 
 test('without a dns routing section the dialog opens the configuration beside it and keeps the rule', async ({page}) => {

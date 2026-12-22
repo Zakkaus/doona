@@ -124,6 +124,9 @@ export function dnsPipelineLists(data: DnsRuleList | undefined): DnsPipelineList
 // those are not offered.
 export const dnsListShown = (data: DnsRuleList | undefined, list: DnsRuleListId) =>
   !data?.routing?.length || data[list].some(rule => rule.kind === 'rule' || rule.source);
+// The rules of the flat list that takes a request rule under a flat `routing` configuration; undefined under any other.
+export const dnsFlatRules = (data: DnsRuleList | undefined): DnsPipelineRule[] | undefined =>
+  dnsListShown(data, 'request') ? undefined : dnsPipelineLists(data).find(({id}) => id === 'routing')?.rules;
 // A pipeline rule's statement, split into its condition and the stages after its first arrow. The fallback stays whole,
 // as in the other lists.
 export function dnsPipelineParts({kind, expression}: Pick<DnsPipelineRule, 'kind' | 'expression'>): {condition: string; target: string} {
@@ -133,10 +136,8 @@ export function dnsPipelineParts({kind, expression}: Pick<DnsPipelineRule, 'kind
 }
 // A DNS rule sits in `dns { routing { request { … } response { … } } }`; honk also reads `default:` as the fallback.
 const named = (blocks: TextBlock[], name: string) => blocks.filter(block => block.name === name);
-const dnsListBlocks = (blocks: TextBlock[], list: DnsRuleListId) =>
-  named(blocks, 'dns')
-    .flatMap(dns => named(dns.children, 'routing'))
-    .flatMap(routing => named(routing.children, list));
+const dnsRoutingBlocks = (blocks: TextBlock[]) => named(blocks, 'dns').flatMap(dns => named(dns.children, 'routing'));
+const dnsListBlocks = (blocks: TextBlock[], list: DnsRuleListId) => dnsRoutingBlocks(blocks).flatMap(routing => named(routing.children, list));
 export function dnsRuleAnchor(source: ConfigSource, rule: DnsRoutingRule, list: DnsRuleListId, scan?: ReturnType<typeof scanConfig>): RuleAnchor | null {
   return anchorAt(
     source,
@@ -152,9 +153,8 @@ export function dnsRuleAnchor(source: ConfigSource, rule: DnsRoutingRule, list: 
 }
 // A flat `dns { routing { … } }` rule, located only while its statement is that one line: honk continues a statement on a
 // next line that starts with a connector or opens the block of a `response` stage, and a splice would cut it apart.
-const flatBlocks = (blocks: TextBlock[]) => named(blocks, 'dns').flatMap(dns => named(dns.children, 'routing'));
 export function dnsPipelineAnchor(source: ConfigSource, rule: DnsPipelineRule, scan = scanConfig(source.content)): RuleAnchor | null {
-  const anchor = anchorAt(source, rule, {within: flatBlocks, fallbacks: ['fallback'], target: dnsPipelineParts(rule).target}, scan);
+  const anchor = anchorAt(source, rule, {within: dnsRoutingBlocks, fallbacks: ['fallback'], target: dnsPipelineParts(rule).target}, scan);
   const next = anchor && scan.tokens.find(token => token.from >= anchor.target!.to && token.kind !== 'comment');
   return next && /^(->|\|>|\{)/.test(source.content.slice(next.from, next.to)) ? null : anchor;
 }
@@ -173,16 +173,20 @@ export function dnsPipelineEnd(sources: ConfigSource[], rules: DnsPipelineRule[]
 // Where a rule goes at the end of a DNS list that writes no fallback: before the line closing the list's block, indented
 // as its rules are. Only a list written as one block, in a writable source, whose closing brace starts its line qualifies.
 // A list with no block at all gets a new one, `open` and `close` around the rule, at the end of the one
-// `dns { routing { … } }` block under the same conditions; honk reads an absent list as empty.
+// `dns { routing { … } }` block under the same conditions; honk reads an absent list as empty. honk refuses such a block
+// beside flat rules, so a `routing` block whose first statement is not a list has no place for one.
 export function dnsListEnd(sources: ConfigSource[], list: DnsRuleListId): {source: ConfigSource; anchor: RuleAnchor} | null {
-  const blocks = (within: (blocks: TextBlock[]) => TextBlock[]) =>
-    sources.flatMap(source => within(scanConfig(source.content).blocks).map(block => ({source, block})));
-  const lists = blocks(scanned => dnsListBlocks(scanned, list));
+  const routings = sources.flatMap(source => {
+    const {blocks, tokens} = scanConfig(source.content);
+    return dnsRoutingBlocks(blocks).map(block => ({source, block, first: tokens.find(token => token.from > block.open && token.kind !== 'comment')}));
+  });
+  if (routings.some(({source, block, first}) => first && first.from < block.close && !/^(request|response)$/.test(source.content.slice(first.from, first.to))))
+    return null;
+  const lists = routings.flatMap(({source, block}) => named(block.children, list).map(block => ({source, block})));
   if (lists.length) {
     const end = lists.length === 1 ? blockEnd(lists[0].source, lists[0].block) : null;
     return end && {source: end.source, anchor: end.anchor};
   }
-  const routings = blocks(scanned => named(scanned, 'dns').flatMap(dns => named(dns.children, 'routing')));
   const end = routings.length === 1 ? blockEnd(routings[0].source, routings[0].block) : null;
   if (!end) return null;
   const {closing, anchor} = end;

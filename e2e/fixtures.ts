@@ -594,6 +594,45 @@ export function setupIncludedRouting({api, handlers}: Pick<Awaited<ReturnType<ty
     };
 }
 
+// The mock models only the request and response lists, so the flat list is read here from the source as it stands.
+export async function setupFlatDns({api, handlers, requests}: Pick<Awaited<ReturnType<typeof mockBackend>>, 'api' | 'handlers' | 'requests'>) {
+  const main = async () => (await api.config()).sources.find(source => source.id === 'src-main')!;
+  const source = await main();
+  const flat = `  resolver {
+    smart_cn: fallback(alidns, cloudflare) -> ttl(60..)
+  }
+  routing {
+    qname(geosite: cn) -> alidns
+    qtype(HTTPS) -> Smart_CN -> ttl(60..300) |> prefer(ipv4) # keep
+    qtype(TXT) -> alidns
+      -> ttl(90)
+    fallback: smart_cn
+  }
+}
+`;
+  const content = source.content!.replace(/ {2}routing \{\n {4}request \{[\s\S]*?\n {2}\}\n\}\n/, flat);
+  await api.pollOperation(await api.replaceConfigSource(source.id, content, `"${source.content_sha256}"`));
+  handlers['GET dns/rules'] = async () => {
+    const rules = await api.dnsRules();
+    const lines = (await main()).content!.split('\n');
+    const start = lines.indexOf('  routing {') + 1;
+    const routing = lines.slice(start, lines.indexOf('  }', start)).flatMap((text, i) => {
+      if (/^\s*->/.test(text)) return [];
+      const next = lines[start + i + 1];
+      const expression = text.replace(/ #.*/, '').trim() + (/^\s*->/.test(next) ? ` ${next.trim()}` : '');
+      return [{kind: expression.startsWith('fallback:') ? ('fallback' as const) : ('rule' as const), expression, line: start + i + 1}];
+    });
+    return {
+      ...rules,
+      request: [{...rules.request.at(-1)!, source: null}],
+      response: [{...rules.response.at(-1)!, source: null}],
+      routing: routing.map(({line, ...rule}, index) => ({...rule, index, target: '[]', source: {file: 'config.dae', source_id: 'src-main', line, column: 5}}))
+    };
+  };
+  const written = () => requests.filter(item => item.method() === 'PUT').map(item => (item.postDataJSON() as {content: string}).content);
+  return {content, written};
+}
+
 // Every first-load state, the progress circle's and the skeletons', so a test can wait for a page's data to arrive.
 export const loadingState =
   ':is(.rp-empty[role=status], .rp-skeleton, .rp-skeleton-body, .rp-skeleton-cards, .rp-page-skeleton, .rp-skeleton-group, .rp-table-skeleton, .rp-facts:has(> [role=status]))';

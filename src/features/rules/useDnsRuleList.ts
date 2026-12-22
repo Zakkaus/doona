@@ -137,6 +137,8 @@ export function useDnsPipelineList({go, query}: PageProps, list: DnsPipelineList
     () => dnsPipelineView(list, rules.data?.generation_id, config.data?.sources ?? [], t, lang),
     [list, rules.data?.generation_id, config.data, t, lang]
   );
+  const held = usePendingRules();
+  const applyHeld = useApplyHeld();
   const params = new URLSearchParams(query);
   const landed = params.get('list') === list.id ? params.get('rule') : null;
   const [picked, setPicked] = useState<{landed: string | null; row: string | null}>({landed, row: landed});
@@ -175,9 +177,13 @@ export function useDnsPipelineList({go, query}: PageProps, list: DnsPipelineList
       hits: false,
       wideTarget: true
     },
-    held: null,
-    discard: () => {},
-    applying: false,
+    held: list.id === 'routing' ? pendingView(held.rules, 'dnsRouting', held.failure, config.data?.sources ?? [], t) : null,
+    discard: (id: number) => {
+      if (!held.applying) pendingRules.remove([id]);
+    },
+    applying: held.applying,
+    applyHeld: () => void applyHeld.apply(),
+    reviewHeld: params.has('held'),
     loading: rules.loading && !rules.data,
     error: rules.error ?? config.error,
     retry,
