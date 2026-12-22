@@ -16,8 +16,8 @@ export function useConfigHistory() {
   const restore = useRevisionRestore(true);
   const exporting = useAction<'export'>();
   const [selected, setSelected] = useState<string | null>(null);
-  // The name being typed for the running configuration's revision, in the dialog that backs it up.
-  const [backup, setBackup] = useState<{revision: number; name: string} | null>(null);
+  // The name being typed for a revision, in the dialog that backs up the running configuration or renames a backup.
+  const [backup, setBackup] = useState<{revision: number; name: string; renames?: boolean} | null>(null);
   // A new dialog starts without the last one's error.
   const renaming = useAction<'rename'>({scope: backup?.revision ?? selected});
   const detail = restore.view.rows.find(row => row.id === selected);
@@ -31,7 +31,7 @@ export function useConfigHistory() {
   const rename = async (revision: number, name: string) => {
     if (!extension) return;
     const renamed = await renaming.run('rename', signal => api.renameConfigRevision(extension, revision, name.trim() || null, signal));
-    void restore.list.refetch();
+    await restore.list.refetch();
     return renamed;
   };
   return {
@@ -55,12 +55,13 @@ export function useConfigHistory() {
     canBackUp: !!head && head.name !== undefined && restore.management.canActivate && restore.store?.recorded === true,
     backup,
     startBackup: () => head && setBackup({revision: head.revision, name: head.name ?? ''}),
+    startRename: (revision: number, name: string) => setBackup({revision, name, renames: true}),
     nameBackup: (name: string) => setBackup(current => current && {...current, name}),
     closeBackup: () => setBackup(null),
     saveBackup: async () => {
-      if (!backup?.name.trim() || !(await rename(backup.revision, backup.name))) return;
+      if (!backup || (!backup.renames && !backup.name.trim()) || !(await rename(backup.revision, backup.name))) return;
       setBackup(null);
-      toast('positive', t('config.backup.created'));
+      if (!backup.renames) toast('positive', t('config.backup.created'));
     },
     exporting: !!exporting.busy,
     exportError: exporting.error,
