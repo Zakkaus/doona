@@ -1,6 +1,6 @@
 import type {ConfigSource, DnsRoutingRule, DnsRuleList, RoutingRule, RuleSource} from '../api/model';
 import type {Key} from '../i18n';
-import {blockFields, isBareName, scanConfig, unquote, type TextBlock} from './text';
+import {blockFields, isBareName, scanConfig, uncomment, unquote, type TextBlock} from './text';
 
 export function sourceFor(list: ConfigSource[], source: RuleSource | null | undefined) {
   if (!source) return undefined;
@@ -30,6 +30,8 @@ type Placement = {
   // honk resolves DNS upstream names without regard to case, so the list may spell one differently from the source.
   foldCase?: boolean;
   bareInclude?: boolean;
+  // Also takes a `direct(…)` target with options, which honk lists as `direct`, its `must` apart.
+  options?: boolean;
 };
 
 const compact = (value: string) =>
@@ -62,10 +64,14 @@ function anchorAt(source: ConfigSource, rule: Listed, place: Placement, scan?: R
   const bare = (from: number, to: number) => compact(text.slice(from, to));
   const arrow = fallback ? actual[1] : actual.find(token => token.parens === 0 && text.slice(token.from, token.to) === '->');
   const target = compact(place.target);
-  if (!arrow || fold(bare(arrow.to, last.to)) !== fold(target)) return null;
+  if (!arrow) return null;
+  const written = bare(arrow.to, last.to);
+  const options = place.options ? /^direct\((.*)\)$/.exec(written) : null;
+  if (fold(options ? `direct${options[1].split(',').includes('must') ? '(must)' : ''}` : written) !== fold(target)) return null;
   // The display expression may end with its target, as the contract shows it (`pname(curl) -> direct`), or not.
   const shown = compact(rule.expression);
-  const condition = fold(shown).endsWith(fold('->' + target)) ? shown.slice(0, -target.length - 2) : shown;
+  const suffix = [written, target].find(end => fold(shown).endsWith(fold('->' + end)));
+  const condition = suffix === undefined ? shown : shown.slice(0, -suffix.length - 2);
   if (!fallback && !rule.expression.includes('<redacted>') && bare(first.from, arrow.from) !== condition) return null;
   const from = text.lastIndexOf('\n', first.from - 1) + 1;
   const newline = text.indexOf('\n', last.to);
@@ -81,7 +87,8 @@ function anchorAt(source: ConfigSource, rule: Listed, place: Placement, scan?: R
   };
 }
 
-export function ruleAnchor(source: ConfigSource, rule: RoutingRule, scan?: ReturnType<typeof scanConfig>): RuleAnchor | null {
+// `options` is for pausing, which keeps the line as written; an edit would drop a target's options.
+export function ruleAnchor(source: ConfigSource, rule: RoutingRule, scan?: ReturnType<typeof scanConfig>, options = false): RuleAnchor | null {
   return anchorAt(
     source,
     rule,
@@ -89,6 +96,7 @@ export function ruleAnchor(source: ConfigSource, rule: RoutingRule, scan?: Retur
       within: blocks => blocks.filter(block => block.name === 'routing'),
       fallbacks: ['fallback'],
       bareInclude: true,
+      options,
       target: (rule.outbound ?? '') + (rule.must ? '(must)' : '')
     },
     scan
@@ -254,6 +262,90 @@ export function replaceRuleTarget(text: string, anchor: RuleAnchor, outbound: st
 
 export function removeRule(text: string, anchor: RuleAnchor): string | null {
   return text.slice(anchor.from, anchor.to) === anchor.text ? text.slice(0, anchor.from) + text.slice(anchor.to) : null;
+}
+
+// A rule paused in its file: its text follows this marker in a comment directly inside a top-level `routing` block, where
+// honk does not read it. The marker is the one doona's Android app writes.
+const PAUSED = '# doona:paused ';
+export type PausedRule = {rule_id: string; kind: 'rule'; expression: string; outbound: string; must: boolean; source: RuleSource; anchor: RuleAnchor};
+
+// Every paused rule in the sources, file by file in line order. Other comments are never rules, and neither is a marked
+// text without a condition, an arrow and a target.
+export function pausedRules(sources: ConfigSource[]): PausedRule[] {
+  return sources.flatMap(source => {
+    const text = source.content;
+    if (!text?.includes(PAUSED)) return [];
+    const {blocks, tokens} = scanConfig(text);
+    const routing = named(blocks, 'routing');
+    return tokens.flatMap(token => {
+      if (token.kind !== 'comment' || token.depth !== 1 || token.parens !== 0 || !routing.some(block => token.from > block.open && token.to <= block.close))
+        return [];
+      const raw = text.slice(token.from, token.to).trimEnd();
+      const from = text.lastIndexOf('\n', token.from - 1) + 1;
+      const indent = text.slice(from, token.from);
+      if (!raw.startsWith(PAUSED) || indent.trim()) return [];
+      const to = Math.min(token.to + 1, text.length);
+      const payload = raw.slice(PAUSED.length).trim();
+      const expression = uncomment(payload).trim();
+      const {condition, target} = dnsPipelineParts({kind: 'rule', expression});
+      // Without an arrow the condition is the whole text.
+      if (!condition || !target || condition === expression) return [];
+      // Resumed, a brace outside quotes would close the block or open another.
+      if (/[{}]/.test(expression.replace(/'[^']*'|"[^"]*"/g, ''))) return [];
+      const line = token.line + 1;
+      return [
+        {
+          // The text keeps the id from passing to the rule that moves up to this line when this one is removed.
+          rule_id: `paused:${source.id}:${line}:${payload}`,
+          kind: 'rule' as const,
+          expression: condition,
+          outbound: target.replace(/\s*\(\s*must\s*\)$/, ''),
+          must: /\(\s*must\s*\)$/.test(target),
+          source: {file: source.path, source_id: source.id, line, column: null},
+          anchor: {from, to, indent, text: text.slice(from, to)}
+        }
+      ];
+    });
+  });
+}
+
+// honk's rules, the fallback last, with the paused ones where they are written: before the first rule of the same file
+// below it, else after the last one above it, else before the first of a later file, else before the fallback. honk lists
+// the sources in the order it loads them.
+export function withPaused(rules: RoutingRule[], paused: PausedRule[], sources: ConfigSource[] = []): Array<RoutingRule | PausedRule> {
+  const order = new Map(sources.map((source, at) => [source.id, at]));
+  const entries: Array<RoutingRule | PausedRule> = [...rules];
+  for (const rule of paused) {
+    const same = entries.flatMap((entry, at) =>
+      entry.kind === 'rule' && entry.source?.source_id === rule.source.source_id ? [{at, line: entry.source.line}] : []
+    );
+    const below = same.find(entry => entry.line > rule.source.line);
+    const above = same.filter(entry => entry.line < rule.source.line).at(-1);
+    const later = entries.findIndex(entry => entry.kind === 'rule' && order.get(entry.source?.source_id ?? '')! > order.get(rule.source.source_id)!);
+    const fallback = entries.findIndex(entry => entry.kind === 'fallback');
+    const end = later !== -1 ? later : fallback !== -1 ? fallback : entries.length;
+    entries.splice(below?.at ?? (above ? above.at + 1 : end), 0, rule);
+  }
+  return entries;
+}
+
+// Whether a located rule fits one comment line: it has its line to itself, but for a comment after it, inside a block.
+// A bare include has no block, so its comments are not read back.
+export function pausable({text, from, indent, target}: RuleAnchor, scan: ReturnType<typeof scanConfig>): boolean {
+  if (!target || !scan.blocks.length || indent.trim()) return false;
+  const end = target.to - from;
+  return !text.slice(0, end).includes('\n') && /^\s*(#.*)?\s*$/.test(text.slice(end));
+}
+
+// Pausing only puts the marker before the rule and resuming only takes it out, so the rest of the line stays as written.
+export function pauseRule(text: string, anchor: RuleAnchor): string | null {
+  const at = anchor.from + anchor.indent.length;
+  return text.slice(anchor.from, anchor.to) === anchor.text ? text.slice(0, at) + PAUSED + text.slice(at) : null;
+}
+
+export function resumeRule(text: string, anchor: RuleAnchor): string | null {
+  const at = anchor.from + anchor.indent.length;
+  return text.slice(anchor.from, anchor.to) === anchor.text ? text.slice(0, at) + text.slice(at + PAUSED.length) : null;
 }
 
 // Replace the located condition and target, retaining trailing markers and comments inside a continued condition.

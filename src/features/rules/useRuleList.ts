@@ -7,9 +7,9 @@ import type {RoutingRule} from '../../api/model';
 import {conditionKinds} from '../../dae/groups';
 import type {PageProps} from '../../shell/routes';
 import {within} from '../../shell/route';
-import {ruleAnchor} from '../../dae/ruleText';
+import {pauseRule, resumeRule, ruleAnchor, type PausedRule} from '../../dae/ruleText';
 import {parseRuleSeed} from '../shared/link';
-import {dictionaryView, distributionView, hitsCounted, type DictionaryView, type DistributionView} from './view';
+import {dictionaryView, distributionView, hitsCounted, pausedFor, type DictionaryView, type DistributionView} from './view';
 import {offered} from '../../api/capabilities';
 import {useMissing} from '../shared/MissingData';
 import type {Missing} from '../shared/missing';
@@ -61,6 +61,8 @@ export type DictionaryModel = RuleEditorModel & {
   openSource: (query: string) => void;
   // Each list edits a rule from its row.
   openEdit?: (id: string) => void;
+  // Pauses the rule, or resumes a paused one.
+  togglePause?: (id: string) => void;
   // Why no flow is counted, when recording is off.
   missing?: Missing;
 };
@@ -93,13 +95,14 @@ export function useRuleList({go, query}: PageProps, simple: boolean): RuleListMo
   const [picked, setPicked] = useState<{landed: string | null; row: string | null}>({landed, row: landed});
   const selected = picked.landed === landed ? picked.row : landed;
   const [source, setSource] = useState('all');
+  const paused = useMemo(() => pausedFor(config.data, rules.data?.generation_id), [config.data, rules.data?.generation_id]);
   // Only one of the two views renders, so only that one is projected.
   const table = useMemo(
     () =>
       dictionary
-        ? dictionaryView(rules.data?.rules ?? [], rules.data?.generation_id, flows.data, config.data?.sources ?? [], groups.data ?? [], t, lang)
+        ? dictionaryView(rules.data?.rules ?? [], rules.data?.generation_id, flows.data, config.data?.sources ?? [], groups.data ?? [], t, lang, paused)
         : noDictionary,
-    [dictionary, rules.data, flows.data, config.data, groups.data, t, lang]
+    [dictionary, rules.data, flows.data, config.data, groups.data, t, lang, paused]
   );
   const recorder = useRuntimeSettings(!(dictionary && simple) && (resources?.runtime_settings.available ?? false)).data?.recording?.flows;
   const distribution = useMemo(
@@ -120,14 +123,15 @@ export function useRuleList({go, query}: PageProps, simple: boolean): RuleListMo
   }, [managedEdit, go]);
   const edited = edit && !managedEdit ? rules.data?.rules.find(rule => rule.rule_id === edit) : undefined;
   const parsedSeed = useMemo(() => parseRuleSeed(seed), [seed]);
-  const editor = useRuleEditor<RoutingRule>({
+  const editor = useRuleEditor<RoutingRule | PausedRule>({
     canWrite,
     list: rules.data,
+    paused,
     config: config.data,
     retry,
     positions: table.positions,
     target: groups.data?.[0]?.name ?? 'direct',
-    anchor: ruleAnchor,
+    anchor: (source, rule) => ('anchor' in rule ? rule.anchor : ruleAnchor(source, rule)),
     kinds: conditionKinds,
     onClose: () => {
       // The link opened the rule table; dropping its params keeps the table rather than falling back to the simple view.
@@ -177,6 +181,14 @@ export function useRuleList({go, query}: PageProps, simple: boolean): RuleListMo
         return;
       }
       if (rule) editor.open({kind: 'edit', rule, outbound: rule.outbound ?? '', must: rule.must});
+    },
+    togglePause: (id: string) => {
+      const held = paused.find(rule => rule.rule_id === id);
+      const rule = held ?? rules.data?.rules.find(rule => rule.rule_id === id);
+      if (rule)
+        void editor.rewrite(rule, held ? resumeRule : pauseRule, held ? 'rule.resumed' : 'rule.paused', (source, rule) =>
+          'anchor' in rule ? rule.anchor : ruleAnchor(source, rule, undefined, true)
+        );
     }
   };
 }

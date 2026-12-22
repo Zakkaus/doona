@@ -50,6 +50,8 @@ type RuleEditorOptions<R extends EditedRule> = {
   canWrite: boolean;
   // The listed rules and the configuration they were read with; an edit needs both from one generation.
   list: {rules: R[]; generation_id: string} | undefined;
+  // Rules paused in the configuration, which the backend does not list; they can be removed, never inserted beside.
+  paused?: R[];
   config: {sources: ConfigSource[]; generation_id: string} | undefined;
   retry: () => void;
   // Insertion points, by rule ID or `end` for before the fallback.
@@ -74,6 +76,7 @@ type RuleEditorOptions<R extends EditedRule> = {
 export function useRuleEditor<R extends EditedRule>({
   canWrite,
   list,
+  paused = [],
   config,
   retry,
   positions,
@@ -186,6 +189,25 @@ export function useRuleEditor<R extends EditedRule>({
     }
     return true;
   };
+  // Rewrites a rule's line at once, without a dialog.
+  const rewrite = async (rule: R, transform: (text: string, at: RuleAnchor) => string | null, done: Parameters<typeof ruleWritten>[0], locate = anchor) => {
+    if (pending.current || editor.busy) return;
+    const source = sources.find(source => source.id === rule.source?.source_id);
+    const at = source ? locate(source, rule) : null;
+    if (!canWrite || !source?.writable || !at || list?.generation_id !== config?.generation_id) {
+      stale();
+      return;
+    }
+    pending.current = true;
+    try {
+      if (await write(source, text => transform(text, at))) {
+        const notice = ruleWritten(done, t);
+        toast('positive', notice.text, {detail: notice.detail});
+      }
+    } finally {
+      pending.current = false;
+    }
+  };
   const submit = async (dismiss: () => void) => {
     if (pending.current) return;
     // Both writes address a line the dialog saw in one generation; a reload since then means starting over.
@@ -255,7 +277,7 @@ export function useRuleEditor<R extends EditedRule>({
       if (list) open({kind: 'add'});
     },
     openRemove: (id: string) => {
-      const rule = rules.find(rule => rule.rule_id === id);
+      const rule = [...rules, ...paused].find(rule => rule.rule_id === id);
       if (rule && list) open({kind: 'remove', rule});
     },
     submit,
@@ -306,5 +328,5 @@ export function useRuleEditor<R extends EditedRule>({
     expressionHint: refused ? t('rule.expressionNoRows') : null
   };
   // `open` lets each list start an edit with its own target vocabulary.
-  return {model, open};
+  return {model, open, rewrite};
 }
