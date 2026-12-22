@@ -291,6 +291,7 @@
   "config.revisions.origin.write": "寫入",
   "config.revisions.parent": "上一份備份",
   "config.revisions.principal": "操作者",
+  "config.revisions.rename": "重新命名",
   "config.revisions.restore": "切換",
   "config.revisions.restoreHelp": "驗證後立即套用此備份，並記錄為一份新備份。",
   "config.revisions.restoreTitle": "切換至備份 {revision}？",

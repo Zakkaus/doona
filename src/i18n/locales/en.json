@@ -333,6 +333,7 @@
   "config.revisions.origin.write": "Write",
   "config.revisions.parent": "Previous backup",
   "config.revisions.principal": "Changed by",
+  "config.revisions.rename": "Rename",
   "config.revisions.restore": "Switch",
   "config.revisions.restoreHelp": "Validates this backup, applies it immediately and records it as a new backup.",
   "config.revisions.restoreTitle": "Switch to backup {revision}?",

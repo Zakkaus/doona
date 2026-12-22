@@ -90,14 +90,22 @@ export function ConfigHistory() {
                             actions: true,
                             label: t('ui.actions'),
                             hideLabel: true,
-                            minWidth: 136,
+                            minWidth: h.view.named ? 190 : 136,
                             grow: 0,
-                            render: (row: (typeof h.view.rows)[number]) =>
-                              row.canRestore && (
-                                <Button small quiet onPress={() => h.show(row.revision)}>
-                                  {t('config.revisions.restore')}
-                                </Button>
-                              )
+                            render: (row: (typeof h.view.rows)[number]) => (
+                              <>
+                                {row.name !== undefined && (
+                                  <Button small quiet onPress={() => h.startRename(row.revision, row.name ?? '')}>
+                                    {t('config.revisions.rename')}
+                                  </Button>
+                                )}
+                                {row.canRestore && (
+                                  <Button small quiet onPress={() => h.show(row.revision)}>
+                                    {t('config.revisions.restore')}
+                                  </Button>
+                                )}
+                              </>
+                            )
                           }
                         ]
                       : [])
@@ -169,7 +177,7 @@ export function ConfigHistory() {
         )}
       </ModalDialog>
       <ModalDialog
-        title={t('config.backup.create')}
+        title={t(h.backup?.renames ? 'config.revisions.rename' : 'config.backup.create')}
         narrow
         isOpen={!!h.backup}
         locked={h.rename.busy}
@@ -181,7 +189,7 @@ export function ConfigHistory() {
             <Button onPress={close} isDisabled={h.rename.busy}>
               {t('ui.cancel')}
             </Button>
-            <Button accent type="submit" form={backupForm} isDisabled={!h.backup?.name.trim()} isPending={h.rename.busy}>
+            <Button accent type="submit" form={backupForm} isDisabled={!h.backup?.renames && !h.backup?.name.trim()} isPending={h.rename.busy}>
               {t('settings.save')}
             </Button>
           </>

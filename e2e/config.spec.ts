@@ -1336,6 +1336,7 @@ async function revisionBackend(page: Page) {
   const {api, handlers} = backend;
   handlers['GET x-honk/config/revisions'] = () => api.configRevisions(honkConfig);
   for (const n of [1, 2]) handlers[`GET x-honk/config/revisions/${n}`] = () => api.configRevision(honkConfig, n);
+  handlers['PATCH x-honk/config/revisions/1'] = request => api.renameConfigRevision(honkConfig, 1, request.postDataJSON().name);
   handlers['POST x-honk/config/import'] = request => api.importConfig(honkConfig, request.postDataJSON().replace);
   handlers['POST x-honk/config/revisions/1/activate'] = () => api.activateConfigRevision(honkConfig, 1);
   return backend;
@@ -1439,6 +1440,18 @@ test('an unknown import survives closing and navigation, and refresh reads the a
   await expect(dialog).toHaveCount(0);
   expect(requests.filter(request => request.method() === 'POST')).toHaveLength(1);
   expect(requests.filter(request => new URL(request.url()).pathname.endsWith(`/operations/${operationId}`))).toHaveLength(2);
+});
+
+test('a row renames its backup', async ({page}) => {
+  await revisionBackend(page);
+  await page.goto('/#/config?tab=history');
+  const row = page.getByRole('row').filter({hasText: 'Current'});
+  await row.getByRole('button', {name: 'Rename', exact: true}).click();
+  const dialog = page.getByRole('dialog', {name: 'Rename'});
+  await dialog.getByLabel('Name').fill('Home');
+  await dialog.getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(row).toContainText('Home');
 });
 
 test('restore confirms, shows 422 diagnostics, then creates a new revision', async ({page}) => {
