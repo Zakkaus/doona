@@ -32,7 +32,7 @@ import {usePreferences} from './app/preferences';
 import {canWrite, validateContent} from './config';
 import {localeNames, useMessages, type MessageKey} from './i18n';
 import {docsHref} from './docs';
-import {useRead, useTask} from './state';
+import {noticeText, useRead, useTask} from './state';
 import {Feedback, ReadOnlyNote, ReadState, useNoticeToast} from './ui';
 import {ReviewBody} from './ui/ReviewDialog';
 import {CheckmarkCircle, Copy, FileText, InfoCircle, Lighten, Link, Settings, SpeedFast, Translate, Visibility} from './ui/icons';
@@ -123,7 +123,7 @@ export function SettingsDialog({
     }
   };
   const sourcePath = read.data?.path;
-  const openFile = sourcePath && sourcePath !== '<redacted>' ? t.restartOpenFile.replace('{path}', sourcePath) : t.restartOpenMainFile;
+  const openFile = sourcePath && sourcePath !== '<redacted>' ? noticeText(t.restartOpenFile, {path: sourcePath}) : t.restartOpenMainFile;
   const pending = task.busy !== null;
   const [editingNumber, setEditingNumber] = useState(false);
   const writable = canWrite(connection, read.data) && connection.capabilities.resources.config_validate.modes?.includes('full');
@@ -234,10 +234,11 @@ export function SettingsDialog({
             summary={Object.entries(patch).map(([key, value]) => {
               const field = settings.find(item => item.key === key);
               const was = field ? settingValue(field, fields.find(item => item.name === key)?.value ?? '') : '';
-              return t.reviewSetting
-                .replace('{label}', t[`setting_${key}` as MessageKey] ?? key)
-                .replace('{before}', displayValue(was, field?.type === 'boolean'))
-                .replace('{after}', displayValue(value, field?.type === 'boolean'));
+              return noticeText(t.reviewSetting, {
+                label: t[`setting_${key}` as MessageKey] ?? key,
+                before: displayValue(was, field?.type === 'boolean'),
+                after: displayValue(value, field?.type === 'boolean')
+              });
             })}
             before={read.data.content}
             after={candidate}

@@ -139,6 +139,9 @@ export const zhCN: Messages = {
   resumeBackend: '恢复代理',
   reloadBackend: '重新加载配置',
   pauseHelp: '暂停代理？恢复前不再处理流量，可从此菜单恢复。',
+  signOut: '退出登录',
+  signOutFailed: '无法退出登录',
+  signOutTokenHelp: '仅清除此浏览器保存的令牌；该令牌在后端仍然有效。',
 
   share: '分享',
   copyLink: '复制链接',

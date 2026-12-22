@@ -95,7 +95,7 @@ export default function App() {
   if (settingsOpen && !settingsMounted) setSettingsMounted(true);
   const [busy, setBusy] = useState(false);
   const [dirty, setDirty] = useState(false);
-  const [leaving, setLeaving] = useState<Screen | null>(null);
+  const [leaving, setLeaving] = useState<(() => void) | null>(null);
   const t = catalogs[locale];
   const preferences = useMemo(
     () => ({
@@ -140,7 +140,10 @@ export default function App() {
       else if (dirty && route() !== screen) {
         const next = route();
         history.replaceState(null, '', `#${screen}`);
-        setLeaving(next);
+        setLeaving(() => () => {
+          setScreen(next);
+          history.replaceState(null, '', `#${next}`);
+        });
       } else startTransition(() => setScreen(route()));
     };
     window.addEventListener('hashchange', changed);
@@ -225,6 +228,8 @@ export default function App() {
                     busy={busy}
                     connection={connection}
                     onSettings={() => startTransition(() => setSettingsOpen(true))}
+                    leave={action => (dirty ? setLeaving(() => action) : action())}
+                    onSignedOut={() => setConnection(null)}
                   >
                     {screens
                       .filter(page => visited.has(page))
@@ -274,10 +279,7 @@ export default function App() {
                     label={t.discard}
                     confirm={() => {
                       window.dispatchEvent(new Event('lite-discard-draft'));
-                      if (leaving) {
-                        setScreen(leaving);
-                        history.replaceState(null, '', `#${leaving}`);
-                      }
+                      leaving?.();
                       setLeaving(null);
                       setDirty(false);
                     }}

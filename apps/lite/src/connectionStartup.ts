@@ -13,7 +13,7 @@ export async function connectionStartup(
   loc: Pick<Location, 'origin' | 'pathname' | 'protocol'>
 ): Promise<Startup> {
   if (demo || saved?.address === 'mock') return null;
-  if (saved) return {connection: await connect(saved.address, saved.token)};
+  if (saved) return {connection: await connect(saved.address, saved.token, saved.session)};
   const address = await probeHostedBackend(loc);
   if (address === null) return null;
   try {

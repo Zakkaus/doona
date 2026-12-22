@@ -21,6 +21,7 @@ import {startTransition, useEffect, useMemo, useRef, useState, type ReactNode} f
 import {conditionValues, parseConditionValues} from '../../../src/dae/groupConditions';
 import {describeCondition, describeRule, describeTarget, phraseText} from './describe';
 import {useMessages, type MessageKey} from './i18n';
+import {noticeText} from './state';
 import {
   addDraftRule,
   editDraftRule,
@@ -148,10 +149,7 @@ export function RuleList({
     if (disabled || from === to || to < 0 || to >= rows.length) return;
     change(moveRule(text, kind, from, to));
     setSearch('');
-    drag.finish(
-      t.movedItem.replace('{name}', title(rows[from])).replace('{n}', String(to + 1)),
-      () => root.current?.querySelector(`[data-drag-handle="${to}"]`) ?? null
-    );
+    drag.finish(noticeText(t.movedItem, {name: title(rows[from]), n: String(to + 1)}), () => root.current?.querySelector(`[data-drag-handle="${to}"]`) ?? null);
     reveal(to);
   };
   const drag = useDragItems((from, to) => move(Number(from), Number(to)));
@@ -208,7 +206,7 @@ export function RuleList({
                     data-skeleton-row={loading ? '' : undefined}
                     tabIndex={-1}
                     className="lite-rule-row"
-                    startContent={drag.handle(String(index), t.dragItem.replace('{name}', title(row)), disabled || !!search)}
+                    startContent={drag.handle(String(index), noticeText(t.dragItem, {name: title(row)}), disabled || !!search)}
                     label={
                       <VStack gap={1}>
                         {row.note && row.note !== row.conditions?.map(condition => phraseText(describeCondition(condition), t)).join(t.condAnd) && (
@@ -243,7 +241,7 @@ export function RuleList({
                       <HStack gap={2} vAlign="start" style={{width: 'auto'}}>
                         <MoreMenu
                           {...loadingControl(loading, 'icon')}
-                          label={t.actionFor.replace('{name}', description(row))}
+                          label={noticeText(t.actionFor, {name: description(row)})}
                           variant="ghost"
                           size="sm"
                           isDisabled={disabled}
@@ -360,7 +358,7 @@ export function RuleList({
             setSearch('');
             closeForm();
             reveal(index, editing === 'new');
-            toast({body: (editing === 'new' ? t.ruleAdded : t.ruleUpdated).replace('{name}', phraseText(describeRule(conditions, target), t)), type: 'info'});
+            toast({body: noticeText(editing === 'new' ? t.ruleAdded : t.ruleUpdated, {name: phraseText(describeRule(conditions, target), t)}), type: 'info'});
           }}
         />
       )}
@@ -574,7 +572,7 @@ function ConditionValuesInput({label, value, onChange, invalid}: {label: string;
       debounceMs={0}
       tokenOverflowBehavior="none"
       width="100%"
-      renderItem={() => <Text>{t.addValue.replace('{value}', query.current.trim())}</Text>}
+      renderItem={() => <Text>{noticeText(t.addValue, {value: query.current.trim()})}</Text>}
       renderToken={(item, onRemove) => <Token label={item.label} onRemove={onRemove} className="rule-value-token" />}
       status={invalid ? {type: 'error', message: t.invalidField} : undefined}
     />

@@ -123,13 +123,15 @@ export function Subscriptions({connection, setBusy}: {connection: Connection; se
     resetInterval(entry.interval);
     setDialog(kind);
   };
-  const reload = async () => {
-    const [providers] = await Promise.all([read.reload(), config.reload()]);
+  const reloadProviders = read.reload;
+  const reloadConfig = config.reload;
+  const reload = useCallback(async () => {
+    const [providers] = await Promise.all([reloadProviders(), reloadConfig()]);
     return providers;
-  };
+  }, [reloadProviders, reloadConfig]);
   const task = useTask(setBusy);
   useNoticeToast(task.notice);
-  useFocusRefresh(read.reload, !!read.data && task.busy === null && !draft.dirty);
+  useFocusRefresh(reload, !!read.data && task.busy === null && !draft.dirty);
   const [batch, setBatch] = useState<{done: number; failed: Provider[]} | null>(null);
   const [search, setSearch] = useState('');
   usePageCommand('add-subscription', ready && writable && !task.busy && !draft.busy, () => {
@@ -268,10 +270,10 @@ export function Subscriptions({connection, setBusy}: {connection: Connection; se
       }
       content={
         <VStack gap={pageRhythm.section}>
-          {!writable && !config.loading && <ReadOnlyNote />}
+          {!writable && !config.loading && !config.error && <ReadOnlyNote />}
 
           <ProbeFeedback probes={probes} />
-          <ReadState error={read.error} reload={read.reload} />
+          <ReadState error={read.error ?? config.error} reload={reload} />
           {task.notice && 'error' in task.notice && <Feedback notice={task.notice} />}
           <CollectionLoading loading={!ready && read.loading} name="subscriptions">
             <RowEntrance>

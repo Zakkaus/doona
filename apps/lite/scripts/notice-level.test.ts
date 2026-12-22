@@ -6,7 +6,12 @@ import {LiteError, readMain} from '../src/api';
 import {validateContent} from '../src/config';
 import {createMockApi} from '../src/demo/createMockApi';
 import {finished} from '../src/operations';
+import {noticeText} from '../src/state';
 import {noticeLevel} from '../src/ui';
+
+it('inserts values as they are', () => {
+  expect(noticeText('{name}: {n}', {name: 'A$$B {n}', n: '2'})).toBe('A$$B {n}: 2');
+});
 
 describe('write result levels', () => {
   it('treats an unconfirmed write as a warning even when it arrives as an error', () => {

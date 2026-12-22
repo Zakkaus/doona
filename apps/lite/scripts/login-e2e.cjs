@@ -21,7 +21,10 @@ const labels = {
     invalid: '用户名或密码错误。',
     short: '密码少于 8 个字符。',
     mismatch: '两次输入的密码不一致。',
-    ended: '会话已结束，请重新登录。'
+    ended: '会话已结束，请重新登录。',
+    signOut: '退出登录',
+    signOutFailed: '无法退出登录',
+    signOutTokenHelp: '仅清除此浏览器保存的令牌；该令牌在后端仍然有效。'
   },
   'zh-TW': {
     backend: 'honk native API 根網址',
@@ -75,7 +78,7 @@ async function fixture(
   });
   const page = await browser.newPage({locale, viewport: {width, height}, reducedMotion: 'reduce'});
   const errors = [];
-  const state = {kind, expired: false, requests: [], auth: [], accesses: []};
+  const state = {kind, expired: false, logoutFails: false, requests: [], auth: [], accesses: []};
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(
     ({locale, theme, seeded, saved, standardKeys, backend}) => {
@@ -112,6 +115,10 @@ async function fixture(
         if (state.kind === 'clash') return json({}, 401);
         if (state.kind === 'legacy') return json({}, 404);
         return json({name: 'honk-native', api_major: 1, auth: {mode: state.kind === 'token' ? 'token' : 'password', setup_required: state.kind === 'setup'}});
+      }
+      if (url.pathname === '/api/v1/auth/logout') {
+        state.auth.push({path: url.pathname, authorization: request.headers().authorization});
+        return state.logoutFails ? json({}, 503) : route.fulfill({status: 204});
       }
       if (url.pathname.startsWith('/api/v1/auth/')) {
         state.auth.push({path: url.pathname, body: request.postDataJSON(), authorization: request.headers().authorization});
@@ -156,7 +163,8 @@ async function fixture(
     }));
     expect(result.connection).toEqual({
       address: target,
-      token: state.kind === 'anonymous' ? '' : state.kind === 'token' ? 'pasted-token' : 'session-from-backend'
+      token: state.kind === 'anonymous' ? '' : state.kind === 'token' ? 'pasted-token' : 'session-from-backend',
+      ...(['login', 'setup'].includes(state.kind) && {session: true})
     });
     expect(result.connection).not.toHaveProperty('password');
     expect(result.accesses.filter(item => standardKeys.some(key => item.key.startsWith(key)))).toEqual([]);
@@ -333,6 +341,35 @@ async function run() {
     await expect(active.page.getByLabel(active.l.username, {exact: true})).toBeVisible();
     await active.page.close();
     console.log('PASS saved session restore, runtime expiry, standard settings unchanged');
+    for (const [kind, logoutFails] of [
+      ['login', false],
+      ['login', true],
+      ['token', false]
+    ]) {
+      const {page, state, l, discover, address, checkStorage, errors} = await fixture(browser, kind);
+      state.logoutFails = logoutFails;
+      await discover();
+      if (kind === 'token') await page.getByLabel(l.token, {exact: true}).fill('pasted-token');
+      else {
+        await page.getByLabel(l.username, {exact: true}).fill('admin');
+        await page.getByLabel(l.password, {exact: true}).fill('valid-password');
+      }
+      await page.getByRole('button', {name: kind === 'token' ? l.connect : l.login, exact: true}).click();
+      await checkStorage();
+      await page.locator('[data-backend-status]').click();
+      await expect(page.getByText(l.signOutTokenHelp, {exact: true})).toHaveCount(kind === 'token' ? 1 : 0);
+      await page.getByRole('menuitem', {name: l.signOut}).click();
+      await expect(address).toBeVisible();
+      await expect(address).toHaveValue('');
+      expect(await page.evaluate(() => localStorage.getItem('doona-lite.connection'))).toBeNull();
+      expect(state.auth.filter(item => item.path === '/api/v1/auth/logout')).toEqual(
+        kind === 'token' ? [] : [{path: '/api/v1/auth/logout', authorization: 'Bearer session-from-backend'}]
+      );
+      await expect(page.locator('.astryx-toast').filter({hasText: l.signOutFailed})).toHaveCount(logoutFails ? 1 : 0);
+      expect(errors).toEqual([]);
+      console.log(`PASS sign-out ${kind}${logoutFails ? ', backend refuses' : ''}`);
+      await page.close();
+    }
   } finally {
     await browser.close();
   }

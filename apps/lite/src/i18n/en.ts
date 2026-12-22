@@ -138,6 +138,9 @@ export const en = {
   resumeBackend: 'Resume proxy',
   reloadBackend: 'Reload configuration',
   pauseHelp: 'Pause the proxy? Traffic is not handled until you resume it from this menu.',
+  signOut: 'Sign out',
+  signOutFailed: 'Could not sign out',
+  signOutTokenHelp: 'Clears the token saved in this browser. The token stays valid on the backend.',
 
   share: 'Share',
   copyLink: 'Copy link',

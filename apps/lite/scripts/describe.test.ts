@@ -22,6 +22,7 @@ describe('group filters', () => {
     ["subtag(harbor) && name(regex: '^JP-\\d+')", 'harbor 中名称符合自定义规则的节点', 'Nodes from harbor whose names match a custom pattern'],
     ['group(auto, hk)', '策略组：auto、hk', 'Groups: auto, hk'],
     ['name(jp-01, hk-02)', '节点：jp-01、hk-02', 'Nodes: jp-01, hk-02'],
+    ["name(keyword: 'A$$B')", '名称含“A$$B”的节点', 'Nodes whose names contain “A$$B”'],
     ["!name('direct', 'block')", '所有节点，排除直连、拦截', 'All nodes except Direct, Block'],
     ["!subtag(regex: '.*') && name('日本 01')", '手动添加的节点：日本 01', 'From manual nodes: 日本 01'],
     ['subtag(pacific) && name(香港01)', 'pacific 的节点：香港01', 'From pacific: 香港01'],
@@ -64,6 +65,7 @@ describe('policies', () => {
     ['fallback', '按顺序备用'],
     ['roundrobin', '轮流使用'],
     ['score', '按连接质量自动选'],
+    ['constructor', '手动选择'],
     [null, '手动选择']
   ])('%s', (keyword, text) => expect(zh[policyKey(keyword)]).toBe(text));
 });
@@ -76,6 +78,7 @@ describe('rule conditions and targets', () => {
     [{kind: 'qnameGeosite', value: 'cn, gfw', negate: false}, '网站分类：中国大陆网站、被封锁网站'],
     [{kind: 'geosite', value: 'google-cn, unknown-category', negate: false}, '网站分类：谷歌中国服务、unknown-category'],
     [{kind: 'geoip', value: 'cn', negate: false}, '目标 IP 所在地区：中国大陆'],
+    [{kind: 'geosite', value: 'constructor', negate: false}, '网站分类：constructor'],
     [{kind: 'domainSuffix', value: 'example.com, example.org', negate: false}, '域名及子域名：example.com、example.org'],
     [{kind: 'dport', value: '443', negate: false}, '目标端口：443'],
     [{kind: 'l4proto', value: 'udp', negate: false}, '传输协议：UDP'],
@@ -89,6 +92,7 @@ describe('rule conditions and targets', () => {
     ['accept', '接受结果'],
     ['asis', '原样转发'],
     ['proxy', 'proxy'],
+    ['constructor', 'constructor'],
     ['proxy(must)', 'proxy（强制）'],
     ['direct(must)', '直连（强制）']
   ])('%s', (target, text) => expect(phraseText(describeTarget(target), zh)).toBe(text));

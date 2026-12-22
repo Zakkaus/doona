@@ -168,6 +168,11 @@ export function moveRule(text: string, kind: RuleListKind, from: number, to: num
   ordered.splice(to, 0, moved);
   const rows = [...doc.rows];
   slots.forEach((slot, i) => (rows[slot] = ordered[i]));
+  // The last row may share its line with the closing brace; moved up, it needs a line ending of its own.
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  rows.forEach((row, i) => {
+    if (i < rows.length - 1 && !row.raw.endsWith('\n')) rows[i] = {...row, raw: row.raw + eol};
+  });
   return writeRuleList(doc, rows);
 }
 export function ensureBlock(text: string, path: string[]): string {

@@ -24,7 +24,7 @@ import * as stylex from '@stylexjs/stylex';
 import {Suspense, lazy, startTransition, useMemo, useCallback, useEffect, useRef, useState, type KeyboardEvent} from 'react';
 import type {ConfigSource, Group, GroupSelectionRequest} from '../../../src/api/model';
 import {readGroupEntries, type GroupEntry} from '../../../src/dae/groups';
-import {applyContent, groupProbeSize, groupSnapshot, probeGroup, readGroups, readMain, readProviders, selectMember, type Connection} from './api';
+import {applyContent, groupProbeSize, groupSnapshot, LiteError, probeGroup, readGroups, readMain, readProviders, selectMember, type Connection} from './api';
 import {canWrite, readNodes, validateContent} from './config';
 import {describeGroupChanges, describeGroupFilters, phraseText} from './describe';
 import {deleteGroup, emptyGroups, groupChanges} from './groupDraft';
@@ -35,7 +35,7 @@ import {GroupInspector, GroupInspectorPlaceholder} from './GroupInspector';
 import {GroupTextDialog} from './GroupTextDialog';
 import {useMessages} from './i18n';
 import {readBackUnconfirmed} from './operations';
-import {useFocusRefresh, useRead, useTask} from './state';
+import {noticeText, useFocusRefresh, useRead, useTask} from './state';
 import {Feedback, ReadOnlyNote, ReadState, useNoticeToast} from './ui';
 import {CollectionToolbar} from './ui/CollectionToolbar';
 import {usePageCommand, useSearchTarget} from './ui/commands';
@@ -276,7 +276,7 @@ export function Groups({connection, setBusy}: {connection: Connection; setBusy: 
   };
   const changes = draft ? groupChanges(draft.source.content, draft.content) : [];
   const empty = draft ? emptyGroups(draft.content) : [];
-  const blocked = empty.length ? t.emptyGroupBlocked.replace('{name}', empty.join(t.listSep)) : null;
+  const blocked = empty.length ? noticeText(t.emptyGroupBlocked, {name: empty.join(t.listSep)}) : null;
   const description = (row: Row) => {
     if (mode === 'edit' && row.entry)
       return describeGroupFilters(row.entry.filters)
@@ -286,7 +286,7 @@ export function Groups({connection, setBusy}: {connection: Connection; setBusy: 
     const {tcp, udp} = row.group.runtime.selection;
     const name = memberName(row.group, tcp?.member_id, t.unknown);
     const shown = tcp?.member_id === udp?.member_id ? name : `TCP: ${name} / UDP: ${memberName(row.group, udp?.member_id, t.unknown)}`;
-    return [tcp, udp].some(item => item?.source === 'override') ? t.labelValue.replace('{label}', t.pinnedLabel).replace('{value}', shown) : shown;
+    return [tcp, udp].some(item => item?.source === 'override') ? noticeText(t.labelValue, {label: t.pinnedLabel, value: shown}) : shown;
   };
 
   const inspector = !current ? (
@@ -538,7 +538,7 @@ export function Groups({connection, setBusy}: {connection: Connection; setBusy: 
           close={() => setCreating(false)}
           stage={(next, name) => {
             stage(next);
-            toast({body: t.groupCreated.replace('{name}', name), type: 'info'});
+            toast({body: noticeText(t.groupCreated, {name}), type: 'info'});
             setMode('edit');
             setSearch('');
             open(name);
@@ -610,6 +610,8 @@ export function Groups({connection, setBusy}: {connection: Connection; setBusy: 
             setDraft(undefined);
             try {
               await Promise.all([read.reload(), resources.reload()]);
+            } catch {
+              throw new LiteError('writtenNotRead');
             } finally {
               setReviewing(false);
             }

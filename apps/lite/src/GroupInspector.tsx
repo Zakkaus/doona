@@ -28,6 +28,7 @@ import {allRegions} from '../../../src/dae/regions';
 import {policyKey} from './describe';
 import {memberName, observedMembers, type HealthFallback} from './groupHealth';
 import {LocaleContext, useMessages} from './i18n';
+import {noticeText} from './state';
 import {regionOf} from './regions';
 import {RowPlaceholder} from './ui/CollectionLoading';
 import {CollectionSearch, CollectionToolbar} from './ui/CollectionToolbar';
@@ -142,7 +143,7 @@ const MemberRow = memo(
         label={
           <VStack gap={0}>
             {item.nested ? (
-              <Link label={t.labelValue.replace('{label}', t.openGroup).replace('{value}', item.name)} onClick={() => jump(item.id)}>
+              <Link label={noticeText(t.labelValue, {label: t.openGroup, value: item.name})} onClick={() => jump(item.id)}>
                 {item.name}
               </Link>
             ) : (
@@ -219,7 +220,7 @@ export function GroupInspector({
   const t = useMessages();
   const deferredDisabled = useDeferredValue(disabled);
   const deferredPending = useDeferredValue(pending);
-  const pair = (label: string, value: string) => t.labelValue.replace('{label}', label).replace('{value}', value);
+  const pair = (label: string, value: string) => noticeText(t.labelValue, {label, value});
   const locale = useContext(LocaleContext);
   const [search, setSearch] = useState('');
   const [network, setNetwork] = useState<Network>('both');
@@ -390,7 +391,7 @@ export function GroupInspector({
           <CollectionToolbar>
             <StackItem xstyle={inspectorStyles.search}>
               <CollectionSearch
-                label={t.labelValue.replace('{label}', t.searchMembers).replace('{value}', group.name)}
+                label={noticeText(t.labelValue, {label: t.searchMembers, value: group.name})}
                 isLabelHidden
                 placeholder={t.searchMembers}
                 size="md"

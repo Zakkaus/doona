@@ -13,7 +13,7 @@ import {readNodes} from './config';
 import {describeRule, describeTarget, phraseText} from './describe';
 import {localeNames, useMessages, type Locale} from './i18n';
 import {resourceIndex, searchNameRank, type ResourceResult} from './searchIndex';
-import {useRead} from './state';
+import {noticeText, useRead} from './state';
 import {dispatchCommand, jumpToResource, requestPageCommand} from './ui/commands';
 import {EditDialog} from './ui/EditDialog';
 import {policyLabel} from './ui/groupLabels';
@@ -119,7 +119,7 @@ export default function Commands({
   // Rules read as plain phrases; their dae text stays searchable as a keyword.
   const ruleLabel = (rule: NonNullable<ResourceResult['rule']>) =>
     rule.fallback
-      ? t.labelValue.replace('{label}', rule.kind === 'routing' ? t.fallback : t.dnsFallback).replace('{value}', phraseText(describeTarget(rule.target), t))
+      ? noticeText(t.labelValue, {label: rule.kind === 'routing' ? t.fallback : t.dnsFallback, value: phraseText(describeTarget(rule.target), t)})
       : phraseText(describeRule(rule.conditions, rule.target), t);
   const resultItems = (items: ResourceResult[]) => [
     ...items.map(resource => ({

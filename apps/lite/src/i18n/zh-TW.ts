@@ -139,6 +139,9 @@ export const zhTW: Messages = {
   resumeBackend: '恢復代理',
   reloadBackend: '重新載入設定',
   pauseHelp: '暫停代理？恢復前不再處理流量，可從此選單恢復。',
+  signOut: '登出',
+  signOutFailed: '無法登出',
+  signOutTokenHelp: '僅清除此瀏覽器儲存的權杖；該權杖在後端仍然有效。',
 
   share: '分享',
   copyLink: '複製連結',

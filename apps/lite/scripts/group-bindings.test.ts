@@ -3,6 +3,7 @@ import {nodeBinding, subscriptionFilter, honkPolicy} from '../src/groupBindings'
 import {compileFilters} from '../../../src/dae/groupFilters';
 import type {Node, Provider} from '../../../src/api/model';
 import {demoFixtures} from '../src/demo/createMockApi';
+import {memberOptions} from '../src/groupMembers';
 
 it('seeds three usable demo subscriptions without script-specific node names', () => {
   const {nodes, groups} = demoFixtures.inventory.nodeFixtures(120);
@@ -36,6 +37,20 @@ it('qualifies subscribed nodes even when provider metadata is unavailable', () =
   expect(binding.description).toBe('feed');
   expect(matches(node)).toBe(true);
   expect(matches({...node, subscription_tag: null})).toBe(false);
+});
+it('leaves out members whose names a filter cannot quote', () => {
+  const nodes = [
+    {id: 'a', name: "O'Hare", subscription_tag: null},
+    {id: 'b', name: 'end\\', subscription_tag: null},
+    {id: 'c', name: 'plain', subscription_tag: "it's"},
+    {id: 'd', name: 'plain', subscription_tag: null}
+  ] as Node[];
+  const providers = [
+    {id: 'feed', name: "it's", kind: 'subscription'},
+    {id: 'other', name: 'other', kind: 'subscription'}
+  ] as Provider[];
+  const {options} = memberOptions({original: '', content: '', nodes, providers, labels: {node: 'Node', subscription: 'Subscription'}});
+  expect(options.map(item => item.id)).toEqual(['sub:other', 'node:d']);
 });
 it('validates Rust regex and preserves its text in the binding', () => {
   expect(subscriptionFilter('provider', '(?i)HK|香港')).toBe("subtag('provider') && name(regex: '(?i)HK|香港')");

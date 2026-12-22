@@ -33,7 +33,7 @@ import {quote} from '../../../src/dae/text';
 import {applyContent, configSnapshot, mainSnapshot, providerSnapshot, LiteError, errorKey, type Connection} from './api';
 import {appendEntry, canWrite, inspectLinks, linkInfo, nodeSnapshot, readNodePage, removeEntry, type ImportRow} from './config';
 import {useMessages} from './i18n';
-import {useFocusRefresh, useRead, useTask} from './state';
+import {noticeText, useFocusRefresh, useRead, useTask} from './state';
 import {ReadOnlyNote, ReadState, useNoticeToast} from './ui';
 import {EditDialog} from './ui/EditDialog';
 import {MEDIA} from './ui/metrics.stylex';
@@ -333,7 +333,7 @@ export function Nodes({connection, setBusy}: {connection: Connection; setBusy: (
         setAdded(addedRows.map(row => row.name));
         const first = addedRows[0];
         toast({
-          body: addedRows.length === 1 ? t.nodeAdded.replace('{name}', first.name) : t.nodesAdded.replace('{n}', String(addedRows.length)),
+          body: addedRows.length === 1 ? noticeText(t.nodeAdded, {name: first.name}) : t.nodesAdded.replace('{n}', String(addedRows.length)),
           endContent: addedRows.length === 1 ? <Button label={t.share} variant="ghost" size="sm" onClick={() => setShare(first)} /> : undefined
         });
         return undefined;
@@ -482,9 +482,11 @@ export function Nodes({connection, setBusy}: {connection: Connection; setBusy: (
               content = removeEntry(content, current);
             }
             await applyContent(connection, read.data.source, content);
-            await read.reload();
             setSelectedKeys(new Set());
             setBulkDelete(false);
+            await read.reload().catch(() => {
+              throw new LiteError('writtenNotRead');
+            });
             return {key: 'changesSaved'};
           })
         }
@@ -583,7 +585,7 @@ export function Nodes({connection, setBusy}: {connection: Connection; setBusy: (
                     <VStack as="li" key={i}>
                       <Text textWrap="wrap" style={row.valid ? undefined : {color: 'var(--color-error)'}}>
                         {row.valid
-                          ? t.recognizedLink.replace('{protocol}', linkInfo(row.link).protocol.toUpperCase()).replace('{address}', linkInfo(row.link).address)
+                          ? noticeText(t.recognizedLink, {protocol: linkInfo(row.link).protocol.toUpperCase(), address: linkInfo(row.link).address})
                           : t.invalidLinkDetail.replace('{n}', String(lineNumbers[i])).replace('{error}', t.parseFailed)}
                       </Text>
                     </VStack>
@@ -678,9 +680,10 @@ function NodeTable({
       return (
         <VStack gap={1} xstyle={styles.groupHeading}>
           <LoadingText weight="medium" textWrap="wrap" loading={loading}>
-            {t.nodeSectionCount
-              .replace('{name}', isManual ? t.manuallyAdded : (members[0]?.subscription_tag ?? t.unknown))
-              .replace('{n}', String(members.length))}
+            {noticeText(t.nodeSectionCount, {
+              name: isManual ? t.manuallyAdded : (members[0]?.subscription_tag ?? t.unknown),
+              n: String(members.length)
+            })}
           </LoadingText>
           {!isManual && <LoadingText type="supporting" color="secondary" textWrap="wrap" loading={loading} children={t.subscriptionNodesHelp} />}
         </VStack>

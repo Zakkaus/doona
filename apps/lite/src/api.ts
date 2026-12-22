@@ -3,7 +3,7 @@ import {invalidateReads} from './state';
 import type {Api} from '../../../src/api/api';
 import type {Capabilities, ConfigSource, Group, GroupSummary, GroupSelectionRequest, ProbeRequest, Provider} from '../../../src/api/model';
 import {createApi} from '../../../src/api/client';
-import {DEMO_ACCOUNT, openSession} from '../../../src/api/auth';
+import {closeSession, DEMO_ACCOUNT, openSession} from '../../../src/api/auth';
 import {DEMO_API, normalizeApi} from '../../../src/api/profiles';
 import {ApiError, LocalError} from '../../../src/api/error';
 import {sha256} from '../../../src/api/hash';
@@ -11,9 +11,9 @@ import {activationError, etag, finished, readBackUnconfirmed, settle} from './op
 import type {DocsAnchor} from './docs';
 import type {MessageKey} from './i18n';
 import {validateContent} from './config';
-import {clearConnection, writeConnection} from './connectionStore';
+import {clearConnection, writeConnection, type StoredConnection} from './connectionStore';
 
-export type Connection = {api: Api; capabilities: Capabilities; address: string};
+export type Connection = {api: Api; capabilities: Capabilities; address: string; stored?: StoredConnection};
 export class LiteError extends Error {
   constructor(
     public key: MessageKey,
@@ -25,7 +25,7 @@ export class LiteError extends Error {
   }
 }
 
-export async function connect(address: string, token: string): Promise<Connection> {
+export async function connect(address: string, token: string, session = false): Promise<Connection> {
   let normalized: string;
   try {
     normalized = normalizeApi(address);
@@ -35,16 +35,17 @@ export async function connect(address: string, token: string): Promise<Connectio
   }
   let api: Api;
   if (normalized === DEMO_API) {
-    const session = await openSession(DEMO_API, 'login', DEMO_ACCOUNT);
-    token = session.token;
+    token = (await openSession(DEMO_API, 'login', DEMO_ACCOUNT)).token;
+    session = true;
     api = await (await import('./demo/createMockApi')).createMockApi({signIn: true, session: token});
   } else api = createApi(normalized, token || undefined);
   const capabilities = await api.capabilities().catch(error => {
     if (error instanceof ApiError && error.status === 404) throw new LiteError('login.noApi');
     throw error;
   });
+  const stored: StoredConnection | undefined = import.meta.env.VITE_LITE_DEMO === '1' ? undefined : {address: normalized, token, ...(session && {session})};
   try {
-    if (import.meta.env.VITE_LITE_DEMO !== '1') writeConnection({address: normalized, token});
+    if (stored) writeConnection(stored);
   } catch {
     throw new LiteError('connectionSaveError');
   }
@@ -70,8 +71,14 @@ export async function connect(address: string, token: string): Promise<Connectio
       };
     }
   });
-  const connection = {api: guarded, capabilities, address: normalized};
+  const connection = {api: guarded, capabilities, address: normalized, stored};
   return connection;
+}
+
+// Forgotten here first, so a failed request leaves nothing behind in this browser.
+export async function signOut({address, token, session}: StoredConnection) {
+  clearConnection({address, token});
+  if (session) await closeSession(address, token);
 }
 
 const groupSummaries = new WeakMap<Api, GroupSummary[]>();
