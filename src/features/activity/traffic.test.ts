@@ -15,6 +15,18 @@ it('places the live window on the host clock, so a lagging host still charts', (
   expect(series.timestamps).toEqual(samples.map(s => s.time));
 });
 
+it('names the highest sample of the window, and the recorded peak where the backend thinned its history', () => {
+  const history = [
+    {time: 1000, up: 4, down: 10, connections: null},
+    {time: 2000, up: 2, down: null, connections: null}
+  ];
+  const polls = {fine: [{time: 3000, up: null, down: 90, connections: null}], coarse: []};
+  const recorded = {sampled_every_seconds: 6, peak_upload_bytes_per_second: '7000', peak_download_bytes_per_second: '50000'};
+  expect(trafficWindow(polls, history, 10, 3000, 1, recorded).peak).toEqual({up: 7, down: 90});
+  expect(trafficWindow(polls, history, 10, 3000, 1, {...recorded, sampled_every_seconds: 1}).peak).toEqual({up: 4, down: 90});
+  expect(trafficWindow({fine: [], coarse: []}, [], 10, 3000).peak).toEqual({up: null, down: null});
+});
+
 it('maps a history ring to samples in KB/s and keeps unknown rates null', () => {
   expect(
     historyTrafficSamples({

@@ -20,11 +20,12 @@ export function WidgetAreaChart({
   scale = 1,
   combine = false,
   widest,
+  peaks,
   ...props
-}: ComponentProps<typeof AreaChart> & {size: 'normal' | 'compact' | 'widget'; scale?: number; combine?: boolean; widest?: string}) {
+}: ComponentProps<typeof AreaChart> & {size: 'normal' | 'compact' | 'widget'; scale?: number; combine?: boolean; widest?: string; peaks?: boolean}) {
   const t = useT();
   const inset = useContext(WidgetChartInset);
-  const legend = <Legend series={props.series} fmt={value => (value == null ? '—' : props.fmt(value))} widest={widest} />;
+  const legend = <Legend series={props.series} fmt={value => (value == null ? '—' : props.fmt(value))} widest={widest} peaks={peaks} />;
   if (size === 'normal')
     return (
       <>

@@ -26,7 +26,7 @@ import {scaleOf} from '../dashboardSizing';
 import {body, view, type ViewProps} from '../module';
 import {useMemoryRead, useRuntimeRead, useTrafficRead} from '../reads';
 
-type Line = {label: string; color: string; values: Array<number | null>};
+type Line = {label: string; color: string; values: Array<number | null>; peak?: number | null};
 type Format = (value: number | null | undefined) => string;
 // A runtime figure as every form draws it: the tile's value and where it leads, the key-value form's readings, the
 // chart forms' lines over the module's window, and the tile's thinned line. Each module reads the live window, so its
@@ -352,8 +352,8 @@ export const history = body<History>({
     const {series} = read;
     const lines = useMemo(
       () => [
-        {label: t('ui.download'), color: p.cat[0], values: series.down},
-        {label: t('ui.upload'), color: p.cat[3], values: series.up}
+        {label: t('ui.download'), color: p.cat[0], values: series.down, peak: series.peak.down},
+        {label: t('ui.upload'), color: p.cat[3], values: series.up, peak: series.peak.up}
       ],
       [t, p, series]
     );
@@ -404,7 +404,7 @@ export const history = body<History>({
   chart: 160
 });
 // Download and upload take a plot each in the area chart.
-function historySeries({data}: ViewProps<History>, t: Translator): SeriesData {
+function historySeries({item, data}: ViewProps<History>, t: Translator): SeriesData {
   return {
     label: t('act.traffic'),
     series: data.lines,
@@ -413,7 +413,8 @@ function historySeries({data}: ViewProps<History>, t: Translator): SeriesData {
     locale: data.locale,
     period: t('ui.time'),
     window: data.window,
-    split: true
+    split: true,
+    peaks: item.size !== 'small'
   };
 }
 function HistoryChart({item, data, wide}: ViewProps<History>) {
@@ -430,6 +431,8 @@ function HistoryChart({item, data, wide}: ViewProps<History>) {
         series={data.lines}
         fmt={value => data.fmt(value)}
         split
+        // A wide card's statistics name the peaks.
+        peaks={!wide && item.size !== 'small'}
       />
       {wide && <FactStrip facts={seriesFacts(data.lines, value => data.fmt(value), t)} />}
     </div>
@@ -449,7 +452,7 @@ function HistoryList({item, data, wide}: ViewProps<History>) {
 }
 
 // The engine's resources: CPU, from the runtime's poll, then resident memory and the cgroup's use, over the backend's
-// memory history merged with the session's polls. Past the narrowest size the readings add the cgroup's use against its limit: a meter in the key-value form, text in a
+// memory history merged with the session's polls, where the chart also draws eBPF memory if the backend reports it. Past the narrowest size the readings add the cgroup's use against its limit: a meter in the key-value form, text in a
 // chart's, and the limit's absence named where there is no positive limit to measure against. Any form names the OOM
 // kills when there were some.
 type Memory = {
@@ -477,12 +480,14 @@ export const resources = body<Memory>({
     const rss = metrics.includes('process.rss_bytes');
     const cgroup = metrics.includes('cgroup.current_bytes');
     const {series} = read;
+    const ebpf = metrics.includes('kernel.ebpf_bytes') && series.ebpf.some(value => value !== null);
     const lines = useMemo(
       () => [
         ...(rss || !cgroup ? [{label: t('act.rss'), color: p.cat[0], values: series.rss}] : []),
-        ...(cgroup ? [{label: t('act.cgroup'), color: p.cat[3], values: series.cgroup}] : [])
+        ...(cgroup ? [{label: t('act.cgroup'), color: p.cat[3], values: series.cgroup}] : []),
+        ...(ebpf ? [{label: t('ov.f.ebpfBytes'), color: p.cat[1], values: series.ebpf}] : [])
       ],
-      [t, p, series.rss, series.cgroup, rss, cgroup]
+      [t, p, series.rss, series.cgroup, series.ebpf, rss, cgroup, ebpf]
     );
     return {
       // The history's failure is the chart's, over the polls it still draws. Without the runtime read, CPU is the only
@@ -620,7 +625,7 @@ function memoryView(Shared: ComponentType<SeriesData>) {
     );
   };
 }
-// Resident memory and the cgroup's use share one scale, so the area chart draws them on one plot.
+// The memory figures share one scale, so the area chart draws them on one plot, none stacked on another.
 function memorySeries({data}: ViewProps<Memory>, t: Translator): SeriesData {
   return {
     label: t('act.memory'),
