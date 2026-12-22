@@ -3,6 +3,7 @@ import {offered} from '../../api/capabilities';
 import {outboundLabel} from '../../api/selectors';
 import {useT} from '../../i18n';
 import {matchPreset} from '../../dae/geodata';
+import {dnsFlatRules} from '../../dae/ruleText';
 import {unquote} from '../../dae/text';
 import {isBuiltinOutbound} from '../../dae/vocab';
 import {serviceSections} from '../../dae/templates';
@@ -94,7 +95,17 @@ export function useServiceRules({go, query}: PageProps): ServiceRulesModel {
   const stored = settings.data?.geodata;
   const preset = stored ? matchPreset({geosite: stored.geosite.urls, geoip: stored.geoip.urls}) : null;
   const held = usePendingRules().rules;
-  const draft = serviceRules({sources, rules: rules.data?.rules ?? [], dnsRules: dns.data?.request ?? [], selected, outbound, steamCn, preset, held});
+  const draft = serviceRules({
+    sources,
+    rules: rules.data?.rules ?? [],
+    dnsRules: dns.data?.request ?? [],
+    dnsFlat: dnsFlatRules(dns.data),
+    selected,
+    outbound,
+    steamCn,
+    preset,
+    held
+  });
   const loading = !config.data || !rules.data || (dnsAvailable && !dns.data) || (hasGroups && !groups.data) || (settings.loading && !settings.data);
   const stale = config.data?.generation_id !== rules.data?.generation_id || (dnsAvailable && dns.data?.generation_id !== config.data?.generation_id);
   const refusal = !loading && (draft.refusal || !resources?.config.writable) ? t('rule.service.refused') : stale ? t('rule.stale') : null;
@@ -165,7 +176,7 @@ export function useServiceRules({go, query}: PageProps): ServiceRulesModel {
     services,
     sourceHref: sectionSourceHref(sources, 'routing'),
     dnsSkipped: draft.dnsSkipped,
-    dnsNote: draft.rules.some(rule => rule.list === 'request'),
+    dnsNote: draft.rules.some(rule => rule.list !== 'routing'),
     launch: () => {
       setFailure(null);
       setSelected([]);

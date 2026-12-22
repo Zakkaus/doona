@@ -15,7 +15,17 @@ import {offered} from '../../api/capabilities';
 import {getApi} from '../../api/index';
 import {toast} from '../../ui/ui';
 import {useT} from '../../i18n';
-import {dnsListEnd, dnsRuleAnchor, dnsRuleTarget, ruleAnchor, ruleLine} from '../../dae/ruleText';
+import {
+  dnsFlatRules,
+  dnsListEnd,
+  dnsListShown,
+  dnsPipelineNames,
+  dnsPipelineParts,
+  dnsRuleAnchor,
+  dnsRuleTarget,
+  ruleAnchor,
+  ruleLine
+} from '../../dae/ruleText';
 import {usePendingApply} from './usePendingApply';
 import {failureToast} from './pending';
 import {within} from '../../shell/route';
@@ -25,6 +35,8 @@ import {sectionSourceHref} from './link';
 import {
   acceptedRule,
   dnsActions,
+  dnsFlatPlace,
+  dnsFlatPositions,
   dnsRulePositions,
   dnsUpstreamChoices,
   duplicateOf,
@@ -66,6 +78,11 @@ export function useQuickRule(go: PageProps['go'], {queryAgain}: {queryAgain?: (q
   const canWrite = configWritable && (routing ? listable : dnsListable);
   const rules = useRules(listable && open && draft.lists.includes('routing'));
   const dnsRules = useDnsRules(dnsListable && open && draft.lists.some(list => list !== 'routing'));
+  // A flat DNS configuration has no response list, which only the rules tell once they are read.
+  if (draft?.lists.includes('response') && draft.lists.length > 1 && !dnsListShown(dnsRules.data, 'response')) {
+    const lists = draft.lists.filter(list => list !== 'response');
+    setDraft(draft.list === 'response' ? {...draft, lists, list: lists[0], target: 0, typed: false, outbound: '', pin: null} : {...draft, lists});
+  }
   const config = useConfig(configWritable && open);
   const hasGroups = offered(resources, 'groups', {whileLoading: false});
   const groups = useGroups(open && hasGroups && draft.lists.includes('routing'));
@@ -83,21 +100,22 @@ export function useQuickRule(go: PageProps['go'], {queryAgain}: {queryAgain?: (q
     return () => void (mounted.current = false);
   }, []);
   const sources = config.data?.sources ?? [];
-  const listedDns = dnsList ? dnsRules.data?.[dnsList] : undefined;
+  // Under honk's flat DNS routing a request rule goes into the flat list.
+  const flat = dnsList === 'request' ? dnsFlatRules(dnsRules.data) : undefined;
+  const listedDns = dnsList && !flat ? dnsRules.data?.[dnsList] : undefined;
   const generation = routing ? rules.data?.generation_id : dnsRules.data?.generation_id;
   const positions = routing
     ? rulePositions(rules.data?.rules ?? [], rules.data?.generation_id, sources, draft.seed.matched, t)
-    : dnsList
-      ? dnsRulePositions(dnsList, listedDns ?? [], sources, t)
-      : [];
+    : flat
+      ? dnsFlatPositions(flat, sources, t)
+      : dnsList
+        ? dnsRulePositions(dnsList, listedDns ?? [], sources, t)
+        : [];
   const upstreams = dnsList ? dnsUpstreamChoices(listedDns ?? [], sources) : [];
+  const names = flat ? sources.flatMap(source => dnsPipelineNames(source.content)) : upstreams.map(upstream => upstream.name);
   // A routing rule picks from sections, as a group's final outbound does; a DNS rule from its short list of actions.
   const sections = routing ? ruleOutbounds(groups.data ?? [], t) : null;
-  const choices = sections
-    ? sections.flatMap(section => section.items)
-    : dnsList
-      ? dnsActions(dnsList, [...new Set(upstreams.map(upstream => upstream.name))], t)
-      : [];
+  const choices = sections ? sections.flatMap(section => section.items) : dnsList ? dnsActions(dnsList, [...new Set(names)], t) : [];
   // Until the groups, or for a DNS rule the upstreams, are read, the target the traffic took may not be listed yet,
   // so nothing is written.
   const ready = routing ? !hasGroups || !!groups.data : !canWrite || !!config.data;
@@ -141,6 +159,7 @@ export function useQuickRule(go: PageProps['go'], {queryAgain}: {queryAgain?: (q
       const source = sources.find(source => source.id === rule?.source?.source_id);
       return rule && source && ruleAnchor(source, rule) ? {list: 'routing', before: rule, sourceId: source.id} : null;
     }
+    if (flat) return dnsFlatPlace(before, flat, sources);
     if (!dnsList) return null;
     if (before === 'end') {
       const end = dnsListEnd(sources, dnsList);
@@ -218,7 +237,9 @@ export function useQuickRule(go: PageProps['go'], {queryAgain}: {queryAgain?: (q
   const held = usePendingRules().rules;
   const listed = routing
     ? (rules.data?.rules ?? []).map(rule => ({...rule, target: rule.outbound ?? ''}))
-    : (listedDns ?? []).map(rule => ({...rule, target: dnsRuleTarget(rule)}));
+    : flat
+      ? flat.map(rule => ({...rule, target: dnsPipelineParts(rule).target}))
+      : (listedDns ?? []).map(rule => ({...rule, target: dnsRuleTarget(rule)}));
   // A rule without its target is not a rule to copy.
   const copyReady = !!target && !!outbound;
   const copy = async () => {
@@ -266,7 +287,7 @@ export function useQuickRule(go: PageProps['go'], {queryAgain}: {queryAgain?: (q
       setBefore: (value: string) => edit({pin: pinOf(value)}),
       preview,
       // Advisory: the same condition and target elsewhere still leaves the choice, since position sets precedence.
-      duplicate: target && outbound ? duplicateOf(draft.list, listed, held, condition, outbound, t) : null,
+      duplicate: target && outbound ? duplicateOf(flat ? 'dnsRouting' : draft.list, listed, held, condition, outbound, t) : null,
       writable: canWrite,
       // Copying stands in for writing when no file can take the rule.
       copyable: !canWrite || unplaceable,

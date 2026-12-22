@@ -394,3 +394,14 @@ it('appends to a flat DNS list after its last rule', () => {
 it('names the upstreams and resolvers a flat DNS rule can target', () => {
   expect(dnsPipelineNames(flatText)).toEqual(['AliDNS', 'local', 'smart', 'last']);
 });
+
+it('opens no request or response block in a flat DNS routing block', () => {
+  for (const body of [
+    '    # note\n    qtype(A) -> local\n',
+    '    fallback: local\n',
+    '    qtype(A) -> local -> response {\n      rcode(3) -> reject\n    }\n'
+  ]) {
+    const source = {...flatSource, content: `dns {\n  routing {\n${body}  }\n}\n`};
+    expect([dnsListEnd([source], 'request'), dnsListEnd([source], 'response')]).toEqual([null, null]);
+  }
+});

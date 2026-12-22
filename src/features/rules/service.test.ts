@@ -260,6 +260,29 @@ it('skips a stale DNS fallback without refusing routing or silently using the li
   expect(build().dnsSkipped).toBe(true);
 });
 
+it('holds the DNS companion in a flat DNS list, never as a request block', () => {
+  const flat = (body: string) => `dns {\n  routing {\n${body}  }\n}\nrouting {\n  fallback: direct\n}\n`;
+  const row = (index: number, kind: 'rule' | 'fallback', expression: string) => ({
+    rule_id: `routing:${index}`,
+    index,
+    kind,
+    expression,
+    target: '[]',
+    source: {source_id: 'main', file: 'main.dae', line: 3 + index, column: 5}
+  });
+  const first = row(0, 'rule', 'qtype(A) -> local');
+  const fallback = row(1, 'fallback', 'fallback: local');
+  const unwritten = {...dnsFallback, source: null};
+  const companion = {sourceId: 'main', list: 'dnsRouting', condition: 'qname(geosite: telegram) && qtype(https, svcb)', outbound: 'reject'};
+  const closed = build(flat('    qtype(A) -> local\n    fallback: local\n'), {dnsRules: [unwritten], dnsFlat: [first, fallback]});
+  expect(closed.rules[2]).toMatchObject({...companion, before: fallback});
+  const open = build(flat('    qtype(A) -> local\n'), {dnsRules: [unwritten], dnsFlat: [first]});
+  expect(open.rules[2]).toMatchObject({...companion, before: null, last: first});
+  const listed = row(0, 'rule', 'qname(geosite: telegram) -> reject');
+  expect(build(flat('    qname(geosite: telegram) -> reject\n'), {dnsFlat: [listed]}).rules).toHaveLength(2);
+  expect(build(flat('    qtype(A) -> local\n    qtype(AAAA) -> local\n'), {dnsFlat: [first]}).dnsSkipped).toBe(true);
+});
+
 it('leaves another source unchanged for both DNS fallback and end placement', () => {
   const main = source('routing {\n  fallback: direct\n}\n');
   for (const withFallback of [true, false]) {
