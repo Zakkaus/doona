@@ -1,6 +1,21 @@
 import {expect, it} from 'vitest';
 import type {ConfigSource, DnsRoutingRule, RoutingRule} from '../api/model';
-import {addRule, dnsListEnd, dnsRuleAnchor, dnsUpstreamNames, removeRule, replaceRule, addFallback, replaceRuleTarget, ruleAnchor, sourceFor} from './ruleText';
+import {
+  addRule,
+  dnsListEnd,
+  dnsPipelineAnchor,
+  dnsPipelineEnd,
+  dnsPipelineNames,
+  dnsRuleAnchor,
+  dnsUpstreamNames,
+  removeRule,
+  replaceRule,
+  addFallback,
+  replaceRuleTarget,
+  ruleAnchor,
+  sourceFor,
+  type DnsPipelineRule
+} from './ruleText';
 
 const rule: RoutingRule = {
   rule_id: 'r1',
@@ -275,4 +290,107 @@ it('keeps a DNS upstream spelling when the selected target is unchanged', () => 
   const source = {...dnsSource, content};
   const anchor = dnsRuleAnchor(source, dnsRule(8, 'qname(geosite: cn)', 'upstream', 'alidns'), 'request')!;
   expect(replaceRule(content, anchor, 'qtype(AAAA)', 'alidns', false)).toBe(content.replace('qname(geosite: cn) -> AliDNS', 'qtype(AAAA) -> AliDNS'));
+});
+
+const flatText = `dns {
+  upstream {
+    AliDNS: 'udp://223.5.5.5:53'
+    'my dns': 'udp://1.1.1.1:53'
+  }
+  resolver {
+    local {
+      upstream: alidns
+      response { rcode(3) -> reject }
+    }
+    smart: fallback(alidns, local, accept: resp_ip(geoip: cn))
+      -> forward(local, timeout: 2s)
+      -> response { fallback: accept }
+    last: local
+  }
+  routing {
+    qname(geosite: cn) -> Smart -> ttl(60..300) |> prefer(ipv4) # keep
+    qtype(HTTPS) -> forward(local, timeout: 2s)
+    qtype(A) -> local
+      # note
+      |> ttl(90)
+    qtype(TXT) -> local -> response {
+      rcode(3) -> reject
+    }
+    fallback: smart
+  }
+}
+`;
+const flatSource = {id: 'dns', content: flatText, writable: true} as ConfigSource;
+const flatRule = (line: number, expression: string, kind: 'rule' | 'fallback' = 'rule'): DnsPipelineRule => ({
+  rule_id: `routing:${line}`,
+  index: 0,
+  kind,
+  expression,
+  target: '[]',
+  source: {file: 'config.dae', source_id: 'dns', line, column: 5}
+});
+
+it('edits only the condition of a flat DNS rule and keeps its chain as written', () => {
+  const chain = 'Smart -> ttl(60..300) |> prefer(ipv4)';
+  const anchor = dnsPipelineAnchor(flatSource, flatRule(17, `qname(geosite: cn) -> ${chain}`))!;
+  expect(replaceRule(flatText, anchor, 'qtype(AAAA)', chain, false)).toBe(flatText.replace('qname(geosite: cn) -> Smart', 'qtype(AAAA) -> Smart'));
+  expect(replaceRule(flatText, anchor, 'qname(geosite: cn)', 'reject(nxdomain)', false)).toBe(flatText.replace(chain, 'reject(nxdomain)'));
+  // Names differ by case only: the choice is written as it was made.
+  const forward = dnsPipelineAnchor(flatSource, flatRule(18, 'qtype(HTTPS) -> forward(local, timeout: 2s)'))!;
+  expect(replaceRule(flatText, forward, 'qtype(HTTPS)', 'forward(Local, timeout: 2s)', false)).toBe(
+    flatText.replace('forward(local, timeout: 2s)\n    q', 'forward(Local, timeout: 2s)\n    q')
+  );
+  expect(removeRule(flatText, forward)).toBe(flatText.replace('    qtype(HTTPS) -> forward(local, timeout: 2s)\n', ''));
+});
+
+it('adds a flat DNS rule before a rule or the fallback, at the indent of the block', () => {
+  const first = dnsPipelineAnchor(flatSource, flatRule(17, 'qname(geosite: cn) -> Smart -> ttl(60..300) |> prefer(ipv4)'))!;
+  expect(addRule(flatText, first, 'qtype(MX)', 'reject', false)).toBe(flatText.replace('  routing {\n', '  routing {\n    qtype(MX) -> reject\n'));
+  const fallback = dnsPipelineAnchor(flatSource, flatRule(25, 'fallback: smart', 'fallback'))!;
+  expect(addRule(flatText, fallback, 'qtype(MX)', 'reject', false)).toBe(
+    flatText.replace('    fallback: smart', '    qtype(MX) -> reject\n    fallback: smart')
+  );
+  expect(replaceRule(flatText, fallback, '', 'local', false)).toBe(flatText.replace('fallback: smart', 'fallback: local'));
+});
+
+it('refuses flat DNS rules that span lines, moved, or sit in another block', () => {
+  // honk joins the lines of a chain with spaces and lists a response stage without its block.
+  expect(dnsPipelineAnchor(flatSource, flatRule(19, 'qtype(A) -> local |> ttl(90)'))).toBeNull();
+  expect(dnsPipelineAnchor(flatSource, flatRule(19, 'qtype(A) -> local'))).toBeNull();
+  expect(dnsPipelineAnchor(flatSource, flatRule(22, 'qtype(TXT) -> local -> response'))).toBeNull();
+  const opened = {...flatSource, content: flatText.replace('-> response {\n      rcode', '-> response\n    {\n      rcode')};
+  expect(dnsPipelineAnchor(opened, flatRule(22, 'qtype(TXT) -> local -> response'))).toBeNull();
+  expect(dnsPipelineAnchor(flatSource, flatRule(18, 'qtype(HTTPS) -> local'))).toBeNull();
+  expect(dnsPipelineAnchor(flatSource, flatRule(18, 'qtype(AAAA) -> forward(local, timeout: 2s)'))).toBeNull();
+  expect(dnsPipelineAnchor(flatSource, flatRule(23, 'rcode(3) -> reject'))).toBeNull();
+  // Flat routing reads no `default:`, and a rule in a request block belongs to that list.
+  expect(
+    dnsPipelineAnchor({...flatSource, content: flatText.replace('fallback: smart', 'default: smart')}, flatRule(25, 'default: smart', 'fallback'))
+  ).toBeNull();
+  expect(dnsPipelineAnchor(dnsSource, flatRule(8, 'qname(geosite: cn) -> alidns'))).toBeNull();
+});
+
+it('appends to a flat DNS list after its last rule', () => {
+  const list = (body: string) => `dns {\n  routing {\n${body}  }\n}\n`;
+  const end = (body: string, line: number, expression: string, writable = true) => {
+    const source = {...flatSource, content: list(body), writable};
+    const found = dnsPipelineEnd([source], [flatRule(line, expression)]);
+    return found && addRule(source.content, found.anchor, 'qtype(MX)', 'reject', false);
+  };
+  const body = '    qtype(A) -> local\n\n    # note\n';
+  expect(end(body, 3, 'qtype(A) -> local')).toBe(list(body + '    qtype(MX) -> reject\n'));
+  expect(end(body, 3, 'qtype(A) -> local', false)).toBeNull();
+  expect(dnsPipelineEnd([flatSource], [])).toBeNull();
+  // A rule honk did not list as the last one follows.
+  expect(end(body + '    qtype(AAAA) -> local\n', 3, 'qtype(A) -> local')).toBeNull();
+  // honk reads these unquoted braces and quotes as text, the scan does not.
+  const nested = (regex: string) => `    qtype(A) -> local -> response {\n      cname(regex: ${regex}) -> reject\n    }\n`;
+  expect(end(nested(String.raw`^a\}$`), 3, 'qtype(A) -> local -> response')).toBeNull();
+  expect(end(`    qname(regex: ^a'b$) -> reject\n${nested("^c'd$")}`, 4, 'qtype(A) -> local -> response')).toBeNull();
+  const open = String.raw`    qname(regex: ^a\{$) -> reject` + '\n';
+  expect(end(open, 3, String.raw`qname(regex: ^a\{$) -> reject`)).toBe(list(open + '    qtype(MX) -> reject\n'));
+});
+
+it('names the upstreams and resolvers a flat DNS rule can target', () => {
+  expect(dnsPipelineNames(flatText)).toEqual(['AliDNS', 'local', 'smart', 'last']);
 });

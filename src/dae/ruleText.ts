@@ -1,6 +1,6 @@
 import type {ConfigSource, DnsRoutingRule, DnsRuleList, RoutingRule, RuleSource} from '../api/model';
 import type {Key} from '../i18n';
-import {blockFields, scanConfig, unquote, type TextBlock} from './text';
+import {blockFields, isBareName, scanConfig, unquote, type TextBlock} from './text';
 
 export function sourceFor(list: ConfigSource[], source: RuleSource | null | undefined) {
   if (!source) return undefined;
@@ -150,6 +150,26 @@ export function dnsRuleAnchor(source: ConfigSource, rule: DnsRoutingRule, list: 
     scan
   );
 }
+// A flat `dns { routing { … } }` rule, located only while its statement is that one line: honk continues a statement on a
+// next line that starts with a connector or opens the block of a `response` stage, and a splice would cut it apart.
+const flatBlocks = (blocks: TextBlock[]) => named(blocks, 'dns').flatMap(dns => named(dns.children, 'routing'));
+export function dnsPipelineAnchor(source: ConfigSource, rule: DnsPipelineRule, scan = scanConfig(source.content)): RuleAnchor | null {
+  const anchor = anchorAt(source, rule, {within: flatBlocks, fallbacks: ['fallback'], target: dnsPipelineParts(rule).target}, scan);
+  const next = anchor && scan.tokens.find(token => token.from >= anchor.target!.to && token.kind !== 'comment');
+  return next && /^(->|\|>|\{)/.test(source.content.slice(next.from, next.to)) ? null : anchor;
+}
+// Where a rule goes at the end of a flat list that lists no fallback: before the brace that closes its last rule's block,
+// with only blank lines and comments between them. The scan reads unquoted regexes differently than honk does, so the
+// block it finds is not trusted.
+export function dnsPipelineEnd(sources: ConfigSource[], rules: DnsPipelineRule[]): {source: ConfigSource; anchor: RuleAnchor} | null {
+  const last = rules.at(-1);
+  const source = last && sourceFor(sources, last.source);
+  const rule = source?.writable ? dnsPipelineAnchor(source, last!) : null;
+  const rest = rule && /^((?:[ \t]*(?:#.*)?\r?\n)*)([ \t]*\})/.exec(source!.content.slice(rule.to));
+  if (!rule || !rest) return null;
+  const from = rule.to + rest[1].length;
+  return {source: source!, anchor: {from, to: from + rest[2].length, indent: rule.indent, text: rest[2]}};
+}
 // Where a rule goes at the end of a DNS list that writes no fallback: before the line closing the list's block, indented
 // as its rules are. Only a list written as one block, in a writable source, whose closing brace starts its line qualifies.
 // A list with no block at all gets a new one, `open` and `close` around the rule, at the end of the one
@@ -195,6 +215,17 @@ export function dnsUpstreams(text: string, scan = scanConfig(text)): Array<{name
     );
 }
 export const dnsUpstreamNames = (text: string, scan = scanConfig(text)): string[] => dnsUpstreams(text, scan).map(upstream => upstream.name);
+
+// The names a flat rule can target: the upstreams, then the resolvers `dns { resolver { … } }` declares, those as
+// `name { … }` before those as `name: chain`. honk accepts only bare names there; a `response` block belongs to the chain before it.
+export function dnsPipelineNames(text: string, scan = scanConfig(text)): string[] {
+  const resolvers = named(scan.blocks, 'dns')
+    .flatMap(dns => named(dns.children, 'resolver'))
+    .flatMap(resolver => [...resolver.children.filter(block => block.name !== 'response'), ...blockFields(text, resolver, scan.tokens)])
+    .filter(entry => text.startsWith(entry.name, entry.from))
+    .map(entry => entry.name);
+  return [...dnsUpstreamNames(text, scan), ...resolvers].filter(isBareName);
+}
 
 export const ruleLine = (condition: string, outbound: string, must = false) => `${condition} -> ${outbound}${must ? '(must)' : ''}`;
 

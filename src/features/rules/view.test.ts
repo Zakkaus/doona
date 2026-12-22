@@ -13,6 +13,7 @@ import {
   dictionaryView,
   distributionView,
   dnsDictionaryView,
+  dnsPipelineCondition,
   dnsPipelineView,
   dnsView,
   hitsCounted,
@@ -481,7 +482,7 @@ it('keeps marked include rules editable in Rules', async () => {
   expect(row.editReason).toBeNull();
 });
 
-it('lists the flat DNS pipeline, read only, and leaves out the unwritten request and response lists beside it', async () => {
+it('lists the flat DNS pipeline and leaves out the unwritten request and response lists beside it', async () => {
   const api = createMockApi();
   const [dns, config] = await Promise.all([api.dnsRules(), api.config()]);
   expect(dnsPipelineLists(dns)).toEqual([]);
@@ -504,10 +505,48 @@ it('lists the flat DNS pipeline, read only, and leaves out the unwritten request
     ['routing', 'DNS routing rules'],
     ['resolver:smart_cn', 'Response rules of resolver smart_cn']
   ]);
-  const view = dnsPipelineView(lists[0].rules, flat.generation_id, config.sources, t, 'en');
+  const view = dnsPipelineView(lists[0], flat.generation_id, config.sources, t, 'en');
   expect(view.rows.map(item => [item.id, item.number, item.expression, item.outbound, item.position, item.removable])).toEqual([
     ['routing:0', '1', 'qname(geosite: cn)', 'cn_direct -> ttl(60)', 'config.dae:30', false],
     ['routing:fallback', '—', 'fallback: smart_cn', 'smart_cn', 'config.dae:30', false]
   ]);
   expect(view.rows[0].sourceQuery).toContain('line=30');
+});
+
+it('edits the flat DNS routing list only, and refuses subtag there', async () => {
+  const [base] = (await createMockApi().config()).sources;
+  const content =
+    "dns {\n  upstream {\n    alidns: 'udp://223.5.5.5:53'\n  }\n  resolver {\n    smart: alidns\n  }\n  routing {\n    qtype(A) -> smart -> ttl(60)\n    fallback: smart\n  }\n}\n";
+  const sources: ConfigSource[] = [{...base, content, writable: true}];
+  const row = (index: number, kind: 'rule' | 'fallback', expression: string, line: number) => ({
+    rule_id: `routing:${index}`,
+    index,
+    kind,
+    expression,
+    target: '[]',
+    source: {file: 'config.dae', source_id: base.id, line, column: 5}
+  });
+  const rules = [row(0, 'rule', 'qtype(A) -> smart -> ttl(60)', 9), row(1, 'fallback', 'fallback: smart', 10)];
+  const list = {id: 'routing', titleKey: 'rule.dns.routing', noteKey: 'rule.dns.requestNote', resolver: '', rules} as const;
+  const view = dnsPipelineView({...list, rules}, 'g', sources, t, 'en');
+  expect(view.rows.map(row => [row.removable, row.editReason])).toEqual([
+    [true, null],
+    [false, null]
+  ]);
+  expect(view.positions.map(position => position.id)).toEqual(['end', 'routing:0']);
+  expect(view.outbounds.map(({id}) => id)).toEqual(['alidns', 'smart', 'asis', 'reject', 'reject(nodata)', 'reject(nxdomain)', 'reject(refused)']);
+  // A list without a fallback takes rules at the end of its block; one whose fallback cannot be located does not.
+  const open = [{...sources[0], content: content.replace('    fallback: smart\n', '')}];
+  expect(dnsPipelineView({...list, rules: rules.slice(0, 1)}, 'g', open, t, 'en').positions.map(position => position.id)).toEqual(['end', 'routing:0']);
+  expect(dnsPipelineView({...list, rules}, 'g', open, t, 'en').positions.map(position => position.id)).toEqual(['routing:0']);
+  const other = dnsPipelineView({...list, id: 'node_host', rules}, 'g', sources, t, 'en');
+  expect([other.rows[0].removable, other.positions, other.outbounds]).toEqual([false, [], []]);
+  const typed = (raw: string) => ruleDraftView('qtype', '', false, '', raw, t, ['qtype'], dnsPipelineCondition).valid;
+  expect(['ingress(bind)', 'qname(subtag)', 'subtag(a)', 'qtype(A) && !subtag(a)', 'qtype(A)&&subtag (a)'].map(typed)).toEqual([
+    true,
+    true,
+    false,
+    false,
+    false
+  ]);
 });
