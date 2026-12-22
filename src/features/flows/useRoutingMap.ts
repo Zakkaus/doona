@@ -1,5 +1,5 @@
 import {useCallback, useLayoutEffect, useMemo, useRef} from 'react';
-import {useCapabilities, useFlows, useGroups, useNodes, useRules} from '../../store';
+import {useCapabilities, useDeviceAliases, useFlows, useGroups, useNodes, useRules} from '../../store';
 import {useT} from '../../i18n';
 import {within} from '../../shell/route';
 import type {PageProps} from '../../shell/routes';
@@ -17,9 +17,10 @@ export function useRoutingMap({go, query}: PageProps) {
   const nodes = useNodes(offered(resources, 'nodes', {whileLoading: false}));
   const rules = useRules(offered(resources, 'rules', {whileLoading: false}));
   const by: TreeBy = params.get('by') === 'client' ? 'client' : 'rule';
+  const aliases = useDeviceAliases();
   const tree = useMemo(
-    () => routingTree(resource.data?.flows ?? [], groups.data ?? [], nodes.data ?? [], rules.data, by),
-    [resource.data, groups.data, nodes.data, rules.data, by]
+    () => routingTree(resource.data?.flows ?? [], groups.data ?? [], nodes.data ?? [], rules.data, by, aliases),
+    [resource.data, groups.data, nodes.data, rules.data, by, aliases]
   );
   const pinned = params.get('path');
   // Memoised tree tiles keep one `pin` across navigations; the query is read when the tile is pressed.

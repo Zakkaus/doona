@@ -1,11 +1,11 @@
 import {useMemo, useState} from 'react';
-import {useCapabilities, useFlow, useFlows, useGroups, useOutboundNames, useRules, type FlowFilter} from '../../store';
+import {useCapabilities, useDeviceAliases, useFlow, useFlows, useGroups, useOutboundNames, useRules, type FlowFilter} from '../../store';
 import {connectionStates, outboundLabel} from '../../api/selectors';
 import {useLang, useT} from '../../i18n';
 import {within} from '../../shell/route';
 import {panelQuery, phoneQuery, useMediaQuery} from '../../ui/ui';
 import type {PageProps} from '../../shell/routes';
-import {flowsThrough, pinnedLabel} from './map';
+import {flowDevices, flowsThrough, pinnedLabel} from './map';
 import {flowDetailView, flowRecordsView} from './view';
 import {offered} from '../../api/capabilities';
 import {outboundTag, recordingSettingsHref} from '../shared/link';
@@ -49,6 +49,8 @@ export function useFlowRecords({go, query}: PageProps) {
     const all = resource.data?.flows ?? [];
     return pinned ? flowsThrough(all, pinned, rules.data) : all;
   }, [resource.data, pinned, rules.data]);
+  const aliases = useDeviceAliases();
+  const devices = useMemo(() => flowDevices(resource.data?.flows ?? [], aliases), [resource.data, aliases]);
   const generation = rules.data?.generation_id;
   const view = useMemo(() => flowRecordsView(shown, resource.data, generation, names, t, lang), [shown, resource.data, generation, names, t, lang]);
   const row = view.rows.find(flow => flow.id === id);
@@ -103,7 +105,7 @@ export function useFlowRecords({go, query}: PageProps) {
     select: (value: string | null) => go('flows', within(query, {id: value}), {replace: id !== null}),
     pinLabel: pinned
       ? t('flow.mapFilter', {
-          label: pinnedLabel(pinned, rules.data?.rules ?? [], names, name => (name === null ? t('ui.unknown') : outboundLabel(name, t)))
+          label: pinnedLabel(pinned, rules.data?.rules ?? [], names, name => (name === null ? t('ui.unknown') : outboundLabel(name, t)), devices)
         })
       : null,
     clearPin: () => go('flows', within(query, {path: null})),
