@@ -32,7 +32,11 @@ export type TrafficHistory = Schema['TrafficHistory'];
 export type TrafficHistoryQuery = operations['getTrafficHistory']['parameters']['query'];
 export type MemoryHistory = Schema['MemoryHistory'];
 // honk's traffic by UTC hour, summed by local hour or day.
-export type HonkUsage = Schema['HonkUsage'];
+// `connections`, the ones opened in the bucket, is not in the contract yet.
+export type HonkUsage = Omit<Schema['HonkUsage'], 'buckets'> & {buckets: Array<Schema['HonkUsage']['buckets'][number] & {connections?: string}>};
+export type HonkExitIpRequest = operations['queryHonkExitIp']['requestBody']['content']['application/json'];
+export type HonkExitIpRow = Schema['HonkExitIpRow'];
+export type HonkExitIpResult = Schema['HonkExitIpResult'];
 // honk's pasted-link preview, its DNS counters and its effective DNS upstreams (embed-v2).
 export type HonkNodeLinkPreview = Schema['HonkNodeLinkPreview'];
 export type HonkDnsStats = Schema['HonkDnsStats'];

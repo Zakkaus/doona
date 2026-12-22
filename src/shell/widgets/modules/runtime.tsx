@@ -15,7 +15,7 @@ import {useNotices} from '../../../features/activity/widgets';
 import {href} from '../../route';
 import {FactStrip, SeriesArea, SeriesBars, SeriesLine, SeriesTable, Spark, usePalette, type SeriesData} from '../../../ui/charts';
 import {WidgetAreaChart} from '../../../ui/charts/compact';
-import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TileNote, TileNoteParts, ValueTile} from '../../../ui/ui';
+import {Badge, ContextualHelp, Kv, Light, Link, Meter, Segmented, TileFigure, TileNote, TileNoteParts, ValueTile} from '../../../ui/ui';
 import {MissingDash, missingFrom, readState, type MissingReason} from '../../../ui/ModuleState';
 import Download from '../../../ui/icons/Download';
 import Home from '../../../ui/icons/Home';
@@ -252,12 +252,12 @@ function FigureTile({item, data, wide}: ViewProps<Figures>) {
       value={
         // A missing value is its dash, whose tooltip says why, not a link to a figure there is not.
         data.missing && read === null ? (
-          <span className="rp-big">
+          <TileFigure>
             <MissingDash reason={data.missing} />
-          </span>
+          </TileFigure>
         ) : (
           <Link appearance="link" href={data.link} label={t('ui.valuePair', {label, value: data.value})}>
-            <span className="rp-big">{shown}</span>
+            <TileFigure>{shown}</TileFigure>
           </Link>
         )
       }
@@ -682,7 +682,7 @@ function StatusTile({data}: ViewProps<Status>) {
     <ValueTile
       value={
         <Light tone={data.tone}>
-          <span className="rp-big">{data.text}</span>
+          <TileFigure>{data.text}</TileFigure>
         </Light>
       }
       status={<StatusNote status={data} t={t} />}

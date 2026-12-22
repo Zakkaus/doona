@@ -23,7 +23,7 @@ export async function probeGroup(
   capabilities: Capabilities,
   group: Group,
   signal: AbortSignal,
-  request: ProbeRequest | null = optionsProbe(capabilities, {type: 'group', group_id: group.id})
+  request: ProbeRequest | null
 ): Promise<GroupProbeResult> {
   const limits = capabilities.resources.probes.limits;
   if (!request || !limits || request.transport.some(transport => !group.capabilities.probe_transports.includes(transport)))

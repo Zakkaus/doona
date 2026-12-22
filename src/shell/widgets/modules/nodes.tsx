@@ -2,8 +2,7 @@ import {useCallback, useContext, useMemo} from 'react';
 import {useT, useLang, LOCALE, formatNumber, type Translator} from '../../../i18n';
 import {formatBytes, formatLatency} from '../../../i18n/format';
 import type {Node, ProviderList} from '../../../api/model';
-import {healthOf, historyOf, stabilityOf} from '../../../api/embedv2';
-import {healthMillis, preferredHealth} from '../../../api/selectors';
+import {healthMillis, preferredHealth, tcpDataHealth} from '../../../api/selectors';
 import {parseU64} from '../../../api/u64';
 import {href} from '../../route';
 import {ResourceSamples} from '../../../store/preview';
@@ -24,7 +23,7 @@ import {
   type NodePoint,
   type SeriesData
 } from '../../../ui/charts';
-import {columns, ContextualHelp, HelpRow, Kv, Light, Link, Meter, TextTooltip, ValueTile} from '../../../ui/ui';
+import {columns, ContextualHelp, HelpRow, Kv, Light, Link, Meter, TextTooltip, TileFigure, ValueTile} from '../../../ui/ui';
 import {readState} from '../../../ui/ModuleState';
 import Clock from '../../../ui/icons/Clock';
 import {contentLimit} from '../layout';
@@ -38,13 +37,12 @@ import {useGroupsRead, useNodeDetailRead, useNodesRead, useProvidersRead} from '
 type Current = ReturnType<typeof useActivityNode> & {samples: {values: Array<number | null>; timestamps: number[]}; color: string; locale: string};
 export const latency = body<Current>({
   use: (item, change) => {
-    const t = useT();
     const p = usePalette();
     const locale = LOCALE[useLang()];
     const vm = useActivityNode({chosen: item.group ?? '', setChosen: group => change({...item, group})});
     const sparklines = useContext(SettingsContext)?.ap.sparklines ?? true;
     const detail = useNodeDetailRead(vm.id);
-    const recent = historyOf(nodeHealthFacts(detail.data, t).row);
+    const recent = tcpDataHealth(detail.data)?.history;
     // The session's own readings stand in only for a backend that keeps no samples, so only then is a read brought forward.
     const session = useLatencySpark(
       vm.nodes,
@@ -93,8 +91,8 @@ export const latency = body<Current>({
 // A node's latency facts from its TCP data health row: the ten-probe average, and from embed-v2 how many of the last ten
 // probes answered and their jitter; a backend without them reads a dash.
 export function nodeHealthFacts(node: Node | undefined, t: Translator) {
-  const row = healthOf(node)?.find(health => health.transport === 'tcp' && health.purpose !== 'dns');
-  const stability = stabilityOf(row);
+  const row = tcpDataHealth(node);
+  const stability = row?.stability;
   return {
     avg10: formatLatency(row?.avg10_ms ?? null, t),
     stability: stability ? t('ui.fraction', {part: stability.successes, whole: stability.attempts}) : '—',
@@ -127,10 +125,10 @@ function LatencyTile({data: vm}: ViewProps<Current>) {
       value={
         vm.href ? (
           <Link appearance="link" href={vm.href} label={t('ui.valuePair', {label: vm.name, value: vm.latency})}>
-            <span className={vm.latencyClass}>{vm.latency}</span>
+            <TileFigure tone={vm.latencyTone}>{vm.latency}</TileFigure>
           </Link>
         ) : (
-          <span className={vm.latencyClass}>{vm.latency}</span>
+          <TileFigure tone={vm.latencyTone}>{vm.latency}</TileFigure>
         )
       }
       // An unavailable or unknown node's light takes the sparkline's place.

@@ -306,6 +306,12 @@ describe('manualInvalid and manualLink', () => {
     expect(manualInvalid(node(protocol, over))).toEqual(keys);
   });
 
+  it('keeps an ampersand in the name', () => {
+    const {fields, document} = parseNodeLink(`vless://${uuid}@example.com:443?security=tls&type=tcp#HK&TW`);
+    expect(fields.name).toBe('HK&TW');
+    expect(nodeLink({...fields, port: '8443'}, document)).toMatch(/:8443\?.*#HK%26TW$/);
+  });
+
   it('gives no link until the fields are valid', () => {
     expect(manualLink(node('trojan', {}))).toBe('');
     expect(manualLink(node('trojan', {password: 'pw', sni: 'example.com'}))).toBe('trojan://pw@example.com:443?security=tls&type=tcp&sni=example.com#hk-01');

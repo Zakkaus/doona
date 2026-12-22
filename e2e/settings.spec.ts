@@ -722,3 +722,18 @@ test('the latency probes card shows the unavailable note without probes', async 
   await expect(card).toContainText('honk is starting or stopping.');
   await expect(card.getByRole('button', {name: /Probe method/})).toHaveCount(0);
 });
+
+test('Discard changes closes the question when Back is pressed while it is open', async ({page}) => {
+  await twoProfiles(page);
+  await page.goto('/#/overview');
+  await page.goto('/#/settings');
+  await page.getByRole('textbox', {name: 'Log records kept', exact: true}).fill('512');
+  await page.getByRole('button', {name: /Profile$/}).click();
+  await page.getByRole('option', {name: /Backend B/}).click();
+  const confirm = page.getByRole('alertdialog', {name: 'Discard changes not applied?'});
+  await expect(confirm).toBeVisible();
+  await page.goBack();
+  await confirm.getByRole('button', {name: 'Discard changes', exact: true}).click();
+  await expect(page).toHaveURL(/#\/overview$/);
+  await expect(confirm).toHaveCount(0);
+});

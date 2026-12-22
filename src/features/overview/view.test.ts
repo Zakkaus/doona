@@ -265,3 +265,8 @@ it('shows what the userspace datapath reports for TUN and XDP, and no more witho
   const note = overviewView({datapath: {...userspace, 'x-honk': {routing, xdp: xdp as never}}}, loading, 'en-US', t).datapath.countNote;
   expect(note).toBe(t('ov.datapathCountsXdp'));
 });
+
+it('links memory history to the resources card, which draws it', () => {
+  const {rows} = overviewView({capabilities}, loading, 'en-US', t).resources;
+  expect(rows.find(row => row.id === 'memory_history')?.href).toBe('#/activity?card=resources');
+});

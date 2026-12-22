@@ -6,7 +6,7 @@ import {configManagement, configOf} from '../../api/engines';
 import {useCapabilities, useConfig, useVersion} from '../../store';
 import {useConfigRevisions, useConfigRevisionAction} from '../../store/config';
 import {DraftContext, draftLabels, useDialogSession} from '../../shell/draft';
-import {formatNumber, useT, useLang, LOCALE} from '../../i18n';
+import {useT, useLang, LOCALE} from '../../i18n';
 import {toast, toastFailure} from '../../ui/ui';
 import {restartRequired} from '../../dae/sources';
 import {diagnosticRows} from './diagnosticRows';
@@ -75,7 +75,7 @@ export function useRevisionRestore(load: boolean) {
               // One way back at a time: the next switch replaces this toast.
               id: 'config-revision-switch',
               action: {
-                label: t('config.revisions.back', {revision: name && name.length <= SHORT_NAME ? name : formatNumber(head, locale)}),
+                label: t('config.revisions.back', {revision: name && name.length <= SHORT_NAME ? name : head}),
                 onAction: () => latest.current(head, result.recorded),
                 closeOnAction: true
               }

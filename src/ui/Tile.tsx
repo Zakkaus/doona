@@ -50,6 +50,10 @@ export function ValueTile({
     </div>
   );
 }
+// A value tile's figure; a measured latency takes its tone.
+export function TileFigure({tone, children}: {tone?: 'ok' | 'warn' | 'err'; children: ReactNode}) {
+  return <span className={cx('rp-big', tone && `ms ${tone}`)}>{children}</span>;
+}
 // A value tile's lines of caption text in its sparkline's place and box, each one line that ellipsises.
 export function TileNote({children}: {children: ReactNode}) {
   return <span className="rp-tile-note">{children}</span>;

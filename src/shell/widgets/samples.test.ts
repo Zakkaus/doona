@@ -27,3 +27,18 @@ it('derives reusable preview snapshots without browser storage, network calls or
     vi.unstubAllGlobals();
   }
 });
+it('loads again after a load that failed', async () => {
+  vi.resetModules();
+  const {createMockApi} = await vi.importActual<typeof import('../../../mock')>('../../../mock');
+  const create = vi.fn(createMockApi).mockImplementationOnce(() => {
+    throw new Error('offline');
+  });
+  vi.doMock('../../../mock', () => ({createMockApi: create}));
+  try {
+    const samples = await import('./samples');
+    await expect(samples.loadSamples()).rejects.toThrow('offline');
+    expect(await samples.loadSamples()).toBe(samples.loadedSamples());
+  } finally {
+    vi.doUnmock('../../../mock');
+  }
+});

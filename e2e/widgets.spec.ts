@@ -1736,3 +1736,18 @@ for (const [lang, slash] of [
       expect(Math.abs(label.y - value.y)).toBeLessThanOrEqual(0.5);
     });
   });
+
+test('the panel editor stays open when the layout cannot be stored', async ({page}) => {
+  await page.goto('/#/settings');
+  await openEditor(page);
+  await page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key === 'doona-widgets') throw new DOMException('full', 'QuotaExceededError');
+      write.call(this, key, value);
+    };
+  });
+  await editor(page).getByRole('button', {name: 'Save', exact: true}).click();
+  await expect(page.getByText("Couldn't save the layout: browser storage is unavailable.")).toBeVisible();
+  await expect(editor(page)).toBeVisible();
+});

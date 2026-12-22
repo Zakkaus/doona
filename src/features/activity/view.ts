@@ -76,7 +76,7 @@ export function nodeView(nodes: Node[], chosen: string, t: LabelFn) {
     name: node?.name ?? '',
     latency: alive && tcp !== undefined ? formatLatency(tcp, t) : '—',
     // A measured value takes the tone the nodes table gives it.
-    latencyClass: alive && tcp !== undefined ? `rp-big ms ${latencyTone(tcp)}` : 'rp-big',
+    latencyTone: alive && tcp !== undefined ? latencyTone(tcp) : undefined,
     tone: alive ? ('ok' as const) : unavailable ? ('err' as const) : ('muted' as const),
     // A healthy node's latency says so; the light names only what the value cannot, an unavailable or unknown node.
     status: alive ? null : t(unavailable ? 'ui.unavailable' : 'ui.unknown'),

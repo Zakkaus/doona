@@ -120,12 +120,12 @@ it('remembers a group, follows its current member and defaults when a stored gro
 it('tones the latency tile like the nodes table, by speed', () => {
   const {nodes} = nodeFixtures(0, true);
   const hk = nodes.find(node => node.id === 'hk-01')!;
-  const at = (latency_ms: number) => nodeView([{...hk, health: hk.health.map(h => (h.transport === 'tcp' ? {...h, latency_ms} : h))}], 'hk-01', t).latencyClass;
-  expect(at(99)).toBe('rp-big ms ok');
-  expect(at(100)).toBe('rp-big ms warn');
-  expect(at(299)).toBe('rp-big ms warn');
-  expect(at(300)).toBe('rp-big ms err');
-  expect(nodeView(nodes, 'jp-01', t).latencyClass).toBe('rp-big');
+  const at = (latency_ms: number) => nodeView([{...hk, health: hk.health.map(h => (h.transport === 'tcp' ? {...h, latency_ms} : h))}], 'hk-01', t).latencyTone;
+  expect(at(99)).toBe('ok');
+  expect(at(100)).toBe('warn');
+  expect(at(299)).toBe('warn');
+  expect(at(300)).toBe('err');
+  expect(nodeView(nodes, 'jp-01', t).latencyTone).toBeUndefined();
 });
 
 it('stages global targets without changing the current mode and detects an unchanged selection', () => {

@@ -3,7 +3,7 @@ import type {GeoDataSettingsPatch} from '../../api/model';
 import {useCapabilities, useGeodata, useGroups, useRuntimeSettings, useVersion} from '../../store';
 import {offered} from '../../api/capabilities';
 import {useNow} from '../../ui/clock';
-import {LOCALE, formatList, formatNumber, useLang, useT} from '../../i18n';
+import {LOCALE, formatList, useLang, useT} from '../../i18n';
 import {toast, toastErrorDetail} from '../../ui/ui';
 import {announceGeodataUpdate, docsAction, geodataDocs} from '../shared/geodataUpdate';
 import {geodataKinds, geodataPresets, matchPreset, type GeodataPreset, type GeodataPresetId, type GeodataUrls} from '../../dae/geodata';
@@ -218,7 +218,7 @@ export function useGeodataSettings() {
                       setCustom({...custom, [kind]: values});
                     }
                   : undefined;
-              const label = t('settings.geodataUrlLabel', {kind, n: formatNumber(index + 1, locale)});
+              const label = t('settings.geodataUrlLabel', {kind, n: index + 1});
               return {
                 up: swap(index - 1),
                 down: swap(index + 1),

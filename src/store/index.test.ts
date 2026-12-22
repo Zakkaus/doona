@@ -4,7 +4,7 @@ import {invalidations, shouldRefetch, type ResourceName} from '../api/invalidati
 import {createMockApi} from '../../mock';
 import {capabilities} from '../../mock/fixtures';
 import type {ApiEvent, Capabilities, EventKind} from '../api/model';
-import {optionsProbe} from './probeOptions';
+import {optionsProbe} from './probeTestHelpers';
 import {deferred} from './testHelpers';
 
 it('normalizes query order and omitted undefined fields without merging different resources or values', () => {

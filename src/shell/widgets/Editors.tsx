@@ -176,6 +176,14 @@ export function DashboardActions({draft, saved, base, setDraft, onClose}: Draft 
   const [confirm, setConfirm] = useState(false);
   const dirty = useMemo(() => JSON.stringify(draft) !== JSON.stringify(saved), [draft, saved]);
   useDraftGuard(dirty, onClose);
+  // The conflict toast writes the draft it was raised for, so a changed draft or leaving the editor closes it.
+  const conflict = useRef<string>(undefined);
+  useEffect(
+    () => () => {
+      if (conflict.current) closeToast(conflict.current);
+    },
+    [draft]
+  );
   // The editing page's row is one group of Buttons, the gallery included, so it keeps one shape.
   return (
     <PrimaryActions>
@@ -205,7 +213,7 @@ export function DashboardActions({draft, saved, base, setDraft, onClose}: Draft 
           const saved = saveDashboard(draft, base);
           if (saved === 'failed') toast('warning', t('dashboard.saveFailed'));
           if (saved === 'conflict')
-            toast('warning', t('dashboard.saveConflict'), {
+            conflict.current = toast('warning', t('dashboard.saveConflict'), {
               action: {
                 label: t('dashboard.saveAnyway'),
                 onAction: () => {
@@ -297,14 +305,15 @@ export function WidgetEditor({onClose, backend}: {onClose: () => void; backend: 
             <Button
               accent
               onPress={() => {
-                saveLayout(previous => ({
+                const saved = saveLayout(previous => ({
                   ...previous,
                   version: 4,
                   items,
                   ...(restored && restoredPanel),
                   ...(widthChanged && {size: {width, height: (restored ? undefined : previous.size?.height) ?? defaultPanelHeight}})
                 }));
-                onClose();
+                if (saved === 'failed') toast('warning', t('dashboard.saveFailed'));
+                else onClose();
               }}
             >
               {t('settings.save')}

@@ -286,6 +286,14 @@ describe('writeSubscriptionEntry options', () => {
     );
   });
 
+  it.each([
+    ['on the line the block opens', '{ ua: agent\n    interval: 1h\n  }', '{ \n    interval: 1h\n  }'],
+    ['before the closing brace', '{\n    interval: 1h\n    ua: agent }', '{\n    interval: 1h\n     }']
+  ])('removes an option %s without its neighbours', (_, before, after) => {
+    const entry = (block: string) => `subscription {\n  s: 'https://example.org/one' ${block}\n}`;
+    expect(write(entry(before), 's', {ua: null})).toBe(entry(after));
+  });
+
   it('writes an interval in the largest exact unit and keeps an unchanged one as written', () => {
     const one = (seconds: number) => write(text, 'quoted tag', {interval: seconds}).match(/cache: true\n +interval: (.*)/)![1];
     expect([21600, 5400, 90, 0, 86400].map(one)).toEqual(['6h', '90m', '90s', '0s', '24h']);

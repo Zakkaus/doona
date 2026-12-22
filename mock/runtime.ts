@@ -3,7 +3,6 @@ import type {Capabilities, Group, HonkResources, HonkRuntimeMode, Node, Recorder
 import {ApiError} from '../src/api/error';
 import * as fixtures from './fixtures/runtime';
 import {exitIp, usage} from './usage';
-import {exitIpOffered} from '../src/api/embedv2';
 import {now as loaded} from './fixtures/clock';
 
 type RuntimeApi = Pick<
@@ -293,7 +292,8 @@ export function createRuntime(
     },
     exitIp: async (request, signal) => {
       signal?.throwIfAborted();
-      if (!exitIpOffered(capabilities.extensions?.['x-honk'])) throw new ApiError(404, 'capability_not_supported', 'Exit IP unavailable');
+      if (!(capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.exit_ip?.available)
+        throw new ApiError(404, 'capability_not_supported', 'Exit IP unavailable');
       await new Promise(resolve => setTimeout(resolve, 600));
       return exitIp(request);
     },

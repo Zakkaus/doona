@@ -1,5 +1,4 @@
-import type {HonkUsage, HonkUsageQuery} from '../src/api/model';
-import type {ExitIpRequest, ExitIpResult} from '../src/api/embedv2';
+import type {HonkExitIpRequest, HonkExitIpResult, HonkExitIpRow, HonkUsage, HonkUsageQuery} from '../src/api/model';
 
 const HOUR = 3600_000;
 // Five weeks of hourly traffic: busy evenings, quiet nights, heavier weekends, and the current hour so far.
@@ -39,11 +38,11 @@ export function usage(query: HonkUsageQuery, now = Date.now()): HonkUsage {
 }
 // A stable address for each target, as one exit per node or group. A query for both families gets an IPv6 address from
 // a target whose hash is even, and a timeout from the others; one for IPv4 alone, or the default, leaves IPv6 unasked.
-export function exitIp(request: ExitIpRequest): ExitIpResult {
+export function exitIp(request: HonkExitIpRequest): HonkExitIpResult {
   const id = request.target.type === 'node' ? request.target.node_id : request.target.group_id;
   const hash = [...id].reduce((sum, char) => (sum * 31 + char.charCodeAt(0)) >>> 0, 7);
   const version = request.ip_version ?? 'auto';
-  const row = (target: string, ip: string | null, error: string | null) => ({ip, resolved_node_id: null, target, error, socket_error: null});
+  const row = (target: string, ip: string | null, error: HonkExitIpRow['error']) => ({ip, resolved_node_id: null, target, error, socket_error: null});
   return {
     observed_at: new Date().toISOString(),
     target: request.target,

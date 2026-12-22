@@ -23,7 +23,7 @@ const resourcePages: Record<keyof typeof resourceLabels, string> = {
   events: href('events'),
   probes: href('nodes', {tab: 'latency'}),
   traffic_history: href('activity', {card: 'history'}),
-  memory_history: href('activity', {card: 'memory'}),
+  memory_history: href('activity', {card: 'resources'}),
   runtime_outbounds: href('activity', {card: 'outbounds'}),
   logs: href('logs'),
   providers: href('nodes'),

@@ -1,5 +1,5 @@
 import type {Translator} from '../i18n';
-import {blockBody, scanConfig, quote, uncomment, type TextBlock} from './text';
+import {applyEdits, blockBody, scanConfig, quote, uncomment, type Edit, type TextBlock} from './text';
 import {readGroupEntries} from './groups';
 import {everyNode, templates, templateRules, templateGroupLabel, type TemplateOptions, type RuleTemplate} from './templates';
 
@@ -53,7 +53,6 @@ export function templateGroups(rules: RuleTemplate, defined: string[]): string[]
   const wanted = templates[rules].groups.filter(group => !have.has(group.name)).map(group => group.name);
   return wanted.length || defined.length ? wanted : [defaultGroup];
 }
-type Edit = {from: number; to: number; text: string};
 // Adds the group lines to the file's first group section, or a new section at the end.
 function addGroups(current: string, blocks: TextBlock[], missing: string[], edits: Edit[], appended: string[]) {
   const groupSection = blocks.find(block => block.name === 'group');
@@ -69,12 +68,6 @@ function replaceRouting(blocks: TextBlock[], text: string, edits: Edit[], append
   const routing = blocks.filter(block => block.name === 'routing');
   if (routing.length) routing.forEach((block, index) => edits.push({from: block.from, to: block.to, text: index === 0 ? text : ''}));
   else appended.push(text);
-}
-function applyEdits(current: string, edits: Edit[], appended: string[]): string {
-  let out = current;
-  for (const edit of edits.sort((a, b) => b.from - a.from)) out = out.slice(0, edit.from) + edit.text + out.slice(edit.to);
-  if (appended.length) out = out.replace(/\n$/, '') + '\n\n' + appended.join('\n\n') + '\n';
-  return out;
 }
 // Applies a template to one file and nothing else in it: the template's missing groups join its group section and its
 // rules replace the file's top-level routing. `defined` are the groups every loaded file declares, as written, so a
@@ -96,5 +89,6 @@ export function writeTemplate(
   const group = own[0]?.written ?? defined[0]?.written ?? null;
   replaceRouting(blocks, routingBlock(group, rules, options).join('\n'), edits, appended);
   if (dns) appended.push(dnsBlock().join('\n'));
-  return applyEdits(current, edits, appended);
+  const out = applyEdits(current, edits);
+  return appended.length ? out.replace(/\n$/, '') + '\n\n' + appended.join('\n\n') + '\n' : out;
 }

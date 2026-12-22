@@ -427,3 +427,24 @@ test.describe('status details link', () => {
     await expect(links).toHaveText(translate('zh-TW', 'act.limited', {n: 1}));
   });
 });
+
+test("the offer to replace another tab's layout goes when the draft changes", async ({page}) => {
+  await edit(page);
+  await page.evaluate(() => localStorage.setItem('doona-dashboard', JSON.stringify({version: 4, preset: 'node', items: []})));
+  await tile(page, 'exit')
+    .getByRole('button', {name: /^Remove/})
+    .click();
+  await done(page);
+  const replace = page.getByRole('button', {name: 'Replace it', exact: true});
+  await expect(replace).toBeVisible();
+  await tile(page, 'upload')
+    .getByRole('button', {name: /^Remove/})
+    .click();
+  await expect(replace).toHaveCount(0);
+  await done(page);
+  await replace.click();
+  await expect(page.getByRole('button', {name: 'Done', exact: true})).toHaveCount(0);
+  const ids = (await stored(page))!.items.map(item => item.id);
+  expect(ids).not.toContain('exit');
+  expect(ids).not.toContain('upload');
+});

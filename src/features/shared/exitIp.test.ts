@@ -1,13 +1,14 @@
 import {expect, it} from 'vitest';
-import type {ExitIpResult} from '../../api/embedv2';
+import type {HonkExitIpResult, HonkExitIpRow} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
 import {exitIpFamilies, exitIpReason} from './exitIp';
 
 const t: Translator = (key, params) => translate('en', key, params);
 
-const row = (ip: string | null, error: string | null) => ({ip, resolved_node_id: null, target: 'https://1.1.1.1/cdn-cgi/trace', error});
-const answer = (ipv4: ExitIpResult['ipv4'], ipv6: ExitIpResult['ipv6']) =>
-  ({observed_at: '2026-12-15T00:00:00Z', target: {type: 'node', node_id: 'hk-01'}, ip_version: 'both', ipv4, ipv6}) as ExitIpResult;
+const row = (ip: string | null, error: string | null) =>
+  ({ip, resolved_node_id: null, target: 'https://1.1.1.1/cdn-cgi/trace', error, socket_error: null}) as HonkExitIpRow;
+const answer = (ipv4: HonkExitIpResult['ipv4'], ipv6: HonkExitIpResult['ipv6']) =>
+  ({observed_at: '2026-12-15T00:00:00Z', target: {type: 'node', node_id: 'hk-01'}, ip_version: 'both', ipv4, ipv6}) as HonkExitIpResult;
 
 it('lists IPv4 first, an address where a family answered and the reason where it failed', () => {
   expect(exitIpFamilies(answer(row('203.0.113.7', null), row(null, 'timeout')), t)).toEqual([

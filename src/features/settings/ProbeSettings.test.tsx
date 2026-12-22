@@ -46,7 +46,9 @@ it('shows and submits cold on dae without replacing the warmth preference used o
       const submit = vi.fn(request);
       const dialog = renderToStaticMarkup(
         <LangContext.Provider value="en">
-          <ProbeOptionsDialog model={{name: 'n', group: false, choices: probeChoices(capabilities, 'node'), busy: false, close: vi.fn(), submit}} />
+          <ProbeOptionsDialog
+            model={{name: 'n', group: false, choices: probeChoices(capabilities, 'node', undefined, undefined, engine), busy: false, close: vi.fn(), submit}}
+          />
         </LangContext.Provider>
       );
       const checkbox = dialog.match(/<input[^>]*type="checkbox"[^>]*>/)?.[0];

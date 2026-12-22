@@ -13,6 +13,23 @@ export function useRuntime(enabled = true) {
   const api = getApi();
   return useResource({key: ['runtime'], fetch: signal => api.runtime(signal)}, {enabled});
 }
+export function useRuntimeMode(enabled: boolean) {
+  const api = getApi();
+  return useResource({key: ['runtimeMode'], fetch: signal => api.runtimeMode(signal)}, {enabled});
+}
+// Usage changes by the hour: read at the history's cadence, not on every event.
+export function useUsage(granularity: 'hour' | 'day', enabled: boolean) {
+  const api = getApi();
+  return useResource(
+    {
+      key: [granularity === 'hour' ? 'usageHours' : 'usageDays'],
+      every: poll.background,
+      followEvents: false,
+      fetch: signal => api.usage({granularity, tz_offset_minutes: -new Date().getTimezoneOffset()}, signal)
+    },
+    {enabled}
+  );
+}
 // A paused reader keeps the counters it last had.
 export function useRuntimeOutbounds(enabled: boolean, paused = false) {
   const api = getApi();

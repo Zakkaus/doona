@@ -52,6 +52,9 @@ export const measured = (h: Pick<HealthObservation, 'error'>) => h.error !== 'no
 const measurementOrder = (h: HealthObservation) => measurementRank[h.measurement] ?? 5;
 export const preferredObservation = <T extends HealthObservation>(health: T[]): T | undefined =>
   preferredMeasurement(health.filter(h => h.transport === 'tcp' && h.purpose === 'data'));
+// A node's TCP data health row, which carries its average, its stability and, in the node detail, its recent samples.
+export const tcpDataHealth = <N extends Pick<Node, 'health'>>(node: N | undefined): N['health'][number] | undefined =>
+  node?.health.find(health => health.transport === 'tcp' && health.purpose !== 'dns');
 // The latest result of the best measurement among rows the caller has already narrowed to one kind of probe.
 function preferredMeasurement<T extends HealthObservation>(rows: T[]): T | undefined {
   const data = rows.filter(measured);

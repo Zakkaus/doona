@@ -10,7 +10,7 @@ import {CellHold, WideCell} from '../../ui/DashboardTile';
 import {modules} from './modules';
 import {LazyMissingData} from '../missingLazy';
 import {useCapabilities} from '../../store';
-import {canonicalForm, registry, WidgetSurface, type Surface, type Widget} from './layout';
+import {canonicalForm, registry, type Surface, type Widget} from './layout';
 import '../../ui/styles/widget-content.css';
 
 const ignore = () => {};
@@ -68,42 +68,40 @@ export function WidgetCard({item, onChange}: {item: Widget; onChange?: (item: Wi
   const header = head.tile ? {tile: head.tile, title, 'aria-label': title} : {title};
   // The card's menu ends its header, after any control of its own.
   const menu = head.menu && (
-    <ChoiceMenu quiet small chevron={false} label={t('ui.moreActionsFor', {name: title})} sections={head.menu.sections ?? []} actions={head.menu.actions}>
+    <ChoiceMenu quiet small chevron={false} label={t('ui.moreActionsFor', {name: title})} sections={[]} actions={head.menu.actions}>
       <MoreHorizontal />
     </ChoiceMenu>
   );
   const hold = useContext(CellHold);
   const held = useContext(HeldCard) ?? (state.loading && !quiet ? hold : undefined);
   return (
-    <WidgetSurface value="dashboard">
-      <HeldCard value={held}>
-        <Card
-          {...header}
-          aside={
-            menu ? (
-              head.aside ? (
-                <span className="rp-cluster nowrap">
-                  {head.aside}
-                  {menu}
-                </span>
-              ) : (
-                menu
-              )
+    <HeldCard value={held}>
+      <Card
+        {...header}
+        aside={
+          menu ? (
+            head.aside ? (
+              <span className="rp-cluster nowrap">
+                {head.aside}
+                {menu}
+              </span>
             ) : (
-              head.aside
+              menu
             )
-          }
-          help={head.help}
-          titleTip={titleTip}
-          reason={head.reason}
-          className={head.className}
-        >
-          <WidgetBody item={props.item} state={state} quiet={quiet} held={!!held} lines={body.lines} chart={body.chart}>
-            {View && <View {...props} />}
-          </WidgetBody>
-        </Card>
-      </HeldCard>
-    </WidgetSurface>
+          ) : (
+            head.aside
+          )
+        }
+        help={head.help}
+        titleTip={titleTip}
+        reason={head.reason}
+        className={head.className}
+      >
+        <WidgetBody item={props.item} state={state} quiet={quiet} held={!!held} lines={body.lines} chart={body.chart}>
+          {View && <View {...props} />}
+        </WidgetBody>
+      </Card>
+    </HeldCard>
   );
 }
 

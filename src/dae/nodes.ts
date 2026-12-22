@@ -1,6 +1,6 @@
 import {LocalError} from '../api/error';
 import type {Node} from '../api/model';
-import {blockEntries, blockFields, isQuotable, quote, scanConfig, unquote} from './text';
+import {applyEdits, blockEntries, blockFields, isQuotable, quote, scanConfig, unquote, type Edit} from './text';
 import {quoteName} from './groups';
 
 export type NodeEntry = {name: string; link: string; from: number; to: number; line: number; nameTo: number; linkFrom: number};
@@ -204,10 +204,9 @@ export function writeNodeEntry(text: string, original: NodeEntry, next: {name: s
   return rewriteEntry(text, original.name, next.name, {from: entry.from, to: entry.nameTo, text: quote(next.name)}, link);
 }
 
-type Edit = {from: number; to: number; text: string};
 // Writes an entry's value when it changed and its name when renamed, with every reference to the old name.
 function rewriteEntry(text: string, from: string, to: string, name: Edit, value: Edit | null): string {
   const changes = value ? [value] : [];
   if (to !== from) changes.push(name, ...nameReferences(text, from).map(ref => ({...ref, text: quoteName(to)})));
-  return changes.sort((a, b) => b.from - a.from).reduce((out, change) => out.slice(0, change.from) + change.text + out.slice(change.to), text);
+  return applyEdits(text, changes);
 }

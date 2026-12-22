@@ -65,10 +65,10 @@ const honkPolicyKinds: Record<string, Group['policy']['kind']> = {
 // dae cmd/nativeapi_groups.go:125-136 classifies all other policies as urltest.
 const daePolicyKinds: typeof honkPolicyKinds = {select: 'selector', fixed: 'fixed', random: 'random'};
 export function policyKind(native: string, engine: Engine['id'] = 'honk'): Group['policy']['kind'] | undefined {
-  const {dialect, policyKinds, fallbackKind} = groupGrammar[engine];
+  const {strict, policyKinds, fallbackKind} = groupGrammar[engine];
   const args = native.indexOf('(');
   const name = (args === -1 ? native : native.slice(0, args)).trim();
-  const base = dialect === 'dae' ? name : name.replace(/[A-Z]/g, letter => letter.toLowerCase());
+  const base = strict ? name : name.replace(/[A-Z]/g, letter => letter.toLowerCase());
   return Object.hasOwn(policyKinds, base) ? policyKinds[base] : fallbackKind;
 }
 // Written out rather than read from policyKinds, so completion keeps to the spellings dae shares. dae's `random` is
@@ -84,9 +84,18 @@ export const newGroupPolicies: Array<{id: string; label: Key; description: Key}>
 ];
 // dae common/consts/dialer.go:25-38 and component/outbound/dialer_selection_policy.go:31-82.
 const daePolicies = ['min_moving_avg', 'min_avg10', 'min', 'random', 'fixed', 'select'];
-const honkGroupGrammar = {dialect: 'honk', policies: newGroupPolicies.map(item => item.id), policyKinds: honkPolicyKinds, fallbackKind: undefined} as const;
+// `strict` is dae's own group syntax: policy names in their exact case, an index as in `select(0)`, and no nested groups.
+// `implied` is the policy of a group that writes none, a selector in honk, and `fallbackKind` the kind of a policy
+// without one of its own.
+const honkGroupGrammar = {
+  strict: false,
+  policies: newGroupPolicies.map(item => item.id),
+  implied: 'select',
+  policyKinds: honkPolicyKinds,
+  fallbackKind: undefined
+} as const;
 export const groupGrammar = {
-  dae: {dialect: 'dae', policies: daePolicies, policyKinds: daePolicyKinds, fallbackKind: 'urltest'},
+  dae: {strict: true, policies: daePolicies, implied: daePolicies[0], policyKinds: daePolicyKinds, fallbackKind: 'urltest'},
   honk: honkGroupGrammar,
   unknown: honkGroupGrammar
 } as const;
