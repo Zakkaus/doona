@@ -254,8 +254,17 @@
     border-radius: var(--rp-r-xl) var(--rp-r-xl) 0 0;
     padding-bottom: calc(var(--rp-sheet-inset, 0px) + env(safe-area-inset-bottom, 0px));
   }
-  .rp-underlay[data-sheet] .rp-dialog .foot > * {
-    flex: 1 1 0;
+  .rp-underlay[data-sheet] .rp-dialog .foot {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 1fr;
+  }
+  .rp-underlay[data-sheet] .rp-dialog .foot .rp-btn {
+    justify-content: center;
+  }
+  /* The wrapper of a button that has a tip or a reason. */
+  .rp-underlay[data-sheet] .rp-dialog .foot > .rp-tipwrap > .rp-btn {
+    width: 100%;
   }
   .rp-underlay[data-sheet][data-entering] > .rp-modal {
     animation: rp-sheet-in var(--rp-duration-modal-in) var(--rp-ease-out) both;
