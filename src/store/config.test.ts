@@ -6,6 +6,7 @@ import {capabilities, version} from '../../mock/fixtures';
 import {configOf} from '../api/engines';
 // The mocked react reads hookHarness, so testHelpers loads before the modules that import react.
 import {deferred, hookHarness, stubVisibleDocument} from './testHelpers';
+import {validationBodyLimit} from '../dae/fitsBody';
 import {closestLimit, createSource, readConfigFresh, refusalOutcome, useConfigEditor, useConfigNaming, useConfigRevisionAction, withinLimits} from './config';
 import {watchResource} from './resourceCore';
 import {actionCell} from './action';
@@ -345,6 +346,12 @@ it('does not write or publish an error when cancelled during async preparation',
   expect(replace).not.toHaveBeenCalled();
   expect(refetch).not.toHaveBeenCalled();
   expect((await api.config()).sources.find(source => source.id === main.id)?.content).toBe(main.content);
+});
+
+it('takes the body limit of a validation from its own field, else from the shared one', () => {
+  expect(validationBodyLimit(capabilities)).toBe(capabilities.limits.max_json_body_bytes);
+  const own = {...capabilities.resources.config_validate, 'x-honk': {max_body_bytes: 1048576 as const}};
+  expect(validationBodyLimit({...capabilities, resources: {...capabilities.resources, config_validate: own}})).toBe(1048576);
 });
 
 it.each(['content', 'body'] as const)('enforces the advertised validation %s limit during preparation without sending or writing', async limit => {

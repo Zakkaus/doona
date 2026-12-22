@@ -175,7 +175,8 @@ export interface paths {
          *     sum of UTF-8 configuration source bytes and max_sources over the source count,
          *     including locally resolved source text in full mode; exceeding either returns
          *     413. Geodata assets do not count toward the byte limit.
-         *     The shared max_json_body_bytes limit applies independently to the HTTP body.
+         *     resources.config_validate.x-honk.max_body_bytes limits the HTTP body here, in
+         *     place of limits.max_json_body_bytes.
          *     Never echo candidate text or listener secrets in diagnostics or errors.
          */
         post: operations["validateConfig"];
@@ -1886,13 +1887,18 @@ export interface components {
                 config_validate?: {
                     available: boolean;
                     "x-honk"?: {
+                        /**
+                         * @description Maximum JSON request body of this endpoint.
+                         * @constant
+                         */
+                        max_body_bytes?: 1048576;
                         /** @constant */
                         compatibility?: true;
                         /** @constant */
                         max_compatibility_items?: 128;
                     };
                     modes?: components["schemas"]["ConfigValidationMode"][];
-                    /** @description Maximum total UTF-8 configuration source bytes, including locally resolved source text in full mode. Geodata assets do not count toward this limit. The shared JSON body limit applies separately. */
+                    /** @description Maximum total UTF-8 configuration source bytes, including locally resolved source text in full mode. Geodata assets do not count toward this limit. x-honk.max_body_bytes limits the JSON body separately. */
                     max_bytes?: components["schemas"]["SafeUInt"];
                     /** @description Maximum sources per validation, including local dependencies in full mode. */
                     max_sources?: components["schemas"]["SafeUInt"];

@@ -760,7 +760,8 @@ paths:
         sum of UTF-8 configuration source bytes and max_sources over the source count,
         including locally resolved source text in full mode; exceeding either returns
         413. Geodata assets do not count toward the byte limit.
-        The shared max_json_body_bytes limit applies independently to the HTTP body.
+        resources.config_validate.x-honk.max_body_bytes limits the HTTP body here, in
+        place of limits.max_json_body_bytes.
         Never echo candidate text or listener secrets in diagnostics or errors.
       x-permission: control
       security:
@@ -8542,6 +8543,7 @@ components:
                 x-honk:
                   type: object
                   properties:
+                    max_body_bytes: {const: 1048576, description: Maximum JSON request body of this endpoint.}
                     compatibility: {const: true}
                     max_compatibility_items: {const: 128}
                 modes:
@@ -8553,7 +8555,7 @@ components:
                 max_bytes:
                   $ref: '#/components/schemas/SafeUInt'
                   minimum: 1
-                  description: Maximum total UTF-8 configuration source bytes, including locally resolved source text in full mode. Geodata assets do not count toward this limit. The shared JSON body limit applies separately.
+                  description: Maximum total UTF-8 configuration source bytes, including locally resolved source text in full mode. Geodata assets do not count toward this limit. x-honk.max_body_bytes limits the JSON body separately.
                 max_sources:
                   $ref: '#/components/schemas/SafeUInt'
                   minimum: 1

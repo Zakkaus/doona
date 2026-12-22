@@ -11,7 +11,7 @@ import type {Api} from '../api/api';
 import type {EngineConfig} from '../api/engines';
 import {refetchAll} from './resourceCore';
 import {sourceAt} from '../dae/newSource';
-import {fitsBody} from '../dae/fitsBody';
+import {fitsBody, validationBodyLimit} from '../dae/fitsBody';
 import {sharedControl, useSharedControl} from './sharedControl';
 import {followSave, saveMove} from './configSaves';
 
@@ -184,12 +184,13 @@ export function useConfigEditor(refetch: () => unknown, {rethrow = false, shared
   const body = capabilities?.limits.max_json_body_bytes;
   const writeMax = capabilities?.resources.config.max_bytes;
   const validateMax = validation?.max_bytes;
+  const validateBody = validationBodyLimit(capabilities);
   const validateConfig = useCallback(
     (request: ConfigValidationRequest, signal: AbortSignal) =>
-      withinLimits({content: validateMax, body}, request.sources.map(source => source.content ?? '').join(''), request, () =>
+      withinLimits({content: validateMax, body: validateBody}, request.sources.map(source => source.content ?? '').join(''), request, () =>
         api.validateConfig(request, signal)
       ),
-    [api, validateMax, body]
+    [api, validateMax, validateBody]
   );
   const {busy, error, run, cancel} = useAction<'validate' | 'save'>({rethrow, shared});
   const [sourceId, setSourceId] = useState<string | null>(null);
@@ -220,7 +221,7 @@ export function useConfigEditor(refetch: () => unknown, {rethrow = false, shared
           if (canValidate && source.kind === 'main' && source.path !== '<redacted>') {
             const sources = [{id: source.id, path: source.path, content}];
             // A check too large to send is left to the write, which the backend validates itself.
-            if (fitsBody(sources, body)) {
+            if (fitsBody(sources, validateBody)) {
               const check = await validateConfig({sources, mode: 'full'}, signal);
               signal.throwIfAborted();
               if (!check.valid) return {diagnostics: check.diagnostics};
@@ -252,7 +253,7 @@ export function useConfigEditor(refetch: () => unknown, {rethrow = false, shared
           if (read?.ok === false && read.error?.name !== 'AbortError') throw new LocalError('ui.writtenNotRead');
           return {result};
         }),
-      [api, canValidate, validateConfig, writeMax, body, run, refetch]
+      [api, canValidate, validateConfig, writeMax, body, validateBody, run, refetch]
     )
   };
 }

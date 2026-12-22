@@ -1,5 +1,6 @@
 import type {ConfigSource, Node} from '../../../src/api/model';
 import {sha256} from '../../../src/api/hash';
+import {validationBodyLimit} from '../../../src/dae/fitsBody';
 import {validationSources} from '../../../src/dae/sources';
 import {isNodeLink, readNodeEntries} from '../../../src/dae/nodes';
 import {isQuotable, quote, scanConfig} from '../../../src/dae/text';
@@ -42,13 +43,14 @@ export async function validateContent(connection: Connection, source: ConfigSour
   if ((await sha256(source.content)) !== source.content_sha256) throw new LiteError('incomplete');
   const capability = connection.capabilities.resources.config_validate;
   if (!capability.available || !capability.modes?.includes('full')) throw new LiteError('validationUnavailable');
-  const sources = validationSources(config.sources, {id: source.id, content}, connection.capabilities.limits.max_json_body_bytes);
+  const limit = validationBodyLimit(connection.capabilities);
+  const sources = validationSources(config.sources, {id: source.id, content}, limit);
   if (!sources) throw new LiteError('incomplete');
   const request = {sources, mode: 'full' as const};
   const bytes = new TextEncoder();
   if (
     sources.reduce((n, item) => n + bytes.encode(item.content).length, 0) > (capability.max_bytes ?? Infinity) ||
-    bytes.encode(JSON.stringify(request)).length > connection.capabilities.limits.max_json_body_bytes
+    bytes.encode(JSON.stringify(request)).length > (limit ?? Infinity)
   )
     throw new LiteError('tooLarge');
   const result = await connection.api.validateConfig(request);
