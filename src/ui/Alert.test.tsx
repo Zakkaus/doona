@@ -1,6 +1,14 @@
 import {expect, it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
-import {ProblemAlert} from './Alert';
+import {InlineAlert, ProblemAlert} from './Alert';
+
+it('draws a close button only when it can be closed', () => {
+  expect(renderToStaticMarkup(<InlineAlert>Read-only</InlineAlert>)).not.toContain('<button');
+  const markup = renderToStaticMarkup(<InlineAlert onClose={() => {}}>Read-only</InlineAlert>);
+  expect(markup).toContain('rp-alert negative closable');
+  expect(markup).toMatch(/<button[^>]*class="rp-btn quiet icon close"/);
+  expect(markup).toMatch(/<button[^>]*aria-label="[^"]+"/);
+});
 
 it.each([
   [undefined, 'negative', 'alert'],

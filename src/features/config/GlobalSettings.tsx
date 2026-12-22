@@ -18,6 +18,7 @@ import {
 import type {PageProps} from '../../shell/routes';
 import {RestartNotice} from './RestartNotice';
 import {useGlobalSettings} from './useGlobalSettings';
+import {useDismissed} from '../shared/useDismissed';
 
 // The first read's Skeleton, drawn from the same groups and fields as the form: each real label, key and hint stays and
 // only the control is a bar, so nothing moves when the values arrive.
@@ -57,6 +58,7 @@ function GlobalSkeleton({groups}: {groups: ReturnType<typeof useGlobalSettings>[
 export function GlobalSettings(props: PageProps) {
   const t = useT();
   const m = useGlobalSettings(props);
+  const [readOnlyClosed, closeReadOnly] = useDismissed('config-read-only', 'config.readOnly');
   if (!m.available) return null;
   if (m.loading) return <GlobalSkeleton groups={m.groups} />;
   return (
@@ -79,7 +81,11 @@ export function GlobalSettings(props: PageProps) {
       {m.failure && <InlineAlert>{m.failure}</InlineAlert>}
       {m.restart.length > 0 && <RestartNotice settings={m.restart} sources={m.sources} command={m.restartCommand} />}
       {m.conflict && <InlineAlert>{t('config.changedOnDisk')}</InlineAlert>}
-      {m.source && !m.writable && <InlineAlert tone="informative">{t('config.readOnly')}</InlineAlert>}
+      {m.source && !m.writable && !readOnlyClosed && (
+        <InlineAlert tone="informative" onClose={closeReadOnly}>
+          {t('config.readOnly')}
+        </InlineAlert>
+      )}
       {m.groups.map(group => (
         <Card key={group.id} title={group.title}>
           <Toolbar className="top rp-fieldgrid">

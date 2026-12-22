@@ -2,7 +2,7 @@ import {formatLatency, localTime} from '../../i18n/format';
 import {useMemo, useState, type ReactNode} from 'react';
 import {LOCALE, useLang, useT} from '../../i18n';
 import {useDnsCacheCard, useDnsStatsTab} from './useDns';
-import {MissingData, MissingLine, useMissing} from '../shared/MissingData';
+import {MissingData, MissingNotice, useMissing} from '../shared/MissingData';
 import {Card, Bar, ChartWait, Empty, ErrorMessage, Kv, Link, Meter, Note, Segmented, SkeletonBody, TextTooltip} from '../../ui/ui';
 import type {DnsLogRecord} from '../../api/model';
 import {usePalette, Beeswarm, FactStrip, LegendItem, Waffle, type ChartFact, type SwarmPoint} from '../../ui/charts';
@@ -34,7 +34,7 @@ export function DnsStats({enabled, links}: {enabled: boolean | undefined; links:
       <DnsAnalysis
         records={noRecords}
         pending={<Empty>{missing?.text ?? t('dns.logUnavailable')}</Empty>}
-        notice={missing ? <MissingLine alert missing={missing} /> : <Note>{t('dns.logUnavailable')}</Note>}
+        notice={missing ? <MissingNotice notice="dns" missing={missing} /> : <Note>{t('dns.logUnavailable')}</Note>}
         unlogged
         cacheListed={cacheListed}
         counters={counters}

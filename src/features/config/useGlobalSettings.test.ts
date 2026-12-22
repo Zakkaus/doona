@@ -6,7 +6,11 @@ import type {ConfigDiagnostic, ConfigSource, EffectiveConfig} from '../../api/mo
 import {hookHarness} from '../../store/testHelpers';
 import {useGlobalSettings} from './useGlobalSettings';
 
-vi.mock('react', async original => ({...(await original<typeof import('react')>()), ...hookHarness.hooks}));
+vi.mock('react', async original => ({
+  ...(await original<typeof import('react')>()),
+  ...hookHarness.hooks,
+  useSyncExternalStore: (_subscribe: unknown, read: () => unknown) => read()
+}));
 vi.mock('../../store', () => ({
   useCapabilities: () => ({data: caps}),
   useConfig: () => config,

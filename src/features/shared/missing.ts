@@ -7,8 +7,8 @@ import type {Resource} from './limitCauses';
 import {recordingSettingsHref} from './link';
 
 // What a page says in place of data a feature that is off would give: one line with what is missing and why, then help
-// on how to turn it on or one link.
-export type Missing = {text: string; help?: LimitHelp; link?: LimitLink};
+// on how to turn it on or one link. `cause` stays the same in every language, for a closed notice to be remembered by.
+export type Missing = {cause: EngineReason['code']; text: string; help?: LimitHelp; link?: LimitLink};
 
 export const isLimited = (id: string): id is Resource => Object.hasOwn(resourceLabels, id);
 type Recorder = 'flows' | 'logs' | 'dns_log';
@@ -54,10 +54,11 @@ export function missingData(
     const found = reasonsHelp([reason], engineOf(version), t, lang);
     return found && {...found, links: [...found.links, ...links, requirements]};
   };
-  if (reason.code === 'config-unloaded') return {text: t('ov.lim.h.configNotLoaded'), help: help()};
-  const cause = causes[reason.code];
-  if (!cause) return undefined;
-  const value = t(cause);
+  const found = {cause: reason.code};
+  if (reason.code === 'config-unloaded') return {...found, text: t('ov.lim.h.configNotLoaded'), help: help()};
+  const key = causes[reason.code];
+  if (!key) return undefined;
+  const value = t(key);
   // The not-running cause is a sentence of its own and begins with honk's name, which stays in lower case.
   const alone = reason.code === 'starting-or-stopping' ? value : value.charAt(0).toUpperCase() + value.slice(1);
   const text = label === null ? alone : t('ui.valuePair', {label: label ?? t(resourceLabels[id]), value});
@@ -66,14 +67,14 @@ export function missingData(
     isRecorder(id) && runtime.available && runtime.fields?.includes(`record_${id}`) ? [{href: recordingSettingsHref, text: t('ui.recordingSettings')}] : [];
   switch (reason.code) {
     case 'recorder-off':
-      return {text, help: help()};
+      return {...found, text, help: help()};
     case 'recorded-on-demand':
-      return {text, help: {...help(settings)!, label: t('ov.lim.howTo')}};
+      return {...found, text, help: {...help(settings)!, label: t('ov.lim.howTo')}};
     case 'mode-off':
-      return {text, link: settings[0] ?? requirements};
+      return {...found, text, link: settings[0] ?? requirements};
     case 'build-lacks':
-      return {text, link: {href: docsHref(lang, 'honk-version'), text: t('ov.lim.docsVersion'), external: true}};
+      return {...found, text, link: {href: docsHref(lang, 'honk-version'), text: t('ov.lim.docsVersion'), external: true}};
     default:
-      return {text, link: requirements};
+      return {...found, text, link: requirements};
   }
 }

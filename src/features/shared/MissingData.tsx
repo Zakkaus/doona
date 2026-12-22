@@ -7,6 +7,7 @@ import SettingsIcon from '../../ui/icons/Settings';
 import {Button, Empty, InlineAlert, Link, PopoverDialog, TextLink} from '../../ui/ui';
 import type {LimitHelp} from './limitHint';
 import {isLimited, isRecorder, missingData, type Missing} from './missing';
+import {useDismissed, type Notice} from './useDismissed';
 
 // After S2's ContextualHelp, with its label beside the icon: a popover with the cause, the settings that lift it and a link.
 export function LimitHelpButton({help, quiet = true}: {help: LimitHelp; quiet?: boolean}) {
@@ -50,11 +51,12 @@ export function useMissing(id: string | null, empty = true, label?: string | nul
 
 // The line and its one action: centred where the data would be, with `inline` as a row inside other content, or with
 // `alert` as a notice above content that lacks it, whose action is a button whatever it leads to.
-export function MissingLine({missing, inline, alert}: {missing: Missing; inline?: boolean; alert?: boolean}) {
+export function MissingLine({missing, inline, alert, onClose}: {missing: Missing; inline?: boolean; alert?: boolean; onClose?: () => void}) {
   if (alert)
     return (
       <InlineAlert
         tone="notice"
+        onClose={onClose}
         action={
           missing.help ? (
             <LimitHelpButton help={missing.help} quiet={false} />
@@ -83,6 +85,14 @@ export function MissingLine({missing, inline, alert}: {missing: Missing; inline?
       {action && <div className="rp-cluster">{action}</div>}
     </Empty>
   );
+}
+
+// The `alert` notice with a close button. Closed, it leaves nothing, or with `keepLine` the inline row, for content that
+// would otherwise not say why it lacks data.
+export function MissingNotice({notice, missing, keepLine}: {notice: Notice; missing: Missing; keepLine?: boolean}) {
+  const [closed, close] = useDismissed(notice, missing.cause);
+  if (!closed) return <MissingLine alert missing={missing} onClose={close} />;
+  return keepLine ? <MissingLine inline missing={missing} /> : null;
 }
 
 // `children` is the page's own text, which stays when the reason is not known. `titled` sits under a title that names

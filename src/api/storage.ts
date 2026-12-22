@@ -35,6 +35,8 @@ export const storageKeys = {
   // Whether the node grids list only available nodes, for every group; see features/policies/aliveOnly.ts.
   aliveOnly: 'doona-alive-only',
   gettingStarted: 'doona-getting-started',
+  // The page notices the reader closed, per backend; see features/shared/useDismissed.ts.
+  dismissedNotices: 'doona-dismissed-notices',
   // The names the reader gave devices by MAC address; see store/deviceAliases.ts.
   deviceAliases: 'doona-device-aliases',
   // The password session; see api/session.ts.
