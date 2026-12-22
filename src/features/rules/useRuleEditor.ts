@@ -26,7 +26,7 @@ export type RuleEditorModel = {
   busy: boolean;
   addDisabled: boolean;
   addReason: string | null;
-  dialog: {kind: 'add'} | {kind: 'remove'; expression: string; help: string} | {kind: 'edit'; expression: string; fallback: boolean} | null;
+  dialog: {kind: 'add'} | {kind: 'remove'; expression: string; help: string} | {kind: 'edit'; expression: string; outbound: string; fallback: boolean} | null;
   dialogTitle: string;
   submitLabel: string;
   close: () => void;
@@ -58,8 +58,10 @@ type RuleEditorOptions<R extends EditedRule> = {
   target: string;
   anchor: (source: ConfigSource, rule: R) => RuleAnchor | null;
   // Where a rule goes at the end of a list whose fallback is not written, if anywhere.
-  end?: (sources: ConfigSource[]) => {source: ConfigSource; anchor: RuleAnchor} | null;
+  end?: (sources: ConfigSource[], rules: R[]) => {source: ConfigSource; anchor: RuleAnchor} | null;
   kinds: readonly RuleConditionKind[];
+  // What the list refuses in a typed condition, beyond the form every condition has.
+  accepts?: (condition: string) => boolean;
   reasons?: ReasonKeys;
   // What Cancel does beyond closing the dialog, such as dropping a navigation's seed.
   onClose?: () => void;
@@ -79,6 +81,7 @@ export function useRuleEditor<R extends EditedRule>({
   anchor,
   end,
   kinds,
+  accepts,
   reasons,
   onClose,
   link
@@ -194,7 +197,7 @@ export function useRuleEditor<R extends EditedRule>({
       dialog.kind !== 'add' ? dialog.rule : dialog.rules.find(rule => (form.before === 'end' ? rule.kind === 'fallback' : rule.rule_id === form.before));
     const appended =
       ((dialog.kind === 'add' && form.before === 'end') || (dialog.kind === 'edit' && rule?.kind === 'fallback')) && !rule?.source
-        ? (end?.(dialog.sources) ?? null)
+        ? (end?.(dialog.sources, dialog.kind === 'add' ? dialog.rules : []) ?? null)
         : null;
     const source = appended?.source ?? dialog.sources.find(source => source.id === rule?.source?.source_id);
     const at = appended?.anchor ?? (source && rule ? anchor(source, rule) : null);
@@ -226,7 +229,7 @@ export function useRuleEditor<R extends EditedRule>({
   };
   const conditionRows = conditions?.map(row => ({...row, draft: ruleDraftView(row.kind, row.value, true, serializeConditions([row]), '', t, kinds)})) ?? null;
   const first = conditions?.[0];
-  const rawDraft = ruleDraftView(first?.kind ?? kinds[0], first?.value ?? '', visual, condition, form.condition, t, kinds);
+  const rawDraft = ruleDraftView(first?.kind ?? kinds[0], first?.value ?? '', visual, condition, form.condition, t, kinds, accepts);
   const draft =
     visual && conditionRows
       ? {...rawDraft, valid: conditionRows.every(row => row.draft.valid), pickError: conditionRows.find(row => !row.draft.valid)?.draft.pickError}
@@ -236,7 +239,7 @@ export function useRuleEditor<R extends EditedRule>({
     dialog?.kind === 'remove'
       ? {kind: 'remove' as const, ...removalView(dialog.rule, sources, t)}
       : dialog?.kind === 'edit'
-        ? {kind: 'edit' as const, expression: dialog.rule.expression, fallback: dialog.rule.kind === 'fallback'}
+        ? {kind: 'edit' as const, expression: dialog.rule.expression, outbound: dialog.outbound, fallback: dialog.rule.kind === 'fallback'}
         : dialog && {kind: dialog.kind};
   const noPosition = !!list && !!config && !positions.length;
   const model: RuleEditorModel = {

@@ -9,14 +9,17 @@ import type {PageProps} from '../../shell/routes';
 import {
   dnsListEnd,
   dnsListShown,
+  dnsPipelineAnchor,
+  dnsPipelineEnd,
   dnsPipelineLists,
+  dnsPipelineParts,
   dnsRuleAnchor,
   dnsRuleTarget,
   type DnsPipelineList,
   type DnsPipelineRule,
   type DnsRuleListId
 } from '../../dae/ruleText';
-import {dnsDictionaryView, dnsPipelineView} from './view';
+import {dnsDictionaryView, dnsPipelineCondition, dnsPipelineView} from './view';
 import {offered} from '../../api/capabilities';
 import {useRuleEditor} from './useRuleEditor';
 import {parseRuleSeed, sectionSourceHref} from '../shared/link';
@@ -115,7 +118,8 @@ export function useDnsRuleLists() {
   return useMemo(() => ({request: dnsListShown(data, 'request'), response: dnsListShown(data, 'response'), pipelines: dnsPipelineLists(data)}), [data]);
 }
 
-// One list of honk's flat DNS pipeline as the rule dictionary renders it, without any edit.
+// One list of honk's flat DNS pipeline as the rule dictionary renders it. The `routing` list is edited as the request
+// list is; the others are read only.
 export function useDnsPipelineList({go, query}: PageProps, list: DnsPipelineList): DictionaryModel {
   const t = useT();
   const lang = useLang();
@@ -123,31 +127,41 @@ export function useDnsPipelineList({go, query}: PageProps, list: DnsPipelineList
   const available = offered(resources, 'dns_rules', {whileLoading: false});
   const rules = useDnsRules(available);
   const readable = available && offered(resources, 'config', {whileLoading: false});
+  const canWrite = list.id === 'routing' && readable && resources?.config.writable === true;
   const config = useConfig(readable);
   const retry = () => {
     config.refetch();
     rules.refetch();
   };
   const table = useMemo(
-    () => dnsPipelineView(list.rules, rules.data?.generation_id, config.data?.sources ?? [], t, lang),
-    [list.rules, rules.data?.generation_id, config.data, t, lang]
+    () => dnsPipelineView(list, rules.data?.generation_id, config.data?.sources ?? [], t, lang),
+    [list, rules.data?.generation_id, config.data, t, lang]
   );
   const params = new URLSearchParams(query);
   const landed = params.get('list') === list.id ? params.get('rule') : null;
   const [picked, setPicked] = useState<{landed: string | null; row: string | null}>({landed, row: landed});
   const editor = useRuleEditor<DnsPipelineRule>({
-    canWrite: false,
-    list: undefined,
-    config: undefined,
+    canWrite,
+    list: rules.data && {rules: list.rules, generation_id: rules.data.generation_id},
+    config: config.data,
     retry,
-    positions: [],
-    target: '',
-    anchor: () => null,
-    kinds: dnsConditionKinds.request
+    positions: table.positions,
+    target: table.outbounds[0]?.id ?? '',
+    anchor: dnsPipelineAnchor,
+    end: dnsPipelineEnd,
+    kinds: dnsConditionKinds.request,
+    accepts: dnsPipelineCondition,
+    reasons: {conditionInvalid: 'rule.dns.pipelineConditionInvalid', targetMissing: 'rule.dns.actionMissing'}
   });
+  // A rule may target what the list does not offer, such as a chain; its edit offers that too, as written.
+  const {dialog} = editor.model;
+  const shown =
+    dialog?.kind === 'edit' && !table.outbounds.some(({id}) => id === dialog.outbound)
+      ? {...table, outbounds: [{id: dialog.outbound, label: dialog.outbound}, ...table.outbounds]}
+      : table;
   return {
     ...editor.model,
-    table,
+    table: shown,
     selected: picked.landed === landed ? picked.row : landed,
     select: (row: string | null) => setPicked({landed, row}),
     landed,
@@ -155,8 +169,8 @@ export function useDnsPipelineList({go, query}: PageProps, list: DnsPipelineList
       label: t(list.titleKey, {name: list.resolver}),
       empty: t('rule.dns.empty'),
       target: t('rule.dns.action'),
-      placeholder: '',
-      addHelp: '',
+      placeholder: 'qname(geosite: cn)',
+      addHelp: t('rule.dns.addHelp'),
       must: false,
       hits: false,
       wideTarget: true
@@ -167,7 +181,11 @@ export function useDnsPipelineList({go, query}: PageProps, list: DnsPipelineList
     loading: rules.loading && !rules.data,
     error: rules.error ?? config.error,
     retry,
-    openSource: (query: string) => go('config', query)
+    openSource: (query: string) => go('config', query),
+    openEdit: id => {
+      const rule = list.rules.find(rule => rule.rule_id === id);
+      if (rule) editor.open({kind: 'edit', rule, outbound: dnsPipelineParts(rule).target, must: false});
+    }
   };
 }
 
