@@ -1,4 +1,5 @@
-/** Usage: node tools/conformance.mjs <server-root> [--token T] [--only ids] [--skip ids] [--json] [--timeout ms] [--contract path]; Node 22+; exits 0/1/2 for pass/contract failure/usage or unreachable.
+/** Usage: node tools/conformance.mjs <server-root> [--only ids] [--skip ids] [--json] [--timeout ms] [--contract path]; Node 22+; exits 0/1/2 for pass/contract failure/usage or unreachable.
+ * A bearer token comes from DOONA_TOKEN; `read -rs DOONA_TOKEN && export DOONA_TOKEN` keeps it out of the shell history.
  * Read-only walk: discovery first, GET observe only, one cursor page and one SSE reconnect; skips unavailable, auth-blocked, unresolvable, and mutating operations, supports reverse-proxy prefixes and older --contract bundles. */
 import {readFileSync} from 'node:fs';
 import {pathToFileURL} from 'node:url';
@@ -396,12 +397,12 @@ export async function walk({baseUrl, fetch = globalThis.fetch, token, timeout, o
   return {checks, summary};
 }
 
-const usage = 'Usage: node tools/conformance.mjs <base-url> [--token T] [--only opId,...] [--skip opId,...] [--json] [--timeout ms] [--contract file]';
+const usage = 'Usage: node tools/conformance.mjs <base-url> [--only opId,...] [--skip opId,...] [--json] [--timeout ms] [--contract file]';
 
 async function main(args) {
   try {
     if (!args.length || args[0].startsWith('--')) throw new Error(usage);
-    const config = {baseUrl: args[0]};
+    const config = {baseUrl: args[0], token: process.env.DOONA_TOKEN || undefined};
     let json = false;
     let contractFile;
     const seen = new Set();
@@ -413,7 +414,7 @@ async function main(args) {
         json = true;
         continue;
       }
-      if (!['--token', '--only', '--skip', '--timeout', '--contract'].includes(flag) || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error(usage);
+      if (!['--only', '--skip', '--timeout', '--contract'].includes(flag) || !args[i + 1] || args[i + 1].startsWith('--')) throw new Error(usage);
       const value = args[++i];
       const name = flag.slice(2);
       if (name === 'contract') {

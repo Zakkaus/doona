@@ -130,8 +130,10 @@ export function createInventory(
       signal?.throwIfAborted();
       if (!(capabilities.extensions?.['x-honk'] as HonkResources | undefined)?.node_share_link.available)
         throw new ApiError(404, 'capability_not_supported', 'Share links are unavailable');
-      const node = nodes.find(n => n.id === id);
-      if (!node) throw new ApiError(404, 'not_found', 'No such node');
+      const node = found(
+        nodes.find(n => n.id === id),
+        'Node'
+      );
       if (!node.server) throw new ApiError(422, 'unsupported_value', 'The node cannot be written as a share link');
       const scheme = node.protocol === 'shadowsocks' ? 'ss' : node.protocol;
       return {link: `${scheme}://demo@${node.server}:${node.port}#${encodeURIComponent(node.name)}`};
@@ -139,8 +141,10 @@ export function createInventory(
     // The node detail adds each health row's last successful samples (embed-v2), oldest first.
     node: async (id, signal) => {
       signal?.throwIfAborted();
-      const node = nodes.find(n => n.id === id);
-      if (!node) throw new ApiError(404, 'not_found', 'No such node');
+      const node = found(
+        nodes.find(n => n.id === id),
+        'Node'
+      );
       const now = Date.now();
       return {
         ...structuredClone(node),

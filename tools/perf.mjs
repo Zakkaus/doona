@@ -5,7 +5,7 @@
 // of going back to one rebuilt after it was dropped. Numbers are medians
 // of PERF_RUNS runs, three by default. PERF_ONLY=regex runs only the scenarios whose name matches.
 import {chromium} from '@playwright/test';
-import {signInDemo} from './demo-session.mjs';
+import {loadingState, signInDemo} from './demo-session.mjs';
 
 const base = process.argv[2] ?? 'http://127.0.0.1:4177';
 // Every page with what marks it ready; a page missing here is neither measured nor waited for.
@@ -49,8 +49,8 @@ async function ready(page) {
   await page.locator(`.rp-side a[href="#/${route}"][aria-current=page]`).waitFor({state: 'attached'});
   await page.locator('.rp-content').locator(content[route]).filter({visible: true}).first().waitFor();
   await page.waitForFunction(
-    () => !Array.from(document.querySelectorAll('.rp-content .rp-empty[role=status]')).some(element => element.checkVisibility()),
-    null,
+    loading => !Array.from(document.querySelectorAll(`.rp-content ${loading}`)).some(element => element.checkVisibility()),
+    loadingState,
     {timeout: 60_000}
   );
 }

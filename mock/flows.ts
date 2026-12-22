@@ -3,6 +3,7 @@ import {addressPort, sourceIp} from '../src/api/selectors';
 import {rules} from './rules';
 import {configRules, flowLeaf} from './fixtures/configuration';
 import {generationId} from './fixtures/clock';
+import {geosites} from './routing';
 
 type FlowFields = Pick<Connection, 'chain' | 'chain_source' | 'rule_id' | 'rule_expression' | 'rule_source' | 'ingress' | 'domain_source'>;
 export type ConnectionSeed = Omit<Connection, keyof FlowFields>;
@@ -23,29 +24,9 @@ export function flowFields(input: FlowDetail['input'], steps: FlowStep[]): FlowF
 
 // Keep mock flow evidence aligned with the shared rule dictionary.
 const ruleTable: Array<[string[], string]> = [
-  [
-    [
-      'taobao.com',
-      'tmall.com',
-      'alipay.com',
-      'alicdn.com',
-      'weixin.qq.com',
-      'wechat.com',
-      'zhihu.com',
-      'zhimg.com',
-      'douyin.com',
-      'iqiyi.com',
-      'youku.com',
-      'weibo.com',
-      'jd.com',
-      'xiaohongshu.com',
-      'baidu.com',
-      'bilibili.com'
-    ],
-    'r4'
-  ],
-  [['telegram.org', 't.me'], 'r5'],
-  [['openai.com', 'chatgpt.com', 'oaistatic.com'], 'r7']
+  [geosites.cn, 'r4'],
+  [geosites.telegram, 'r5'],
+  [geosites.openai, 'r7']
 ];
 const ruleOf = (id: string) => rules.find(rule => rule.id === id)!;
 function ruleFor(domain: string): {id: string; expression: string} | null {

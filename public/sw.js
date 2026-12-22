@@ -84,7 +84,7 @@ self.addEventListener('fetch', event => {
       const fresh = await fetch(request);
       // A host may answer a missing file with the page; caching that would keep the file missing once it is installed.
       if (fresh.ok && fresh.type === 'basic' && !fresh.redirected && !fresh.headers.get('content-type')?.includes('html'))
-        await cache.put(request, fresh.clone());
+        await cache.put(request, fresh.clone()).catch(() => {});
       return fresh;
     })()
   );

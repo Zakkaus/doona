@@ -2,7 +2,7 @@
 set -eu
 
 root=$(CDPATH='' cd -- "$(dirname -- "$0")/.." && pwd -P)
-out=${TMPDIR:-/tmp}/doona-demo
+out=''
 push=false
 while [ "$#" -gt 0 ]; do
     case "$1" in
@@ -15,6 +15,7 @@ while [ "$#" -gt 0 ]; do
         *) echo "Usage: $0 [--out directory] [--push]" >&2; exit 1 ;;
     esac
 done
+[ -n "$out" ] || out=$(mktemp -d)
 out=$(realpath -m -- "$out")
 case "$out/" in "$root/"*) echo 'Output must be outside the checkout' >&2; exit 1 ;; esac
 case "$root/" in "$out/"*) echo 'Output must not contain the checkout' >&2; exit 1 ;; esac
@@ -47,6 +48,7 @@ if "$push"; then
     trap 'rm -rf -- "$checkout"' 0
     trap 'exit 1' HUP INT TERM
     cp -R -- "$out/." "$checkout/"
+    rm -rf -- "$checkout/.git"
     git -C "$checkout" init --initial-branch=gh-pages
     git -C "$checkout" add --all
     git -C "$checkout" commit -m 'build(demo): publish doona and lite'

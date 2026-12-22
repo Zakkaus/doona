@@ -63,6 +63,11 @@ if jq -e '.user.type == "Bot" or (["OWNER", "MEMBER", "COLLABORATOR"] | index($A
     --arg association "$(jq -r .author_association <<< "$item")" <<< "$item" >/dev/null; then
     exit
 fi
+state=$(jq -r .state <<< "$item")
+# A closed item is the bot's to change only when the bot closed it.
+if [[ $state == closed && $(jq -r '.closed_by.login // ""' <<< "$item") != 'github-actions[bot]' ]]; then
+    exit
+fi
 kind=$(jq -r 'if .pull_request then "pr" else "issue" end' <<< "$item")
 failures=$(jq -r '.body // ""' <<< "$item" | check_body "$kind")
 label=template-violation
@@ -94,12 +99,12 @@ elif [[ $(jq -r .body <<< "$comment") != "$message" ]]; then
 fi
 
 if [[ $failed != 0 ]]; then
-    if ! gh api "$repo/labels/$label" --silent; then
-        gh label create "$label" --repo "$GITHUB_REPOSITORY" --color D93F0B \
-            --description 'Issue or PR template needs correction' || gh api "$repo/labels/$label" --silent
-    fi
-    gh api "$repo/issues/$number/labels" -f "labels[]=$label" --silent
-    if [[ $(jq -r .state <<< "$item") == open ]]; then
+    if [[ $state == open ]]; then
+        if ! gh api "$repo/labels/$label" --silent; then
+            gh label create "$label" --repo "$GITHUB_REPOSITORY" --color D93F0B \
+                --description 'Issue or PR template needs correction' || gh api "$repo/labels/$label" --silent
+        fi
+        gh api "$repo/issues/$number/labels" -f "labels[]=$label" --silent
         if [[ $kind == issue ]]; then
             gh issue close "$number" --repo "$GITHUB_REPOSITORY" --reason 'not planned'
         else
@@ -107,7 +112,7 @@ if [[ $failed != 0 ]]; then
         fi
     fi
 else
-    if [[ $(jq -r .state <<< "$item") == closed ]]; then
+    if [[ $state == closed ]]; then
         gh "$kind" reopen "$number" --repo "$GITHUB_REPOSITORY"
     fi
     gh api "$repo/issues/$number/labels/$label" -X DELETE --silent

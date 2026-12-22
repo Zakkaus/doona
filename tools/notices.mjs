@@ -210,9 +210,13 @@ export function stageNotices(stage, list, root = ROOT) {
   const manifest = readJson(list);
   if (!Array.isArray(manifest.packages) || !Array.isArray(manifest.buildRuntime) || typeof manifest.root !== 'string')
     throw new Error(`Invalid bundled package list: ${list}`);
-  const directories = manifest.packages.filter(directory => !manifest.buildRuntime.includes(readJson(join(directory, 'package.json')).name));
+  // The list's paths are relative to the repository.
+  const checkout = realpathSync(root);
+  const directories = manifest.packages
+    .map(directory => resolve(checkout, directory))
+    .filter(directory => !manifest.buildRuntime.includes(readJson(join(directory, 'package.json')).name));
   const {packages, skipped} = dependencyLicenses(directories, root);
-  const licenses = {packages: [...packages, ...buildRuntimeLicenses(manifest.root, manifest.buildRuntime)].sort(byNameVersion), skipped};
+  const licenses = {packages: [...packages, ...buildRuntimeLicenses(resolve(checkout, manifest.root), manifest.buildRuntime)].sort(byNameVersion), skipped};
   writeFileSync(join(stage, NOTICES), formatNotices(licenses));
   return licenses;
 }

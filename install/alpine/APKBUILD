@@ -3,7 +3,8 @@
 pkgname=doona
 pkgver=0.1.0_rc8
 pkgrel=0
-_pkgver=${pkgver/_beta/-beta.}
+_pkgver=${pkgver/_alpha/-alpha.}
+_pkgver=${_pkgver/_beta/-beta.}
 _pkgver=${_pkgver/_rc/-rc.}
 pkgdesc="Web UI for the daeuniverse engines"
 url="https://github.com/Zakkaus/doona"

@@ -66,6 +66,7 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - run: pnpm check:case
       - run: pnpm typecheck
       - run: pnpm lint
       - run: pnpm check:i18n
@@ -73,6 +74,8 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm -C apps/lite install --frozen-lockfile
       - run: pnpm -C apps/lite check
+      - run: pnpm -C apps/lite build
+      - run: pnpm -C apps/lite check:size
       - run: pnpm check:gen
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -254,17 +257,8 @@ jobs:
         env:
           DOONA_E2E_FIREFOX: '1'
         run: |
-          cat > playwright.firefox.config.ts <<'TS'
-          import config from './playwright.config';
-          export default {
-            ...config,
-            projects: config.projects.filter(project => project.name === 'firefox').map(project => ({
-              ...project, testMatch: ['connections.spec.ts', 'router.spec.ts']
-            }))
-          };
-          TS
           pnpm build
-          pnpm exec playwright test --config=playwright.firefox.config.ts
+          pnpm exec playwright test --project=firefox
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: ${{ !cancelled() }}
         with:
@@ -306,7 +300,7 @@ jobs:
               q: `repo:${context.repo.owner}/${context.repo.repo} is:issue in:title "${title}"`,
               sort: 'created', order: 'asc', per_page: 100
             });
-            const issue = issues.find(issue => issue.title === title);
+            const issue = issues.find(issue => issue.title === title && issue.user?.login === 'github-actions[bot]');
             if (issue) {
               await github.rest.issues.update({...context.repo, issue_number: issue.number, body, state: 'open'});
             } else {

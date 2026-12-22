@@ -75,8 +75,8 @@ class Server(ThreadingHTTPServer):
 
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('port', nargs='?', type=int, default=4173)
-    parser.add_argument('directory', nargs='?', default='.')
+    parser.add_argument('port', type=int)
+    parser.add_argument('directory')
     parser.add_argument('--prefix', default='')
     parser.add_argument('--worker-update', action='store_true')
     args = parser.parse_args()
@@ -84,4 +84,4 @@ if __name__ == '__main__':
     if prefix and (not prefix.startswith('/') or posixpath.normpath(prefix) != prefix or any(c in prefix for c in '?#%')):
         parser.error('--prefix must be an absolute URL path, such as /ui')
     handler = functools.partial(NoCache, directory=args.directory, prefix=prefix, worker_update=args.worker_update)
-    Server(('0.0.0.0', args.port), handler).serve_forever()
+    Server(('127.0.0.1', args.port), handler).serve_forever()

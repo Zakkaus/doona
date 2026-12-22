@@ -5,8 +5,28 @@ import {instanceId} from './fixtures/clock';
 
 type Evaluation = RoutingTraceResponse['evaluations'][number];
 type Condition = Evaluation['rules'][number]['conditions'][number];
-const geosites: Record<string, string[]> = {
-  cn: ['cn', 'bilibili.com', 'baidu.com', 'qq.com'],
+// The demo's geosite categories, shared by the recorded flows and the route trace.
+export const geosites: Record<string, string[]> = {
+  cn: [
+    'cn',
+    'bilibili.com',
+    'baidu.com',
+    'qq.com',
+    'taobao.com',
+    'tmall.com',
+    'alipay.com',
+    'alicdn.com',
+    'weixin.qq.com',
+    'wechat.com',
+    'zhihu.com',
+    'zhimg.com',
+    'douyin.com',
+    'iqiyi.com',
+    'youku.com',
+    'weibo.com',
+    'jd.com',
+    'xiaohongshu.com'
+  ],
   telegram: ['telegram.org', 'telegram.me', 't.me', 'telegra.ph'],
   openai: ['openai.com', 'chatgpt.com', 'oaistatic.com']
 };

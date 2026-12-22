@@ -26,8 +26,8 @@ gh run download <run-id> -n openwrt-recipe -D install/openwrt/doona
 gh run download <run-id> -n alpine-recipe -D install/alpine
 ```
 
-Before submitting the Gentoo and Nix recipes, generate the Gentoo `Manifest` with
-`ebuild doona-0.1.0_rc8.ebuild manifest` and replace both Nix `lib.fakeHash` values using `SHA256SUMS`.
+After a version bump, regenerate the Gentoo `Manifest` with `ebuild doona-<PV>.ebuild manifest` and update both Nix
+hashes from the release's `SHA256SUMS`.
 
 The release workflow builds Alpine and OpenWrt 25.12 apk packages from the APKBUILD and the OpenWrt Makefile, using the
 archives of the same run instead of the download URLs: `tools/package-alpine.sh` runs `abuild` in an Alpine 3.24
@@ -51,7 +51,7 @@ package metadata follows each package manager's ordering rules. The same names a
 | OpenWrt ipk (24.10 and earlier, opkg) | `doona_0.1.0-rc.8-1_all.ipk`                  | `0.1.0~rc.8-1`                                   |
 | OpenWrt apk (25.12, apk-tools 3)      | `doona-0.1.0_rc8-r1.apk`                      | `0.1.0_rc8-r1`                                   |
 | Alpine apk                            | `doona-0.1.0-rc.8-r0.alpine.apk`              | `0.1.0_rc8-r0`                                   |
-| Arch                                  | `doona-0.1.0rc5-1-any.pkg.tar.zst`            | pkgver `0.1.0rc5`, pkgrel `1`, default epoch `0` |
+| Arch                                  | `doona-0.1.0rc8-1-any.pkg.tar.zst`            | pkgver `0.1.0rc8`, pkgrel `1`, default epoch `0` |
 | Alpine APKBUILD                       | Download the three archives above             | pkgver `0.1.0_rc8`, pkgrel `0`                   |
 | Gentoo ebuild                         | Download the program and fonts archives above | PV `0.1.0_rc8`                                   |
 | OpenWrt Makefile                      | Download the three archives above             | PKG_VERSION `0.1.0_rc8`, PKG_RELEASE `1`         |
@@ -62,7 +62,7 @@ container, the OpenWrt SDK for 24.10 (ipk) and 25.12 (apk), and nfpm 2.47 for de
 installed and removed in its target root filesystem (Debian 13, Fedora 42, openSUSE Tumbleweed, Arch, OpenWrt 24.10
 and 25.12, Alpine 3.22), and the ebuild through `pkgcheck scan` and `emerge` in both USE states on an amd64 Gentoo host.
 The ebuild keywords the architectures listed in `KEYWORDS`; only amd64 was exercised in that local check.
-Replace placeholder hashes and generate the required checksums or manifests before submission.
+Update the hashes, checksums and manifests to the submitted version first.
 
 The overlay's `AGENTS.md` governs the ebuild's submission: commit with `pkgdev commit --scan false --signoff`
 under the subject `net-proxy/doona: new package, add 0.1.0_rc8`, keep the `Manifest` in the same commit, and add
