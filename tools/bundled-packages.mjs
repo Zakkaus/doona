@@ -1,7 +1,10 @@
 import {realpathSync} from 'node:fs';
-import {resolve} from 'node:path';
+import {relative, resolve} from 'node:path';
+import {fileURLToPath} from 'node:url';
 
 export const PACKAGE_LIST = '.vite/bundled-packages.json';
+// The list is part of the build output, so its paths are relative to the repository.
+const repository = realpathSync(fileURLToPath(new URL('..', import.meta.url)));
 
 // Use the last node_modules segment so pnpm stores and nested dependencies retain their exact installed versions.
 function packageDirectory(id, root) {
@@ -30,7 +33,9 @@ export function bundledPackagesPlugin(buildRuntime) {
       this.emitFile({
         type: 'asset',
         fileName: PACKAGE_LIST,
-        source: JSON.stringify({root, packages: [...packages].sort(), buildRuntime}, null, 2) + '\n'
+        source:
+          JSON.stringify({root: relative(repository, root), packages: [...packages].map(path => relative(repository, path)).sort(), buildRuntime}, null, 2) +
+          '\n'
       });
     }
   };

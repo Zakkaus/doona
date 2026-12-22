@@ -7,7 +7,7 @@ import {mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:
 import {createRequire} from 'node:module';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
-import {signInDemo} from './demo-session.mjs';
+import {loadingState, signInDemo} from './demo-session.mjs';
 import {langs} from './languages.mjs';
 
 if (process.argv.includes('--help') || process.argv.includes('-h')) {
@@ -112,6 +112,9 @@ async function screenshot(page, path, options = {}, lossy = false) {
   const png = await page.screenshot(options);
   execFileSync('cwebp', ['-quiet', ...(lossy ? ['-q', '78'] : ['-lossless', '-z', '9']), '-o', path + '.webp', '--', '-'], {input: png});
 }
+// Waits until no first-load state is on view.
+const loaded = page =>
+  page.waitForFunction(loading => !Array.from(document.querySelectorAll(`.rp-content ${loading}`)).some(element => element.checkVisibility()), loadingState);
 // `live` keeps the real clock, which the activity charts need to gather samples; `widgets` keeps the default panel;
 // `storage` sets further localStorage keys after those.
 async function openPage(browser, lang, route, ready, options = {}, {live = false, widgets = false, storage = {}} = {}) {
@@ -138,7 +141,7 @@ async function openPage(browser, lang, route, ready, options = {}, {live = false
   const page = await context.newPage();
   await page.goto(`${baseURL}/${route}`);
   await page.locator(ready).first().waitFor();
-  await page.waitForFunction(() => !document.querySelector('.rp-content .rp-empty[role=status]'));
+  await loaded(page);
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
@@ -722,7 +725,7 @@ try {
     const page = await context.newPage();
     await page.goto(`${baseURL}/#/activity`);
     await page.locator('.rp-donut path').first().waitFor();
-    await page.waitForFunction(() => !document.querySelector('.rp-content .rp-empty[role=status]'));
+    await loaded(page);
     await page.evaluate(() => document.fonts.ready);
     await samples(page);
     tiles.push(await page.screenshot());
@@ -758,7 +761,7 @@ try {
       const page = await context.newPage();
       await page.goto(`${baseURL}/${route}`);
       await page.locator(ready).first().waitFor();
-      await page.waitForFunction(() => !document.querySelector('.rp-content .rp-empty[role=status]'));
+      await loaded(page);
       await page.evaluate(() => document.fonts.ready);
       if (name === 'activity') await samples(page);
       await screenshot(page, join(dir, lang, `${name}-${scheme}`));

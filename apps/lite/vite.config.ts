@@ -4,6 +4,7 @@ import {astryxStylex} from '@astryxdesign/build/vite';
 import {fileURLToPath} from 'node:url';
 import {createRequire} from 'node:module';
 import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
 import {cataloguePart} from '../../tools/catalogue-parts.mjs';
 import {bundledPackagesPlugin} from '../../tools/bundled-packages.mjs';
 
@@ -16,6 +17,19 @@ export default defineConfig({
     bundledPackagesPlugin(['vite', 'rolldown']),
     ...astryxStylex(),
     react(),
+    {
+      // The content policy allows the one inline script, which stamps the stored theme and language, by its hash.
+      name: 'boot-script-hash',
+      transformIndexHtml: {
+        order: 'post',
+        handler(html) {
+          const digest = createHash('sha256')
+            .update(/<script>([\s\S]*?)<\/script>/.exec(html)![1])
+            .digest('base64');
+          return html.replace("default-src 'self';", `default-src 'self'; script-src 'self' 'sha256-${digest}';`);
+        }
+      }
+    },
     {
       name: 'lite-boundary',
       enforce: 'pre',

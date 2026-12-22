@@ -6,3 +6,7 @@ export function signInDemo() {
   localStorage.setItem('doona-profile', 'demo');
   localStorage.setItem('doona-session', JSON.stringify(session));
 }
+
+// Every first-load state, as e2e/fixtures.ts's loadingState, so a tool waits for a page's data.
+export const loadingState =
+  ':is(.rp-empty[role=status], .rp-skeleton, .rp-skeleton-body, .rp-skeleton-cards, .rp-page-skeleton, .rp-skeleton-group, .rp-table-skeleton, .rp-facts:has(> [role=status]))';

@@ -30,7 +30,7 @@ install:
 	$(INSTALL) -Dm644 README.md "$(DOCDIR)/README.md"
 	$(INSTALL) -Dm644 README.en.md "$(DOCDIR)/README.en.md"
 	$(INSTALL) -Dm644 CHANGELOG.md "$(DOCDIR)/CHANGELOG.md"
-	node tools/notices.mjs "$(DOCDIR)"
+	node tools/notices.mjs "$(DOCDIR)" dist/.vite/bundled-packages.json
 
 install-fonts:
 	@test -d dist/fonts || { echo 'run make build first' >&2; exit 1; }

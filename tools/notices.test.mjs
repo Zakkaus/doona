@@ -1,6 +1,6 @@
 import {existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
-import {dirname, join} from 'node:path';
+import {dirname, join, relative} from 'node:path';
 import {afterEach, expect, it} from 'vitest';
 import {bundledPackagesPlugin, PACKAGE_LIST} from './bundled-packages.mjs';
 import {citedLicenses, missingLicenses, NOTICES, PROGRAM_LICENSES, ROOT, splitCopyright, stageNotices} from './notices.mjs';
@@ -278,8 +278,10 @@ it('records chunk and asset packages, resolves pnpm paths, and excludes unbundle
     }
   );
   expect(manifest).toEqual({
-    root,
+    root: relative(ROOT, root),
     buildRuntime: ['vite', 'rollup'],
-    packages: [join(root, 'node_modules/zeta'), join(root, 'node_modules/@scope/beta'), join(nested, 'node_modules/.pnpm/pkg@2/node_modules/@scope/pkg')].sort()
+    packages: [join(root, 'node_modules/zeta'), join(root, 'node_modules/@scope/beta'), join(nested, 'node_modules/.pnpm/pkg@2/node_modules/@scope/pkg')]
+      .map(path => relative(ROOT, path))
+      .sort()
   });
 });

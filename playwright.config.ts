@@ -23,7 +23,7 @@ export default defineConfig({
     {name: 'chromium', testIgnore: 'subpath.spec.ts', use: {...devices['Desktop Chrome']}},
     {name: 'subpath', testMatch: 'subpath.spec.ts', use: {...devices['Desktop Chrome'], baseURL: 'http://127.0.0.1:4186'}},
     ...(process.env.DOONA_E2E_FIREFOX === '1'
-      ? [{name: 'firefox', testMatch: ['connections.spec.ts', 'dashboard.spec.ts'], use: {...devices['Desktop Firefox']}}]
+      ? [{name: 'firefox', testMatch: ['connections.spec.ts', 'router.spec.ts'], use: {...devices['Desktop Firefox']}}]
       : []),
     ...(webkit
       ? [
