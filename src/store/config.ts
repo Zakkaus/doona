@@ -274,11 +274,14 @@ export function useConfigRevisionAction(config: EngineConfig | null) {
             const fresh = await api.configRevisions(config, signal);
             if (fresh.active !== head) return {changed: fresh.active};
           }
-          const accepted = await (revision === null ? api.importConfig(config, replace, signal) : api.activateConfigRevision(config, revision, signal)).catch(
-            error => {
-              throw activationError(error) ?? error;
-            }
-          );
+          const accepted = await (
+            revision === null ? api.importConfig(config, replace, signal) : api.activateConfigRevision(config, revision, signal, head)
+          ).catch(error => {
+            if (revision !== null && error instanceof ApiError && error.status === 412) return null;
+            throw activationError(error) ?? error;
+          });
+          // Another write moved the head after it was read above.
+          if (!accepted) return {changed: (await api.configRevisions(config, signal)).active};
           setPending({revision, head, operation: accepted});
           const operation = await settle(api, accepted, signal);
           setPending(null);

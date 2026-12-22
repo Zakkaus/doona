@@ -40,6 +40,11 @@ it.each([null, 1])('requires confirmation again when the fresh head differs befo
   expect(fresh).toHaveBeenCalledWith(config, expect.any(AbortSignal));
   expect(importing).not.toHaveBeenCalled();
   expect(activating).not.toHaveBeenCalled();
+  // The head can also move between that read and the activation, which honk then refuses.
+  if (revision === null) return;
+  fresh.mockResolvedValueOnce(list);
+  activating.mockRejectedValue(refused);
+  expect(await action.apply(revision, true, list.active)).toEqual({changed: 12345});
 });
 
 it('passes the 412 on and forgets nothing when the file changed or the refetch failed', () => {

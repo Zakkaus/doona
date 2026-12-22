@@ -76,7 +76,8 @@ export interface Api {
   configRevisions(config: EngineConfig, signal?: AbortSignal): Promise<ConfigRevisionList>;
   configRevision(config: EngineConfig, revision: number, signal?: AbortSignal): Promise<ConfigRevisionDetail>;
   renameConfigRevision(config: EngineConfig, revision: number, name: string | null, signal?: AbortSignal): Promise<ConfigRevision>;
-  activateConfigRevision(config: EngineConfig, revision: number, signal?: AbortSignal): Promise<OperationAccepted>;
+  // Refused with 412 when `head` is given and is no longer the active revision; a honk that predates the check ignores it.
+  activateConfigRevision(config: EngineConfig, revision: number, signal?: AbortSignal, head?: number | null): Promise<OperationAccepted>;
   discovery(signal?: AbortSignal): Promise<components['schemas']['Discovery']>;
   version(signal?: AbortSignal): Promise<Version>;
   capabilities(signal?: AbortSignal): Promise<Capabilities>;
