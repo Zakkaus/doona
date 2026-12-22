@@ -35,3 +35,13 @@ it('gives the hit rate and the outcomes a page without a log shows', () => {
   expect(view.total).toBe(250);
   expect(dnsCounterShares(stats({cache_hit: '300'})).hitRate).toBeNull();
 });
+
+it('counts SERVFAIL and errors as failures of all queries', () => {
+  const outcomes = {outcome_positive: '150', outcome_nodata: '10', outcome_nxdomain: '10', outcome_servfail: '15', outcome_rejected: '10', outcome_error: '5'};
+  expect(dnsCounterShares(stats(outcomes)).failureRate).toBe(0.1);
+  const none = Object.fromEntries(Object.keys(outcomes).map(counter => [counter, '0']));
+  expect(dnsCounterShares(stats(none)).failureRate).toBeNull();
+  const {outcome_nodata, ...missing} = outcomes;
+  expect(dnsCounterShares(stats(missing)).failureRate).toBeNull();
+  expect(dnsCounterShares(stats({...outcomes, outcome_nodata: '-1'})).failureRate).toBeNull();
+});

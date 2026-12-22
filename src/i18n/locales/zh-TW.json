@@ -489,6 +489,7 @@
   "dns.chart.coverage": "快取範圍",
   "dns.chart.entries": "條目",
   "dns.chart.failureRate": "失敗率",
+  "dns.chart.failureSinceStart": "honk 啟動以來",
   "dns.chart.latency": "上游查詢的延遲",
   "dns.chart.median": "中位數",
   "dns.chart.medianKey": "各上游的中位數",

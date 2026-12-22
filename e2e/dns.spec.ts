@@ -493,6 +493,8 @@ test('without the log the page keeps its tabs and cards, and each empty one says
   for (const name of ['Upstream query latency', 'Top queries']) await expect(page.getByRole('region', {name, exact: true})).toContainText(why);
   await expect(page.locator('.rp-facts > div').filter({hasText: /^P95/})).toContainText('—');
   await expect(page.locator('.rp-facts > div').filter({hasText: /^Cache hit rate/})).toContainText('84%');
+  // Failed of all queries the counters saw, 95 of 58,010, and said so.
+  await expect(page.locator('.rp-facts > div').filter({hasText: /^Failure rate/})).toContainText('<1%Since honk started');
   await expect(page.getByRole('region', {name: 'Outcomes', exact: true}).locator('.legend li').first()).toContainText('90%');
   await expect(page.getByRole('region', {name: 'Cache', exact: true})).toBeVisible();
   await expect(page.getByRole('region', {name: 'Counters', exact: true})).toContainText('48,210');

@@ -489,6 +489,7 @@
   "dns.chart.coverage": "缓存范围",
   "dns.chart.entries": "条目",
   "dns.chart.failureRate": "失败率",
+  "dns.chart.failureSinceStart": "honk 启动以来",
   "dns.chart.latency": "上游查询的延迟",
   "dns.chart.median": "中位数",
   "dns.chart.medianKey": "各上游的中位数",

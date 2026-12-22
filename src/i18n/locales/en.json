@@ -555,6 +555,7 @@
   "dns.chart.coverage": "Cached answers",
   "dns.chart.entries": "Entries",
   "dns.chart.failureRate": "Failure rate",
+  "dns.chart.failureSinceStart": "Since honk started",
   "dns.chart.latency": "Upstream query latency",
   "dns.chart.median": "Median",
   "dns.chart.medianKey": "Median per upstream",
