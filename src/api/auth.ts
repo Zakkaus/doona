@@ -68,6 +68,8 @@ export async function closeSession(base: string, token: string, signal?: AbortSi
     method: 'POST',
     headers: {Accept: 'application/json', Authorization: 'Bearer ' + token},
     cache: 'no-store',
+    // The page may reload right after asking; the request still goes out.
+    keepalive: true,
     signal
   });
   // An already-ended session is the outcome logout asked for.

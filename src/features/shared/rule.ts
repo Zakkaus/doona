@@ -72,8 +72,10 @@ type RuleTarget = {kind: RuleConditionKind; condition: string};
 // left out. Routing: the exact domain, then its subdomains and keyword, the destination IP and the source IP. A DNS request: the
 // exact name, then its subdomains, and the client. A DNS response: each answered address, and the client.
 export function ruleTargets(seed: Pick<QuickRuleSeed, 'domain' | 'dip' | 'sip' | 'dns'>, list: RuleList = 'routing'): RuleTarget[] {
-  // A name as the resolver writes it ends in a dot, which a domain rule does not.
-  const domain = seed.domain?.replace(/\.$/, '');
+  // A name as the resolver writes it ends in a dot, which a domain rule does not. A comma or a space would split one
+  // name into several values, so such a name starts no rule.
+  const name = seed.domain?.replace(/\.$/, '');
+  const domain = name && /[,\s]/.test(name) ? null : name;
   const host = (ip: string | null) => ip && `${ip}/${ip.includes(':') ? 128 : 32}`;
   const seeds: Array<[RuleConditionKind, string | null | undefined]> =
     list === 'routing'
