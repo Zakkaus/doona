@@ -49,9 +49,7 @@ import {completeSubscriptionUrl, isSubscriptionUrl, readSubscriptionEntries} fro
 import {isQuotable} from '../../../src/dae/text';
 import {canWrite, readNodes} from './config';
 import {refreshAdded, stageSubscription} from './subscriptionDraft';
-import {Dialog, DialogHeader} from '@astryxdesign/core/Dialog';
-import {Layout, LayoutContent, LayoutFooter} from '@astryxdesign/core/Layout';
-import {DialogActions} from './ui/DialogActions';
+import {EditDialog} from './ui/EditDialog';
 
 import {SubscriptionFeatureNodes} from './SubscriptionFeatureNodes';
 const ShareDialog = lazy(() => import('./ShareDialog'));
@@ -95,14 +93,6 @@ export function Subscriptions({connection, setBusy}: {connection: Connection; se
   const [share, setShare] = useState<{name: string; link: string} | null>(null);
   const [expanded, setExpanded] = useDisclosureSet('doona-lite.subscriptions.open');
   const [dialog, setDialog] = useState<'add' | 'edit' | 'delete' | null>(null);
-  const [dialogMounted, setDialogMounted] = useState(false);
-  if (dialog && !dialogMounted) setDialogMounted(true);
-  const attachDialog = useCallback((element: HTMLDialogElement | null) => {
-    if (!element) return;
-    const closed = () => setDialogMounted(false);
-    element.addEventListener('close', closed);
-    return () => element.removeEventListener('close', closed);
-  }, []);
   const [original, setOriginal] = useState('');
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
@@ -500,104 +490,72 @@ export function Subscriptions({connection, setBusy}: {connection: Connection; se
               <ShareDialog {...share} close={() => setShare(null)} />
             </Suspense>
           )}
-          {dialogMounted && (
-            <Dialog
-              ref={attachDialog}
-              isOpen={dialog !== null}
-              width={640}
-              maxHeight="85dvh"
-              purpose={task.busy !== null ? 'required' : 'form'}
-              onOpenChange={open => {
-                if (!open && task.busy === null) close();
-              }}
-            >
-              <Layout
-                header={
-                  <DialogHeader
-                    title={dialog === 'add' ? t.addSubscription : dialog === 'edit' ? t.editSubscription : t.deleteSubscription}
-                    onOpenChange={task.busy !== null ? undefined : close}
-                  />
+          <EditDialog
+            open={dialog !== null}
+            title={dialog === 'add' ? t.addSubscription : dialog === 'edit' ? t.editSubscription : t.deleteSubscription}
+            close={close}
+            pending={task.busy !== null}
+            notice={task.notice}
+            label={dialog === 'delete' ? t.delete : t.save}
+            destructive={dialog === 'delete'}
+            disabled={!writable || !!invalid}
+            disabledReason={!writable ? t.readOnly : invalid}
+            reset={
+              dialog === 'edit'
+                ? () => {
+                    const entry = entries.find(item => item.tag === original);
+                    if (entry) {
+                      setName(entry.tag);
+                      setUrl(entry.url);
+                      resetInterval(entry.interval);
+                    }
+                  }
+                : undefined
+            }
+            confirm={() => {
+              const kind = dialog;
+              if (!kind) return;
+              void task.run('save', async () => {
+                if (!config.data || !writable) throw new LiteError('readOnly');
+                if (!isQuotable(savedName) || (kind === 'add' && (entries.some(e => e.tag === savedName) || read.data?.some(item => item.name === savedName))))
+                  throw new LiteError('invalidField');
+                const subject = kind === 'add' ? savedName : original;
+                await stageSubscription(
+                  connection,
+                  config.data,
+                  draft,
+                  {kind, name: subject, url, interval: interval === '' ? undefined : intervalSeconds},
+                  noticeText(t[summaryKeys[kind]], {name: subject})
+                );
+                close();
+                if (kind === 'add') {
+                  setSearch(savedName);
+                  setReveal(`draft:${savedName}`);
                 }
-                content={
-                  <LayoutContent className="lite-dialog-content">
-                    <VStack gap={4}>
-                      {dialog === 'delete' ? (
-                        <>
-                          <Text weight="medium">{name}</Text>
-                          <Text>{t.deleteDraftDescription}</Text>
-                        </>
-                      ) : (
-                        <>
-                          <TextInput label={t.subscriptionUrl} value={url} onChange={setUrl} isDisabled={task.busy !== null} />
-                          <TextInput
-                            label={dialog === 'add' ? t.subscriptionNameOptional : t.name}
-                            value={name}
-                            placeholder={derivedName}
-                            onChange={setName}
-                            description={dialog === 'edit' ? t.subscriptionNameFixed : undefined}
-                            isDisabled={dialog === 'edit' || task.busy !== null}
-                          />
-                          <SubscriptionFormInterval value={interval} original={originalInterval} change={setInterval} disabled={task.busy !== null} />
-                        </>
-                      )}
-                      {task.notice && 'error' in task.notice && <Feedback notice={task.notice} />}
-                    </VStack>
-                  </LayoutContent>
-                }
-                footer={
-                  <LayoutFooter>
-                    <DialogActions
-                      onCancel={close}
-                      confirmLabel={dialog === 'delete' ? t.delete : t.save}
-                      variant={dialog === 'delete' ? 'destructive' : 'primary'}
-                      isPending={task.busy !== null}
-                      isCancelDisabled={task.busy !== null}
-                      isConfirmDisabled={!writable || !!invalid || task.busy !== null}
-                      confirmTooltip={!writable ? t.readOnly : invalid}
-                      onReset={
-                        dialog === 'edit'
-                          ? () => {
-                              const entry = entries.find(item => item.tag === original);
-                              if (entry) {
-                                setName(entry.tag);
-                                setUrl(entry.url);
-                                resetInterval(entry.interval);
-                              }
-                            }
-                          : undefined
-                      }
-                      onConfirm={() => {
-                        const kind = dialog;
-                        if (!kind) return;
-                        void task.run('save', async () => {
-                          if (!config.data || !writable) throw new LiteError('readOnly');
-                          if (
-                            !isQuotable(savedName) ||
-                            (kind === 'add' && (entries.some(e => e.tag === savedName) || read.data?.some(item => item.name === savedName)))
-                          )
-                            throw new LiteError('invalidField');
-                          const subject = kind === 'add' ? savedName : original;
-                          await stageSubscription(
-                            connection,
-                            config.data,
-                            draft,
-                            {kind, name: subject, url, interval: interval === '' ? undefined : intervalSeconds},
-                            noticeText(t[summaryKeys[kind]], {name: subject})
-                          );
-                          close();
-                          if (kind === 'add') {
-                            setSearch(savedName);
-                            setReveal(`draft:${savedName}`);
-                          }
-                          return undefined;
-                        });
-                      }}
-                    />
-                  </LayoutFooter>
-                }
-              />
-            </Dialog>
-          )}
+                return undefined;
+              });
+            }}
+          >
+            {dialog === 'delete' ? (
+              <>
+                <Text weight="medium">{name}</Text>
+                <Text>{t.deleteDraftDescription}</Text>
+              </>
+            ) : (
+              <>
+                <TextInput label={t.subscriptionUrl} value={url} onChange={setUrl} isDisabled={task.busy !== null} />
+                <TextInput
+                  label={dialog === 'add' ? t.subscriptionNameOptional : t.name}
+                  value={name}
+                  placeholder={derivedName}
+                  onChange={setName}
+                  description={dialog === 'edit' ? t.subscriptionNameFixed : undefined}
+                  isDisabled={dialog === 'edit' || task.busy !== null}
+                />
+                <SubscriptionFormInterval value={interval} original={originalInterval} change={setInterval} disabled={task.busy !== null} />
+              </>
+            )}
+          </EditDialog>
         </VStack>
       }
     />

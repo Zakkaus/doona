@@ -95,16 +95,17 @@ export function linkInfo(link: string) {
   }
 }
 export type ImportRow = {link: string; name: string; valid: boolean};
-export async function inspectLinks(connection: Connection, source: ConfigSource, input: string): Promise<ImportRow[]> {
+export async function inspectLinks(connection: Connection, source: ConfigSource, input: string, signal?: AbortSignal): Promise<ImportRow[]> {
   const capability = connection.capabilities.resources.config_validate;
   if (!capability.available || !capability.modes?.includes('syntax')) throw new LiteError('validationUnavailable');
-  const used = new Set([...readNodeEntries(source.content).map(item => item.name), ...(await readNodes(connection)).map(item => item.name)]);
+  const used = new Set([...readNodeEntries(source.content).map(item => item.name), ...(await readNodes(connection, signal)).map(item => item.name)]);
   const rows: ImportRow[] = [];
   for (const [index, link] of input
     .split(/\r?\n/)
     .map(line => line.trim())
     .filter(Boolean)
     .entries()) {
+    signal?.throwIfAborted();
     const base = linkInfo(link).name || `node-${index + 1}`;
     let name = base;
     let suffix = 2;
@@ -112,7 +113,8 @@ export async function inspectLinks(connection: Connection, source: ConfigSource,
     used.add(name);
     let valid = false;
     if (isNodeLink(link) && isQuotable(link) && isQuotable(name)) {
-      const result = await connection.api.validateConfig({mode: 'syntax', sources: [{id: 'node', content: `node {\n  ${quote(name)}: ${quote(link)}\n}\n`}]});
+      const content = `node {\n  ${quote(name)}: ${quote(link)}\n}\n`;
+      const result = await connection.api.validateConfig({mode: 'syntax', sources: [{id: 'node', content}]}, signal);
       valid = result.valid && !result.diagnostics.some(item => item.level === 'error' || (item.level === 'warning' && !item.code.startsWith('legacy-')));
     }
     rows.push({link, name, valid});

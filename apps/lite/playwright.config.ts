@@ -9,14 +9,16 @@ export default defineConfig({
   reporter: 'list',
   outputDir: 'test-results',
   use: {baseURL: 'http://127.0.0.1:5199'},
+  // Vite refuses a second preview of one project unless told to.
   webServer: [
     {
-      command: 'pnpm exec vite preview --host 127.0.0.1 --port 5198 --strictPort',
+      command: 'pnpm exec vite preview --host 127.0.0.1 --port 5198 --strictPort --bypass-lock',
       url: 'http://127.0.0.1:5198',
       reuseExistingServer: false
     },
     {
-      command: 'VITE_LITE_DEMO=1 pnpm build --outDir build/demo && pnpm exec vite preview --outDir build/demo --host 127.0.0.1 --port 5199 --strictPort',
+      command:
+        'VITE_LITE_DEMO=1 pnpm build --outDir build/demo && pnpm exec vite preview --outDir build/demo --host 127.0.0.1 --port 5199 --strictPort --bypass-lock',
       url: 'http://127.0.0.1:5199',
       reuseExistingServer: false
     }

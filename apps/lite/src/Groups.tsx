@@ -118,6 +118,7 @@ export function Groups({connection, setBusy}: {connection: Connection; setBusy: 
   const [search, setSearch] = useState('');
   const [selected, setSelected] = useState<string | null>(null);
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [memberTarget, setMemberTarget] = useState<{id: string} | null>(null);
   const sheetDialog = useRef<HTMLDialogElement | null>(null);
   useEffect(
     () => () => {
@@ -223,6 +224,7 @@ export function Groups({connection, setBusy}: {connection: Connection; setBusy: 
     }
     setMode('switch');
     open(group.name);
+    setMemberTarget({id: target.id});
     requestAnimationFrame(() =>
       requestAnimationFrame(() => document.querySelector<HTMLElement>(`[data-member-row="${CSS.escape(target.id)}"]`)?.focus({preventScroll: false}))
     );
@@ -337,6 +339,7 @@ export function Groups({connection, setBusy}: {connection: Connection; setBusy: 
         }
       }}
       sheet={phone}
+      reveal={memberTarget}
     />
   ) : (
     <EmptyState
