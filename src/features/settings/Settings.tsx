@@ -71,9 +71,6 @@ export function Settings({query}: PageProps) {
     confirmProfile,
     save,
     switchProfile,
-    confirmSwitch,
-    switchPending,
-    cancelSwitch,
     testConnection,
     keepDemo,
     reachable,
@@ -351,16 +348,6 @@ export function Settings({query}: PageProps) {
         value={tab}
         onChange={changeTab}
       />
-      <ConfirmDialog
-        title={t('config.discardTitle')}
-        isOpen={switchPending}
-        onCancel={cancelSwitch}
-        confirmLabel={t('config.discard')}
-        isPending={saving}
-        onConfirm={confirmSwitch}
-      >
-        <p className="rp-label">{t('settings.switchProfileHelp')}</p>
-      </ConfirmDialog>
       {dialog && (
         <ConfirmDialog
           title={dialogTitle}

@@ -97,6 +97,20 @@ it('counts what the listing never reached as left open when a round closes nothi
   expect(live).toHaveLength(5);
 });
 
+it('gives up on a source that keeps opening connections and goes on with the next source and UDP', async () => {
+  const {api, live} = backend([...rows('tcp', '10.0.0.1', 3), ...rows('tcp', '10.0.0.2', 1), ...rows('udp', '10.0.0.3', 1)], 2);
+  const {closeConnection} = api;
+  let opened = 0;
+  api.closeConnection = async id => {
+    await closeConnection(id);
+    // A device that never settled would hang the test here rather than fail it.
+    if (++opened > 100) throw new Error('never stops');
+    live.push({id: `again-${opened}`, network: 'tcp', src: '10.0.0.1:2000', owned: true});
+  };
+  expect(await closeInBatches(api, {all: true})).toEqual({closed: 14, skipped: 3});
+  expect(live.map(row => row.src)).toEqual(Array(3).fill('10.0.0.1:2000'));
+});
+
 it('passes on failures other than the limit', async () => {
   const {api} = backend(rows('tcp', '10.0.0.1', 1), 5);
   const refused = new ApiError(403, 'permission_denied', 'Forbidden');

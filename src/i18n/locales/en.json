@@ -2333,7 +2333,6 @@
   "settings.sparklines": "Show trends on activity cards",
   "settings.sparklinesHelp": "Draws recent values on each metric card of the Activity page.",
   "settings.startPage": "Open at startup",
-  "settings.switchProfileHelp": "Switching profiles discards unsaved backend URL and token changes. Saved profiles remain unchanged.",
   "settings.test": "Test connection",
   "settings.testing": "Testing connection…",
   "settings.timeAutomatic": "Automatic (browser region)",

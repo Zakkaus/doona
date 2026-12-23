@@ -8,8 +8,10 @@ async function focusEdges(page: Page, track: Locator) {
   for (const item of [items.first(), items.last()]) {
     if (await item.isDisabled()) continue;
     await item.click();
-    await page.keyboard.press('Tab');
+    // A key on the focused item, which is already selected, shows its ring. Tab before focus() is not enough: where Tab
+    // scrolls the page, WebKit sends a pointermove under the still pointer, and focus() then counts as the pointer's.
     await item.focus();
+    await page.keyboard.press('Space');
     await expect(item).toHaveAttribute('data-focus-visible');
     await expect
       .poll(() =>
