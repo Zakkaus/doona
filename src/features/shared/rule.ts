@@ -198,6 +198,12 @@ export function ruleWritable(rule: RoutingRule | undefined, sources: ConfigSourc
   return !!source?.writable && ruleAnchor(source, rule!) !== null;
 }
 
+// Why no rule can be written beside the fallback, naming the listener secret the backend reports in its file.
+export const ruleRefusal = (rules: RoutingRule[], sources: ConfigSource[]): Key =>
+  sourceFor(sources, rules.find(rule => rule.kind === 'fallback')?.source)?.read_only_reason === 'listener_secret_source'
+    ? 'config.secretNote'
+    : 'rule.service.refused';
+
 // The position a dialog pinned while it is still offered: the same id in the same generation, or the same id and
 // description after a reload. Otherwise the first position, reported as moved so the dialog says so before writing there.
 export type PositionPin = {generation: string; id: string; desc?: string};

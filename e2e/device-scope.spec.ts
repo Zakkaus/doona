@@ -42,6 +42,15 @@ test('send a seen device and one added by hand direct, in one write, and show bo
   await expect(apply).toBeDisabled();
 });
 
+for (const query of ['scope=devices', 'service=add'])
+  test(`${query} names the listener secret that makes the rules' file read-only`, async ({page}) => {
+    await mockBackend(page, {secret: true});
+    await page.goto(`/#/rules?view=simple&${query}`);
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText(t('config.secretNote'), {exact: true}).first()).toBeVisible();
+    await expect(dialog.getByRole('button', {name: t('rule.addApply'), exact: true})).toBeDisabled();
+  });
+
 for (const [name, scopeChanged] of [
   ['another file keeps the choice', false],
   ['the scope itself shows the new one', true]

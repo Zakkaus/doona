@@ -22,7 +22,7 @@ import {
   type PendingFailure
 } from '../../store';
 import {failureToast} from '../shared/pending';
-import {ruleOutbounds} from '../shared/rule';
+import {ruleOutbounds, ruleRefusal} from '../shared/rule';
 import {ruleWritten} from '../shared/ruleNotice';
 import {usePendingApply} from '../shared/usePendingApply';
 import {sectionSourceHref} from '../shared/link';
@@ -107,7 +107,13 @@ export function useServiceRules({go, query}: PageProps): ServiceRulesModel {
   });
   const loading = !config.data || !rules.data || (dnsAvailable && !dns.data) || (hasGroups && !groups.data) || (settings.loading && !settings.data);
   const stale = config.data?.generation_id !== rules.data?.generation_id || (dnsAvailable && dns.data?.generation_id !== config.data?.generation_id);
-  const refusal = loading ? null : draft.refusal || !resources?.config.writable ? t('rule.service.refused') : stale ? t('rule.stale') : null;
+  const refusal = loading
+    ? null
+    : draft.refusal || !resources?.config.writable
+      ? t(ruleRefusal(rules.data?.rules ?? [], sources))
+      : stale
+        ? t('rule.stale')
+        : null;
   const disabled = loading || !!refusal || !draft.rules.length || !sections.some(section => section.items.some(item => item.id === outbound));
   const retry = () => {
     config.refetch();

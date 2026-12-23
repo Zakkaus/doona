@@ -355,7 +355,7 @@ export const query = (request: Request) => {
   return params as never;
 };
 
-export async function mockBackend(page: Page, options: {faults?: boolean; includedRule?: boolean} = {}) {
+export async function mockBackend(page: Page, options: {faults?: boolean; includedRule?: boolean; secret?: boolean} = {}) {
   if (isLive) throw new Error('mockBackend is forbidden in live mode; use the live backend or skip with a reason');
   const api = createMockApi(options);
   if (options.includedRule) {
