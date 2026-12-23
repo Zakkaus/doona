@@ -31,9 +31,11 @@ export function IncludesEditor({model: m}: {model: GroupDialogView}) {
         </Tags>
       )}
       {m.includes.stillIn && <InlineAlert tone="informative">{m.includes.stillIn}</InlineAlert>}
-      <Switch isSelected={m.includes.everyNode} onChange={m.includes.changeEveryNode} isDisabled={m.busy}>
-        {t('group.allNodes')}
-      </Switch>
+      {!m.memberNote && (
+        <Switch isSelected={m.includes.everyNode} onChange={m.includes.changeEveryNode} isDisabled={m.busy}>
+          {t('group.allNodes')}
+        </Switch>
+      )}
       {m.includes.choices.region.length > 0 && (
         <Disclosure flush title={t('policy.regions')}>
           <CheckboxSet
@@ -94,99 +96,101 @@ export function IncludesEditor({model: m}: {model: GroupDialogView}) {
           </Tags>
         </Disclosure>
       )}
-      <Disclosure flush title={t('policy.advanced')} defaultExpanded={m.includes.advanced}>
-        <div className="group-dialog-filters" role="group" aria-label={t('ui.filter')}>
-          <div className="group-dialog-filter-list">
-            {m.filters.map((field, index) => (
-              <Fragment key={field.id}>
-                {index > 0 && (
-                  <Tags label={t('group.filterOr')}>
-                    <Tag>{t('group.filterOr')}</Tag>
-                  </Tags>
-                )}
-                <DialogSection title={field.label}>
-                  {field.rows ? (
-                    <>
-                      {field.rows.map((row, rowIndex) => (
-                        <Fragment key={row.id}>
-                          {rowIndex > 0 && (
-                            <Tags label={t('group.filterAnd')}>
-                              <Tag>{t('group.filterAnd')}</Tag>
-                            </Tags>
-                          )}
-                          <ConditionRow
-                            negate={row.negate}
-                            onNegate={row.setNegate}
-                            negateLabel={t('rule.negate')}
-                            removeLabel={t('rule.removeCondition')}
-                            onRemove={row.remove}
-                            removeDisabled={!row.removable}
-                            isDisabled={m.busy}
-                          >
-                            {row.terms.map(term => (
-                              <Fragment key={term.id}>
-                                {!term.first && (
-                                  <Tags label={t('group.filterOr')}>
-                                    <Tag>{t('group.filterOr')}</Tag>
-                                  </Tags>
-                                )}
-                                <LabeledSelect
-                                  label={t('rule.kind')}
-                                  value={term.kind}
-                                  onChange={kind => term.setKind(kind as GroupConditionKind)}
-                                  items={term.kinds}
-                                  isDisabled={m.busy}
-                                />
-                                <TextField
-                                  label={t('rule.values')}
-                                  value={term.value}
-                                  onChange={term.setValue}
-                                  description={t('group.filterValuesHelp')}
-                                  error={field.error ? t('group.filterValuesInvalid') : undefined}
-                                  spellCheck={false}
-                                  isDisabled={m.busy}
-                                />
-                                {term.remove && (
-                                  <ConditionActions>
-                                    <Button small isDisabled={m.busy} onPress={term.remove}>
-                                      {t('group.removeAlternative')}
-                                    </Button>
-                                  </ConditionActions>
-                                )}
-                              </Fragment>
-                            ))}
-                            <ConditionActions>
-                              <Button small isDisabled={m.busy} onPress={row.addAlternative}>
-                                {t('group.addAlternative')}
-                              </Button>
-                            </ConditionActions>
-                          </ConditionRow>
-                        </Fragment>
-                      ))}
-                    </>
-                  ) : (
-                    <TextField label={t('group.customExpression')} value={field.value} isDisabled={m.busy} spellCheck={false} onChange={field.change} />
+      {!m.memberNote && (
+        <Disclosure flush title={t('policy.advanced')} defaultExpanded={m.includes.advanced}>
+          <div className="group-dialog-filters" role="group" aria-label={t('ui.filter')}>
+            <div className="group-dialog-filter-list">
+              {m.filters.map((field, index) => (
+                <Fragment key={field.id}>
+                  {index > 0 && (
+                    <Tags label={t('group.filterOr')}>
+                      <Tag>{t('group.filterOr')}</Tag>
+                    </Tags>
                   )}
-                  <ConditionActions>
-                    {field.rows && (
-                      <Button small isDisabled={m.busy} onPress={field.addRow}>
-                        {t('rule.addCondition')}
-                      </Button>
+                  <DialogSection title={field.label}>
+                    {field.rows ? (
+                      <>
+                        {field.rows.map((row, rowIndex) => (
+                          <Fragment key={row.id}>
+                            {rowIndex > 0 && (
+                              <Tags label={t('group.filterAnd')}>
+                                <Tag>{t('group.filterAnd')}</Tag>
+                              </Tags>
+                            )}
+                            <ConditionRow
+                              negate={row.negate}
+                              onNegate={row.setNegate}
+                              negateLabel={t('rule.negate')}
+                              removeLabel={t('rule.removeCondition')}
+                              onRemove={row.remove}
+                              removeDisabled={!row.removable}
+                              isDisabled={m.busy}
+                            >
+                              {row.terms.map(term => (
+                                <Fragment key={term.id}>
+                                  {!term.first && (
+                                    <Tags label={t('group.filterOr')}>
+                                      <Tag>{t('group.filterOr')}</Tag>
+                                    </Tags>
+                                  )}
+                                  <LabeledSelect
+                                    label={t('rule.kind')}
+                                    value={term.kind}
+                                    onChange={kind => term.setKind(kind as GroupConditionKind)}
+                                    items={term.kinds}
+                                    isDisabled={m.busy}
+                                  />
+                                  <TextField
+                                    label={t('rule.values')}
+                                    value={term.value}
+                                    onChange={term.setValue}
+                                    description={t('group.filterValuesHelp')}
+                                    error={field.error ? t('group.filterValuesInvalid') : undefined}
+                                    spellCheck={false}
+                                    isDisabled={m.busy}
+                                  />
+                                  {term.remove && (
+                                    <ConditionActions>
+                                      <Button small isDisabled={m.busy} onPress={term.remove}>
+                                        {t('group.removeAlternative')}
+                                      </Button>
+                                    </ConditionActions>
+                                  )}
+                                </Fragment>
+                              ))}
+                              <ConditionActions>
+                                <Button small isDisabled={m.busy} onPress={row.addAlternative}>
+                                  {t('group.addAlternative')}
+                                </Button>
+                              </ConditionActions>
+                            </ConditionRow>
+                          </Fragment>
+                        ))}
+                      </>
+                    ) : (
+                      <TextField label={t('group.customExpression')} value={field.value} isDisabled={m.busy} spellCheck={false} onChange={field.change} />
                     )}
-                    <Button small isDisabled={m.busy} onPress={field.remove}>
-                      {field.removeLabel}
-                    </Button>
-                  </ConditionActions>
-                </DialogSection>
-              </Fragment>
-            ))}
+                    <ConditionActions>
+                      {field.rows && (
+                        <Button small isDisabled={m.busy} onPress={field.addRow}>
+                          {t('rule.addCondition')}
+                        </Button>
+                      )}
+                      <Button small isDisabled={m.busy} onPress={field.remove}>
+                        {field.removeLabel}
+                      </Button>
+                    </ConditionActions>
+                  </DialogSection>
+                </Fragment>
+              ))}
+            </div>
+            <Button secondary isDisabled={m.busy} onPress={m.add}>
+              <AddCircle />
+              {t('policy.addFilter')}
+            </Button>
           </div>
-          <Button secondary isDisabled={m.busy} onPress={m.add}>
-            <AddCircle />
-            {t('policy.addFilter')}
-          </Button>
-        </div>
-      </Disclosure>
+        </Disclosure>
+      )}
     </>
   );
 }

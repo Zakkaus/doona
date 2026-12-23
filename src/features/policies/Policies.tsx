@@ -50,6 +50,7 @@ import {NodeGrid} from './Nodes';
 import {GroupTraffic, ScoreFacts} from './GroupFacts';
 import {SelectionBasis} from './SelectionBasis';
 import {GroupDialog} from './group/GroupDialog';
+import {RenameGroup} from './group/RenameGroup';
 import {CheckEdit} from './CheckEdit';
 import type {PageProps} from '../../shell/routes';
 import {usePolicies, usePolicyVisibility} from './usePolicies';
@@ -220,10 +221,12 @@ function PolicyDetail(props: PolicyGroupInput) {
               </Button>
               <GroupDialog model={m.edit} details={m.details} />
               <CheckEdit model={m.check} />
+              <RenameGroup model={m.rename} />
               {m.probeOptions && <ProbeOptionsDialog model={m.probeOptions} />}
               <MoreMenu
                 actions={[
                   ...(!m.edit.editable ? [{id: 'config', label: t('policy.viewConfig'), onAction: m.edit.view}] : []),
+                  ...(m.rename.available ? [{id: 'rename', label: t('config.revisions.rename'), isDisabled: m.rename.busy, onAction: m.rename.show}] : []),
                   ...(m.check.available ? [{id: 'check', label: t('policy.checkEdit'), isDisabled: m.check.busy, onAction: m.check.show}] : []),
                   {id: 'probe', label: m.probeText, isPending: m.probing, isDisabled: m.probeDisabled, reason: m.probeTip, onAction: m.probe},
                   ...(m.canProbeOptions ? [{id: 'probe-options', label: t('probe.options'), isDisabled: m.probeDisabled, onAction: m.openProbeOptions}] : []),
@@ -391,6 +394,7 @@ export function Policies(props: PageProps) {
               refreshGroups={m.refreshGroups}
               refreshNodes={m.refreshNodes}
               onEditing={m.onEditing}
+              onRenamed={m.onRenamed}
             />
           ))}
           {m.declarations.map(group => (

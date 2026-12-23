@@ -1,10 +1,12 @@
 import {useCallback, useMemo} from 'react';
 import {poll} from './cadence';
 import {getApi} from '../api/index';
-import type {Capabilities, Group, Node, GroupSelectionRequest, JsonPatch, ProbeRequest, ProbeResult} from '../api/model';
+import type {Capabilities, Group, GroupCreate, Node, GroupSelectionRequest, JsonPatch, ProbeRequest, ProbeResult} from '../api/model';
 import type {Api} from '../api/api';
 import {ApiError, LocalError} from '../api/error';
 import {useResource} from './resource';
+import {refetchAll} from './resourceCore';
+import type {EditResult} from './mainSource';
 import {activationError, etag, finished, settle, readBackUnconfirmed, useAction} from './action';
 import {useSharedControl} from './sharedControl';
 import {optionsProbe, probeChoices, probeFallback, useProbeOptions, type ProbeOptions} from './probeOptions';
@@ -106,6 +108,43 @@ export function groupActions(group: Group, capabilities: Capabilities | undefine
     }
   };
 }
+// A group write whose dialog shows the refusal: it never rejects. Everything shown is read again once the write went
+// through, since a new name reaches the rules and other groups, and after a conflict.
+function useGroupWrite(shared: string) {
+  const {run, busy} = useAction<'write'>({shared, rethrow: true});
+  const write = useCallback(
+    async (send: (signal: AbortSignal) => Promise<unknown>): Promise<EditResult> => {
+      try {
+        const done = await run('write', async signal => {
+          await send(signal);
+          return true as const;
+        });
+        if (!done) return {kind: 'cancelled'};
+        void refetchAll();
+        return {kind: 'ok'};
+      } catch (error) {
+        if (groupConflict(error)) void refetchAll();
+        return {kind: 'failed', error};
+      }
+    },
+    [run]
+  );
+  return {write, writing: busy !== null};
+}
+export function useGroupCreate() {
+  const api = getApi();
+  const {write, writing} = useGroupWrite('group-create');
+  const create = useCallback(
+    (body: GroupCreate) =>
+      write(signal =>
+        api.createGroup(body, signal).catch(error => {
+          throw activationError(error) ?? error;
+        })
+      ),
+    [api, write]
+  );
+  return {create, creating: writing};
+}
 // A page that shows each group's selection asks for a faster cadence than the inventory's.
 export function useGroups(enabled = true, every: number = poll.inventory) {
   const api = getApi();
@@ -127,6 +166,8 @@ export function useGroupControl(id: string, refetchGroups: () => unknown, refetc
   // A delete reports its failure in its confirmation dialog rather than the card's toast, so it runs on its own.
   const removal = useAction<'delete'>({rethrow: true});
   const {run: runRemoval, cancel: cancelRemoval} = removal;
+  // The edit and rename dialogs show their refusals themselves too.
+  const {write, writing} = useGroupWrite(`group-write:${id}`);
   const removalPending = removal.busy === 'delete';
   const {run: act} = action;
   // Every control changes what the lists show, so all three refetch once it has gone through.
@@ -219,6 +260,15 @@ export function useGroupControl(id: string, refetchGroups: () => unknown, refetc
       [api, id, capabilities, engine, resource.data, protocols, stored, canProbe, run, refetchShown]
     ),
     patchConfig: patch,
+    writing,
+    writeConfig: useCallback(
+      (ops: JsonPatch) =>
+        write(async signal => {
+          if (!resource.data) throw new LocalError('ui.groupNotLoaded');
+          await patchConfig(api, resource.data, ops, signal);
+        }),
+      [api, resource.data, write]
+    ),
     canDelete: capabilities?.resources.groups.can_delete === true,
     removing: removalPending,
     // Resolves to true once the group is gone, after which the lists that showed it are read again; a 202 waits for the

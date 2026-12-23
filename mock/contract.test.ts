@@ -1,7 +1,7 @@
 import {afterEach, describe, expect, it, vi} from 'vitest';
 import {resourceByOperation, validateBody} from '../tools/conformance.mjs';
 import {ApiError} from '../src/api/error';
-import type {Capabilities} from '../src/api/model';
+import type {Capabilities, OperationAccepted} from '../src/api/model';
 import {createMockApi, type MockApi, type MockOptions} from '.';
 import {capabilities, capabilitiesBase, capabilitiesM1} from './fixtures/capabilities';
 import {createFlow} from './flows';
@@ -61,6 +61,11 @@ const calls: Call[] = [
   ['selectGroupMember', 200, api => api.selectGroup('proxy', {member_id: 'sg-01', network: 'both'})],
   ['clearGroupOverride', 200, api => api.clearGroupOverride('proxy', 'both')],
   ['patchGroupConfig', 202, async api => api.patchGroup('proxy', [], `"${(await api.group('proxy')).config_revision}"`)],
+  [
+    'createHonkGroup',
+    201,
+    async api => api.createGroup({name: 'contract', policy: {kind: 'score', native: 'score'}, member_ids: [(await api.nodes()).nodes[0].id]})
+  ],
   ['patchRuntimeSettings', 200, api => api.patchRuntimeSettings({log: {level: 'debug'}})],
   ['createProvider', 201, api => api.createProvider({name: 'contract', kind: 'subscription', url: 'https://example.net/sub'})],
   ['createNode', 201, api => api.createNode({name: 'contract', link: 'anytls://demo@edge.example.net:443'})],
@@ -206,4 +211,29 @@ it('answers the embed-v2 calls of the full mock with bodies the contract lists',
   for (const [operationId, status, call] of embedded)
     failures.push(...validateBody({operationId, status, body: await call(api)}).map(error => `${operationId}: ${error}`));
   expect(failures.join('\n')).toBe('');
+});
+
+it('changes, renames and creates groups in a main file that holds a listener secret, and refuses its text', async () => {
+  const api = createMockApi({secret: true});
+  const main = (await api.config()).sources.find(source => source.kind === 'main')!;
+  expect(main).toMatchObject({writable: false, read_only_reason: 'listener_secret_source'});
+  await expect(api.replaceConfigSource(main.id, main.content!, `"${main.content_sha256}"`)).rejects.toMatchObject({status: 403});
+  const before = await api.group('proxy');
+  const accepted = await api.patchGroup(
+    'proxy',
+    [
+      {op: 'replace', path: '/name', value: 'travel'},
+      {op: 'replace', path: '/policy', value: {kind: 'fallback', native: 'fallback'}}
+    ],
+    `"${before.config_revision}"`
+  );
+  await api.pollOperation(accepted as OperationAccepted);
+  const renamed = (await api.groups()).find(group => group.name === 'travel')!;
+  expect(renamed.policy.kind).toBe('fallback');
+  expect((await api.group(renamed.id)).members).toEqual(before.members);
+  const {rules, fallback} = await api.rules();
+  expect([...rules.map(rule => rule.outbound), fallback.outbound]).not.toContain('proxy');
+  const node = (await api.nodes()).nodes[0];
+  const created = await api.createGroup({name: 'home', policy: {kind: 'score', native: 'score'}, member_ids: [node.id, renamed.id]});
+  expect(created.members.map(member => member.id).sort()).toEqual([node.id, renamed.id].sort());
 });

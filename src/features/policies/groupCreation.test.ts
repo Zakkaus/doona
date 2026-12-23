@@ -6,10 +6,17 @@ import type {ConfigSource} from '../../api/model';
 import {useGroupDialog} from './group/useGroupDialog';
 import {nodeFixtures} from '../../../mock/fixtures';
 
-const state = vi.hoisted(() => ({engine: 'dae', sources: [] as ConfigSource[], apply: vi.fn()}));
+const state = vi.hoisted(() => ({
+  engine: 'dae',
+  sources: [] as ConfigSource[],
+  apply: vi.fn(),
+  create: vi.fn(),
+  groups: {available: false} as {available: boolean; can_create?: boolean},
+  nodes: [] as Array<{id: string; name: string; protocol: string; group_ids: string[]; health: never[]}>
+}));
 const runtime = vi.hoisted(() => ({
   useCapabilities: () => ({
-    data: {resources: {config: {available: true, writable: true}, groups: {available: false}, nodes: {available: false}, providers: {available: false}}}
+    data: {resources: {config: {available: true, writable: true}, groups: state.groups, nodes: {available: false}, providers: {available: false}}}
   }),
   useVersion: () => ({data: {engine: {name: state.engine}}})
 }));
@@ -17,10 +24,11 @@ vi.mock('../../store/runtime', () => runtime);
 vi.mock('../../store', () => ({
   ...runtime,
   poll: {live: 1},
-  useGroups: () => ({}),
+  useGroups: () => ({data: state.groups.available ? [] : undefined}),
+  useGroupCreate: () => ({create: state.create, creating: false}),
   useNodes: () => ({}),
   useProviders: () => ({}),
-  useSteadyNodes: () => undefined
+  useSteadyNodes: () => (state.nodes.length ? state.nodes : undefined)
 }));
 vi.mock('../../store/config', () => ({
   useConfig: () => ({data: {sources: state.sources}}),
@@ -47,6 +55,9 @@ vi.mock('../../i18n', async original => {
 beforeEach(() => {
   hookHarness.reset();
   state.apply.mockReset();
+  state.create.mockReset().mockResolvedValue({kind: 'cancelled'});
+  state.groups = {available: false};
+  state.nodes = [];
 });
 it.each(['dae', 'honk'].flatMap(engine => ['', 'new=1&node=Tokyo'].map(query => ({engine, query}))))(
   'creates from $query on $engine in its writable source',
@@ -128,4 +139,40 @@ it.each(['fixed', 'select'])('checks %s against the current group members when e
   expect(state.apply).not.toHaveBeenCalled();
   read().index!.change(String(g.members.length - 1));
   expect(read().invalid).toBe(false);
+});
+
+const secretMain = {id: 'entry', kind: 'main', writable: false, read_only_reason: 'listener_secret_source', content: ''} as ConfigSource;
+it('creates by member ids when the main file holds a listener secret, and never sends an ambiguous name', () => {
+  state.engine = 'honk';
+  state.groups = {available: true, can_create: true};
+  state.sources = [secretMain];
+  state.nodes = [
+    ['n1', 'Tokyo'],
+    ['n2', 'Osaka'],
+    ['n3', 'Osaka']
+  ].map(([id, name]) => ({id, name, protocol: 'vless', group_ids: [], health: []}));
+  const read = () => hookHarness.render(() => usePolicies({query: 'new=1&node=Tokyo', go: vi.fn()}));
+  expect(read().createDisabled).toBe(false);
+  hookHarness.runEffects();
+  read().create.name!.change('travel');
+  expect(read().create.routes).toEqual([]);
+  expect(read().create.exit).toBeNull();
+  read().create.includes.change('node', []);
+  read().create.save(vi.fn());
+  expect(read().create.problem?.text).toBe('group.membersRequired');
+  read().create.includes.change('node', ['Tokyo', 'Osaka']);
+  read().create.save(vi.fn());
+  expect(read().create.problem?.text).toBe('group.memberUnclear');
+  expect(state.create).not.toHaveBeenCalled();
+  read().create.includes.change('node', ['Tokyo']);
+  read().create.save(vi.fn());
+  expect(state.create).toHaveBeenCalledExactlyOnceWith({name: 'travel', policy: {kind: 'score', native: 'score'}, member_ids: ['n1']});
+  expect(state.apply).not.toHaveBeenCalled();
+});
+
+it('keeps New group blocked for a main file with a listener secret on a honk without can_create', () => {
+  state.engine = 'honk';
+  state.groups = {available: true};
+  state.sources = [secretMain];
+  expect(hookHarness.render(() => usePolicies({query: '', go: vi.fn()})).createDisabled).toBe(true);
 });

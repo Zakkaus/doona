@@ -12,6 +12,8 @@ import {memberHealth} from './health';
 import {probeSwitch} from './runtimeFacts';
 import {actionErrorText, groupActionsReason, groupReferenceLines, memberViews, policyCardView, selectionSummary, probeSummary, untestedHelp} from './view';
 import {useGroupDialog, type PolicyDeclaration} from './group/useGroupDialog';
+import {useGroupPatch} from './group/useGroupPatch';
+import {useGroupRename} from './group/useGroupRename';
 import {routeValue, type OutboundCatalogue} from '../shared/groupText';
 import {useCheckEdit} from './useCheckEdit';
 import {toast, type Problem} from '../../ui/ui';
@@ -51,6 +53,7 @@ export type PolicyGroupInput = {
   gone?: boolean;
   // Reports the editor opening and closing, so the list keeps this card while it is open.
   onEditing?: (id: string, editing: boolean) => void;
+  onRenamed?: (name: string) => void;
 };
 export function usePolicyGroup(input: PolicyGroupInput) {
   const {id, health, outbounds, refreshGroups, refreshNodes, source, declaration, selection, paused, focused} = input;
@@ -96,13 +99,17 @@ export function usePolicyGroup(input: PolicyGroupInput) {
     setOpened(true);
     setExpanded(true);
   }
-  const declared = useGroupDialog({mode: 'edit', name: g?.name ?? input.name, source, declaration, context: {g, members, outbounds}, gone: input.gone});
+  const file = useGroupDialog({mode: 'edit', name: g?.name ?? input.name, source, declaration, context: {g, members, outbounds}, gone: input.gone});
+  const write = {busy: control.writing, write: control.writeConfig};
+  const declared = useGroupPatch(file, {g, declaration, gone: input.gone, ...write});
+  const rename = useGroupRename({g, outbounds, onRenamed: input.onRenamed, ...write});
   const {onEditing} = input;
+  const editorOpen = declared.editing || rename.open;
   useEffect(() => {
-    if (!declared.editing || !onEditing) return;
+    if (!editorOpen || !onEditing) return;
     onEditing(id, true);
     return () => onEditing(id, false);
-  }, [declared.editing, id, onEditing]);
+  }, [editorOpen, id, onEditing]);
   // The dialog shows the group's configuration, so opening it reads the group again rather than waiting for its poll.
   const edit = {
     ...declared,
@@ -231,6 +238,7 @@ export function usePolicyGroup(input: PolicyGroupInput) {
         })
       : {text: ''},
     edit,
+    rename,
     check,
     members,
     error: control.error,

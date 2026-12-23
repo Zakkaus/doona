@@ -15,12 +15,13 @@ export type MockApi = Api & OperationReader;
 
 // A saved demo profile signs in as a password backend does; with no profile at all (development, the test suites)
 // the mock serves every read straight away. `faults` selects the faults scenario where storage cannot, as for the
-// specs' in-process backend. `acceptWrites` answers node and provider writes with 202 and an operation, as a honk
+// specs' in-process backend. `secret` selects the scenario whose main file holds a listener secret. `acceptWrites` answers node and provider writes with 202 and an operation, as a honk
 // that runs them in the background does. `fixtures` replaces the seeded configuration and inventory, as lite's demo
 // does to show more subscriptions.
 export type MockOptions = {
   capabilities?: typeof fullCapabilities;
   faults?: boolean;
+  secret?: boolean;
   signIn?: true;
   session?: string | null;
   acceptWrites?: boolean;
@@ -46,15 +47,18 @@ export function createMockApi(options: MockOptions = {}): MockApi {
   let profile: string | null = null;
   // The default demo is a healthy honk; the faults scenario seeds the degraded states that specs need.
   let faults = options.faults ?? false;
+  let secret = options.secret ?? false;
   let latency = 0;
   if (!options.isolated)
     try {
       // ?scenario=faults in the page address turns the scenario on for this browser, and an empty ?scenario= turns it
-      // off, so the public demo can show the error states from a link.
+      // off, so the public demo can show the error states from a link. ?scenario=secret does the same for a main file with a
+      // listener secret.
       const scenario = new URLSearchParams(globalThis.location?.search).get('scenario');
-      if (scenario === 'faults') localStorage.setItem('doona-mock-scenario', 'faults');
+      if (scenario === 'faults' || scenario === 'secret') localStorage.setItem('doona-mock-scenario', scenario);
       else if (scenario === '') localStorage.removeItem('doona-mock-scenario');
       faults ||= localStorage.getItem('doona-mock-scenario') === 'faults';
+      secret ||= localStorage.getItem('doona-mock-scenario') === 'secret';
       // ?slow=<ms> (or ?slow alone, two seconds) holds every call for this page load, so a first load's placeholders
       // can be seen in the demo.
       const slow = new URLSearchParams(globalThis.location?.search).get('slow');
@@ -91,7 +95,8 @@ export function createMockApi(options: MockOptions = {}): MockApi {
     (text, revision) => inventory.activate(text, revision),
     geodata,
     faults,
-    options.fixtures?.configuration
+    options.fixtures?.configuration,
+    secret
   );
   const lifecycle = createLifecycle(
     capabilities.resources.logs,

@@ -688,7 +688,11 @@ export interface paths {
         /** List group summaries */
         get: operations["listGroups"];
         put?: never;
-        post?: never;
+        /**
+         * Create a group in the main source
+         * @description Requires resources.groups.can_create. The request uses explicit direct node or subgroup IDs. Success follows activation and supervisor reconciliation. No operation or idempotency replay is created.
+         */
+        post: operations["createHonkGroup"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1951,6 +1955,8 @@ export interface components {
                 };
                 groups?: {
                     available: boolean;
+                    /** @description The accepted main source takes synchronous group administration. It may hold a listener secret. */
+                    can_create?: boolean;
                     /** @description PATCH /groups/{group_id}/config is implemented. A group patch is a configuration write, so true requires resources.config.writable. */
                     config_patch?: boolean;
                     selection?: boolean;
@@ -2855,6 +2861,19 @@ export interface components {
             /** @enum {string} */
             kind: "selector" | "urltest" | "loadbalance" | "fallback" | "random" | "score" | "fixed";
             native: string;
+        };
+        HonkGroupCreate: {
+            name: string;
+            /** @description kind and native must be identical and one of selector, urltest, loadbalance, fallback or score. */
+            policy: components["schemas"]["GroupPolicyRequest"];
+            member_ids: string[];
+            exit?: string;
+            default_member_id?: string | null;
+            final_outbound?: string | null;
+            tolerance?: components["schemas"]["NullableSafeUInt"];
+            idle_timeout?: components["schemas"]["NullableSafeUInt"];
+            interrupt_connections?: boolean | null;
+            check_url?: null | components["schemas"]["SafeHttpUrl"];
         };
         GroupMember: {
             id: string;
@@ -6015,6 +6034,44 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             413: components["responses"]["TooLarge"];
+        };
+    };
+    createHonkGroup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HonkGroupCreate"];
+            };
+        };
+        responses: {
+            /** @description Committed group detail */
+            201: {
+                headers: {
+                    Location: string;
+                    "Cache-Control": components["headers"]["NoStore"];
+                    "X-Content-Type-Options": components["headers"]["NoSniff"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Group"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["ErrorResponseCommon"];
+            413: components["responses"]["TooLarge"];
+            415: components["responses"]["UnsupportedMediaType"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["Unavailable"];
         };
     };
     getGroup: {

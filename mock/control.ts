@@ -155,10 +155,10 @@ export function probeResult(request: ProbeRequest, nodes: Node[], groups: Group[
   };
 }
 
-export function patchGroupConfig(group: Group, ops: JsonPatch): Pick<Group, 'policy' | 'config'> {
-  const document: Record<string, unknown> = {'/policy': structuredClone(group.policy)};
+export function patchGroupConfig(group: Group, ops: JsonPatch): Pick<Group, 'name' | 'policy' | 'config'> {
+  const document: Record<string, unknown> = {'/name': group.name, '/policy': structuredClone(group.policy)};
   for (const [key, value] of Object.entries(group.config)) document['/config/' + key] = value;
-  const mutable = (path: string) => group.capabilities.mutable_config.some(key => path === (key === 'policy' ? '/policy' : '/config/' + key));
+  const mutable = (path: string) => group.capabilities.mutable_config.some(key => path === (key === 'policy' || key === 'name' ? '/' + key : '/config/' + key));
   const missing = (path: string) => {
     if (!(path in document)) throw new ApiError(400, 'invalid_request', 'Patch path does not exist');
   };
@@ -175,6 +175,8 @@ export function patchGroupConfig(group: Group, ops: JsonPatch): Pick<Group, 'pol
       document[op.path] = structuredClone(value);
     } else document[op.path] = structuredClone(op.value);
   }
+  const name = document['/name'];
+  if (typeof name !== 'string' || !name.trim()) throw new ApiError(400, 'invalid_request', 'Invalid group name');
   const policy = document['/policy'] ?? {kind: 'selector', native: 'selector'};
   if (
     typeof policy !== 'object' ||
@@ -198,5 +200,5 @@ export function patchGroupConfig(group: Group, ops: JsonPatch): Pick<Group, 'pol
   if (config.default_member_id !== null && !group.members.some(m => m.id === config.default_member_id))
     throw new ApiError(422, 'unsupported_value', 'Default member is not in this group');
   if (config.check_url !== null && !safeHttpUrl(config.check_url)) throw new ApiError(422, 'unsupported_value', 'Invalid check URL');
-  return {policy: policy as Group['policy'], config};
+  return {name, policy: policy as Group['policy'], config};
 }

@@ -68,6 +68,7 @@ export type GroupSelectionRequest = Schema['GroupSelectionRequest'];
 export type GroupSelectionResult = Schema['GroupSelectionResult'];
 export type GroupOverrideCleared = Schema['GroupOverrideCleared'];
 export type JsonPatch = Schema['JsonPatch'];
+export type GroupCreate = Schema['HonkGroupCreate'];
 export type ProbeRequest = Omit<Schema['ProbeRequest'], 'members'> & {members?: Schema['ProbeRequest']['members']};
 export type ProbeResult = Schema['ProbeResult'];
 export type Connection = Schema['Connection'];

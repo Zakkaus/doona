@@ -3435,6 +3435,41 @@ paths:
           $ref: '#/components/responses/NotFound'
         '413':
           $ref: '#/components/responses/TooLarge'
+    post:
+      operationId: createHonkGroup
+      tags: [Groups]
+      summary: Create a group in the main source
+      description: Requires resources.groups.can_create. The request uses explicit direct node or subgroup IDs. Success follows activation and supervisor reconciliation. No operation or idempotency replay is created.
+      x-permission: control
+      security: [{bearerAuth: []}, {}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HonkGroupCreate'}
+      responses:
+        '201':
+          description: Committed group detail
+          headers:
+            Location:
+              required: true
+              schema: {type: string, pattern: '^/api/v1/groups/[^/]+$'}
+            Cache-Control: {$ref: '#/components/headers/NoStore'}
+            X-Content-Type-Options: {$ref: '#/components/headers/NoSniff'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/Group'}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/ErrorResponseCommon'}
+        '413': {$ref: '#/components/responses/TooLarge'}
+        '415': {$ref: '#/components/responses/UnsupportedMediaType'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/RateLimited'}
+        '503': {$ref: '#/components/responses/Unavailable'}
   /api/v1/groups/{group_id}:
     parameters:
       - $ref: '#/components/parameters/GroupId'
@@ -8741,6 +8776,9 @@ components:
               properties:
                 available:
                   type: boolean
+                can_create:
+                  type: boolean
+                  description: The accepted main source takes synchronous group administration. It may hold a listener secret.
                 config_patch:
                   type: boolean
                   description: PATCH /groups/{group_id}/config is implemented. A group patch is a configuration write, so true requires resources.config.writable.
@@ -11208,6 +11246,30 @@ components:
         native:
           type: string
           minLength: 1
+    HonkGroupCreate:
+      type: object
+      additionalProperties: false
+      required: [name, policy, member_ids]
+      properties:
+        name: {type: string, minLength: 1}
+        policy:
+          $ref: '#/components/schemas/GroupPolicyRequest'
+          description: kind and native must be identical and one of selector, urltest, loadbalance, fallback or score.
+        member_ids:
+          type: array
+          minItems: 1
+          uniqueItems: true
+          items: {type: string, minLength: 1}
+        exit: {type: string, minLength: 1}
+        default_member_id: {type: [string, 'null'], minLength: 1}
+        final_outbound: {type: [string, 'null'], minLength: 1}
+        tolerance: {$ref: '#/components/schemas/NullableSafeUInt'}
+        idle_timeout: {$ref: '#/components/schemas/NullableSafeUInt'}
+        interrupt_connections: {type: [boolean, 'null']}
+        check_url:
+          oneOf:
+            - {type: 'null'}
+            - {$ref: '#/components/schemas/SafeHttpUrl'}
     GroupMember:
       type: object
       required:

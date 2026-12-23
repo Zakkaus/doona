@@ -17,6 +17,8 @@ vi.mock('../../store', () => ({
   useGroupControl: () => ({data: group, network: 'both', busy: null, probeChoices: [], refetch: vi.fn(), probe: () => Promise.resolve(state.result)})
 }));
 vi.mock('./group/useGroupDialog', () => ({useGroupDialog: () => ({editing: false, editable: false, show: vi.fn(), view: vi.fn()})}));
+vi.mock('./group/useGroupPatch', () => ({useGroupPatch: (declared: unknown) => declared}));
+vi.mock('./group/useGroupRename', () => ({useGroupRename: () => ({open: false})}));
 vi.mock('./useCheckEdit', () => ({useCheckEdit: () => ({})}));
 vi.mock('../../ui/ui', async original => ({...(await original<typeof import('../../ui/ui')>()), toast: vi.fn()}));
 vi.mock('../../i18n', async original => {

@@ -1,10 +1,10 @@
 import {useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState} from 'react';
-import {poll, useCapabilities, useGroups, useNodes, useProviders, useSteadyNodes} from '../../store';
+import {poll, useCapabilities, useGroupCreate, useGroups, useNodes, useProviders, useSteadyNodes} from '../../store';
 import {healthMillis, preferredHealth} from '../../api/selectors';
 import {useMainSourceEdit} from '../../store/mainSource';
 import {useCompleteness, useConfig} from '../../store/config';
 import {editedCard, groupKind, kindFilter, kindQuery, kindView, subscriptionSources} from './view';
-import {groupOwners, outboundLinks, type OutboundCatalogue} from '../shared/groupText';
+import {groupOwners, holdsListenerSecret, outboundLinks, type OutboundCatalogue} from '../shared/groupText';
 import type {HealthObservation} from '../../api/model';
 import {sameHealth, selectionHealth} from './health';
 import type {PageProps} from '../../shell/routes';
@@ -135,9 +135,15 @@ export function usePolicies({go, query}: PageProps) {
     else retry();
     refreshNodes();
   }, [runtimeGroups, refreshGroups, refreshNodes, retry]);
+  // A main file that holds a listener secret takes a new group only through the backend.
+  const {create: createGroup, creating} = useGroupCreate();
+  const secretMain = sources?.find(source => source.kind === 'main' && holdsListenerSecret(source));
+  const post = runtimeGroups && resources?.groups.can_create ? {needed: !!secretMain, groups: groups.data ?? [], create: createGroup} : undefined;
+  const creatable = post?.needed ? !!groups.data : writable && !!groupTarget;
   const create = useGroupDialog({
     mode: 'create',
-    source: {...source, main: groupTarget ?? null},
+    source: {...source, main: groupTarget ?? null, busy: busy || creating},
+    post,
     taken: new Set([...outbounds.groups, ...owners.keys()]),
     outbounds,
     nodes: roster ?? [],
@@ -147,20 +153,22 @@ export function usePolicies({go, query}: PageProps) {
     create.show(params.has('node') && isWritableName(params.get('node')!) ? [`name(${quoteName(params.get('node')!)})`] : []);
     go('policies', within(query, {new: null, node: null}), {replace: true});
   });
+  const onRenamed = useCallback((name: string) => go('policies', within(query, {group: name}), {replace: true}), [go, query]);
   const editorOpened = useCallback(() => go('policies', within(query, {edit: null, node: null}), {replace: true}), [go, query]);
   const newRequested = params.get('new') === '1';
   useEffect(() => {
-    if (newRequested && groupTarget && writable) openCreate();
-  }, [newRequested, groupTarget, writable]);
+    if (newRequested && creatable) openCreate();
+  }, [newRequested, creatable]);
   return {
     declarations,
     cards: edited.gone ? [...kinds.shown, {...edited.gone, gone: true}] : kinds.shown,
     onEditing,
+    onRenamed,
     nodes: roster,
     providers: providers.data?.providers ?? [],
     memberSources,
     create,
-    createDisabled: !writable || !groupTarget || busy,
+    createDisabled: !creatable || busy || creating,
     editRequested: params.get('edit') === '1',
     seedNode: params.get('node') ?? undefined,
     editorOpened,
