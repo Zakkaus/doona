@@ -3,13 +3,12 @@
 
 import {useExportDraft} from './ui/exportDraft';
 import {hasPendingRuleCommand, requestPageCommand, useCommand} from './ui/commands';
-import {startTransition, Suspense, useCallback, useState} from 'react';
+import {Suspense, useCallback, useState} from 'react';
 
 import {Button} from '@astryxdesign/core/Button';
 import {Collapsible} from '@astryxdesign/core/Collapsible';
 import {Divider} from '@astryxdesign/core/Divider';
 import {VStack} from '@astryxdesign/core/Layout';
-import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {Heading, Text} from '@astryxdesign/core/Text';
 import {dnsUpstreamNames} from '../../../src/dae/ruleText';
 import {applyContent, mainSnapshot, readMain, type Connection} from './api';
@@ -21,6 +20,7 @@ import {RuleList} from './RuleList';
 import {dnsReview} from './ruleReview';
 import {useDraftBase, useFocusRefresh, useRead, useTask} from './state';
 import {codeEditorChunk} from './preload';
+import {EditorModeSwitch} from './ui/EditorModeSwitch';
 import {Feedback, ReadOnlyNote, ReadState, useNoticeToast} from './ui';
 import {DraftBar} from './ui/DraftBar';
 import {useDraftGuard} from './ui/draftGuard';
@@ -67,30 +67,13 @@ export function Dns({connection, setBusy}: {connection: Connection; setBusy: (bu
       setCandidate(content);
       return undefined;
     });
-  const editorMode = (
-    <SegmentedControl
-      size="md"
-      isDisabled={!ready}
-      label={t.editorMode}
-      value={textMode ? 'text' : 'visual'}
-      onChange={value => startTransition(() => setTextMode(value === 'text'))}
-    >
-      <SegmentedControlItem value="visual" label={t.visualMode} />
-      <SegmentedControlItem
-        value="text"
-        label={t.textMode}
-        onPointerEnter={() => void codeEditorChunk.preload().catch(() => {})}
-        onFocus={() => void codeEditorChunk.preload().catch(() => {})}
-      />
-    </SegmentedControl>
-  );
   return (
     <PageFrame
       title={t.dns}
       description={t.dnsDescription}
       actions={
         <>
-          {editorMode}
+          <EditorModeSwitch value={textMode} onChange={setTextMode} disabled={!ready} />
           <Button
             label={t.addUpstream}
             variant={dirty ? 'secondary' : 'primary'}

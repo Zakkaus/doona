@@ -366,7 +366,7 @@ export function Subscriptions({connection, setBusy}: {connection: Connection; se
                                   <LoadingText type="supporting" color="secondary" loading={loading}>
                                     {subscriptionHost(entries.find(e => e.tag === provider.name)?.url)}
                                   </LoadingText>
-                                  {provider.updated_at && <DateStamp plain relative value={provider.updated_at} loading={loading} />}
+                                  {provider.updated_at && <DateStamp value={provider.updated_at} loading={loading} />}
                                   {failure && (
                                     <LoadingText type="supporting" color="secondary" loading={loading} style={{overflowWrap: 'anywhere'}}>
                                       {failure}

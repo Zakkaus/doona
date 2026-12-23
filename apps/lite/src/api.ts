@@ -147,14 +147,16 @@ export const configSnapshot = (api: Api) => configSnapshots.get(api);
 const mainSnapshots = new WeakMap<Api, ConfigSource>();
 export const mainSnapshot = (api: Api) => mainSnapshots.get(api);
 
-export async function readMain(api: Api, signal?: AbortSignal): Promise<ConfigSource> {
+// The verified main source and the configuration it came from, so that both are of one revision.
+export async function readConfig(api: Api, signal?: AbortSignal) {
   const config = await api.config(signal);
   const source = config.sources.find(item => item.kind === 'main');
   if (!source || source.content === undefined || (await sha256(source.content)) !== source.content_sha256) throw new LiteError('incomplete');
   configSnapshots.set(api, config);
   mainSnapshots.set(api, source);
-  return source;
+  return {source, config};
 }
+export const readMain = async (api: Api, signal?: AbortSignal) => (await readConfig(api, signal)).source;
 
 function withinLimit(content: string, body: unknown, contentLimit?: number, bodyLimit?: number) {
   const bytes = (text: string) => new TextEncoder().encode(text).length;
