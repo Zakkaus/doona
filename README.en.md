@@ -86,7 +86,7 @@ Available features depend on the backend’s capabilities and configuration; see
 
 ## Two editions
 
-doona lite is a preview in testing in 0.1.0-rc.8; its pages and behaviour may change. Both editions connect to the same honk with the same administrator credentials.
+doona lite is a preview in testing in 0.1.0-rc.9; its pages and behaviour may change. Both editions connect to the same honk with the same administrator credentials.
 
 | Area               | Standard edition                                        | doona lite (preview)                               |
 | ------------------ | ------------------------------------------------------- | -------------------------------------------------- |
@@ -122,9 +122,9 @@ honk handles proxying; see the [honk node reference](https://github.com/daeunive
 
 ## Latest release
 
-[0.1.0-rc.8](CHANGELOG.md) has 12 entries: 7 additions, 1 change and 4 fixes.
+[0.1.0-rc.9](CHANGELOG.md) has 162 entries: 55 additions, 21 changes, 81 fixes and 5 internal updates.
 
-This release adds a Manual tab to the Add node dialog, and new nodes can join groups in the same step. Manual policy groups fold, group members name their subscription, and help links open the manual on daeuniverse.org. Dark Reader no longer recolours doona, links into a setting or card scroll to their target, and page skeletons match the loaded pages.
+This release adds WireGuard nodes, configuration backups you can name and switch between, and an Upstream servers tab on the DNS page. DNS rules can be added and edited, and a routing rule can be paused without deleting it. The public demo can also connect to your own backend. Some of these need a honk newer than v0.1.0-beta.7.
 
 ## Documentation
 

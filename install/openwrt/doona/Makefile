@@ -5,7 +5,7 @@
 include $(TOPDIR)/rules.mk
 
 PKG_NAME:=doona
-PKG_REAL_VERSION:=0.1.0-rc.8
+PKG_REAL_VERSION:=0.1.0-rc.9
 PKG_VERSION:=$(subst -rc.,_rc,$(subst -beta.,_beta,$(subst -alpha.,_alpha,$(PKG_REAL_VERSION))))
 PKG_RELEASE:=1
 
