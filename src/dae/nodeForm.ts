@@ -1,3 +1,5 @@
+import {xhttpModes} from './xhttp';
+
 export const protocols = ['vmess', 'vless', 'hysteria2', 'ss', 'trojan', 'tuic', 'anytls', 'socks5', 'juicity'] as const;
 export type Protocol = (typeof protocols)[number];
 export const isProtocol = (value: string): value is Protocol => (protocols as readonly string[]).includes(value);
@@ -267,7 +269,6 @@ export const ssPlugins = ['', 'v2ray-plugin', 'obfs-local'];
 const packetEncodings = ['auto', 'none', 'xudp', 'uot-v2'];
 const muxModes = ['off', 'h2mux', 'xray'];
 const udp443Policies = ['reject', 'skip', 'allow'];
-export const xhttpModes = ['auto', 'packet-up', 'stream-up', 'stream-one'];
 // The security choices of a protocol, or undefined where it has none.
 export const securityOptions = (protocol: Protocol) =>
   protocol === 'trojan' ? ['tls', 'reality'] : protocol === 'vless' ? ['none', 'tls', 'reality'] : protocol === 'vmess' ? ['none', 'tls'] : undefined;
