@@ -201,6 +201,8 @@ export function Groups({connection, setBusy}: {connection: Connection; setBusy: 
   const stage = (next: string) => replace(next);
   const open = (name: string) => {
     setSelected(name);
+    // Only the group opened from search turns to the searched node's page.
+    setMemberTarget(null);
     if (phone) setSheetOpen(true);
   };
 
