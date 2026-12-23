@@ -4,12 +4,12 @@ import {readGroupEntries} from './groups';
 import {everyNode, templates, templateRules, templateGroupLabel, type TemplateOptions, type RuleTemplate} from './templates';
 
 export const defaultGroup = 'proxy';
-function routingBlock(group: string | null, rules: RuleTemplate, options: Partial<TemplateOptions>): string[] {
+function routingBlock(group: string | null, rules: RuleTemplate, options: Partial<TemplateOptions>, kept: string[]): string[] {
   // The header as written: the templates must route to the group the file already has. A replacer function keeps a `$` in
   // the name literal, where a replacement string would read `$&` as a pattern.
   const first = group ?? defaultGroup;
   const fill = (line: string) => '  ' + line.replaceAll('{group}', () => first);
-  return ['routing {', ...templateRules(rules, options).map(fill), fill(`fallback: ${templates[rules].fallback}`), '}'];
+  return ['routing {', ...kept, ...templateRules(rules, options).map(fill), fill(`fallback: ${templates[rules].fallback}`), '}'];
 }
 // The DNS split a template can bring along: mainland names resolved by a mainland resolver, the rest over DNS over TLS.
 const dnsUpstreams = {cloudflare: 'tls://1.1.1.1:853', alidns: 'udp://223.5.5.5:53'};
@@ -70,14 +70,14 @@ function replaceRouting(blocks: TextBlock[], text: string, edits: Edit[], append
   else appended.push(text);
 }
 // Applies a template to one file and nothing else in it: the template's missing groups join its group section and its
-// rules replace the file's top-level routing. `defined` are the groups every loaded file declares, as written, so a
+// rules replace the file's top-level routing, after the `kept` lines. `defined` are the groups every loaded file declares, as written, so a
 // group another file declares is reused rather than declared twice; `{group}` names the file's first group, or the
 // first one declared anywhere. `dns` also appends the DNS split, for a configuration that has no `dns` block.
 export function writeTemplate(
   current: string,
   rules: RuleTemplate,
   defined: Array<{name: string; written: string}>,
-  {dns = false, t, ...options}: {dns?: boolean; t: Translator} & Partial<TemplateOptions>
+  {dns = false, kept = [], t, ...options}: {dns?: boolean; kept?: string[]; t: Translator} & Partial<TemplateOptions>
 ): string {
   const {blocks} = scanConfig(current);
   const own = readGroupEntries(current);
@@ -87,7 +87,7 @@ export function writeTemplate(
   const appended: string[] = [];
   addGroups(current, blocks, groupLines(names, rules, t), edits, appended);
   const group = own[0]?.written ?? defined[0]?.written ?? null;
-  replaceRouting(blocks, routingBlock(group, rules, options).join('\n'), edits, appended);
+  replaceRouting(blocks, routingBlock(group, rules, options, kept).join('\n'), edits, appended);
   if (dns) appended.push(dnsBlock().join('\n'));
   const out = applyEdits(current, edits);
   return appended.length ? out.replace(/\n$/, '') + '\n\n' + appended.join('\n\n') + '\n' : out;

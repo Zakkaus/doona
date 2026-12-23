@@ -2,6 +2,7 @@ import {expect, it, vi} from 'vitest';
 import {engineOf} from '../../api/engines';
 import type {ConfigSource} from '../../api/model';
 import {translate, type Translator} from '../../i18n';
+import {writeDeviceScope} from '../../dae/deviceScopeEdit';
 import {writeTemplate} from '../../dae/setup';
 import {refusalLink, refusalReason, routingSources, ruleViewMode, templateImpact, templatesView, templateTarget, templateWrites} from './template';
 
@@ -39,6 +40,18 @@ it.each([
     expect(templatesView(sources, t)).toMatchObject({blockAds: false, blockQuic: true, networkManagerDirect: true});
   const {plain, withDns} = templateWrites('bypass', source('main', '', 'main'), [], t, options);
   for (const write of [plain, withDns]) expect(templatesView([source('main', write!.after, 'main')], t)).toMatchObject(options);
+});
+
+it('keeps a device scope when a template is applied, and still recognises the template', () => {
+  const scoped = (text: string) => writeDeviceScope(text, {mode: 'except', devices: ['00:00:5e:00:53:07', '10.0.0.9']})!;
+  const main = source('main', scoped(writeTemplate('', 'bypass', [], {t})), 'main');
+  expect(templatesView([main], t)).toMatchObject({current: {id: 'bypass'}, blockAds: false, blockQuic: true, networkManagerDirect: true});
+  const {after} = templateWrites('gfw', main, [main], t, {blockAds: true}).plain;
+  const lines = ["  mac('00:00:5e:00:53:07') -> direct(must)", '  sip(10.0.0.9) -> direct(must)'];
+  expect(after).toContain(`routing {\n${lines.join('\n')}\n`);
+  expect(templateImpact('gfw', main, [main], [], t).keptScope).toEqual(lines.map(line => line.trim()));
+  expect(templatesView([source('main', after, 'main')], t)).toMatchObject({current: {id: 'gfw'}, blockAds: true});
+  expect(templatesView([source('main', scoped('routing {\n  fallback: direct\n}\n'), 'main')], t)).toMatchObject({blockQuic: true, networkManagerDirect: true});
 });
 
 it('keeps the optional rules that custom routing holds', () => {
@@ -156,12 +169,19 @@ it('counts parentheses inside routing independently of earlier unquoted paths', 
 
 it('lists the groups a template creates and the existing ones it routes to, flagging one pinned to a node', () => {
   const main = source('main', 'group {\n  proxy { filter: name(hk-01) }\n}\nrouting { fallback: proxy }\n', 'main');
-  expect(templateImpact('bypass', main, [main], [], t)).toEqual({created: [], reused: [{name: 'proxy', pinned: true}], collisions: [], removedIncludes: []});
+  expect(templateImpact('bypass', main, [main], [], t)).toEqual({
+    created: [],
+    reused: [{name: 'proxy', pinned: true}],
+    collisions: [],
+    removedIncludes: [],
+    keptScope: []
+  });
   expect(templateImpact('single', main, [main], ['auto'], t)).toEqual({
     created: [{name: 'auto', label: 'Automatic'}],
     reused: [{name: 'proxy', pinned: true}],
     collisions: ['auto'],
-    removedIncludes: []
+    removedIncludes: [],
+    keptScope: []
   });
   const open = source('main', 'group {\n  proxy { filter: subtag(sub) policy: min_moving_avg }\n}\n', 'main');
   expect(templateImpact('gfw', open, [open], [], t).reused).toEqual([{name: 'proxy', pinned: false}]);
@@ -169,7 +189,13 @@ it('lists the groups a template creates and the existing ones it routes to, flag
 
 it('creates the default group only when no file declares one, and reuses one declared elsewhere', () => {
   const empty = source('main', 'routing { fallback: direct }\n', 'main');
-  expect(templateImpact('global', empty, [empty], [], t)).toEqual({created: [{name: 'proxy', label: null}], reused: [], collisions: [], removedIncludes: []});
+  expect(templateImpact('global', empty, [empty], [], t)).toEqual({
+    created: [{name: 'proxy', label: null}],
+    reused: [],
+    collisions: [],
+    removedIncludes: [],
+    keptScope: []
+  });
   const other = source('groups', 'group { proxy { policy: fixed(0) } }\n');
   expect(templateImpact('services', empty, [empty, other], [], t).reused).toEqual([{name: 'proxy', pinned: true}]);
 });
@@ -189,7 +215,8 @@ it('reads a quoted group as its own group when listing what a template creates a
     ],
     reused: [],
     collisions: [],
-    removedIncludes: []
+    removedIncludes: [],
+    keptScope: []
   });
   expect(templateImpact('bypass', main, [main], [], t).reused).toEqual([{name: "'proxy'", pinned: true}]);
 });

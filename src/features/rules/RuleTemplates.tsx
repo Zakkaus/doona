@@ -167,6 +167,9 @@ export function RuleTemplates({model}: {model: RuleTemplatesModel}) {
                 rows={dialog.impact.removedIncludes.map(name => ({name, label: null, warning: null}))}
               />
             )}
+            {dialog.impact.keptScope.length > 0 && (
+              <ImpactList title={t('rule.template.keptScope')} rows={dialog.impact.keptScope.map(name => ({name, label: null, warning: null}))} />
+            )}
             {dialog.dns !== null && (
               <Checkbox
                 label={t('rule.template.addDns')}

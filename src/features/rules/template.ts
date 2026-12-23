@@ -2,6 +2,7 @@ import type {ConfigSource} from '../../api/model';
 import type {Key, Lang, Translator} from '../../i18n';
 import {docsHref, type DocsAnchor} from '../shared/docs';
 import type {LimitLink} from '../shared/limitHint';
+import {deviceScopeLines, withoutDeviceScope} from '../../dae/deviceScope';
 import {scanConfig} from '../../dae/text';
 import {allGroupNames, fileName} from '../../dae/sources';
 import {classifyFilters, readGroupEntries, type GroupEntry} from '../../dae/groups';
@@ -60,7 +61,7 @@ export function templateWrites(
 ): {plain: TemplateWrite; withDns: TemplateWrite | null} {
   const before = source.content!;
   const written = (dns: boolean): TemplateWrite => {
-    const after = writeTemplate(before, rules, allGroupNames(sources), {dns, ...options, t});
+    const after = writeTemplate(before, rules, allGroupNames(sources), {dns, kept: deviceScopeLines(before), ...options, t});
     return {after, diff: diffRows(before, after, t)};
   };
   return {plain: written(false), withDns: holdsDns(sources.map(item => item.content ?? '')) ? null : written(true)};
@@ -85,17 +86,17 @@ export function routingSources(sources: ConfigSource[]): ConfigSource[] {
   );
 }
 
-// The template the routing holds, when one file holds all of it; routing split over files is custom.
+// The template the routing holds beside a device scope, when one file holds all of it; routing split over files is custom.
 function detectedTemplate(sources: ConfigSource[]) {
   const holders = routingSources(sources);
-  return holders.length === 1 ? detectTemplate(holders[0].content!) : null;
+  return holders.length === 1 ? detectTemplate(withoutDeviceScope(holders[0].content!)) : null;
 }
 
 export type TemplatesView = TemplateOptions & {current: TemplateChoice | null; primary: TemplateChoice[]; more: TemplateChoice[]};
 // Custom routing keeps the optional rules it already holds, so applying a template does not drop them unseen.
 function customOptions(sources: ConfigSource[]): TemplateOptions {
   const held = routingSources(sources)
-    .map(source => routingOptions(source.content!))
+    .map(source => routingOptions(withoutDeviceScope(source.content!)))
     .filter(options => options !== null);
   if (!held.length) return defaultTemplateOptions;
   return {
@@ -222,6 +223,8 @@ export type TemplateImpact = {
   collisions: string[];
   // Routing include paths whose rules the replacement stops applying; the files are kept.
   removedIncludes: string[];
+  // The device scope rules the replacement keeps.
+  keptScope: string[];
 };
 // What applying `template` to `target` adds and relies on, given every loaded file and the node names.
 export function templateImpact(template: RuleTemplate, target: ConfigSource, sources: ConfigSource[], nodes: string[], t: Translator): TemplateImpact {
@@ -238,6 +241,7 @@ export function templateImpact(template: RuleTemplate, target: ConfigSource, sou
     created: created.map(name => ({name, label: labels.get(name) ?? null})),
     reused: named.filter(name => byName.has(name)).map(name => ({name, pinned: pinned(byName.get(name)!)})),
     collisions: created.filter(name => taken.has(name)),
-    removedIncludes: routingIncludes(target.content ?? '')
+    removedIncludes: routingIncludes(target.content ?? ''),
+    keptScope: deviceScopeLines(target.content ?? '').map(line => line.trim())
   };
 }
