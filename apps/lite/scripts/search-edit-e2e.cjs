@@ -12,6 +12,8 @@ async function go(p, route) {
 async function search(p, query) {
   await p.keyboard.press('Control+k');
   const input = p.getByRole('combobox', {name: 'Search', exact: true});
+  // The dialog is in the DOM, transparent, before it opens; text filled then is replaced when the palette loads its first results.
+  await expect(input).toBeFocused();
   await input.fill(query);
   await expect(p.getByRole('option').first()).toContainText(query);
   return input;

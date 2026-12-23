@@ -103,19 +103,19 @@ export function Nodes({connection, setBusy}: {connection: Connection; setBusy: (
   const nodeSource = read.data?.source;
   useEffect(() => {
     if (dialog !== 'add' || addTab !== 'paste' || !input.trim() || !nodeSource) return;
-    let current = true;
+    const controller = new AbortController();
     const timer = window.setTimeout(() => {
-      void inspectLinks(connection, nodeSource, input).then(
+      void inspectLinks(connection, nodeSource, input, controller.signal).then(
         rows => {
-          if (current) setPreview(rows);
+          if (!controller.signal.aborted) setPreview(rows);
         },
         error => {
-          if (current) setParseError(error);
+          if (!controller.signal.aborted) setParseError(error);
         }
       );
     }, 150);
     return () => {
-      current = false;
+      controller.abort();
       clearTimeout(timer);
     };
   }, [input, dialog, addTab, connection, nodeSource]);

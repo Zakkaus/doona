@@ -37,8 +37,7 @@ import {policyLabel} from './ui/groupLabels';
 import {Pin, Refresh, Search} from './ui/icons';
 import {RowEntrance} from './ui/motion';
 import {nodeOrigin} from './ui/nodeOrigin';
-import {PAGE_SIZE} from './ui/usePaged';
-import {useProgressiveRows} from './ui/useProgressiveRows';
+import {PAGE_SIZE, usePaged} from './ui/usePaged';
 
 type Network = GroupSelectionRequest['network'];
 type Row = {id: string; name: string; nested: boolean; source: string; protocol: string; latency: number | null; state: string} & Record<string, unknown>;
@@ -203,7 +202,8 @@ export function GroupInspector({
   probe,
   jump,
   edit,
-  sheet
+  sheet,
+  reveal
 }: {
   group: Group;
   nodes: Node[];
@@ -216,6 +216,7 @@ export function GroupInspector({
   jump: (id: string) => void;
   edit?: () => void;
   sheet: boolean;
+  reveal: {id: string} | null;
 }) {
   const t = useMessages();
   const deferredDisabled = useDeferredValue(disabled);
@@ -273,7 +274,20 @@ export function GroupInspector({
   );
   const nested = rows.filter(row => row.nested);
   const leaves = rows.filter(row => !row.nested);
-  const pageRows = useProgressiveRows(leaves, 12, 8);
+  const {pageRows, pager, showIndex} = usePaged(leaves);
+  // Turn to the page of a row that is about to be focused: one picked here moves up once it is selected, or one sent from search.
+  const [picked, setPicked] = useState<string | null>(null);
+  const [revealed, setRevealed] = useState<{id: string} | null>(null);
+  const show = (id: string) => {
+    const index = leaves.findIndex(row => row.id === id);
+    if (index >= 0) showIndex(index);
+    return index >= 0;
+  };
+  if (picked !== null && picked === selectedId) {
+    setPicked(null);
+    show(picked);
+  }
+  if (reveal && reveal !== revealed && show(reveal.id)) setRevealed(reveal);
   const mark = (id: string) =>
     network === 'both' && split ? (selection.tcp?.member_id === id ? 'TCP' : selection.udp?.member_id === id ? 'UDP' : null) : null;
   const scrollBeforeSelection = useRef<{element: HTMLElement; top: number} | null>(null);
@@ -292,6 +306,7 @@ export function GroupInspector({
     let element = document.querySelector<HTMLElement>(`[data-group-inspector="${CSS.escape(group.name)}"]`);
     while (element && !/auto|scroll/.test(getComputedStyle(element).overflowY)) element = element.parentElement;
     if (element) scrollBeforeSelection.current = {element, top: element.scrollTop};
+    setPicked(id);
     select(id, network);
   };
   const handlers = useRef({choose, jump});
@@ -516,6 +531,7 @@ export function GroupInspector({
                       >
                         {members(pageRows)}
                       </RadioList>
+                      {pager}
                     </VStack>
                   )}
                 </VStack>

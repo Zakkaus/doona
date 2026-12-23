@@ -362,6 +362,8 @@ async function download(p, action) {
       // A configuration that cannot be read is an error to retry, not a read-only one.
       state.fail503 = ['/config'];
       await p.getByRole('link', {name: '订阅', exact: true}).click();
+      // The Nodes page being left has a button of the same name.
+      await p.getByRole('heading', {name: '订阅', exact: true}).waitFor();
       const retry = p.getByRole('button', {name: '重新加载', exact: true}).filter({visible: true});
       await expect(retry).toBeVisible();
       await expect(p.getByText('主配置为只读。', {exact: true}).filter({visible: true})).toHaveCount(0);
