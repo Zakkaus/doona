@@ -420,7 +420,6 @@ export const zhTW: Messages = {
   needGroups: '此頁需要後端提供策略群組清單並接受節點選擇。',
   needConfig: '此頁需要後端提供設定內容。',
   emptyProviders: '沒有訂閱來源。',
-  lastUpdate: '上次更新',
   unknown: '尚無資訊',
   refresh: '更新',
   refreshed: '訂閱已更新。',

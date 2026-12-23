@@ -145,10 +145,10 @@ async function openPage(browser, lang, route, ready, options = {}, {live = false
   await page.evaluate(() => document.fonts.ready);
   return page;
 }
-// The CPU and latency tiles draw their trend only once the mock has given them a few samples.
+// The download and latency tiles draw their trend only once the mock has given them a few samples.
 async function samples(page) {
   await page.waitForFunction(() =>
-    ['cpu', 'latency'].every(id =>
+    ['download', 'latency'].every(id =>
       /\d[LC]/.test(document.querySelector(`.rp-dashboard-cell[data-instance="${id}"] .rp-activity-surface path`)?.getAttribute('d') ?? '')
     )
   );
@@ -365,23 +365,14 @@ async function widgetEditor(browser, lang, t) {
   await page.locator('.rp-widget-preview .rp-sortable-row').first().waitFor();
   return page;
 }
-// An Activity dashboard of main's metric tiles, with `memory` among them when given, and the `extensions` cards
-// under them, so the cards a still is about sit in the first view.
-function dashboard(extensions, memory) {
-  const tile = id => ({id, form: id === 'latency' ? 'kv' : 'sparkline', size: 'medium'});
-  const metrics = ['download', 'upload', memory ? 'memory' : 'connections', 'latency', 'cpu'].map(tile);
-  return {
-    'doona-dashboard': JSON.stringify({
-      version: 3,
-      sections: [
-        {id: 'metrics', items: metrics},
-        {id: 'extensions', items: extensions}
-      ]
-    })
-  };
+// An Activity dashboard of main's metric tiles and the `extensions` cards under them, so the cards a still is about sit in the first view.
+function dashboard(extensions) {
+  const tile = id => ({id, width: 3});
+  const metrics = ['download', 'upload', 'connections', 'latency'].map(tile);
+  return {'doona-dashboard': JSON.stringify({version: 4, preset: 'overview', items: [...metrics, ...extensions]})};
 }
 async function dashboardPage(browser, lang, storage, ready) {
-  const page = await openPage(browser, lang, '#/activity', '.rp-dashboard-cell[data-instance="cpu"]', desktop, {live: true, storage});
+  const page = await openPage(browser, lang, '#/activity', '.rp-dashboard-cell[data-instance="download"]', desktop, {live: true, storage});
   await samples(page);
   await page.locator(ready).first().waitFor();
   await page.waitForTimeout(600);
@@ -391,8 +382,8 @@ async function dashboardPage(browser, lang, storage, ready) {
 async function panelPage(browser, lang, layout, options = desktop, palette = 'rose-pine/moon') {
   const items = [
     {id: 'speed', form: 'sparkline', size: 'medium'},
-    {id: 'memory', form: 'kv', size: 'medium'},
-    {id: 'mode', form: 'kv', size: 'medium'}
+    {id: 'resources', form: 'kv', size: 'medium'},
+    {id: 'exit', form: 'kv', size: 'medium'}
   ];
   const storage = {'doona-palette': palette, 'doona-widgets': JSON.stringify({version: 4, items, collapsed: false, pinned: false, visible: true, ...layout})};
   const page = await openPage(browser, lang, '#/activity', '.rp-donut path', options, {live: true, storage});
@@ -449,7 +440,7 @@ const captures = [
     async (browser, lang, t) => {
       const page = await editDashboard(browser, lang, t);
       await openGallery(page, t);
-      await page.locator(".rp-widget-gallery-tile[data-module='speed'] button").first().click();
+      await page.getByRole('button', {name: `${t['widgets.add']} ${t['widgets.speed']}`, exact: true}).click();
       await page.getByRole('dialog', {name: t['widgets.gallery']}).getByRole('button', {name: t['ui.close'], exact: true}).click();
       const card = page.locator(".rp-dashboard-cell[data-module='speed']").first();
       // The card ends the page; at the bottom of the view its settings open above it and leave its chart in sight.
@@ -600,27 +591,12 @@ const captures = [
     }
   ],
   [
-    'widgets-quota',
-    async (browser, lang) => [
-      await dashboardPage(
-        browser,
-        lang,
-        dashboard([
-          {id: 'providerBudget', form: 'kv', size: 'medium'},
-          {id: 'sourceHealth', form: 'kv', size: 'medium'}
-        ]),
-        '.rp-dashboard-cell[data-module="providerBudget"] .track'
-      )
-    ]
-  ],
-  [
     'widgets-health',
     async (browser, lang) => [
       await dashboardPage(
         browser,
         lang,
         dashboard([
-          {id: 'outboundErrors', form: 'ranked', size: 'medium'},
           {id: 'nodeAvailability', form: 'kv', size: 'medium'},
           {id: 'dnsLatency', form: 'dots', size: 'medium'}
         ]),
@@ -666,17 +642,6 @@ const captures = [
       await page.waitForTimeout(300);
       return [page];
     }
-  ],
-  [
-    'widgets-memory-wide',
-    async (browser, lang) => [
-      await dashboardPage(
-        browser,
-        lang,
-        dashboard([{id: 'memory', instance: 'memory-wide', form: 'kv', size: 'wide', width: 'full'}], true),
-        '.rp-dashboard-cell[data-instance="memory-wide"] .rp-kv'
-      )
-    ]
   ],
   [
     'notices-light',

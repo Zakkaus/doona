@@ -420,7 +420,6 @@ export const en = {
   needGroups: 'This page needs a backend that lists groups and accepts node selection.',
   needConfig: 'This page needs a backend that shares its configuration.',
   emptyProviders: 'No providers.',
-  lastUpdate: 'Last update',
   unknown: 'Not available',
   refresh: 'Update',
   refreshed: 'Subscriptions updated.',

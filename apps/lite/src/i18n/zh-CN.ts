@@ -420,7 +420,6 @@ export const zhCN: Messages = {
   needGroups: '此页需要后端提供策略组列表并接受节点选择。',
   needConfig: '此页需要后端提供配置内容。',
   emptyProviders: '没有订阅来源。',
-  lastUpdate: '上次更新',
   unknown: '暂无信息',
   refresh: '更新',
   refreshed: '订阅已更新。',

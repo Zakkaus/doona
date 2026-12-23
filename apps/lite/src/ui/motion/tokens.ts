@@ -18,8 +18,6 @@ export const MOTION = {
   draftShift: 16,
   moveDuration: 240,
   moveScale: 0.98,
-  /** Horizontal travel of a directional swap (wizard step). */
-  swapShift: 16,
   /** Table rows: each rises this far and fades in, a smaller page open. */
   rowRise: 6,
   rowDuration: 280,

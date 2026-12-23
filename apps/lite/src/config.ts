@@ -4,7 +4,7 @@ import {validationBodyLimit} from '../../../src/dae/fitsBody';
 import {validationSources} from '../../../src/dae/sources';
 import {isNodeLink, readNodeEntries} from '../../../src/dae/nodes';
 import {isQuotable, quote, scanConfig} from '../../../src/dae/text';
-import {LiteError, readMain, readProviders, type Connection} from './api';
+import {LiteError, readConfig, readProviders, type Connection} from './api';
 
 export const canWrite = (connection: Connection, source?: ConfigSource) =>
   connection.capabilities.resources.config.writable === true &&
@@ -28,13 +28,12 @@ export async function readNodes(connection: Connection, signal?: AbortSignal) {
 }
 export async function readNodePage(connection: Connection, signal?: AbortSignal) {
   const {api, capabilities} = connection;
-  const [nodes, source, config, providers] = await Promise.all([
+  const [nodes, main, providers] = await Promise.all([
     readNodes(connection, signal),
-    capabilities.resources.config.available ? readMain(api, signal) : undefined,
-    capabilities.resources.config.available ? api.config(signal) : undefined,
+    capabilities.resources.config.available ? readConfig(api, signal) : undefined,
     capabilities.resources.providers.available ? readProviders(api, signal) : []
   ]);
-  return {nodes, source, config, providers};
+  return {nodes, source: main?.source, config: main?.config, providers};
 }
 export async function validateContent(connection: Connection, source: ConfigSource, content: string) {
   const config = await connection.api.config();

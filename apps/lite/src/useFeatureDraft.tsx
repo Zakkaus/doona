@@ -20,7 +20,12 @@ export function useFeatureDraft(
   connection: Connection,
   source: ConfigSource | undefined,
   setBusy: (busy: boolean) => void,
-  reload: () => Promise<Notice | void>
+  reload: () => Promise<Notice | void>,
+  // For a page that derives the review from the whole change instead of one summary line per staged edit.
+  describe: (draft: Draft) => {count: number; summary: string[]; blocked?: string | null} = draft => ({
+    count: Object.keys(draft.summary).length,
+    summary: Object.values(draft.summary)
+  })
 ) {
   const [draft, setDraft] = useState<Draft>();
   const [reviewing, setReviewing] = useState(false);
@@ -32,16 +37,25 @@ export function useFeatureDraft(
   const stage = (content: string, key: string, summary: string) => {
     if (source) setDraft(previous => stageDraft(previous, source, content, key, summary));
   };
+  // Keeps the draft even when the content is back at its base; `base` is the source an edit made elsewhere started from.
+  const replace = (content: string, base?: ConfigSource) => {
+    if (source) setDraft(previous => ({source: base ?? previous?.source ?? source, content, summary: {}}));
+  };
+  const described = draft && describe(draft);
   return {
     dirty,
     stage,
+    replace,
+    draft,
+    task,
     busy: task.busy !== null,
     content: draft?.content ?? source?.content ?? '',
     footer: (
       <DraftPresence>
         {dirty && draft ? (
           <DraftBar
-            count={Object.keys(draft.summary).length}
+            count={described!.count}
+            blocked={described!.blocked}
             discard={() => setDraft(undefined)}
             pending={task.busy !== null}
             review={() =>
@@ -61,7 +75,8 @@ export function useFeatureDraft(
         close={() => setReviewing(false)}
         pending={task.busy !== null}
         notice={task.notice}
-        summary={Object.values(draft?.summary ?? {})}
+        warning={described?.blocked}
+        summary={described?.summary ?? []}
         before={draft?.source.content ?? ''}
         after={draft?.content ?? ''}
         confirm={() =>

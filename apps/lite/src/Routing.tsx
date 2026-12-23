@@ -10,7 +10,6 @@ import {Collapsible} from '@astryxdesign/core/Collapsible';
 import {Divider} from '@astryxdesign/core/Divider';
 import {Grid} from '@astryxdesign/core/Grid';
 import {HStack, VStack} from '@astryxdesign/core/Layout';
-import {SegmentedControl, SegmentedControlItem} from '@astryxdesign/core/SegmentedControl';
 import {SelectableCard} from '@astryxdesign/core/SelectableCard';
 import {Selector} from '@astryxdesign/core/Selector';
 import {LoadingText, loadingControl} from './ui/LoadingText';
@@ -39,6 +38,7 @@ import {focusPageHeading} from './ui/usePageMotion';
 
 import {canWrite, sectionText, validateContent, writeSection} from './config';
 import {codeEditorChunk} from './preload';
+import {EditorModeSwitch} from './ui/EditorModeSwitch';
 import {ReviewDialog} from './ui/ReviewDialog';
 
 const TemplatePicker = lazy(() => import('./TemplatePicker'));
@@ -133,30 +133,13 @@ export function Routing({connection, setBusy}: {connection: Connection; setBusy:
   const originalRules = sectionText(layoutSource?.content ?? '', 'routing');
   const authoredRules = writeMode(rules ?? originalRules, {mode: 'rule'});
   const stageRules = (next: string) => setRules(stageAuthoredRules(rules ?? originalRules, next));
-  const editorMode = (
-    <SegmentedControl
-      size="md"
-      isDisabled={!ready}
-      label={t.editorMode}
-      value={textMode ? 'text' : 'visual'}
-      onChange={value => startTransition(() => setTextMode(value === 'text'))}
-    >
-      <SegmentedControlItem value="visual" label={t.visualMode} />
-      <SegmentedControlItem
-        value="text"
-        label={t.textMode}
-        onPointerEnter={() => void codeEditorChunk.preload().catch(() => {})}
-        onFocus={() => void codeEditorChunk.preload().catch(() => {})}
-      />
-    </SegmentedControl>
-  );
   return (
     <PageFrame
       title={t.routing}
       description={t.routingDescription}
       actions={
         <>
-          {editorMode}
+          <EditorModeSwitch value={textMode} onChange={setTextMode} disabled={!ready} />
           {capabilities.resources.routing_trace?.available && (
             <Button label={t.testRules} variant="secondary" size="md" isDisabled={!ready} onClick={() => startTransition(() => setTesterOpen(true))} />
           )}

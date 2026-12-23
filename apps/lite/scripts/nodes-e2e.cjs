@@ -25,7 +25,7 @@ const link = 'vless://b831381d-6324-4d53-ad4f-8cda48b30811@jp.example.org:443?se
     const rows = p.locator('tbody tr:has([data-node-id])');
     const heights = await rows.evaluateAll(rows => rows.map(row => row.getBoundingClientRect().height));
     expect(Math.max(...heights) - Math.min(...heights)).toBeLessThanOrEqual(0.5);
-    await expect(p.locator('tbody')).toContainText('手动添加（5）');
+    await expect(p.locator('tbody')).toContainText('手动添加（6）');
     await expect(p.locator('tbody')).toContainText('订阅节点随订阅更新，不能单独编辑或删除。');
     await expect(p.getByRole('button', {name: '导入', exact: true})).toHaveCount(0);
     await p.getByRole('button', {name: '添加节点', exact: true}).click();
@@ -84,7 +84,7 @@ const link = 'vless://b831381d-6324-4d53-ad4f-8cda48b30811@jp.example.org:443?se
     await expect(dialog.getByText(/^已识别：/)).toHaveCount(2);
     await dialog.getByRole('button', {name: '添加 2 个节点', exact: true}).click();
     await expect(p.locator('dialog[open]')).toHaveCount(0);
-    await expect(p.locator('tbody')).toContainText('手动添加（8）');
+    await expect(p.locator('tbody')).toContainText('手动添加（9）');
     for (const name of ['Pair-one', 'Pair-two']) await expect(rows.filter({hasText: name})).toBeVisible();
     await rows.filter({hasText: 'Pair-one'}).getByText('Pair-one', {exact: true}).click();
     await expect(p.getByRole('dialog', {name: '编辑节点', exact: true})).toBeVisible();
@@ -131,7 +131,7 @@ const link = 'vless://b831381d-6324-4d53-ad4f-8cda48b30811@jp.example.org:443?se
     await expect(twDialog).toContainText('已辨識：VLESS，jp.example.org:443');
     await twDialog.getByRole('button', {name: '新增', exact: true}).click();
     await expect(tw.locator('.astryx-toast')).toContainText('已新增 Japan-one');
-    await expect(tw.locator('tbody')).toContainText('手動新增（6）');
+    await expect(tw.locator('tbody')).toContainText('手動新增（7）');
     const newRow = tw.locator('tr').filter({has: tw.getByText('Japan-one', {exact: true})});
     await newRow.focus();
     await tw.keyboard.press('Enter');
