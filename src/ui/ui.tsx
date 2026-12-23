@@ -25,6 +25,7 @@ export {RadioGroup, Radio} from './Radio';
 export {Checkbox} from './Checkbox';
 export {LabeledSelect} from './Picker';
 export {ItemLabel} from './ItemText';
+export {Snippet} from './Snippet';
 export {WidestLabel} from './WidestLabel';
 export {ChoiceMenu, pickMenuKey, type ChoiceAction} from './Menu';
 export {DialogForm, DialogSection, DialogSections, ModalDialog, PopoverDialog, ConfirmDialog, ConfirmButton, DetailPanel} from './Dialog';

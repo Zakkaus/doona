@@ -1,10 +1,9 @@
 import type {ReactNode} from 'react';
 import {useLang, useT} from '../../i18n';
 import {useCapabilities, useRuntimeSettings, useVersion} from '../../store';
-import {DaeCode} from '../../ui/DaeCode';
 import InfoCircle from '../../ui/icons/InfoCircle';
 import SettingsIcon from '../../ui/icons/Settings';
-import {Button, Empty, InlineAlert, Link, PopoverDialog, TextLink} from '../../ui/ui';
+import {Button, Empty, InlineAlert, Link, PopoverDialog, Snippet, TextLink} from '../../ui/ui';
 import type {LimitHelp} from './limitHint';
 import {isLimited, isRecorder, missingData, type Missing} from './missing';
 import {useDismissed, type Notice} from './useDismissed';
@@ -25,7 +24,7 @@ export function LimitHelpButton({help, quiet = true}: {help: LimitHelp; quiet?: 
       {() => (
         <>
           <p className="rp-limit-help">{help.text}</p>
-          {help.snippet && <DaeCode as="pre" className="rp-limit-snippet" text={help.snippet} />}
+          {help.snippet && <Snippet config text={help.snippet} />}
           {help.links.map(link => (
             <TextLink key={link.href} link={link} />
           ))}
