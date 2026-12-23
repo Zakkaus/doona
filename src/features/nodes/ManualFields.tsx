@@ -1,5 +1,8 @@
+import {useState} from 'react';
 import {advancedFields, manualFields, manualInvalid, type ManualField, protocolName, protocols, type NodeFields} from '../../dae/nodeForm';
+import {parseWireguardConf, pasteWireguardConf, type WireguardRefusal} from '../../dae/wireguardConf';
 import {useT, type Key} from '../../i18n';
+import {TextArea} from '../../ui/TextArea';
 import {Checkbox, Disclosure, Field, InlineAlert, LabeledSelect, NumberField, numberFromText, TextField, textFromNumber, Toolbar} from '../../ui/ui';
 
 const labels: Record<string, Key> = {
@@ -20,24 +23,67 @@ const labels: Record<string, Key> = {
   serviceName: 'nodes.manual.service',
   obfs: 'nodes.manual.obfs',
   'obfs-password': 'nodes.manual.obfsPassword',
-  congestion_control: 'nodes.manual.congestion'
+  congestion_control: 'nodes.manual.congestion',
+  tcp_congestion_control: 'nodes.manual.congestion',
+  publickey: 'nodes.manual.publicKey',
+  presharedkey: 'nodes.manual.presharedKey',
+  address: 'nodes.manual.tunnelAddress'
 };
 // Protocol terms and option names that honk's links spell out stay as they are: a field without a label here is named by its key.
-const terms: Record<string, string> = {alpn: 'ALPN', spx: 'SpiderX', ech_config: 'ECH config'};
+const terms: Record<string, string> = {
+  alpn: 'ALPN',
+  spx: 'SpiderX',
+  ech_config: 'ECH config',
+  allowedips: 'AllowedIPs',
+  keepalive: 'PersistentKeepalive',
+  reserved: 'Reserved'
+};
+const refusals: Record<WireguardRefusal, Key> = {
+  notWireguard: 'nodes.manual.wireguardNotConfig',
+  severalPeers: 'nodes.preview.skip.unsupportedWireguardPeers',
+  amnezia: 'nodes.manual.wireguardAmnezia'
+};
+
+// Fills the fields from a pasted configuration. The text holds a private key, so it lives only in this component's state.
+function WireguardConf({isDisabled, onChange}: {isDisabled?: boolean; onChange: (key: string, value: string) => void}) {
+  const t = useT();
+  const [text, setText] = useState('');
+  const read = text.trim() ? parseWireguardConf(text) : null;
+  return (
+    <TextArea
+      label={t('nodes.manual.wireguardConfig')}
+      description={t('nodes.manual.wireguardConfigHelp')}
+      value={text}
+      spellCheck="false"
+      isDisabled={isDisabled}
+      error={read && 'refusal' in read ? t(refusals[read.refusal]) : undefined}
+      onChange={value => {
+        setText(value);
+        for (const [key, field] of Object.entries(pasteWireguardConf(text, value))) onChange(key, field);
+      }}
+    />
+  );
+}
 
 // The manual tab of the add dialog: the fields manualFields lists for the chosen protocol, and the link they make.
 export function ManualFields({
   draft,
+  schemes,
   link,
   nameError,
   linkError,
+  linkRefused,
   isDisabled,
   onChange
 }: {
   draft: NodeFields;
+  // The link schemes the backend reads, or null where that is not known.
+  schemes: readonly string[] | null;
   link: string;
   nameError?: string;
   linkError?: string;
+  // The backend refused the link on submit, so its error is brought into view.
+  linkRefused?: boolean;
   isDisabled?: boolean;
   onChange: (key: string, value: string) => void;
 }) {
@@ -47,7 +93,9 @@ export function ManualFields({
   const advanced = advancedFields(draft);
   const field = ({key, options, flag, required, range}: ManualField) => {
     const uuid = key === 'username' && draft.protocol !== 'socks5';
-    const label = labels[uuid ? 'uuid' : key] ? t(labels[uuid ? 'uuid' : key]) : (terms[key] ?? key);
+    const wireguard = draft.protocol === 'wireguard';
+    const message = wireguard && key === 'password' ? 'nodes.manual.privateKey' : labels[uuid ? 'uuid' : key];
+    const label = message ? t(message) : wireguard && key === 'mtu' ? 'MTU' : (terms[key] ?? key);
     return options ? (
       <LabeledSelect
         key={key}
@@ -89,11 +137,12 @@ export function ManualFields({
     <>
       <LabeledSelect
         label={t('ui.protocol')}
-        items={protocols.map(id => ({id, label: protocolName(id)}))}
+        items={protocols.filter(id => !schemes || schemes.includes(id)).map(id => ({id, label: protocolName(id)}))}
         value={draft.protocol}
         isDisabled={isDisabled}
         onChange={value => onChange('protocol', value)}
       />
+      {draft.protocol === 'wireguard' && <WireguardConf isDisabled={isDisabled} onChange={onChange} />}
       <TextField isRequired isDisabled={isDisabled} label={t('ui.name')} value={draft.name} error={nameError} onChange={value => onChange('name', value)} />
       <Toolbar className="top">
         <TextField
@@ -129,7 +178,7 @@ export function ManualFields({
           <span className="rp-code rp-node-link">{link}</span>
         </Field>
       )}
-      {linkError && <InlineAlert>{linkError}</InlineAlert>}
+      {linkError && <InlineAlert takeFocus={linkRefused}>{linkError}</InlineAlert>}
     </>
   );
 }

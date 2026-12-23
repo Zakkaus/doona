@@ -67,6 +67,8 @@ export function Nodes(props: PageProps) {
     chain,
     draft,
     nodeValue,
+    linkSchemes,
+    linkRefused,
     setDraftField,
     newName,
     joinChoices,
@@ -304,9 +306,11 @@ export function Nodes(props: PageProps) {
                         <Suspense fallback={null}>
                           <ManualFields
                             draft={draft}
+                            schemes={linkSchemes}
                             link={nodeValue}
                             nameError={nodeNameError ?? undefined}
                             linkError={nodeLinkError ?? undefined}
+                            linkRefused={linkRefused}
                             isDisabled={pending}
                             onChange={setDraftField}
                           />

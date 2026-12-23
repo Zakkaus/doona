@@ -1,9 +1,15 @@
 import {xhttpModes} from './xhttp';
 
-export const protocols = ['vmess', 'vless', 'hysteria2', 'ss', 'trojan', 'tuic', 'anytls', 'socks5', 'juicity'] as const;
+export const protocols = ['vmess', 'vless', 'hysteria2', 'ss', 'trojan', 'tuic', 'anytls', 'socks5', 'juicity', 'wireguard'] as const;
 export type Protocol = (typeof protocols)[number];
 export const isProtocol = (value: string): value is Protocol => (protocols as readonly string[]).includes(value);
-const protocolNames: Partial<Record<Protocol, string>> = {ss: 'Shadowsocks', hysteria2: 'Hysteria2', anytls: 'AnyTLS', juicity: 'Juicity'};
+const protocolNames: Partial<Record<Protocol, string>> = {
+  ss: 'Shadowsocks',
+  hysteria2: 'Hysteria2',
+  anytls: 'AnyTLS',
+  juicity: 'Juicity',
+  wireguard: 'WireGuard'
+};
 export const protocolName = (protocol: Protocol) => protocolNames[protocol] ?? protocol.toUpperCase();
 export type NodeFields = Record<string, string> & {protocol: Protocol; host: string; port: string; username: string; password: string; name: string};
 export type NodeDocument = {original: string; initial: NodeFields; query: string; json?: Record<string, unknown>; tail: string};
@@ -14,7 +20,7 @@ export function emptyNode(protocol: Protocol = 'vless'): NodeFields {
   return {
     protocol,
     host: '',
-    port: '443',
+    port: protocol === 'wireguard' ? '51820' : '443',
     username: '',
     password: '',
     name: '',
@@ -51,10 +57,64 @@ const jsonKeys: Record<string, string> = {
   mode: 'mode',
   extra: 'extra'
 };
+// The query names honk reads for each WireGuard option, in the order it writes them. Names are case-insensitive.
+const wireguardPrivateKey = ['privatekey', 'private_key', 'private-key', 'pk'];
+const wireguardQuery: [string, string[]][] = [
+  ['publickey', ['publickey', 'public_key', 'public-key', 'peer_pk', 'peer_public_key']],
+  ['presharedkey', ['presharedkey', 'preshared_key', 'pre_shared_key', 'pre-shared-key', 'psk']],
+  ['address', ['address', 'local_address', 'local-address', 'selfip', 'selfipv6']],
+  ['allowedips', ['allowedips', 'allowed_ips', 'allowed-ips']],
+  ['reserved', ['reserved', 'client_id', 'client-id']],
+  ['mtu', ['mtu']],
+  ['keepalive', ['keepalive', 'keep-alive', 'persistent-keepalive', 'persistent_keepalive', 'persistent_keepalive_interval']],
+  ['tcp_congestion_control', ['tcp_congestion_control', 'tcp-congestion-control']]
+];
+function readWireguard(fields: NodeFields, authority: string, query: string) {
+  const at = authority.lastIndexOf('@');
+  const match = authority
+    .slice(at + 1)
+    .split('/')[0]
+    .match(/^(\[[^\]]+\]|[^:]+)(?::([^/]+))?$/);
+  if (!match) throw new Error('Invalid address');
+  fields.host = match[1].replace(/^\[|\]$/g, '');
+  // honk requires the port, so a missing one is left for the form to ask for.
+  fields.port = match[2] ?? '';
+  const params = [...new URLSearchParams(query)];
+  const read = (names: string[]) => params.find(([key, value]) => value && names.includes(key.toLowerCase()))?.[1];
+  // honk reads a space in a base64 value as the `+` a query left unescaped.
+  const base64 = (value = '') => value.replaceAll(' ', '+');
+  fields.password = at > 0 ? decodeURIComponent(authority.slice(0, at)) : base64(read(wireguardPrivateKey));
+  for (const [key, names] of wireguardQuery) {
+    const value = read(names);
+    if (value) fields[key] = value;
+  }
+  for (const key of ['publickey', 'presharedkey', 'reserved']) if (fields[key]) fields[key] = base64(fields[key]);
+  const addresses = [['address', 'local_address', 'local-address'], ['selfip'], ['selfipv6']].map(read).filter(Boolean);
+  if (addresses.length) fields.address = [...new Set(addresses)].join(',');
+  if (fields.tcp_congestion_control) fields.tcp_congestion_control = fields.tcp_congestion_control.toLowerCase();
+  fields.name ||= read(['remark']) ?? '';
+}
+// Only what changed is rewritten, so the other options of an existing link stay as they are.
+function wireguardLink(fields: NodeFields, document?: NodeDocument) {
+  const params = new URLSearchParams(document?.query);
+  const drop = (names: string[]) => {
+    for (const key of [...params.keys()]) if (names.includes(key.toLowerCase())) params.delete(key);
+  };
+  // The private key is always written as the userinfo.
+  drop(wireguardPrivateKey);
+  for (const [key, names] of wireguardQuery) {
+    if (document && document.initial[key] === fields[key]) continue;
+    drop(names);
+    if (fields[key]?.trim()) params.set(key, fields[key].trim());
+  }
+  const enc = encodeURIComponent;
+  const host = fields.host.includes(':') ? `[${fields.host.replace(/^\[|\]$/g, '')}]` : fields.host;
+  return `wireguard://${enc(fields.password.trim())}@${host}:${fields.port}${params.size ? `?${params}` : ''}${fields.name ? `#${enc(fields.name)}` : ''}${document?.tail ?? ''}`;
+}
 export function parseNodeLink(original: string): {document: NodeDocument; fields: NodeFields} {
   const [first, ...chain] = original.trim().split(/\s*->\s*/);
   const scheme = first.match(/^([a-z0-9]+):\/\//i)?.[1].toLowerCase();
-  const protocol = ['hy2', 'hysteria'].includes(scheme ?? '') ? 'hysteria2' : scheme;
+  const protocol = ['hy2', 'hysteria'].includes(scheme ?? '') ? 'hysteria2' : scheme === 'wg' ? 'wireguard' : scheme;
   if (!protocols.includes(protocol as Protocol)) throw new Error('Unsupported protocol');
   const fields = emptyNode(protocol as Protocol);
   let body = first.slice(first.indexOf('://') + 3);
@@ -73,6 +133,11 @@ export function parseNodeLink(original: string): {document: NodeDocument; fields
   const q = body.indexOf('?');
   const query = q < 0 ? '' : body.slice(q + 1);
   let authority = q < 0 ? body : body.slice(0, q);
+  const tail = chain.length ? ` -> ${chain.join(' -> ')}` : '';
+  if (protocol === 'wireguard') {
+    readWireguard(fields, authority, query);
+    return {document: {original, initial: {...fields}, query, tail}, fields};
+  }
   let json: Record<string, unknown> | undefined;
   let rawCredentials = false;
   let encodedAuthority = false;
@@ -193,12 +258,13 @@ export function parseNodeLink(original: string): {document: NodeDocument; fields
     }
   }
   if (protocol === 'vmess') fields.method = fields.method.trim().toLowerCase() || 'auto';
-  const document = {original, initial: {...fields}, query, json, tail: chain.length ? ` -> ${chain.join(' -> ')}` : ''};
+  const document = {original, initial: {...fields}, query, json, tail};
   return {document, fields};
 }
 export function nodeLink(fields: NodeFields, document?: NodeDocument): string {
   if (document && JSON.stringify(fields) === JSON.stringify(document.initial)) return document.original;
   const same = document?.initial.protocol === fields.protocol;
+  if (fields.protocol === 'wireguard') return wireguardLink(fields, same ? document : undefined);
   if (fields.protocol === 'vmess' && document?.json && same) {
     const json: Record<string, unknown> = {...document.json};
     for (const [key, target] of Object.entries(jsonKeys)) {
@@ -266,6 +332,7 @@ export const congestionControls = ['cubic', 'bbr', 'new_reno'];
 export const obfsTypes = ['', 'salamander'];
 export const transports = ['tcp', 'ws', 'grpc', 'xhttp'];
 export const ssPlugins = ['', 'v2ray-plugin', 'obfs-local'];
+export const wireguardCongestionControls = ['cubic', 'bbr'];
 const packetEncodings = ['auto', 'none', 'xudp', 'uot-v2'];
 const muxModes = ['off', 'h2mux', 'xray'];
 const udp443Policies = ['reject', 'skip', 'allow'];
@@ -314,6 +381,11 @@ export function manualFields(f: NodeFields): ManualField[] {
     if (f.obfs) add('obfs-password');
   }
   if (p === 'tuic') add('congestion_control', {options: congestionControls});
+  if (p === 'wireguard') {
+    add('publickey', {required: true});
+    add('address', {required: true});
+    add('presharedkey');
+  }
   return fields;
 }
 // The options honk reads beyond manualFields, for the node as filled in so far. Each applies only where honk's share-link parser
@@ -359,6 +431,13 @@ export function advancedFields(f: NodeFields): ManualField[] {
     count('idle_session_check_interval');
     count('idle_session_timeout');
   }
+  if (p === 'wireguard') {
+    add('allowedips');
+    count('mtu', [576, 65472]);
+    count('keepalive', [0, 65535]);
+    add('reserved');
+    add('tcp_congestion_control', {options: wireguardCongestionControls});
+  }
   return fields;
 }
 // The node with the choices the form no longer offers dropped, such as the flow once the transport leaves TCP.
@@ -397,6 +476,45 @@ function advancedInvalid(f: NodeFields, {key, range}: ManualField) {
   if (key === 'alpn') return f.type === 'xhttp' && value.split(',').some(item => item.trim() && item.trim() !== 'h2');
   return key === 'mport' && !hopsValid(value);
 }
+// 4 or 6 for an IP address with an optional prefix length, else 0.
+function ipFamily(value: string): 0 | 4 | 6 {
+  const [ip, prefix, extra] = value.trim().split('/');
+  let family: 0 | 4 | 6 = 0;
+  if (/^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)(?:\.(?!$)|$)){4}$/.test(ip)) family = 4;
+  else if (ip.includes(':') && /^[0-9a-f:.]+$/i.test(ip)) {
+    try {
+      new URL(`http://[${ip}]`);
+      family = 6;
+    } catch {
+      return 0;
+    }
+  }
+  if (extra !== undefined || (prefix !== undefined && !(/^\d+$/.test(prefix) && Number(prefix) <= (family === 4 ? 32 : 128)))) return 0;
+  return family;
+}
+// 32 bytes in standard or URL-safe base64, padded or not; the last character has no bits to spare.
+const wireguardKey = /^(?:[A-Za-z0-9+/]{42}|[A-Za-z0-9_-]{42})[AEIMQUYcgkosw048]=?$/;
+// Whether honk would refuse a filled WireGuard value; a missing required one and a plain number range are checked with every field.
+function wireguardInvalid(f: NodeFields, key: string) {
+  const value = (f[key] ?? '').trim();
+  const addresses = (f.address ?? '').split(',');
+  // The default MTU is large enough for IPv6, which needs 1280.
+  if (key === 'mtu') return !!value && Number(value) < 1280 && addresses.some(address => ipFamily(address) === 6);
+  if (!value) return false;
+  if (['password', 'publickey', 'presharedkey'].includes(key)) return !wireguardKey.test(value);
+  if (key === 'address') {
+    const families = addresses.map(ipFamily);
+    return families.includes(0) || new Set(families).size !== families.length;
+  }
+  if (key === 'allowedips') return value.split(',').some(item => !ipFamily(item));
+  if (key === 'reserved') {
+    const bytes = value.split(',');
+    return bytes.length === 1
+      ? !/^(?:[A-Za-z0-9+/]{4}|[A-Za-z0-9_-]{4})$/.test(value)
+      : bytes.length !== 3 || bytes.some(byte => !/^\s*\d+\s*$/.test(byte) || Number(byte) > 255);
+  }
+  return key === 'tcp_congestion_control' && !wireguardCongestionControls.includes(value);
+}
 // The keys of the server address, port and shown fields that are missing or malformed; the name is the caller's.
 export function manualInvalid(f: NodeFields): string[] {
   const port = Number(f.port);
@@ -406,9 +524,10 @@ export function manualInvalid(f: NodeFields): string[] {
     ...[...manualFields(f), ...advancedFields(f)]
       .filter(
         field =>
-          (field.required && !f[field.key]) ||
+          (field.required && !f[field.key]?.trim()) ||
           (field.key === 'username' && uuidProtocols.includes(f.protocol) && f.username && !uuidPattern.test(f.username)) ||
-          advancedInvalid(f, field)
+          advancedInvalid(f, field) ||
+          (f.protocol === 'wireguard' && wireguardInvalid(f, field.key))
       )
       .map(field => field.key)
   ];

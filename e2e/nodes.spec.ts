@@ -110,6 +110,29 @@ test('a share link becomes an inline node and can be removed again', async ({pag
   await expect(page.locator('.rp-toolbar:visible').first()).toContainText('42');
 });
 
+test('a pasted WireGuard configuration fills the fields and adds the node', async ({page}) => {
+  const key = (letter: string) => `${letter.repeat(42)}A=`;
+  const {api, handlers, requests} = await mockBackend(page);
+  handlers['POST nodes'] = request => api.createNode(request.postDataJSON());
+  await page.goto('/#/nodes?provider=inline');
+  await page.getByRole('button', {name: 'Add node', exact: true}).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('tab', {name: 'Manual'}).click();
+  await dialog.getByRole('button', {name: 'Protocol'}).click();
+  await page.getByRole('option', {name: 'WireGuard', exact: true}).click();
+  await dialog.getByLabel('Name').fill('wg-01');
+  await dialog
+    .getByLabel('WireGuard configuration')
+    .fill(`[Interface]\nPrivateKey = ${key('a')}\nAddress = 172.16.0.2/32\n[Peer]\nPublicKey = ${key('b')}\nEndpoint = wg.example.com:51820`);
+  await expect(dialog.getByLabel('Server address')).toHaveValue('wg.example.com');
+  await dialog.getByRole('button', {name: 'Add', exact: true}).click();
+  await expect(page.locator('.rp-toast.positive', {hasText: 'wg-01 added'})).toBeVisible();
+  expect(requests.find(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/nodes')!.postDataJSON()).toEqual({
+    name: 'wg-01',
+    link: `wireguard://${encodeURIComponent(key('a'))}@wg.example.com:51820?publickey=${encodeURIComponent(key('b'))}&address=172.16.0.2%2F32#wg-01`
+  });
+});
+
 test("honk's reading of pasted links says which lines import and why the others are skipped, before anything is added", async ({page}) => {
   const {requests} = await mockBackend(page);
   await page.goto('/#/nodes?provider=inline');
