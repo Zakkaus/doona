@@ -9,7 +9,7 @@ let
   version = "0.1.0-rc.9";
   fonts = fetchurl {
     url = "https://github.com/Zakkaus/doona/releases/download/v${version}/doona-fonts-${version}.tar.gz";
-    hash = "sha256-gm/hYixS5hllFXiCteqqq3W9PECxv0Tu135NZalmHms=";
+    hash = "sha256-oiWOObKBcsvCVOd8OB/0/yKwh4HwTghKLuLJh6LukU8=";
   };
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
@@ -18,7 +18,7 @@ stdenvNoCC.mkDerivation (finalAttrs: {
 
   src = fetchurl {
     url = "https://github.com/Zakkaus/doona/releases/download/v${finalAttrs.version}/doona-${finalAttrs.version}.tar.gz";
-    hash = "sha256-c/y818/rXD4Q4svwO3CRH4s66b+8NzddcorHcHYPGdw=";
+    hash = "sha256-NfAMBvBZMdCLjTU0q6xjmrgqkIKzagbaC21Ie5xymdU=";
   };
 
   dontUnpack = true;
