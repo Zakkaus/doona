@@ -2368,7 +2368,7 @@ test('pastes several node links and keeps a failed line for retry on a phone', a
   await dialog.getByRole('button', {name: 'Add', exact: true}).click();
   await expect(page.locator('.rp-toast')).toContainText('Added 1, failed 1');
   await expect(dialog.getByLabel('Node link', {exact: true})).toHaveValue('vless://uuid@example.com:443#batch-second');
-  await expect(dialog.locator('.rp-field-error')).toContainText('Link refused');
+  await expect(dialog.getByRole('alert')).toContainText('Link refused');
   await dialog.getByRole('button', {name: 'Add', exact: true}).click();
   await expect(dialog).toHaveCount(0);
   await expect(nodeRows(page).filter({hasText: 'batch-'})).toHaveCount(2);

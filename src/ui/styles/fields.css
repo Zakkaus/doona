@@ -68,11 +68,6 @@
   column-gap: var(--rp-space-2);
   inline-size: min(100%, 240px);
 }
-.rp-range .lbl {
-  font-size: var(--rp-text-xs);
-  line-height: var(--rp-line-caption);
-  color: var(--rp-subtle);
-}
 .rp-range .out {
   text-align: end;
   font-variant-numeric: tabular-nums;
@@ -122,7 +117,7 @@
   outline: var(--rp-focus-width) solid var(--rp-focus-color);
   outline-offset: 2px;
 }
-.rp-range[data-disabled] .lbl {
+.rp-range[data-disabled] .rp-label {
   color: var(--rp-muted);
 }
 .rp-range[data-disabled] .track::before,
@@ -326,8 +321,7 @@
 .rp-input:focus-within {
   border-color: var(--rp-text);
 }
-.rp-field > label:not(.rp-switch),
-.rp-field .lbl {
+.rp-field > label:not(.rp-switch) {
   font-size: var(--rp-text-xs);
   line-height: var(--rp-line-caption);
   color: var(--rp-subtle);

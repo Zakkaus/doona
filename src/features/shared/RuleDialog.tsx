@@ -3,9 +3,9 @@ import {useT} from '../../i18n';
 import {DaeCode} from '../../ui/DaeCode';
 import AddCircle from '../../ui/icons/AddCircle';
 import {SearchSelect} from '../../ui/SearchSelect';
-import {Button, ErrorMessage, Form, InlineAlert, LabeledSelect, Link, ModalDialog, StaticField, Switch, Toolbar} from '../../ui/ui';
+import {Button, ErrorMessage, Form, InlineAlert, LabeledSelect, ModalDialog, StaticField, Switch, TextLink, Toolbar} from '../../ui/ui';
 import type {QuickRuleDialog} from './useQuickRule';
-import {BackendText} from './BackendText';
+import {BackendText} from '../../ui/BackendText';
 
 export function QuickRuleButton({label, disabled, tip, onPress}: {label: string; disabled: boolean; tip?: string; onPress: () => void}) {
   return (
@@ -116,10 +116,7 @@ export function RuleDialog({dialog}: {dialog: QuickRuleDialog}) {
           {dialog.unplaceable &&
             (dialog.configHref ? (
               <p className="rp-note">
-                {t('rule.dns.noPlace')}{' '}
-                <Link appearance="link" external href={dialog.configHref}>
-                  {t('dns.openConfig')}
-                </Link>
+                {t('rule.dns.noPlace')} <TextLink link={{href: dialog.configHref, text: t('dns.openConfig'), external: true}} />
               </p>
             ) : (
               <p className="rp-note">{t('conn.ruleNoPosition')}</p>

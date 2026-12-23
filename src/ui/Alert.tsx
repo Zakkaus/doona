@@ -1,10 +1,10 @@
 import {useEffect, useRef, useState, type ReactNode} from 'react';
-import {Button as RButton} from 'react-aria-components';
 import {useT} from '../i18n';
 import {errorLines} from '../api/error';
 import {cx} from './cx';
+import {BackendText} from './BackendText';
 import {Button} from './Button';
-import Close from './icons/Close';
+import {CloseButton} from './CloseButton';
 
 // The close button leaves with its alert, so a keyboard goes on to the next control, or the one before, not the page body.
 function focusBeside(alert: HTMLElement) {
@@ -33,7 +33,6 @@ export function InlineAlert({
   takeFocus?: boolean;
   onClose?: () => void;
 }) {
-  const t = useT();
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (takeFocus) ref.current?.focus();
@@ -49,16 +48,12 @@ export function InlineAlert({
       <span>{children}</span>
       {action}
       {onClose && (
-        <RButton
-          className="rp-btn quiet icon close"
-          aria-label={t('ui.close')}
+        <CloseButton
           onPress={event => {
             if (event.pointerType === 'keyboard' || event.pointerType === 'virtual') focusBeside(ref.current!);
             onClose();
           }}
-        >
-          <Close />
-        </RButton>
+        />
       )}
     </div>
   );
@@ -66,9 +61,9 @@ export function InlineAlert({
 
 // A form's refusal or unconfirmed outcome: a neutral one is information, not an error. The caller keys it by `id`,
 // which moves focus to it again.
-// `lines` are the refused lines of a configuration, shown under the text; `children` follow them.
+// `lines` are the refused lines of a configuration, shown under the text; `backend` is what the backend said, in Details.
 export type Problem = {id: number; text: string; kind?: 'neutral' | 'negative'; lines?: string[]; backend?: string[]};
-export function ProblemAlert({problem, children}: {problem: Problem; children?: ReactNode}) {
+export function ProblemAlert({problem}: {problem: Problem}) {
   return (
     <InlineAlert tone={problem.kind === 'neutral' ? 'informative' : 'negative'} takeFocus>
       {problem.text}
@@ -77,7 +72,7 @@ export function ProblemAlert({problem, children}: {problem: Problem; children?: 
           {line}
         </span>
       ))}
-      {children}
+      <BackendText texts={problem.backend} />
     </InlineAlert>
   );
 }

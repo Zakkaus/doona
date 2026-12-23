@@ -1,4 +1,4 @@
-import {type ComponentProps, lazy, Suspense, useEffect, type FormEvent} from 'react';
+import {type ComponentProps, Fragment, lazy, Suspense, useEffect, type FormEvent} from 'react';
 import {useT} from '../../i18n';
 import {
   Button,
@@ -8,6 +8,7 @@ import {
   Empty,
   ErrorMessage,
   Form,
+  InlineAlert,
   Link,
   ProblemAlert,
   ModalDialog,
@@ -20,7 +21,6 @@ import {
 import {TextArea} from '../../ui/TextArea';
 import {DataTable} from '../../ui/Table';
 import {SearchMultiSelect} from '../../ui/SearchMultiSelect';
-import {BackendText} from '../shared/BackendText';
 import {NodeLatency} from './Latency';
 import type {PageProps} from '../../shell/routes';
 import {ProviderCards} from './ProviderCards';
@@ -102,6 +102,16 @@ export function Nodes(props: PageProps) {
   useEffect(() => {
     if (editsLink) void xhttpOptions.preload().catch(() => undefined);
   }, [editsLink]);
+  const batchAlert = batchErrors.length > 0 && (
+    <InlineAlert>
+      {batchErrors.map((error, index) => (
+        <Fragment key={index}>
+          {index > 0 && <br />}
+          {error}
+        </Fragment>
+      ))}
+    </InlineAlert>
+  );
   const intro = (
     <HelpRow help={{title: t('nav.nodes'), text: t('nodes.sourceHelp')}}>
       <span className="rp-note">{t('nodes.note')}</span>
@@ -203,11 +213,7 @@ export function Nodes(props: PageProps) {
           />
         </>
       )}
-      {batchErrors.map((error, index) => (
-        <p key={index} className="rp-field-error">
-          {error}
-        </p>
-      ))}
+      {batchAlert}
       {xhttp && (
         <Suspense fallback={null}>
           <XhttpOptions fields={xhttp} duplicates={headerDuplicates} portError={xhttpPortError} isDisabled={pending} onChange={setXhttp} />
@@ -241,11 +247,7 @@ export function Nodes(props: PageProps) {
           </>
         )}
       >
-        {problem && (
-          <ProblemAlert key={problem.id} problem={problem}>
-            <BackendText texts={problem.backend} />
-          </ProblemAlert>
-        )}
+        {problem && <ProblemAlert key={problem.id} problem={problem} />}
         {(dialog?.kind === 'provider' || dialog?.kind === 'editProvider') && (
           <Form id={dialogForm} className="rp-list" onSubmit={send}>
             <span className="rp-label">{t(dialog.kind === 'provider' ? 'nodes.addProviderHelp' : 'nodes.editProviderHelp')}</span>
@@ -351,11 +353,7 @@ export function Nodes(props: PageProps) {
               ))}
             </ul>
             {pending && <p role="status">{submitLabel}</p>}
-            {batchErrors.map((error, index) => (
-              <p key={index} className="rp-field-error">
-                {error}
-              </p>
-            ))}
+            {batchAlert}
           </>
         )}
       </ConfirmDialog>

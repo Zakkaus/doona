@@ -1,6 +1,6 @@
 import {Fragment} from 'react';
-import {useT} from '../../i18n';
-import {Disclosure} from '../../ui/ui';
+import {useT} from '../i18n';
+import {Disclosure} from './Disclosure';
 
 // The backend's words a translated message leaves out, under Details for a bug report; nothing when there are none.
 export function BackendText({texts}: {texts: readonly string[] | undefined}) {

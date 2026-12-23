@@ -45,7 +45,9 @@ export const storageKeys = {
   session: 'doona-session',
   // sessionStorage
   saved: 'doona-saved',
-  hubPages: 'doona-hub-pages'
+  hubPages: 'doona-hub-pages',
+  // When a stale chunk last reloaded the page; see ui/staleChunk.ts.
+  staleReload: 'doona-stale-reload'
 } as const;
 
 // A stored object by its keys; empty when storage is unavailable or holds anything else.

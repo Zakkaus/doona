@@ -663,7 +663,7 @@ test('appearance uses labeled pickers with balanced insets and matching type', a
     expect(control.weight).toBe(controls[0].weight);
   }
   await card
-    .locator('.lbl')
+    .locator('.rp-label')
     .filter({hasText: /^Language$/})
     .click();
   await expect(language).toBeFocused();

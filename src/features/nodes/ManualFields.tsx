@@ -1,6 +1,6 @@
 import {advancedFields, manualFields, manualInvalid, type ManualField, protocolName, protocols, type NodeFields} from '../../dae/nodeForm';
 import {useT, type Key} from '../../i18n';
-import {Checkbox, Disclosure, LabeledSelect, NumberField, numberFromText, TextField, textFromNumber, Toolbar} from '../../ui/ui';
+import {Checkbox, Disclosure, Field, InlineAlert, LabeledSelect, NumberField, numberFromText, TextField, textFromNumber, Toolbar} from '../../ui/ui';
 
 const labels: Record<string, Key> = {
   username: 'login.username',
@@ -125,12 +125,11 @@ export function ManualFields({
         </Disclosure>
       )}
       {link && (
-        <div className="rp-field">
-          <span className="rp-label">{t('nodes.manual.generated')}</span>
+        <Field label={t('nodes.manual.generated')}>
           <span className="rp-code rp-node-link">{link}</span>
-        </div>
+        </Field>
       )}
-      {linkError && <p className="rp-field-error">{linkError}</p>}
+      {linkError && <InlineAlert>{linkError}</InlineAlert>}
     </>
   );
 }

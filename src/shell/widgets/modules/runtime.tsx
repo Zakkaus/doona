@@ -112,8 +112,7 @@ const rateModule = (direction: 'download' | 'upload') =>
       };
     },
     views: figureViews(),
-    head: ({form}) =>
-      form === 'tile' ? {tile: {icon: direction === 'download' ? <Download /> : <Upload />, tint: direction === 'download' ? 1 : 4, kind: 'metric'}} : {},
+    head: ({form}) => (form === 'tile' ? {tile: {icon: direction === 'download' ? <Download /> : <Upload />, tint: direction === 'download' ? 1 : 4}} : {}),
     chart: 48
   });
 export const download = rateModule('download');
@@ -146,7 +145,7 @@ export const connections = body<Figures>({
     };
   },
   views: figureViews(),
-  head: ({form}) => (form === 'tile' ? {tile: {icon: <LinkIcon />, tint: 3, kind: 'metric'}} : {}),
+  head: ({form}) => (form === 'tile' ? {tile: {icon: <LinkIcon />, tint: 3}} : {}),
   chart: 48
 });
 export const speed = body<Figures>({
@@ -672,7 +671,7 @@ export const status = body<Status>({
     };
   },
   views: {facts: StatusTile, kv: StatusList},
-  head: ({form, surface}) => (form === 'facts' && surface === 'dashboard' ? {tile: {icon: <Home />, tint: 1, kind: 'metric'}} : {}),
+  head: ({form, surface}) => (form === 'facts' && surface === 'dashboard' ? {tile: {icon: <Home />, tint: 1}} : {}),
   lines: 1
 });
 // A value tile: the state as its value, and where the others draw their sparkline, its note, two lines as high as one.

@@ -138,7 +138,7 @@
 .rp-table [role='columnheader'][data-resizing] {
   color: var(--rp-text);
 }
-.rp-table [role='row'][data-hovered]:not([data-selected], [data-open]) {
+.rp-table [role='row'][data-hovered]:not([data-selected], [data-open], [data-pressed]) {
   background: var(--rp-fill);
 }
 .rp-table [role='rowheader'],

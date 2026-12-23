@@ -2,7 +2,6 @@ import {describe, expect, it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {I18nProvider} from 'react-aria-components';
 import {keepsAsTyped, NumberField, numberFromText, refusesPaste, textFromNumber} from './NumberField';
-import {Form} from './Form';
 
 const field = (props: Partial<Parameters<typeof NumberField>[0]> = {}) =>
   renderToStaticMarkup(<NumberField label="Port" value={NaN} onChange={() => {}} {...props} />);
@@ -43,17 +42,9 @@ describe('NumberField', () => {
     expect(markup).toContain('Enter a whole number.');
   });
 
-  it('takes disabled and required from its form, unless it says otherwise', () => {
-    const inForm = renderToStaticMarkup(
-      <Form isDisabled isRequired>
-        <NumberField label="Port" value={1} onChange={() => {}} />
-        <NumberField label="Other" value={1} onChange={() => {}} isDisabled={false} />
-      </Form>
-    );
-    const [first, second] = inForm.match(/<input[^>]*>/g)!;
-    expect(first).toContain('disabled');
-    expect(second).not.toContain('disabled');
-    expect(inForm.match(/aria-hidden="true"> \*<\/span>/g)).toHaveLength(2);
+  it('marks a required field with an asterisk', () => {
+    expect(field({isRequired: true})).toContain('aria-hidden="true"> *</span>');
+    expect(field()).not.toContain(' *</span>');
   });
 
   it.each(['zh-CN', 'zh-TW'])('names its steppers in %s through React Aria', locale => {

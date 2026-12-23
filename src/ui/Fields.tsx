@@ -1,4 +1,4 @@
-import {useId, type ComponentProps, type ReactNode} from 'react';
+import {useId, type ComponentProps, type ComponentPropsWithoutRef, type ReactNode} from 'react';
 import {
   Button as RButton,
   Switch as RSwitch,
@@ -18,9 +18,19 @@ import {useT} from '../i18n';
 import {cx} from './cx';
 import {HelpRow, type Help} from './ContextualHelp';
 import {useControlSize, type ControlSize} from './controlSize';
-import {Necessity, useFormProps, type FormFieldProps} from './Form';
+import {Necessity} from './Form';
 import {Toolbar} from './Toolbar';
 import {fixedWidth} from './fixedWidth';
+
+// A field a feature puts together itself: what it holds in the kit's column, under `label` when it has one.
+export function Field({label, children, ...props}: ComponentPropsWithoutRef<'div'> & {label?: string}) {
+  return (
+    <div {...props} className="rp-field">
+      {label && <span className="rp-label">{label}</span>}
+      {children}
+    </div>
+  );
+}
 
 // A switch in a labelled settings row has no text of its own, so it takes its name from `aria-label`.
 export function Switch({
@@ -44,14 +54,13 @@ export function Switch({
 }) {
   const id = useId();
   const controlSize = useControlSize(size);
-  const form = useFormProps({isDisabled});
   const control = (
     <RSwitch
       className="rp-switch"
       data-size={controlSize}
       isSelected={isSelected}
       onChange={onChange}
-      isDisabled={form.isDisabled}
+      isDisabled={isDisabled}
       aria-label={label}
       aria-describedby={[describedBy, description && id].filter(Boolean).join(' ') || undefined}
     >
@@ -60,12 +69,12 @@ export function Switch({
     </RSwitch>
   );
   return description ? (
-    <div className="rp-field">
+    <Field>
       {control}
       <span id={id} className="rp-label">
         {description}
       </span>
-    </div>
+    </Field>
   ) : (
     control
   );
@@ -85,8 +94,7 @@ type TextFieldProps = Pick<
   | 'isRequired'
   | 'aria-describedby'
 > &
-  Pick<ComponentProps<typeof RInput>, 'autoComplete' | 'spellCheck'> &
-  Pick<FormFieldProps, 'necessityIndicator'> & {
+  Pick<ComponentProps<typeof RInput>, 'autoComplete' | 'spellCheck'> & {
     label: string;
     width?: number;
     search?: boolean;
@@ -105,28 +113,26 @@ type TextFieldProps = Pick<
     prefix?: string;
     suffix?: string;
   };
-export function TextField(fieldProps: TextFieldProps) {
-  const {
-    label,
-    width,
-    search,
-    size,
-    side,
-    className,
-    placeholder,
-    description,
-    help,
-    error,
-    action,
-    reveal,
-    prefix,
-    suffix,
-    autoComplete,
-    spellCheck,
-    necessityIndicator,
-    'aria-describedby': describedBy,
-    ...props
-  } = useFormProps(fieldProps);
+export function TextField({
+  label,
+  width,
+  search,
+  size,
+  side,
+  className,
+  placeholder,
+  description,
+  help,
+  error,
+  action,
+  reveal,
+  prefix,
+  suffix,
+  autoComplete,
+  spellCheck,
+  'aria-describedby': describedBy,
+  ...props
+}: TextFieldProps) {
   const t = useT();
   const controlSize = useControlSize(size);
   const affixId = useId();
@@ -183,7 +189,7 @@ export function TextField(fieldProps: TextFieldProps) {
   const name = (
     <Label className="rp-label">
       {label}
-      <Necessity isRequired={props.isRequired} necessityIndicator={necessityIndicator} />
+      <Necessity isRequired={props.isRequired} />
     </Label>
   );
   return (
@@ -223,8 +229,8 @@ export function TextField(fieldProps: TextFieldProps) {
 export function StaticField({label, value, description}: {label: string; value: string; description?: string}) {
   const id = useId();
   return (
-    <div className="rp-field" role="group" aria-labelledby={`${id}-label`} aria-describedby={description && `${id}-help`}>
-      <span className="lbl" id={`${id}-label`}>
+    <Field role="group" aria-labelledby={`${id}-label`} aria-describedby={description && `${id}-help`}>
+      <span className="rp-label" id={`${id}-label`}>
         {label}
       </span>
       <span>{value}</span>
@@ -233,6 +239,6 @@ export function StaticField({label, value, description}: {label: string; value: 
           {description}
         </span>
       )}
-    </div>
+    </Field>
   );
 }

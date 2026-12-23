@@ -220,7 +220,7 @@ export function ShareDonut(data: ShareData) {
         label={data.label}
         legendLimit={data.limit}
         total={data.rows.some(row => row.count !== null) ? data.total : '—'}
-        rows={data.rows.map(row => ({...row, text: row.value ?? row.text, value: row.count === null ? null : Math.round(row.pct), href: row.link}))}
+        rows={data.rows.map(row => ({...row, text: row.value ?? row.text, value: row.count === null ? null : row.pct, href: row.link}))}
       />
       <ShareNote data={data} />
     </>

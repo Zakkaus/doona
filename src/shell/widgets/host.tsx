@@ -1,8 +1,9 @@
 import {lazy, Suspense, useState, useSyncExternalStore, type ReactNode} from 'react';
 import {useT} from '../../i18n';
 import {useCapabilities} from '../../store';
-import {Button, VisuallyHidden, phoneQuery, sidebarQuery, useMediaQuery} from '../../ui/ui';
+import {Button, phoneQuery, sidebarQuery, useMediaQuery} from '../../ui/ui';
 import {LoadBoundary} from '../../ui/LoadBoundary';
+import {useAnnouncer} from '../../ui/useAnnouncer';
 import WidgetsIcon from '../../ui/icons/Widgets';
 import {BackendIndicator} from '../Backend';
 import type {BackendView} from '../view';
@@ -27,7 +28,7 @@ export function SidebarWidgets({route, backend, honk}: {route: string; backend: 
   const sidebar = useMediaQuery(sidebarQuery);
   const phone = useMediaQuery(phoneQuery);
   const layout = useWidgetLayout();
-  const [announcement, setAnnouncement] = useState({text: '', serial: 0});
+  const {announce, region} = useAnnouncer();
   // The panel shows backend data, so it mounts once the backend accepts the tab, as the pages warm; before that the
   // frame painted during sign-in would download its code.
   const accepted = !!useCapabilities().data;
@@ -42,7 +43,7 @@ export function SidebarWidgets({route, backend, honk}: {route: string; backend: 
       dockable={sidebar}
       onDock={docked => {
         patchLayout({docked: docked || undefined});
-        setAnnouncement(previous => ({text: t(docked ? 'widgets.docked' : 'widgets.undocked'), serial: previous.serial + 1}));
+        announce(t(docked ? 'widgets.docked' : 'widgets.undocked'));
       }}
     />
   );
@@ -62,13 +63,7 @@ export function SidebarWidgets({route, backend, honk}: {route: string; backend: 
         indicator
       )}
       {shown && !docked && later(panel)}
-      {shown && sidebar && (
-        <VisuallyHidden>
-          <span role="status">
-            <span key={announcement.serial}>{announcement.text}</span>
-          </span>
-        </VisuallyHidden>
-      )}
+      {shown && sidebar && region}
     </>
   );
 }

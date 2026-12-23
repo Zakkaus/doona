@@ -30,10 +30,10 @@ import {
 } from 'react-aria-components';
 import {useT} from '../i18n';
 import ChevronDown from './icons/ChevronDown';
-import Close from './icons/Close';
 import {phoneQuery, useContentWidth, useMediaQuery} from './hooks';
 import {TextTooltip} from './Tooltip';
 import {buttonClass} from './Button';
+import {CloseButton} from './CloseButton';
 import {Empty} from './Empty';
 import {TableSkeleton} from './Skeleton';
 import {revealFlowRow, useTableFlow} from './tableFlow';
@@ -575,17 +575,13 @@ export function DataTable<T extends {id: string}>({
           (flow ? (
             <div className="rp-table-detail-body">
               <div className="rp-col rp-grow">{detail(open as T, dropped)}</div>
-              <RButton
-                className="rp-btn quiet icon close"
-                aria-label={t('ui.close')}
+              <CloseButton
                 onPress={() => {
                   grid.current?.focus({preventScroll: true});
                   setRestoreKey(selected ?? null);
                   onSelect?.(null);
                 }}
-              >
-                <Close />
-              </RButton>
+              />
             </div>
           ) : (
             detail(open as T, dropped)

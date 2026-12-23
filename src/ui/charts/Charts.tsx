@@ -90,7 +90,7 @@ export const Donut = memo(
     legendLimit?: number;
   }) {
     const t = useT();
-    const legend = useMemo(() => rows.map(row => ({...row, percent: row.value === null ? '—' : t('ui.percent', {n: row.value})})), [rows, t]);
+    const legend = useMemo(() => rows.map(row => ({...row, percent: row.value === null ? '—' : t('ui.percent', {n: Math.round(row.value)})})), [rows, t]);
     return (
       <div className="rp-donut">
         <div className="box">

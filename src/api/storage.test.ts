@@ -37,6 +37,7 @@ it('keeps the keys browsers already hold', () => {
     'doona-subscription-seen',
     'doona-session',
     'doona-saved',
-    'doona-hub-pages'
+    'doona-hub-pages',
+    'doona-stale-reload'
   ]);
 });

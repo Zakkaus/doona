@@ -1,6 +1,6 @@
 import {useEffect, useId, useRef, useState} from 'react';
 import {useT, type Key} from '../../i18n';
-import {Button, InlineAlert, Switch} from '../../ui/ui';
+import {Button, Field, InlineAlert, Switch} from '../../ui/ui';
 import {FileButton} from '../../ui/FileButton';
 import {Slider} from '../../ui/Slider';
 import {WallpaperThumb} from '../../ui/WallpaperThumb';
@@ -52,8 +52,8 @@ export function WallpaperSettings() {
     setPending(false);
   };
   return (
-    <div className="rp-field" data-setting="wallpaper" role="group" aria-labelledby={labelId} aria-describedby={helpId}>
-      <span id={labelId} className="lbl">
+    <Field data-setting="wallpaper" role="group" aria-labelledby={labelId} aria-describedby={helpId}>
+      <span id={labelId} className="rp-label">
         {t('settings.wallpaper')}
       </span>
       <div className="rp-cluster">
@@ -95,7 +95,7 @@ export function WallpaperSettings() {
           onChangeEnd={dim => void setWallpaper({...wallpaper, dim})}
         />
       )}
-    </div>
+    </Field>
   );
 }
 
@@ -103,23 +103,19 @@ export function WallpaperSettings() {
 export function BlurSetting({value, onChange}: {value: number; onChange: (value: number) => void}) {
   const t = useT();
   return (
-    <div className="rp-field" data-setting="blur">
+    <Field data-setting="blur">
       <Slider label={t('settings.blur')} value={value} maxValue={MAX_BLUR} step={0.01} formatOptions={percent} onChange={onChange} />
-    </div>
+    </Field>
   );
 }
 
 function LensPauseSetting({value, onChange}: {value: boolean; onChange: (value: boolean) => void}) {
   const t = useT();
-  const helpId = useId();
   return (
-    <div className="rp-field" data-setting="lensPause">
-      <Switch isSelected={value} onChange={onChange} aria-describedby={helpId}>
+    <div className="rp-contents" data-setting="lensPause">
+      <Switch isSelected={value} onChange={onChange} description={t('settings.lensPauseHelp')}>
         {t('settings.lensPause')}
       </Switch>
-      <span id={helpId} className="rp-label">
-        {t('settings.lensPauseHelp')}
-      </span>
     </div>
   );
 }

@@ -1,8 +1,8 @@
 import type {ReactNode} from 'react';
-import {Link as RLink} from 'react-aria-components';
 import ListBulleted from './icons/ListBulleted';
 import {useT} from '../i18n';
 import {cx} from './cx';
+import {Link} from './Link';
 import {TextTooltip} from './Tooltip';
 import {NodeName} from './NodeName';
 import {Badge} from './Badge';
@@ -72,9 +72,9 @@ export function RuleRef({expression, href, tooltip, className}: {expression: str
         {expression}
       </TextTooltip>
       {href && (
-        <RLink href={href} className="rp-btn quiet icon rp-rule-link" aria-label={t('ui.openRule', {rule: expression})}>
+        <Link appearance="button" quiet icon className="rp-rule-link" href={href} label={t('ui.openRule', {rule: expression})}>
           <ListBulleted />
-        </RLink>
+        </Link>
       )}
     </>
   );

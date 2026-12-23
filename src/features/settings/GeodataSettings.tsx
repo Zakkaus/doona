@@ -9,6 +9,7 @@ import {
   DataTable,
   Disclosure,
   ErrorMessage,
+  Field,
   Form,
   Kv,
   LabeledSelect,
@@ -17,6 +18,7 @@ import {
   SkeletonGroup,
   Switch,
   TextField,
+  TextLink,
   TextTooltip,
   TimeCell
 } from '../../ui/ui';
@@ -174,11 +176,7 @@ export function GeodataSettingsCard() {
         <span className="rp-label">{t('settings.geodataNote')}</span>
         {m.fromConfig && (
           <span className="rp-label rp-geodata-from-config">
-            {m.fromConfig.text}{' '}
-            <Link appearance="link" external href={m.fromConfig.docs.href}>
-              {m.fromConfig.docs.text}
-              <span aria-hidden="true">↗</span>
-            </Link>
+            {m.fromConfig.text} <TextLink link={{...m.fromConfig.docs, external: true}} />
             {m.fromConfig.config && (
               <>
                 {' '}
@@ -264,7 +262,7 @@ export function GeodataSettingsCard() {
             }}
           >
             {m.dialog.lists.map(list => (
-              <div key={list.kind} className="rp-field" role="group" aria-label={list.kind}>
+              <Field key={list.kind} role="group" aria-label={list.kind}>
                 {list.fields.map(field => (
                   <TextField
                     key={field.id}
@@ -290,7 +288,7 @@ export function GeodataSettingsCard() {
                   />
                 ))}
                 {list.empty && <span className="rp-label">{t('settings.geodataUrlRequired')}</span>}
-              </div>
+              </Field>
             ))}
             <span className="rp-label">{t('settings.geodataUrlHelp')}</span>
           </Form>

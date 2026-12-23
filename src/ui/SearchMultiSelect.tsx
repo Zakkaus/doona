@@ -38,7 +38,7 @@ export function SearchMultiSelect({
   const controlSize = useControlSize(size);
   return (
     <div className="rp-field">
-      <span id={heading} className="lbl">
+      <span id={heading} className="rp-label">
         {label}
       </span>
       <DialogTrigger isOpen={open} onOpenChange={setOpen}>

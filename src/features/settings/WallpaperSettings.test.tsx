@@ -7,7 +7,7 @@ import {WallpaperSettings} from './WallpaperSettings';
 const image = vi.hoisted(() => ({finish: (_: Blob) => undefined as void}));
 vi.mock('react', async original => ({...(await original<typeof import('react')>()), ...hookHarness.hooks, useId: () => 'id'}));
 vi.mock('../../i18n', () => ({useT: () => (key: string) => key}));
-vi.mock('../../ui/ui', () => ({Button: () => null, InlineAlert: () => null, Switch: () => null}));
+vi.mock('../../ui/ui', () => ({Button: () => null, Field: () => null, InlineAlert: () => null, Switch: () => null}));
 vi.mock('../../ui/FileButton', () => ({FileButton: () => null}));
 vi.mock('../../ui/Slider', () => ({Slider: () => null}));
 vi.mock('../../ui/WallpaperThumb', () => ({WallpaperThumb: () => null}));

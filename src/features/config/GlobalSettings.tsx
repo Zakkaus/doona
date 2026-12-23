@@ -5,6 +5,7 @@ import {
   Card,
   HelpRow,
   ErrorMessage,
+  Field,
   InlineAlert,
   LabeledSelect,
   NumberField,
@@ -38,12 +39,11 @@ function GlobalSkeleton({groups}: {groups: ReturnType<typeof useGlobalSettings>[
           <Card key={group.id} title={group.title}>
             <Toolbar className="top rp-fieldgrid">
               {group.fields.map(field => (
-                <div key={field.key} className="rp-field" inert aria-hidden="true">
-                  <span className="lbl">{field.label}</span>
+                <Field key={field.key} label={field.label} inert aria-hidden="true">
                   <SkeletonBar />
                   <span className="rp-label rp-code">{field.key}</span>
                   {field.hint && <span className="rp-label">{field.hint}</span>}
-                </div>
+                </Field>
               ))}
             </Toolbar>
           </Card>
@@ -91,7 +91,7 @@ export function GlobalSettings(props: PageProps) {
         <Card key={group.id} title={group.title}>
           <Toolbar className="top rp-fieldgrid">
             {group.fields.map(field => (
-              <div key={field.key} className="rp-field" data-setting={field.key}>
+              <Field key={field.key} data-setting={field.key}>
                 {field.items ? (
                   <LabeledSelect
                     label={field.label}
@@ -134,7 +134,7 @@ export function GlobalSettings(props: PageProps) {
                   </span>
                 )}
                 {field.duplicate && <span className="rp-label">{t('config.globalDuplicate')}</span>}
-              </div>
+              </Field>
             ))}
           </Toolbar>
         </Card>

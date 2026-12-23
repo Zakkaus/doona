@@ -1,17 +1,17 @@
 import {useEffect, useId, useRef, useState, type ComponentProps, type CSSProperties, type ReactElement, type ReactNode, type RefObject} from 'react';
-import {Button as RButton, DialogTrigger, Modal, ModalOverlay, Dialog, Heading, Text, type PopoverProps} from 'react-aria-components';
+import {DialogTrigger, Modal, ModalOverlay, Dialog, Heading, Text, type PopoverProps} from 'react-aria-components';
 import {Popover} from './Popover';
 import {useTabShown} from './useTabShown';
 import {OpenOverlay} from './openOverlays';
-import Close from './icons/Close';
 import {useT} from '../i18n';
 import {errorText} from '../api/error';
 import {cx} from './cx';
 import {ActionHelp, Button, PrimaryActions} from './Button';
+import {CloseButton} from './CloseButton';
 import {ProblemAlert, type Problem} from './Alert';
 import {useMediaQuery, panelQuery, escapeLayers} from './hooks';
 import {ControlSizeContext} from './controlSize';
-import {Form, FormContext} from './Form';
+import {Form} from './Form';
 
 export function ModalDialog({
   trigger,
@@ -107,13 +107,11 @@ export function ModalDialog({
       </Modal>
     </ModalOverlay>
   );
-  // Its controls are M even when the trigger sits in an L page toolbar, everyday buttons even when it sits in a row
-  // of primary actions, and free of a form it was opened from.
+  // Its controls are M even when the trigger sits in an L page toolbar, and everyday buttons even when it sits in
+  // a row of primary actions.
   const modal = (
     <ControlSizeContext value={null}>
-      <FormContext value={null}>
-        <PrimaryActions active={false}>{overlay}</PrimaryActions>
-      </FormContext>
+      <PrimaryActions active={false}>{overlay}</PrimaryActions>
     </ControlSizeContext>
   );
   return trigger ? (
@@ -239,9 +237,7 @@ export function PopoverDialog({
   );
   const popover = (
     <ControlSizeContext value={null}>
-      <FormContext value={null}>
-        <PrimaryActions active={false}>{surface}</PrimaryActions>
-      </FormContext>
+      <PrimaryActions active={false}>{surface}</PrimaryActions>
     </ControlSizeContext>
   );
   return trigger ? (
@@ -437,7 +433,6 @@ export function DetailPanel({
   actions?: ReactNode;
   children: ReactNode;
 }) {
-  const t = useT();
   const wide = useMediaQuery(panelQuery);
   const showing = useTabShown() && open;
   // Shown before in this opening: a kept tab coming back brings its drawer back as it was, without the entrance.
@@ -453,11 +448,7 @@ export function DetailPanel({
     return () => removeEventListener('keydown', on);
   }, [showing, wide, onClose]);
   if (!showing) return null;
-  const close = (
-    <RButton className="rp-btn quiet icon close" aria-label={t('ui.close')} onPress={onClose}>
-      <Close />
-    </RButton>
-  );
+  const close = <CloseButton onPress={onClose} />;
   // A panel's own actions sit with its close button, one kit gap apart.
   const head = (
     <div className="rp-row">

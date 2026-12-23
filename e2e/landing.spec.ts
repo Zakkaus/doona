@@ -18,7 +18,7 @@ const families: Family[] = [
     name: 'settings field',
     go: open('/#/settings?card=appearance&field=sparklines'),
     hash: /settings\?card=appearance&field=sparklines$/,
-    target: page => page.locator('[data-setting="sparklines"]')
+    target: page => page.locator('[data-setting="sparklines"] > *')
   },
   {
     name: 'settings card',
@@ -78,7 +78,7 @@ const families: Family[] = [
       await page.getByRole('link', {name: 'Status card setting', exact: true}).click();
     },
     hash: /settings\?card=appearance&field=limitNotice$/,
-    target: page => page.locator('[data-setting="limitNotice"]')
+    target: page => page.locator('[data-setting="limitNotice"] > *')
   },
   {
     name: 'Activity history card, from the Overview',
@@ -135,7 +135,7 @@ test('a reader who scrolls stops the landing from pulling the page back', async 
   await mockBackend(page);
   await page.setViewportSize({width: 1280, height: 600});
   await page.goto('/#/settings?card=appearance&field=sparklines');
-  const target = page.locator('[data-setting="sparklines"]');
+  const target = page.locator('[data-setting="sparklines"] > *');
   await expect(target).toHaveAttribute('data-highlighted', 'true');
   // The landing has moved the page, so a return to the top is the reader's doing.
   await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(0);

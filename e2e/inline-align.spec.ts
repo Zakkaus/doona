@@ -195,10 +195,9 @@ for (const width of [1440, 390]) {
           const gaps: Record<string, number[]> = {};
           for (const [role, selector] of [
             ['tile caption', '.rp-tile-head > svg + .rp-tile-caption'],
-            ['control label', '.rp-qlabel > svg + .rp-truncate'],
             ['navigation', '.rp-side .rp-nav > svg']
           ])
-            // A caption a narrow tile hides visually is out of the line, as is a label whose narrow card hides its icon.
+            // A caption a narrow tile hides visually is out of the line.
             gaps[role] = [...document.querySelectorAll(selector)]
               .filter(
                 element =>

@@ -586,7 +586,7 @@ test('the donut keeps stepping after a refresh leaves fewer slices than the one 
   await expect(donut.locator('path')).toHaveCount(slices - 2);
   await page.keyboard.press('ArrowLeft');
   await expect(donut.locator('.rp-charttip-bounded')).toBeVisible();
-  await expect(donut.locator('.rp-charttip-bounded li')).toContainText(/\d/);
+  await expect(donut.locator('.rp-charttip-bounded li')).toHaveText(/, \d+%$/);
 });
 
 test('the donut tooltip paints above the total in the middle of the ring', async ({page}) => {
