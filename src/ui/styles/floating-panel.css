@@ -150,7 +150,7 @@
   cursor: nwse-resize;
 }
 :is(.rp-panel-resize, .rp-panel-move):focus-visible {
-  outline: 2px solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
   outline-offset: -2px;
 }
 .rp-panel-move:focus-visible {
@@ -243,6 +243,6 @@
   border-radius: var(--rp-r-lg) var(--rp-r-lg) 0 0;
 }
 .rp-edge-handle:focus-visible {
-  outline: 2px solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
   outline-offset: -2px;
 }

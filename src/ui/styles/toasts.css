@@ -110,7 +110,7 @@
     opacity var(--rp-duration-toast) var(--rp-ease);
 }
 .rp-toast[data-focus-visible] {
-  outline: 2px solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
   outline-offset: 2px;
 }
 /* react-aria's content wrapper takes no box of its own: the icon and the message are the toast's grid items. */

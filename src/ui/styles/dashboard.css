@@ -538,7 +538,7 @@
   background: var(--rp-accent);
 }
 .rp-dashboard-resize[data-focus-visible] {
-  outline: var(--rp-focus-width) solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
 }
 .rp-dashboard-cell:is([data-hovered], :focus-within, [data-resizing]) .rp-dashboard-resize {
   opacity: 1;
