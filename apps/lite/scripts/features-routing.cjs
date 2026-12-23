@@ -115,6 +115,7 @@ async function fixture(browser, locale = 'zh-CN', width = 1440, theme = 'light')
     }
     if (pathname.endsWith('/config/validate')) return json({valid: true, diagnostics: []});
     if (pathname.endsWith('/nodes')) return json({nodes: state.nodes, next_cursor: null});
+    if (pathname.endsWith('/version')) return json({api: {name: 'daeuniverse/native', major: 1, status: 'draft'}, engine: {name: 'honk', version: '1'}});
     if (pathname.endsWith('/providers')) return json({providers: [{id: 'inline', name: 'inline', kind: 'inline'}], next_cursor: null});
     if (pathname.endsWith('/capabilities'))
       return json({

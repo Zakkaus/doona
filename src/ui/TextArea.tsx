@@ -4,7 +4,7 @@ import {Necessity} from './Form';
 import AlertTriangle from './icons/AlertTriangle';
 import './styles/textarea.css';
 
-type Props = Pick<ComponentProps<typeof TextField>, 'value' | 'onChange' | 'isDisabled' | 'isRequired' | 'name' | 'autoFocus'> & {
+type Props = Pick<ComponentProps<typeof TextField>, 'value' | 'onChange' | 'isDisabled' | 'isRequired' | 'name' | 'autoFocus' | 'spellCheck'> & {
   label: string;
   description?: string;
   error?: string;

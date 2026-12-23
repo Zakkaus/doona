@@ -137,7 +137,8 @@ const links: [string, Protocol, Record<string, string>, string][] = [
     {password: 'pw', min_idle_session: '5', idle_session_check_interval: '30', idle_session_timeout: '60'},
     'anytls://pw@example.com:443?min_idle_session=5&idle_session_check_interval=30&idle_session_timeout=60#hk-01'
   ],
-  ['juicity mtu', 'juicity', {username: uuid, password: 'pw', mtu: '1350'}, `juicity://${uuid}:pw@example.com:443?mtu=1350#hk-01`]
+  ['juicity mtu', 'juicity', {username: uuid, password: 'pw', mtu: '1350'}, `juicity://${uuid}:pw@example.com:443?mtu=1350#hk-01`],
+  ['wireguard', 'wireguard', {password: 'pw', publickey: 'pub', address: '10.0.0.2'}, 'wireguard://pw@example.com:51820?publickey=pub&address=10.0.0.2#hk-01']
 ];
 
 describe('nodeLink', () => {
@@ -281,6 +282,7 @@ describe('manualInvalid and manualLink', () => {
   it('names the missing or malformed fields', () => {
     expect(manualInvalid({...emptyNode('vless'), host: '', port: '70000', username: 'x'})).toEqual(['host', 'port', 'username']);
     expect(manualInvalid(node('trojan', {}))).toEqual(['password']);
+    expect(manualInvalid(node('trojan', {password: ' '}))).toEqual(['password']);
     expect(manualInvalid(node('socks5', {}))).toEqual([]);
   });
 
@@ -321,5 +323,40 @@ describe('manualInvalid and manualLink', () => {
     const filled = {password: 'pw', type: 'tcp', path: '/ws', serviceName: 'svc', pbk: 'AAAA', obfs: 'salamander'};
     expect(manualLink(node('trojan', filled))).toBe('trojan://pw@example.com:443?security=tls&type=tcp#hk-01');
     expect(manualLink(node('trojan', {...filled, type: 'grpc'}))).toBe('trojan://pw@example.com:443?security=tls&type=grpc&serviceName=svc#hk-01');
+  });
+});
+
+describe('WireGuard links', () => {
+  const key = (letter: string) => `${letter.repeat(42)}A=`;
+  const fields = {password: key('a'), publickey: key('b'), address: '172.16.0.2,fd00::2'};
+
+  it('writes a new node and reads it back', () => {
+    const link = manualLink(node('wireguard', {...fields, keepalive: '25'}));
+    expect(link).toBe(
+      `wireguard://${encodeURIComponent(key('a'))}@example.com:51820?publickey=${encodeURIComponent(key('b'))}&address=172.16.0.2%2Cfd00%3A%3A2&keepalive=25#hk-01`
+    );
+    expect(parseNodeLink(link).fields).toMatchObject({...fields, keepalive: '25', port: '51820'});
+  });
+
+  it('keeps an untouched alias link and leaves one public key after an edit', () => {
+    const original = `wg://example.com:51820?PrivateKey=${key('a')}&peer_pk=${key('b')}&Public_Key=${key('b')}&selfip=172.16.0.2&udp=0#hk-01`;
+    const {fields, document} = parseNodeLink(original);
+    expect(fields.password).toBe(key('a'));
+    expect(manualInvalid(fields)).toEqual([]);
+    expect(nodeLink(fields, document)).toBe(original);
+    const edited = new URL(nodeLink({...fields, publickey: key('c')}, document));
+    expect([...edited.searchParams]).toEqual([
+      ['selfip', '172.16.0.2'],
+      ['udp', '0'],
+      ['publickey', key('c')]
+    ]);
+    expect(decodeURIComponent(edited.username)).toBe(key('a'));
+  });
+
+  it('refuses a short key, a bad address and a small MTU with IPv6', () => {
+    expect(manualInvalid(node('wireguard', {...fields, password: 'short'}))).toEqual(['password']);
+    expect(manualInvalid(node('wireguard', {...fields, address: '10.0.0.2,10.0.0.3'}))).toEqual(['address']);
+    expect(manualInvalid(node('wireguard', {...fields, mtu: '1200'}))).toEqual(['mtu']);
+    expect(manualInvalid(node('wireguard', {...fields, address: '10.0.0.2/32', mtu: '1200'}))).toEqual([]);
   });
 });

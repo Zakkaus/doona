@@ -168,6 +168,7 @@ const link = 'vless://b831381d-6324-4d53-ad4f-8cda48b30811@jp.example.org:443?se
           }
         });
       if (pathname === '/api/v1/nodes') return json({nodes: [], next_cursor: null});
+      if (pathname === '/api/v1/version') return json({api: {name: 'daeuniverse/native', major: 1, status: 'draft'}, engine: {name: 'honk', version: '1'}});
       if (pathname === '/api/v1/config')
         return json({sources: [{id: 'main', kind: 'main', writable: true, content, content_sha256: createHash('sha256').update(content).digest('hex')}]});
       if (pathname === '/api/v1/config/validate') {

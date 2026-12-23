@@ -2,7 +2,23 @@ import type {HonkNodeLinkPreview} from '../src/api/model';
 
 // honk's reading of pasted share links, as far as the demo needs it: the schemes its engine imports, a name from the
 // #fragment or else the host, and the skip codes for what it cannot read. Blank lines count toward line numbers only.
-const schemes = ['socks5', 'socks4', 'socks4a', 'ss', 'trojan', 'anytls', 'vmess', 'vless', 'hysteria2', 'hysteria', 'hy2', 'tuic', 'juicity'];
+const schemes = [
+  'socks5',
+  'socks4',
+  'socks4a',
+  'ss',
+  'trojan',
+  'anytls',
+  'vmess',
+  'vless',
+  'hysteria2',
+  'hysteria',
+  'hy2',
+  'tuic',
+  'juicity',
+  'wireguard',
+  'wg'
+];
 export function previewLinks(text: string): HonkNodeLinkPreview {
   const importable: HonkNodeLinkPreview['importable'] = [];
   const skipped: HonkNodeLinkPreview['skipped'] = [];

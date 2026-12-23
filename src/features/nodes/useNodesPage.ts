@@ -720,11 +720,12 @@ export function useNodesPage({go, query}: PageProps) {
     nodeState?.nameError ??
     (dialog?.kind === 'node' && newName && (refusedName === newName || nodeList?.some(node => node.name === newName)) ? t('nodes.nameTaken') : null) ??
     (byFields && !isQuotable(newName) ? t('config.unquotable') : null);
+  const linkRefused = dialog?.kind === 'node' && refusedLink === nodeValue.trim();
   const linkError = batch
     ? batch.error
     : dialog?.kind === 'node'
-      ? refusedLink === nodeValue.trim()
-        ? t('nodes.linkInvalid')
+      ? linkRefused
+        ? t('nodes.linkRefused')
         : nodeLinkError(nodeValue, t, engineOf(version).nodeLinkSchemes)
       : (nodeState?.linkError ?? null);
   const nodeFormValid = batch
@@ -882,14 +883,17 @@ export function useNodesPage({go, query}: PageProps) {
     },
     draft,
     nodeValue,
+    linkSchemes: engineOf(version).nodeLinkSchemes,
     setDraftField: (key: string, value: string) => {
       // Another protocol keeps the name and address; its credentials and options start from its own defaults.
       if (submitting.current === dialog) return;
-      setDraft(previous =>
-        key === 'protocol'
-          ? {...emptyNode(isProtocol(value) ? value : undefined), name: previous.name, host: previous.host, port: previous.port}
-          : settle({...previous, [key]: value})
-      );
+      setDraft(previous => {
+        if (key !== 'protocol') return settle({...previous, [key]: value});
+        const next = emptyNode(isProtocol(value) ? value : undefined);
+        // A port left at the old protocol's default follows to the new one's.
+        const port = previous.port === emptyNode(previous.protocol).port ? next.port : previous.port;
+        return {...next, name: previous.name, host: previous.host, port};
+      });
     },
     xhttp: !batch && xhttp && {...xhttp, headers: headerRows},
     headerDuplicates,
@@ -905,6 +909,7 @@ export function useNodesPage({go, query}: PageProps) {
     newName,
     nodeNameError,
     nodeLinkError: linkError,
+    linkRefused,
     formReason: batch
       ? batch.error
       : dialog?.kind === 'editNode'

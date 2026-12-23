@@ -7,6 +7,7 @@ import {Grid} from '@astryxdesign/core/Grid';
 import {NumberInput} from '@astryxdesign/core/NumberInput';
 import {Selector} from '@astryxdesign/core/Selector';
 import {HStack, VStack} from '@astryxdesign/core/Stack';
+import {TextArea} from '@astryxdesign/core/TextArea';
 import {TextInput} from '@astryxdesign/core/TextInput';
 import {useState, type ReactNode} from 'react';
 import {useMessages} from './i18n';
@@ -32,6 +33,7 @@ import {
   type NodeFields,
   type Protocol
 } from '../../../src/dae/nodeForm';
+import {parseWireguardConf, pasteWireguardConf} from '../../../src/dae/wireguardConf';
 import {xhttpModes} from '../../../src/dae/xhttp';
 import {editorLayout} from './ui/editorLayout';
 import {Crossfade} from './ui/motion';
@@ -43,7 +45,8 @@ export default function NodeForm({
   setName,
   change,
   disabled,
-  isNameReadOnly = false
+  isNameReadOnly = false,
+  schemes
 }: {
   original?: string;
   originalName?: string;
@@ -52,6 +55,7 @@ export default function NodeForm({
   change: (link: string) => void;
   disabled: boolean;
   isNameReadOnly?: boolean;
+  schemes: readonly string[] | null;
 }) {
   const t = useMessages();
   const initial = () => {
@@ -63,7 +67,22 @@ export default function NodeForm({
   };
   const [state, setState] = useState<{fields: NodeFields; document?: NodeDocument}>(initial);
   const [advanced, setAdvanced] = useState(false);
+  // A pasted WireGuard configuration holds a private key: component state only.
+  const [conf, setConf] = useState('');
+  const read = conf.trim() ? parseWireguardConf(conf) : null;
   const f = state.fields;
+  const apply = (fields: NodeFields) => {
+    setState({...state, fields});
+    const complete = fields.host && fields.port && (fields.username || fields.password || fields.protocol === 'socks5');
+    // A WireGuard key is checked like any other value, not only for being there.
+    const presence = fields.protocol === 'wireguard' ? [] : ['host', 'port', 'username', 'password'];
+    const incomplete = manualInvalid(fields).some(key => !presence.includes(key));
+    change(complete && !incomplete ? nodeLink(fields, state.document) : '');
+  };
+  const paste = (value: string) => {
+    setConf(value);
+    apply({...f, ...pasteWireguardConf(conf, value)});
+  };
   const update = (key: string, value: string) => {
     const fields = settle({...f, [key]: value});
     if (key === 'security' && value !== 'reality') for (const inactive of ['pbk', 'sid', 'spx']) fields[inactive] = '';
@@ -79,10 +98,7 @@ export default function NodeForm({
       if (value !== 'xray') for (const inactive of ['concurrency', 'xudpConcurrency', 'xudpProxyUDP443']) fields[inactive] = '';
     }
     if (key === 'plugin' && value !== f.plugin) fields['plugin-opts'] = '';
-    setState({...state, fields});
-    const complete = fields.host && fields.port && (fields.username || fields.password || fields.protocol === 'socks5');
-    const incomplete = manualInvalid(fields).some(key => !['host', 'port', 'username', 'password'].includes(key));
-    change(complete && !incomplete ? nodeLink(fields, state.document) : '');
+    apply(fields);
   };
   const pluginOptions = (f['plugin-opts'] ?? '').split(';').filter(Boolean);
   const pluginValue = (key: string) => pluginOptions.find(item => item.split('=')[0] === key)?.slice(key.length + 1) ?? '';
@@ -140,6 +156,19 @@ export default function NodeForm({
     pluginObfs: t.nodeGuidePlugin
   };
   if (f.protocol === 'socks5') fieldHelp.username = fieldHelp.password = t.nodeGuideSocksCredentials;
+  if (f.protocol === 'wireguard')
+    Object.assign(fieldHelp, {
+      port: t.nodeGuideWireguardPort,
+      password: t.nodeGuideWireguardPrivateKey,
+      publickey: t.nodeGuideWireguardPublicKey,
+      presharedkey: t.nodeGuideWireguardPresharedKey,
+      address: t.nodeGuideWireguardAddress,
+      allowedips: t.nodeGuideWireguardAllowedIps,
+      mtu: t.nodeGuideWireguardMtu,
+      keepalive: t.nodeGuideWireguardKeepalive,
+      reserved: t.nodeGuideWireguardReserved,
+      tcp_congestion_control: t.nodeGuideWireguardCongestion
+    });
   const guide = (key: string, control: ReactNode) => (
     <VStack key={key} gap={1} style={{minWidth: 0}}>
       {control}
@@ -148,7 +177,10 @@ export default function NodeForm({
       </Text>
     </VStack>
   );
-  const text = (key: string, label = key) => guide(key, <TextInput label={label} value={f[key] ?? ''} onChange={v => update(key, v)} isDisabled={disabled} />);
+  // A key must not reach a browser's online spellcheck; the input passes the attribute on, though its type does not list it.
+  const unchecked = {spellCheck: false};
+  const text = (key: string, label = key) =>
+    guide(key, <TextInput label={label} value={f[key] ?? ''} onChange={v => update(key, v)} isDisabled={disabled} {...unchecked} />);
   const choice = (key: string, options: string[], label = key) =>
     guide(
       key,
@@ -199,13 +231,31 @@ export default function NodeForm({
       <Selector
         label={t.protocol}
         value={f.protocol}
-        options={protocols.map(value => ({value, label: protocolName(value)}))}
+        options={protocols.filter(value => !schemes || schemes.includes(value)).map(value => ({value, label: protocolName(value)}))}
         onChange={value => {
           setState({fields: emptyNode(value as Protocol)});
+          setConf('');
           change('');
         }}
         isDisabled={disabled || !!original}
       />
+      {f.protocol === 'wireguard' && (
+        <TextArea
+          label={t.wireguardConfig}
+          description={t.wireguardConfigHelp}
+          value={conf}
+          onChange={paste}
+          status={
+            read && 'refusal' in read
+              ? {type: 'error', message: {notWireguard: t.wireguardNotConfig, severalPeers: t.wireguardPeers, amnezia: t.wireguardAmnezia}[read.refusal]}
+              : undefined
+          }
+          rows={6}
+          width="100%"
+          isDisabled={disabled}
+          hasSpellCheck={false}
+        />
+      )}
       <Crossfade swapKey={`${f.protocol}-${f.security}-${f.type}`} gap={4}>
         <Card padding={4} width="100%" variant="muted">
           <VStack gap={4}>
@@ -228,99 +278,108 @@ export default function NodeForm({
                 />
               )}
               {['vmess', 'vless', 'tuic', 'juicity', 'socks5'].includes(f.protocol) && text('username', f.protocol === 'socks5' ? t.username : 'UUID')}
-              {!['vmess', 'vless'].includes(f.protocol) && text('password', t.password)}
+              {!['vmess', 'vless'].includes(f.protocol) && text('password', f.protocol === 'wireguard' ? t.privateKey : t.password)}
+              {f.protocol === 'wireguard' && (
+                <>
+                  {text('publickey', t.peerPublicKey)}
+                  {text('address', t.tunnelAddress)}
+                  {text('presharedkey', t.presharedKey)}
+                </>
+              )}
             </Grid>
           </VStack>
         </Card>
         {f.protocol !== 'socks5' && (
           <>
-            <Card padding={4} width="100%" variant="muted">
-              <VStack gap={4}>
-                <Heading level={3}>{t.nodeGuideTransport}</Heading>
-                <Grid xstyle={editorLayout.members}>
-                  {f.protocol === 'ss' && (
-                    <>
-                      {choice('method', [...new Set([f.method, ...shadowsocksMethods])], t.cipher)}
-                      {choice('plugin', [...new Set([...ssPlugins, ...(f.plugin ? [f.plugin] : [])])])}
-                      {f.plugin && (
-                        <>
-                          {f.plugin === 'v2ray-plugin'
-                            ? guide(
-                                'pluginTls',
-                                <CheckboxInput
-                                  label="TLS"
-                                  value={pluginOptions.includes('tls')}
-                                  onChange={value => pluginUpdate('tls', value)}
-                                  isDisabled={disabled}
-                                />
-                              )
-                            : guide(
-                                'pluginObfs',
-                                <Selector
-                                  label="obfs"
-                                  value={pluginValue('obfs')}
-                                  options={['http', 'tls'].map(value => ({value, label: value}))}
-                                  onChange={value => pluginUpdate('obfs', value)}
-                                  isDisabled={disabled}
-                                />
-                              )}
-                          {guide(
-                            'pluginHost',
-                            <TextInput
-                              label="Host"
-                              value={pluginValue(f.plugin === 'v2ray-plugin' ? 'host' : 'obfs-host')}
-                              onChange={value => pluginUpdate(f.plugin === 'v2ray-plugin' ? 'host' : 'obfs-host', value)}
-                              isDisabled={disabled}
-                            />
-                          )}
-                          {guide(
-                            'pluginPath',
-                            <TextInput
-                              label="path"
-                              value={pluginValue(f.plugin === 'v2ray-plugin' ? 'path' : 'obfs-path')}
-                              onChange={value => pluginUpdate(f.plugin === 'v2ray-plugin' ? 'path' : 'obfs-path', value)}
-                              isDisabled={disabled}
-                            />
-                          )}
-                        </>
-                      )}
-                    </>
-                  )}
-                  {f.protocol === 'vmess' && choice('method', vmessMethods, t.cipher)}
-                  {security && choice('security', security, t.security)}
-                  {usesTls(f) && text('sni', 'SNI')}
-                  {f.security === 'reality' && (
-                    <>
-                      {text('pbk', t.publicKey)}
-                      {text('sid', 'Short ID')}
-                      {text('spx', 'SpiderX')}
-                    </>
-                  )}
-                  {['vmess', 'vless', 'trojan'].includes(f.protocol) && (
-                    <>
-                      {choice('type', transports, t.transport)}
-                      {['ws', 'xhttp'].includes(f.type) && (
-                        <>
-                          {text('transportHost', 'Host')}
-                          {text('path')}
-                        </>
-                      )}
-                      {f.type === 'grpc' && text('serviceName')}
-                      {f.type === 'xhttp' && choice('mode', xhttpModes)}
-                    </>
-                  )}
+            {f.protocol !== 'wireguard' && (
+              <Card padding={4} width="100%" variant="muted">
+                <VStack gap={4}>
+                  <Heading level={3}>{t.nodeGuideTransport}</Heading>
+                  <Grid xstyle={editorLayout.members}>
+                    {f.protocol === 'ss' && (
+                      <>
+                        {choice('method', [...new Set([f.method, ...shadowsocksMethods])], t.cipher)}
+                        {choice('plugin', [...new Set([...ssPlugins, ...(f.plugin ? [f.plugin] : [])])])}
+                        {f.plugin && (
+                          <>
+                            {f.plugin === 'v2ray-plugin'
+                              ? guide(
+                                  'pluginTls',
+                                  <CheckboxInput
+                                    label="TLS"
+                                    value={pluginOptions.includes('tls')}
+                                    onChange={value => pluginUpdate('tls', value)}
+                                    isDisabled={disabled}
+                                  />
+                                )
+                              : guide(
+                                  'pluginObfs',
+                                  <Selector
+                                    label="obfs"
+                                    value={pluginValue('obfs')}
+                                    options={['http', 'tls'].map(value => ({value, label: value}))}
+                                    onChange={value => pluginUpdate('obfs', value)}
+                                    isDisabled={disabled}
+                                  />
+                                )}
+                            {guide(
+                              'pluginHost',
+                              <TextInput
+                                label="Host"
+                                value={pluginValue(f.plugin === 'v2ray-plugin' ? 'host' : 'obfs-host')}
+                                onChange={value => pluginUpdate(f.plugin === 'v2ray-plugin' ? 'host' : 'obfs-host', value)}
+                                isDisabled={disabled}
+                              />
+                            )}
+                            {guide(
+                              'pluginPath',
+                              <TextInput
+                                label="path"
+                                value={pluginValue(f.plugin === 'v2ray-plugin' ? 'path' : 'obfs-path')}
+                                onChange={value => pluginUpdate(f.plugin === 'v2ray-plugin' ? 'path' : 'obfs-path', value)}
+                                isDisabled={disabled}
+                              />
+                            )}
+                          </>
+                        )}
+                      </>
+                    )}
+                    {f.protocol === 'vmess' && choice('method', vmessMethods, t.cipher)}
+                    {security && choice('security', security, t.security)}
+                    {usesTls(f) && text('sni', 'SNI')}
+                    {f.security === 'reality' && (
+                      <>
+                        {text('pbk', t.publicKey)}
+                        {text('sid', 'Short ID')}
+                        {text('spx', 'SpiderX')}
+                      </>
+                    )}
+                    {['vmess', 'vless', 'trojan'].includes(f.protocol) && (
+                      <>
+                        {choice('type', transports, t.transport)}
+                        {['ws', 'xhttp'].includes(f.type) && (
+                          <>
+                            {text('transportHost', 'Host')}
+                            {text('path')}
+                          </>
+                        )}
+                        {f.type === 'grpc' && text('serviceName')}
+                        {f.type === 'xhttp' && choice('mode', xhttpModes)}
+                      </>
+                    )}
 
-                  {f.protocol === 'hysteria2' && (
-                    <>
-                      {choice('obfs', obfsTypes)}
-                      {f.obfs && text('obfs-password')}
-                    </>
-                  )}
+                    {f.protocol === 'hysteria2' && (
+                      <>
+                        {choice('obfs', obfsTypes)}
+                        {f.obfs && text('obfs-password')}
+                      </>
+                    )}
 
-                  {f.protocol === 'tuic' && choice('congestion_control', congestionControls)}
-                </Grid>
-              </VStack>
-            </Card>
+                    {f.protocol === 'tuic' && choice('congestion_control', congestionControls)}
+                  </Grid>
+                </VStack>
+              </Card>
+            )}
             {(f.protocol !== 'ss' || f.plugin) && (
               <Card padding={4} width="100%" variant="muted">
                 <VStack gap={4}>
