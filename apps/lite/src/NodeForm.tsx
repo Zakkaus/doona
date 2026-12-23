@@ -28,11 +28,11 @@ import {
   transports,
   usesTls,
   vmessMethods,
-  xhttpModes,
   type NodeDocument,
   type NodeFields,
   type Protocol
 } from '../../../src/dae/nodeForm';
+import {xhttpModes} from '../../../src/dae/xhttp';
 import {editorLayout} from './ui/editorLayout';
 import {Crossfade} from './ui/motion';
 
