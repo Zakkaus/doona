@@ -97,6 +97,12 @@ it('counts what the listing never reached as left open when a round closes nothi
   expect(live).toHaveLength(5);
 });
 
+it('reaches every closable connection when each listing shows only one of them', async () => {
+  const {api, live} = backend([...rows('tcp', '10.0.0.1', 2, false), ...rows('tcp', '10.0.0.1', 5).map(row => ({...row, id: `own-${row.id}`}))], 2, 3);
+  expect(await closeInBatches(api, {type: 'tcp', src: '10.0.0.1'})).toEqual({closed: 5, skipped: 2});
+  expect(live).toHaveLength(2);
+});
+
 it('gives up on a source that keeps opening connections and goes on with the next source and UDP', async () => {
   const {api, live} = backend([...rows('tcp', '10.0.0.1', 3), ...rows('tcp', '10.0.0.2', 1), ...rows('udp', '10.0.0.3', 1)], 2);
   const {closeConnection} = api;
@@ -107,7 +113,7 @@ it('gives up on a source that keeps opening connections and goes on with the nex
     if (++opened > 100) throw new Error('never stops');
     live.push({id: `again-${opened}`, network: 'tcp', src: '10.0.0.1:2000', owned: true});
   };
-  expect(await closeInBatches(api, {all: true})).toEqual({closed: 14, skipped: 3});
+  expect(await closeInBatches(api, {all: true})).toEqual({closed: 5, skipped: 3});
   expect(live.map(row => row.src)).toEqual(Array(3).fill('10.0.0.1:2000'));
 });
 
