@@ -6,6 +6,19 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 Entries live in [changes/](changes/) until release.
 
+## [0.1.0-rc.10] - 2026-12-24
+
+### Added
+
+- Device proxy scope on the Rules page sets which LAN devices may use the proxy: all, only the chosen ones, or all except the chosen ones. The others go direct. (#787)
+- Groups can be renamed from their More menu. (#786)
+- When a configuration file holds a listener secret, a group in it can still have its policy and interrupt switch edited. (#786)
+- When the main file holds a listener secret, a new group can be created from individual nodes and groups. (#786)
+
+### Changed
+
+- The device proxy scope and service rules dialogs say when a listener secret in the configuration file keeps them from writing rules, and that moving it into its own included file lifts the limit. (#788)
+
 ## [0.1.0-rc.9] - 2026-12-23
 
 ### Added
@@ -1298,7 +1311,8 @@ Entries live in [changes/](changes/) until release.
 
 - Keep table columns and action cells visible and prevent cards and controls from overflowing.
 
-[Unreleased]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.9...HEAD
+[Unreleased]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.10...HEAD
+[0.1.0-rc.10]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.9...v0.1.0-rc.10
 [0.1.0-rc.9]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.8...v0.1.0-rc.9
 [0.1.0-rc.8]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.7...v0.1.0-rc.8
 [0.1.0-rc.7]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.6...v0.1.0-rc.7
