@@ -87,7 +87,7 @@
    Percentages here are of the viewport, which the layer covers. */
 @media (min-width: 1024px) {
   :root[data-family='glass']:not([data-flavour='glass'], [data-flavour='clear']) .rp-shell::after {
-    --rp-shell-inset: max(0px, (100% - 1600px) / 2);
+    --rp-shell-inset: max(0px, (100% - var(--rp-shell-max)) / 2);
     --rp-sheet-left: calc(var(--rp-shell-inset) + var(--rp-sidebar-width));
     --rp-sheet-right: calc(var(--rp-shell-inset) + var(--rp-space-4));
   }
@@ -176,7 +176,7 @@
     );
     top: calc(var(--rp-topbar) + var(--rp-space-3));
     bottom: var(--rp-space-3);
-    inset-inline-start: calc(max(0px, (100% - 1600px) / 2) + var(--rp-space-3));
+    inset-inline-start: calc(max(0px, (100% - var(--rp-shell-max)) / 2) + var(--rp-space-3));
     width: calc(var(--rp-sidebar-width) - 2 * var(--rp-space-3));
     border-radius: var(--rp-r-2xl);
     box-shadow: var(--rp-shadow);

@@ -102,7 +102,7 @@ button.rp-node {
   outline: none;
 }
 .rp-nodegrid .rp-node[data-focus-visible] {
-  outline: 2px solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
   outline-offset: -2px;
 }
 /* The policy cards are laid out hidden until the reads their sizes depend on arrive (Policies.tsx); the loading state

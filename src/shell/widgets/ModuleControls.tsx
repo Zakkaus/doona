@@ -4,7 +4,7 @@ import {useCapabilities, useGroups} from '../../store';
 import {Button, ChoiceMenu, Segmented, Switch, toast} from '../../ui/ui';
 import {isChunkLoadError} from '../../ui/staleChunk';
 import {WidgetGalleryTile} from '../../ui/WidgetGalleryTile';
-import {WideCell, isWide, tileAttributes} from '../../ui/DashboardTile';
+import {DashboardCell} from '../../ui/DashboardTile';
 import {EditorOption} from '../../ui/EditorOption';
 import {ResourcePreview} from '../../store/preview';
 import {Loading} from '../../ui/Empty';
@@ -126,11 +126,9 @@ function GalleryEntry({card, placed, surface, add}: {card: Widget; placed: numbe
       {surface === 'dashboard' ? (
         <SamplePreview id={id}>
           <ResourcePreview value>
-            <div className="rp-dashboard-cell" {...tileAttributes(tileOf(item))} data-tile={item.height === 'tall' ? 'stacked' : undefined}>
-              <WideCell value={isWide(tileOf(item))}>
-                <WidgetCard item={item} />
-              </WideCell>
-            </div>
+            <DashboardCell tile={tileOf(item)} stacked={item.height === 'tall'}>
+              <WidgetCard item={item} />
+            </DashboardCell>
           </ResourcePreview>
         </SamplePreview>
       ) : (

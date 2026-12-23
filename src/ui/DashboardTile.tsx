@@ -19,6 +19,26 @@ export const WideCell = createContext(false);
 // The height the cell's card holds (`tile.hold`), which it keeps while its first reads load.
 export const CellHold = createContext<string | undefined>(undefined);
 
+// A card's cell without the gate, as the gallery previews it.
+export function DashboardCell({
+  tile,
+  visible,
+  stacked,
+  targetRef,
+  children
+}: {
+  tile: TileProps;
+  visible?: boolean;
+  stacked?: boolean;
+  targetRef?: Ref<HTMLDivElement>;
+  children: ReactNode;
+}) {
+  return (
+    <div ref={targetRef} className="rp-dashboard-cell" data-visible={visible} {...tileAttributes(tile)} data-tile={stacked ? 'stacked' : undefined}>
+      <WideCell value={isWide(tile)}>{children}</WideCell>
+    </div>
+  );
+}
 // A card's cell on the page, the one viewport gate: its preview holds the card's height (`tile.hold`) off screen until
 // the card first comes on screen and loads, and the card holds it on screen until its reads answer (WidgetCard); a card
 // seen once keeps its own height, so leaving the screen moves nothing.
@@ -26,13 +46,11 @@ export function DashboardTile({tile, visible, targetRef, children}: {tile: TileP
   const [seen, setSeen] = useState(visible);
   if (visible && !seen) setSeen(true);
   return (
-    <div ref={targetRef} className="rp-dashboard-cell" data-visible={visible} {...tileAttributes(tile)}>
-      <WideCell value={isWide(tile)}>
-        <CellHold value={tile.hold}>
-          <HeldCard value={seen ? undefined : tile.hold}>{children}</HeldCard>
-        </CellHold>
-      </WideCell>
-    </div>
+    <DashboardCell targetRef={targetRef} visible={visible} tile={tile}>
+      <CellHold value={tile.hold}>
+        <HeldCard value={seen ? undefined : tile.hold}>{children}</HeldCard>
+      </CellHold>
+    </DashboardCell>
   );
 }
 // The editor's card body, inert.

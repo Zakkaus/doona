@@ -653,16 +653,20 @@
 .rp-tint-c5 > svg {
   color: var(--rp-c5);
 }
-.rp-side [data-group='activity'] {
+.rp-side [data-group='activity'],
+.rp-side:has([data-group='activity'] [aria-current='page']) .rp-nav-slider {
   --rp-group: var(--rp-c1);
 }
-.rp-side [data-group='traffic'] {
+.rp-side [data-group='traffic'],
+.rp-side:has([data-group='traffic'] [aria-current='page']) .rp-nav-slider {
   --rp-group: var(--rp-c6);
 }
-.rp-side [data-group='routing'] {
+.rp-side [data-group='routing'],
+.rp-side:has([data-group='routing'] [aria-current='page']) .rp-nav-slider {
   --rp-group: var(--rp-c3);
 }
-.rp-side [data-group='settings'] {
+.rp-side [data-group='settings'],
+.rp-side:has([data-group='settings'] [aria-current='page']) .rp-nav-slider {
   --rp-group: var(--rp-c4);
 }
 .rp-nav > svg {
@@ -673,18 +677,6 @@
 .rp-nav[aria-current='page'] {
   font-weight: 600;
   color: var(--rp-text);
-}
-.rp-side:has([data-group='activity'] [aria-current='page']) .rp-nav-slider {
-  --rp-group: var(--rp-c1);
-}
-.rp-side:has([data-group='traffic'] [aria-current='page']) .rp-nav-slider {
-  --rp-group: var(--rp-c6);
-}
-.rp-side:has([data-group='routing'] [aria-current='page']) .rp-nav-slider {
-  --rp-group: var(--rp-c3);
-}
-.rp-side:has([data-group='settings'] [aria-current='page']) .rp-nav-slider {
-  --rp-group: var(--rp-c4);
 }
 :root:not([data-wordmark='plain']) .rp-brand-text > span:first-child {
   background: linear-gradient(90deg, var(--rp-c1), var(--rp-c3), var(--rp-c6));

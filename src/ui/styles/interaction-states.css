@@ -162,7 +162,7 @@ h3.rp-label {
   border-color: var(--rp-notice);
 }
 .rp-alert:focus-visible {
-  outline: 2px solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
   outline-offset: 2px;
 }
 .rp-alert-title {
@@ -505,7 +505,7 @@ svg[tabindex]:focus:not(:focus-visible) {
   background: var(--rp-overlay);
 }
 .rp-card:has(.rp-tile-val > .rp-link[data-focus-visible]) {
-  outline: 2px solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
   outline-offset: 2px;
 }
 @media (max-width: 599.98px) {

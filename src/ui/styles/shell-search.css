@@ -3,7 +3,7 @@
   grid-template-columns: 1fr;
   grid-template-rows: auto 1fr;
   min-height: 100vh;
-  max-width: 1600px;
+  max-width: var(--rp-shell-max);
   margin: 0 auto;
 }
 /* With the side nav, the top bar and the sidebar are fixed to the viewport and the first row holds the bar's place.
@@ -15,9 +15,10 @@
     grid-template-rows: var(--rp-topbar) 1fr;
   }
 }
-/* The top bar's height; toasts placed at the top start below it. */
+/* The top bar's height, which toasts placed at the top start below, and the shell's maximum width. */
 :root {
   --rp-topbar: 64px;
+  --rp-shell-max: 1600px;
 }
 .rp-top {
   position: sticky;
@@ -44,7 +45,7 @@
   .rp-top {
     position: fixed;
     inset-inline: 0;
-    max-width: 1600px;
+    max-width: var(--rp-shell-max);
     margin-inline: auto;
     grid-template-columns: calc(var(--rp-sidebar-width) - var(--rp-space-6)) minmax(0, 1fr) auto;
   }
@@ -102,7 +103,7 @@
   cursor: pointer;
 }
 .rp-about-duck:focus-visible {
-  outline: 2px solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
 }
 .rp-about-duck img {
   display: block;
@@ -329,7 +330,7 @@
     position: fixed;
     top: var(--rp-topbar);
     bottom: 0;
-    inset-inline-start: max(0px, (100% - 1600px) / 2);
+    inset-inline-start: max(0px, (100% - var(--rp-shell-max)) / 2);
     width: var(--rp-sidebar-width);
   }
 }
@@ -541,7 +542,7 @@
   color: var(--rp-accent);
 }
 .rp-hubbar > [data-focus-visible] .rp-hubbar-pill {
-  outline: 2px solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
   outline-offset: 2px;
 }
 .rp-title {
