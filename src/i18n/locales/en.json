@@ -2333,6 +2333,7 @@
   "settings.sparklines": "Show trends on activity cards",
   "settings.sparklinesHelp": "Draws recent values on each metric card of the Activity page.",
   "settings.startPage": "Open at startup",
+  "settings.switchProfileGone": "That profile was deleted in another tab. The current one stays in use.",
   "settings.test": "Test connection",
   "settings.testing": "Testing connection…",
   "settings.timeAutomatic": "Automatic (browser region)",

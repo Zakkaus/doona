@@ -254,7 +254,11 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
   // pressed while it is open.
   const switchProfile = (id: string) => {
     if (id === saved.activeId || !saved.profiles.some(profile => profile.id === id)) return;
-    leave(() => write(stored(), id));
+    leave(() => {
+      const profiles = stored();
+      if (profiles.some(profile => profile.id === id)) write(profiles, id);
+      else toast('warning', t('settings.switchProfileGone'));
+    });
   };
   const testConnection = async () => {
     if (running()) return;

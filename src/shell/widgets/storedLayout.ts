@@ -63,17 +63,19 @@ export function storedLayout<Layout extends {version: number}>(key: string, pars
       return false;
     }
   }
-  function subscribe(notify: () => void) {
-    listeners.add(notify);
-    const sync = (event: StorageEvent) => {
+  // Another tab's change counts even while no page shows the layout.
+  if (typeof window !== 'undefined')
+    window.addEventListener('storage', event => {
       if (event.key !== key && event.key !== null) return;
       cached = undefined;
-      notify();
-    };
-    addEventListener('storage', sync);
+      listeners.forEach(notify => notify());
+    });
+  function subscribe(notify: () => void) {
+    listeners.add(notify);
+    // A page kept while hidden subscribes again when it shows, still drawn from the layout it was left with.
+    notify();
     return () => {
       listeners.delete(notify);
-      removeEventListener('storage', sync);
     };
   }
   return {read, save, useLayout: () => useSyncExternalStore(subscribe, read)};

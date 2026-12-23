@@ -586,15 +586,15 @@ function MemoryReadings({item, data, wide}: ViewProps<Memory>) {
     readings
   );
 }
-// The readings over a sparkline per memory figure; the panel's medium size keeps to the readings, and its chart starts
-// at large.
+// The readings the legend lacks over a sparkline per memory figure; the panel's medium size keeps to the readings, and
+// its chart starts at large.
 function MemoryChart({item, surface, data, wide}: ViewProps<Memory>) {
   const t = useT();
   const locale = LOCALE[useLang()];
   const charted = item.size !== 'small' && (surface === 'dashboard' || large(item));
   return (
     <>
-      <MemoryFigures item={item} data={data} meter={false} />
+      <MemoryFigures item={item} data={data} meter={false} legend={charted} />
       {charted && (
         <div className="rp-chart-stats">
           <WidgetAreaChart

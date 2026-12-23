@@ -132,7 +132,7 @@ it('says a geodata update needs its status, and nothing while it loads', () => {
 
 import {hookHarness} from '../../store/testHelpers';
 import {useBackendForm} from './useBackendForm';
-import {writeProfiles} from '../../api/profiles';
+import {readProfiles, writeProfiles} from '../../api/profiles';
 import {replaceAddress} from '../../shell/route';
 import {toast} from '../../ui/ui';
 vi.mock('react', async original => ({
@@ -156,7 +156,10 @@ vi.mock('../../shell/preferences', () => ({
 const leave = vi.hoisted(() => vi.fn<(action: () => void) => void>());
 vi.mock('../../shell/draft', () => ({useDraftGuard: () => ({clear: vi.fn(), leave: (action: () => void) => action()}), useLeave: () => leave}));
 vi.mock('../../shell/route', async original => ({...(await original<typeof import('../../shell/route')>()), replaceAddress: vi.fn()}));
-vi.mock('../../api/profiles', async original => ({...(await original<typeof import('../../api/profiles')>()), writeProfiles: vi.fn()}));
+vi.mock('../../api/profiles', async original => {
+  const actual = await original<typeof import('../../api/profiles')>();
+  return {...actual, readProfiles: vi.fn(actual.readProfiles), writeProfiles: vi.fn()};
+});
 vi.mock('../../api/session', () => ({dropOrphanSession: vi.fn()}));
 vi.mock('../../ui/ui', async original => ({...(await original<typeof import('../../ui/ui')>()), toast: vi.fn()}));
 vi.mock('../../i18n', async original => ({...(await original<typeof import('../../i18n')>()), useT: () => t}));
@@ -188,8 +191,21 @@ it('leaves the question about unsaved edits to the shell when the profile is swi
   read().switchProfile('home');
   expect(writeProfiles).not.toHaveBeenCalled();
   expect(leave).toHaveBeenCalledOnce();
+  vi.mocked(readProfiles).mockReturnValueOnce({profiles: [{id: 'home', name: 'Home', api: 'http://home.test', token: ''}], activeId: 'demo'});
   leave.mock.calls[0][0]();
   expect(writeProfiles).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({activeId: 'home'}));
+});
+it('stays on its profile when the one to switch to was deleted while the question was open', () => {
+  hookHarness.reset();
+  vi.mocked(writeProfiles).mockClear();
+  vi.mocked(toast).mockClear();
+  leave.mockClear();
+  const read = () => hookHarness.render(() => useBackendForm(''));
+  read().switchProfile('home');
+  vi.mocked(readProfiles).mockReturnValueOnce({profiles: [], activeId: ''});
+  leave.mock.calls[0][0]();
+  expect(writeProfiles).not.toHaveBeenCalled();
+  expect(toast).toHaveBeenCalledExactlyOnceWith('warning', t('settings.switchProfileGone'));
 });
 it.each(['activity', 'settings'] as const)('sends a changed connection through a protected page when the start page is %s', start => {
   hookHarness.reset();

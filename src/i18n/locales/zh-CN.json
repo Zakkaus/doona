@@ -2108,6 +2108,7 @@
   "settings.sparklines": "活动卡片显示趋势图",
   "settings.sparklinesHelp": "在活动页的指标卡片上绘制近期数值。",
   "settings.startPage": "启动时打开",
+  "settings.switchProfileGone": "该连接配置已在其他标签页中删除，继续使用当前配置。",
   "settings.test": "测试连接",
   "settings.testing": "正在测试连接…",
   "settings.timeAutomatic": "自动（浏览器地区）",
