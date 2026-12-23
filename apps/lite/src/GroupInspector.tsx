@@ -290,13 +290,18 @@ export function GroupInspector({
   if (reveal && reveal !== revealed && show(reveal.id)) setRevealed(reveal);
   const mark = (id: string) =>
     network === 'both' && split ? (selection.tcp?.member_id === id ? 'TCP' : selection.udp?.member_id === id ? 'UDP' : null) : null;
-  const scrollBeforeSelection = useRef<{element: HTMLElement; top: number} | null>(null);
+  // A pick on the first page keeps the scroll offset; one from a later page turns to the first, where its row is brought into view.
+  const scrollBeforeSelection = useRef<{element: HTMLElement; top: number; follow: string | null} | null>(null);
   useLayoutEffect(() => {
     const scroll = scrollBeforeSelection.current;
     if (!scroll) return;
-    scroll.element.scrollTop = scroll.top;
+    const settle = () => {
+      if (scroll.follow === null) scroll.element.scrollTop = scroll.top;
+      else scroll.element.querySelector(`[data-member-row="${CSS.escape(scroll.follow)}"]`)?.scrollIntoView({block: 'nearest'});
+    };
+    settle();
     const frame = requestAnimationFrame(() => {
-      scroll.element.scrollTop = scroll.top;
+      settle();
       scrollBeforeSelection.current = null;
     });
     return () => cancelAnimationFrame(frame);
@@ -305,7 +310,7 @@ export function GroupInspector({
     if (disabled || !canSelect || pending !== null || id === selectedId) return;
     let element = document.querySelector<HTMLElement>(`[data-group-inspector="${CSS.escape(group.name)}"]`);
     while (element && !/auto|scroll/.test(getComputedStyle(element).overflowY)) element = element.parentElement;
-    if (element) scrollBeforeSelection.current = {element, top: element.scrollTop};
+    if (element) scrollBeforeSelection.current = {element, top: element.scrollTop, follow: leaves.findIndex(row => row.id === id) < PAGE_SIZE ? null : id};
     setPicked(id);
     select(id, network);
   };
