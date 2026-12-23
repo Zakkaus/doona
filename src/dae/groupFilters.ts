@@ -6,6 +6,8 @@ import {isBuiltinOutbound} from './vocab';
 // honk's group filter semantics (honk-config parser/groups.rs): each `filter:` line is terms joined by `&&`, each
 // term `name(...)` or `subtag(...)`, optionally negated with `!`; arguments are exact values, `keyword:` substrings
 // or `regex:` patterns. Lines are joined by OR; a line honk cannot read is ignored.
+// JavaScript's regex engine backtracks, unlike honk's, so a longer name is not tried and counts as not matched.
+const maxRegexInput = 256;
 type Term = {call: ExactCall; negated: boolean; exact: string[]; tests: Array<(value: string) => boolean>};
 function parseTerm(raw: string): Term | null {
   const negated = raw.startsWith('!');
@@ -23,7 +25,7 @@ function parseTerm(raw: string): Term | null {
     else if (regex) {
       const pattern = rustRegexToJs(value);
       if (!pattern) return null;
-      tests.push(candidate => pattern.test(candidate));
+      tests.push(candidate => candidate.length <= maxRegexInput && pattern.test(candidate));
     } else {
       exact.push(value);
       tests.push(candidate => candidate === value);

@@ -1,3 +1,4 @@
+import {closeSession} from './auth';
 import {normalizeApi, touchStorage} from './profiles';
 import {storageKeys} from './storage';
 
@@ -31,9 +32,15 @@ const same = (api: string) => {
   }
 };
 
+// Once its token is gone from storage nobody can sign a session out, so the backend is asked to end it. Its answer
+// changes nothing here: an unreachable backend ends the session when it expires.
+const revoke = ({api, token}: Stored) => void closeSession(api, token).catch(() => {});
+
 export function saveSession(profileId: string, api: string, token: string) {
+  const previous = read();
   localStorage.setItem(KEY, JSON.stringify({profileId, api: normalizeApi(api), token} satisfies Stored));
   touchStorage();
+  if (previous && previous.token !== token) revoke(previous);
 }
 
 export function clearSession() {
@@ -48,7 +55,10 @@ export function clearSession() {
 // A session whose profile was deleted can never be sent again, so it is not left behind in storage.
 export function dropOrphanSession(profileIds: readonly string[]) {
   const stored = read();
-  if (stored && !profileIds.includes(stored.profileId)) clearSession();
+  if (stored && !profileIds.includes(stored.profileId)) {
+    clearSession();
+    revoke(stored);
+  }
 }
 
 // The backend refused the session: it is dropped once, and the page remembers that it ended until the next load,

@@ -95,3 +95,18 @@ it('throws when storage refuses a session, and reads none from unavailable stora
   expect(sessionToken('router', 'https://router.test')).toBeNull();
   expect(() => clearSession()).not.toThrow();
 });
+
+it('signs out the session it can no longer keep, when another replaces it or its profile is gone', async () => {
+  const fetch = vi.fn((_url: URL | string, _init?: RequestInit) => Promise.resolve(new Response(null, {status: 204})));
+  vi.stubGlobal('fetch', fetch);
+  const {dropOrphanSession, saveSession} = await load();
+  const calls = () => fetch.mock.calls.map(([url, init]) => [String(url), new Headers(init?.headers).get('Authorization')]);
+  saveSession('router', 'https://router.test', 'first');
+  expect(calls()).toEqual([]);
+  saveSession('attic', 'https://attic.test', 'second');
+  expect(calls()).toEqual([['https://router.test/api/v1/auth/logout', 'Bearer first']]);
+  dropOrphanSession(['attic']);
+  expect(fetch).toHaveBeenCalledTimes(1);
+  dropOrphanSession(['router']);
+  expect(calls()[1]).toEqual(['https://attic.test/api/v1/auth/logout', 'Bearer second']);
+});

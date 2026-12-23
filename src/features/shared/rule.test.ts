@@ -39,6 +39,8 @@ it('offers the exact domain first, then its subdomains and keyword, the destinat
     'sip(192.168.1.20/32) -> proxy'
   ]);
   expect(ruleTargets({domain: 'api.telegram.org', dip: null, sip: null}).map(target => target.kind)).toEqual(['domain', 'domainSuffix', 'domainKeyword']);
+  // A comma or a space would turn one observed name into several values.
+  for (const domain of ['a.example,com', 'a.example com']) expect(ruleTargets({domain, dip: null, sip: null})).toEqual([]);
   expect(text({dip: '2001:db8::5'})).toEqual(["dip('2001:db8::5/128') -> proxy"]);
   // A domain dae cannot hold is left out; the addresses are still offered.
   expect(text({domain: "it's.example", dip: '1.1.1.1'})).toEqual(['dip(1.1.1.1/32) -> proxy']);

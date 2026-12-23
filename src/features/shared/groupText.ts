@@ -118,7 +118,11 @@ export function finalSections(name: string, catalogue: OutboundCatalogue, held: 
 // several nodes share, or one the file cannot write, is listed but disabled.
 export function exitSections(nodes: readonly Node[], held: Array<string | null>, t: Translator): SearchSection[] {
   const byName = new Map<string, Node[]>();
-  for (const node of nodes) byName.set(node.name, [...(byName.get(node.name) ?? []), node]);
+  for (const node of nodes) {
+    const same = byName.get(node.name);
+    if (same) same.push(node);
+    else byName.set(node.name, [node]);
+  }
   const items = [...byName]
     .filter(([, matches]) => matches.some(tunnelDialable))
     .map(([name, [node, ...more]]): SearchItem => {
