@@ -448,3 +448,22 @@ test("the offer to replace another tab's layout goes when the draft changes", as
   expect(ids).not.toContain('exit');
   expect(ids).not.toContain('upload');
 });
+
+test("another tab's layout shows on return to Activity", async ({page}) => {
+  await mockBackend(page);
+  await page.goto('/#/activity');
+  // The live legend, not the cell alone, which the startup Skeleton draws too.
+  await expect(tile(page, 'history').locator('.rp-legend').first()).toBeVisible();
+  await page.goto('/#/settings');
+  // Activity is kept hidden, with the cards it showed.
+  await expect(tile(page, 'history')).toBeHidden();
+  const other = await page.context().newPage();
+  await other.route('**/other-tab', route => route.fulfill({contentType: 'text/html', body: ''}));
+  await other.goto('/other-tab');
+  const heard = await page.evaluateHandle(() => ({event: new Promise<void>(done => addEventListener('storage', () => done(), {once: true}))}));
+  await other.evaluate(() => localStorage.setItem('doona-dashboard', JSON.stringify({version: 4, preset: 'overview', items: [{id: 'latency'}]})));
+  await heard.evaluate(({event}) => event);
+  await page.goto('/#/activity');
+  await expect(tile(page, 'latency')).toBeVisible();
+  await expect(tile(page, 'history')).toHaveCount(0);
+});
