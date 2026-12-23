@@ -13,6 +13,8 @@ export function downloadFile(name: string, content: string, type: string) {
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
+// Spreadsheets show a name that starts like a formula as text behind a leading apostrophe; numbers stay numbers.
+const cell = (value: string | number) => (/^[=+\-@\t\r]/.test(String(value)) && Number.isNaN(Number(value)) ? `'${value}` : String(value));
 export function csvLine(values: Array<string | number | null | undefined>): string {
-  return values.map(value => (value == null ? '' : /[",\r\n]/.test(String(value)) ? '"' + String(value).replace(/"/g, '""') + '"' : String(value))).join(',');
+  return values.map(value => (value == null ? '' : /[",\r\n]/.test(String(value)) ? '"' + cell(value).replace(/"/g, '""') + '"' : cell(value))).join(',');
 }

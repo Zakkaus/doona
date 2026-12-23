@@ -369,7 +369,7 @@
   }
 }
 /* A dashboard card's text, on Activity and the dashboard, takes four roles (CONTRIBUTING, Type roles), weights 400 and
-   700 only: the card title (.rp-h3, a control card's label and the setup card's caption), a primary value, a label and
+   700 only: the card title (.rp-h3 and the setup card's caption), a primary value, a label and
    meta; a value tile's figure keeps the stat value's size. A value is the bold one of its line. Meta is secondary text
    in the palette's subtle colour, which holds 4.5:1 on a card; a chart's own labels take its secondary text on a tile
    (charts.css). */
@@ -408,37 +408,6 @@
   line-height: var(--rp-line-caption);
   font-weight: 400;
   color: var(--rp-subtle);
-}
-
-/* A control card's line is its label and its control, and it never wraps. Each
-   card fits its line to its own width (ControlLine in Card.tsx): its label whole, then without its icon, then the icon
-   alone, the words its tooltip and still the card's name; past that a segmented control turns into its picker. */
-.rp-control-card > .rp-row,
-.rp-control-card .rp-cluster {
-  flex-wrap: nowrap;
-}
-.rp-control-card > .rp-row > :first-child,
-.rp-control-card .rp-cluster > :not(.rp-segfit) {
-  flex: none;
-}
-/* Measuring, the line is as wide as its parts whole. */
-.rp-control-card > .rp-row[data-probe] {
-  inline-size: max-content;
-}
-.rp-control-card > .rp-row[data-step='bare']:not([data-probe]) > .rp-qlabel > svg {
-  display: none;
-}
-.rp-control-card > .rp-row[data-step='icon']:not([data-probe]) > .rp-qlabel > .rp-truncate:not(.rp-qicon) {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  overflow: hidden;
-  clip-path: inset(50%);
-  white-space: nowrap;
-}
-.rp-qlabel > .rp-qicon {
-  display: flex;
-  flex: none;
 }
 
 /* A card's readings are a card gap apart, so a meter or a note that follows them keeps the same step. */

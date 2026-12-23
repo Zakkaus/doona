@@ -1,7 +1,8 @@
 import {lazy, Suspense, useContext} from 'react';
 import {useT} from '../../i18n';
 import {DraftContext, draftLabels} from '../../shell/draft';
-import {Button, ConfirmDialog, Disclosure, InlineAlert, Kv} from '../../ui/ui';
+import {Button, ConfirmDialog, InlineAlert, Kv} from '../../ui/ui';
+import {BackendText} from '../../ui/BackendText';
 import {LoadBoundary} from '../../ui/LoadBoundary';
 import type {DiagnosticRow} from './diagnosticRows';
 import type {useRevisionRestore} from './useRevisionRestore';
@@ -53,11 +54,7 @@ export function RevisionConfirm({h}: {h: ReturnType<typeof useRevisionRestore>})
                   render: row => (
                     <span>
                       {row.text}
-                      {row.backend && row.backend !== row.message && (
-                        <Disclosure flush title={t('config.backendText')}>
-                          <code>{row.backend}</code>
-                        </Disclosure>
-                      )}
+                      <BackendText texts={row.backend && row.backend !== row.message ? [row.backend] : undefined} />
                     </span>
                   )
                 }

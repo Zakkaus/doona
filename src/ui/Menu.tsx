@@ -467,27 +467,21 @@ export function ChoiceMenu({
     | (NotFlat & {sections: ChoiceSection[] | (() => ChoiceSection[]); actions?: ChoiceAction[]; onAction?: (key: string) => void; submenus?: never})
     | (NotFlat & {submenus: SubmenuEntries | (() => SubmenuEntries); actions?: ChoiceAction[]; onAction?: never; sections?: never})
   )) {
-  // A list read only once the menu opens is not counted ahead; its search loads when it first opens long.
-  const long = sections
-    ? Array.isArray(sections) && longList(itemCount(sections))
-    : submenus
-      ? Array.isArray(submenus) && submenus.some(submenu => 'sections' in submenu && !!submenu.searchLabel && longList(itemCount(submenu.sections)))
-      : Array.isArray(items) && longList(items.length);
-  // Whether the menu opening now lists enough to get its search, read as it opens since a lazy list is not counted ahead.
-  const sheet = () => {
-    if (submenus)
-      return (typeof submenus === 'function' ? submenus() : submenus).some(
-        submenu => 'sections' in submenu && !!submenu.searchLabel && longList(itemCount(submenu.sections))
-      );
-    if (sections) return !!searchLabel && longList(itemCount(typeof sections === 'function' ? sections() : sections));
-    return !!searchLabel && longList((typeof items === 'function' ? items() : (items ?? [])).length);
-  };
+  // Whether a list gets its search. One read only once the menu opens is not counted ahead, only as it opens; its search
+  // loads when it first opens long.
+  const searched = (submenus?: SubmenuEntries, sections?: ChoiceSection[], items?: Item[]) =>
+    submenus
+      ? submenus.some(submenu => 'sections' in submenu && !!submenu.searchLabel && longList(itemCount(submenu.sections)))
+      : !!searchLabel && longList(sections ? itemCount(sections) : (items?.length ?? 0));
+  const ahead = <T,>(list?: T[] | (() => T[])) => (typeof list === 'function' ? undefined : list);
+  const read = <T,>(list?: T[] | (() => T[])) => (typeof list === 'function' ? list() : list);
+  const sheet = () => searched(read(submenus), read(sections), read(items));
   return (
     <MenuButton
       {...props}
       label={triggerLabel ?? props.label}
       sheet={props.sheet ?? sheet}
-      onIntent={props.onIntent ?? (searchLabel && long ? preloadSearchList : undefined)}
+      onIntent={props.onIntent ?? (searched(ahead(submenus), ahead(sections), ahead(items)) ? preloadSearchList : undefined)}
       content={
         submenus ? (
           <SubmenuMenu label={props.label} submenus={submenus} actions={actions} />

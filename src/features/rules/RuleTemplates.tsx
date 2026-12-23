@@ -13,19 +13,18 @@ import {
   Form,
   InlineAlert,
   Light,
-  Link,
   Radio,
   RadioGroup,
   Switch,
+  TextLink,
   Toolbar
 } from '../../ui/ui';
 import type {RuleTemplate} from '../../dae/templates';
 import {templateOptionKeys, templateOptionText, type TemplateChoice} from './template';
 import type {RuleTemplatesModel} from './useRuleTemplates';
 import type {OfflineFix} from '../shared/useOfflineFix';
-import {BackendText} from '../shared/BackendText';
+import {BackendText} from '../../ui/BackendText';
 import '../../ui/styles/impact.css';
-import LinkOut from '../../ui/icons/LinkOut';
 
 // The simple view of the routing list: the routing modes as one choice, the detected one selected, and Apply to write
 // another.
@@ -196,10 +195,7 @@ function OfflineAction({fix}: {fix: OfflineFix}) {
       {t('config.diagnostic.downloadGeodata')}
     </Button>
   ) : (
-    <Link appearance="link" external href={fix.href}>
-      {t(fix.geodata ? 'config.diagnostic.geodataDocs' : 'ov.lim.docsOffline')}
-      <LinkOut />
-    </Link>
+    <TextLink link={{href: fix.href, text: t(fix.geodata ? 'config.diagnostic.geodataDocs' : 'ov.lim.docsOffline'), external: true}} />
   );
 }
 

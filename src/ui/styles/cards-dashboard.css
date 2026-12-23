@@ -128,7 +128,7 @@
   height: var(--rp-line-caption);
   width: 40%;
 }
-/* The room a held card has under its title (ModuleState), which a one-line control card does not have. */
+/* The room a held card has under its title (ModuleState). */
 .rp-skeleton-bar.fill {
   flex: 1 1 0;
   min-block-size: 0;
@@ -374,13 +374,13 @@
 }
 .rp-global-controls {
   flex: none;
-  /* Apply reads the cluster's gap (--rp-space-3) from the control before it in every control card: after a segmented
+  /* Apply reads the cluster's gap (--rp-space-3) from the control before it: after a segmented
      control's track that is the gap itself, and after this quiet picker it is the picker's own inline padding, which
      draws nothing. */
   gap: 0;
   flex-wrap: nowrap;
 }
-:is(.rp-control-card > .rp-row, .rp-widget-row):has(> .rp-global-controls) {
+.rp-widget-row:has(> .rp-global-controls) {
   gap: var(--rp-space-2);
 }
 .rp-widget-row:has(> .rp-global-controls) > .rp-kv-label {
@@ -628,8 +628,7 @@
   line-height: var(--rp-value-line);
 }
 /* Label icons keep their size when the label truncates. */
-.rp-tile-head > svg,
-.rp-qlabel > svg {
+.rp-tile-head > svg {
   flex: none;
 }
 /* A narrow responsive tile's icon carries the hidden caption's tooltip, at the icon's own size. */
@@ -858,16 +857,18 @@
   flex: none;
   gap: var(--rp-space-1);
 }
-/* Badges and a status light share a baseline: each lends its text's, so their words sit on one line whatever the font. */
+/* A card's status can bring a quiet icon button (the help beside it), which is taller than a badge and the light, so
+   every card's row takes that height: the cards in one grid row stay equal, and the dot, the badge, the status and the
+   button sit on one centre line. */
 .rp-cardview-meta {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
+  align-items: center;
   gap: var(--rp-space-2) var(--rp-space-3);
   min-width: 0;
+  min-block-size: var(--rp-control-xs);
 }
-/* A status with a tooltip truncates in an inline block, whose baseline would be its bottom edge; as a block it lends
-   the light its text's. */
+/* A status with a tooltip truncates in an inline block, which adds descender room under it; as a block it adds none. */
 .rp-cardview-meta .rp-light > span > .rp-truncate {
   display: block;
 }

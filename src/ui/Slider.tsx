@@ -43,9 +43,9 @@ export function Slider({
     >
       {({state}) => (
         <>
-          <Label className="lbl">{label}</Label>
+          <Label className="rp-label">{label}</Label>
           <SliderOutput
-            className="lbl out"
+            className="rp-label out"
             style={{minInlineSize: `${Math.max([...state.getFormattedValue(minValue)].length, [...state.getFormattedValue(maxValue)].length)}ch`}}
           />
           <SliderTrack className="track">

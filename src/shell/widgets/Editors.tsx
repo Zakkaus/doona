@@ -1,8 +1,9 @@
 import {useEffect, useMemo, useRef, useState, type Dispatch, type ReactNode, type SetStateAction} from 'react';
 import {useT} from '../../i18n';
-import {Button, ConfirmDialog, ModalDialog, PopoverDialog, PrimaryActions, Segmented, VisuallyHidden, closeToast, toast} from '../../ui/ui';
+import {Button, ConfirmDialog, ModalDialog, PopoverDialog, PrimaryActions, Segmented, closeToast, toast} from '../../ui/ui';
 import {useDraftGuard} from '../draft';
 import {saveDashboard} from './dashboardSettings';
+import {useAnnouncer} from '../../ui/useAnnouncer';
 import {SortableCanvas, reorderKeys} from '../../ui/SortableCanvas';
 import {WidgetEditorLayout} from '../../ui/WidgetPanel';
 import {PanelWidget} from './WidgetCard';
@@ -26,9 +27,8 @@ type Draft = {draft: DashboardLayout; setDraft: Dispatch<SetStateAction<Dashboar
 // a dialog, so nothing enters the page's flow.
 export function DashboardEditor({draft, setDraft, render}: Draft & {render: (item: Widget) => ReactNode}) {
   const t = useT();
-  const [announcement, setAnnouncement] = useState({text: '', serial: 0});
+  const {announce, region} = useAnnouncer();
   const items = dashboardItems(draft);
-  const announce = (text: string) => setAnnouncement(previous => ({text, serial: previous.serial + 1}));
   // A removal's toast announces it and offers Undo while the editor is open; leaving the editor closes it, and so does
   // a change after which the card could not come back, such as another card of its module taking its free place.
   const undos = useRef<Array<{key: string; restorable: (layout: DashboardLayout) => boolean}>>([]);
@@ -146,11 +146,7 @@ export function DashboardEditor({draft, setDraft, render}: Draft & {render: (ite
       >
         {({item}) => render(item)}
       </SortableCanvas>
-      <VisuallyHidden>
-        <span role="status">
-          <span key={announcement.serial}>{announcement.text}</span>
-        </span>
-      </VisuallyHidden>
+      {region}
     </>
   );
 }
@@ -257,8 +253,7 @@ export function WidgetEditor({onClose, backend}: {onClose: () => void; backend: 
   const widthChanged = width !== (restored ? defaultPanelWidth : savedWidth);
   const [selected, select] = useState<string | null>(null);
   const [confirm, setConfirm] = useState(false);
-  const [announcement, setAnnouncement] = useState({text: '', serial: 0});
-  const announce = (text: string) => setAnnouncement(previous => ({text, serial: previous.serial + 1}));
+  const {announce, region} = useAnnouncer();
   // Saving a reset also moves the panel, so a reset counts as a change whenever the panel is not already at its default.
   const panelMoves = restored && changesPanel(readLayout());
   const dirty = useMemo(() => JSON.stringify(original) !== JSON.stringify(items), [original, items]) || panelMoves || widthChanged;
@@ -373,11 +368,7 @@ export function WidgetEditor({onClose, backend}: {onClose: () => void; backend: 
             />
           }
         />
-        <VisuallyHidden>
-          <span role="status">
-            <span key={announcement.serial}>{announcement.text}</span>
-          </span>
-        </VisuallyHidden>
+        {region}
       </ModalDialog>
       <ConfirmDialog
         title={t('config.discardTitle')}

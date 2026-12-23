@@ -28,7 +28,7 @@ import Pause from '../../ui/icons/Pause';
 import Play from '../../ui/icons/Play';
 import {Coverage} from '../shared/Coverage';
 import {MissingLine, MissingNotice} from '../shared/MissingData';
-import {BackendText} from '../shared/BackendText';
+import {BackendText} from '../../ui/BackendText';
 import type {PageProps} from '../../shell/routes';
 import {ruleListSkeleton} from './skeleton';
 import {useRuleList, type DictionaryModel, type RuleListModel as Model} from './useRuleList';

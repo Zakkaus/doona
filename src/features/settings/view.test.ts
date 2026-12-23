@@ -37,7 +37,7 @@ it('validates numeric bounds and writes typed partial patches without losing sib
 it('distinguishes connection errors from successful status', () => {
   const view = profileView([{id: 'a', name: 'Home'}], {key: 'settings.httpError', params: {status: 503}, error: true, requestId: 'req-1'}, t, 'en');
   expect(view.choices).toEqual([{id: 'a', label: 'Home'}]);
-  expect(view.result).toMatchObject({role: 'alert', error: true});
+  expect(view.result).toMatchObject({error: true});
   expect(view.result?.text).toContain('503');
   expect(view.result?.request).toContain('req-1');
   expect(view.result?.link).toBeUndefined();

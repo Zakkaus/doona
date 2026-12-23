@@ -1,7 +1,7 @@
 import {expect, it} from 'vitest';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {compactSamples, WidgetAreaChart} from './compact';
-import {tablePeriods, type SeriesData} from './views';
+import {ShareDonut, tablePeriods, type SeriesData} from './views';
 it('keeps the current reading without a near-vertical terminal segment', () => {
   expect(compactSamples([0, 5000, 10000, 10001])).toEqual([0, 1, 3]);
   expect(compactSamples([0, 5000, 10000])).toEqual([0, 1, 2]);
@@ -50,4 +50,12 @@ it('reads a missing live sample as missing, not as the sample before it', () => 
   expect(periods).toHaveLength(22);
   expect(periods.at(-1)!.values).toEqual([null]);
   expect(periods.at(-2)!.values).toEqual([20]);
+});
+
+// The slices take the exact share; only the words round it.
+it('rounds a donut’s shares in its legend', () => {
+  const row = {id: 'proxy', name: 'proxy', color: '#286983', pct: 33.4, count: 334, text: '334 B'};
+  const markup = renderToStaticMarkup(<ShareDonut label="Outbounds" total="1000 B" rows={[row]} />);
+  expect(markup).toContain('33%');
+  expect(markup).not.toContain('33.4');
 });

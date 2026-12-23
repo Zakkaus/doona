@@ -14,7 +14,6 @@ import {
   Switch,
   Tabs,
   TextField,
-  TextLink,
   Toolbar,
   Form
 } from '../../ui/ui';
@@ -99,10 +98,6 @@ export function Settings({query}: PageProps) {
     deleteHelp
   } = useSettingsPage(query);
   const profileFormId = useId();
-  const mirrorHelpId = useId();
-  const countryFlagsHelpId = useId();
-  const sparklinesHelpId = useId();
-  const limitNoticeHelpId = useId();
   const tab = settingsTab(query);
   // Switching tabs replaces the address rather than adding a step: both tabs stay mounted, so a draft in either
   // survives the switch and there is nothing to ask about. It drops the card a link landed on, which would pick the tab.
@@ -197,15 +192,7 @@ export function Settings({query}: PageProps) {
           </Toolbar>
           <div className="rp-label">{t('settings.saveHelp')}</div>
           {pending && <div role="status">{t('settings.testing')}</div>}
-          {profile.result?.steps ? (
-            <ConnectionAlert result={profile.result} />
-          ) : profile.result ? (
-            <div role={profile.result.role}>
-              {profile.result.text}
-              {profile.result.request && <span className="rp-code">{profile.result.request}</span>}
-              {profile.result.link && <TextLink link={profile.result.link} />}
-            </div>
-          ) : null}
+          {profile.result?.error ? <ConnectionAlert result={profile.result} /> : profile.result && <div role="status">{profile.result.text}</div>}
         </Form>
       </Card>
     ),
@@ -301,37 +288,25 @@ export function Settings({query}: PageProps) {
             <GlassSettings palette={ap.palette} blur={ap.blur} onBlurChange={ap.pickBlur} lensPause={ap.lensPause} onLensPauseChange={ap.pickLensPause} />
           </Suspense>
         )}
-        <div className="rp-field" data-setting="countryFlags">
-          <Switch isSelected={ap.countryFlags} onChange={ap.pickCountryFlags} aria-describedby={countryFlagsHelpId}>
+        <div className="rp-contents" data-setting="countryFlags">
+          <Switch isSelected={ap.countryFlags} onChange={ap.pickCountryFlags} description={t('settings.countryFlagsHelp')}>
             {t('settings.countryFlags')}
           </Switch>
-          <span id={countryFlagsHelpId} className="rp-label">
-            {t('settings.countryFlagsHelp')}
-          </span>
         </div>
-        <div className="rp-field" data-setting="sparklines">
-          <Switch isSelected={ap.sparklines} onChange={ap.pickSparklines} aria-describedby={sparklinesHelpId}>
+        <div className="rp-contents" data-setting="sparklines">
+          <Switch isSelected={ap.sparklines} onChange={ap.pickSparklines} description={t('settings.sparklinesHelp')}>
             {t('settings.sparklines')}
           </Switch>
-          <span id={sparklinesHelpId} className="rp-label">
-            {t('settings.sparklinesHelp')}
-          </span>
         </div>
-        <div className="rp-field" data-setting="limitNotice">
-          <Switch isSelected={ap.limitNotice} onChange={ap.pickLimitNotice} aria-describedby={limitNoticeHelpId}>
+        <div className="rp-contents" data-setting="limitNotice">
+          <Switch isSelected={ap.limitNotice} onChange={ap.pickLimitNotice} description={t('settings.limitNoticeHelp')}>
             {t('settings.limitNotice')}
           </Switch>
-          <span id={limitNoticeHelpId} className="rp-label">
-            {t('settings.limitNoticeHelp')}
-          </span>
         </div>
-        <div className="rp-field" data-setting="mirrored">
-          <Switch isSelected={ap.mirrored} onChange={ap.pickMirrored} aria-describedby={mirrorHelpId}>
+        <div className="rp-contents" data-setting="mirrored">
+          <Switch isSelected={ap.mirrored} onChange={ap.pickMirrored} description={t('settings.mirrorHelp')}>
             {t('settings.mirror')}
           </Switch>
-          <span id={mirrorHelpId} className="rp-label">
-            {t('settings.mirrorHelp')}
-          </span>
         </div>
       </Card>
     ),

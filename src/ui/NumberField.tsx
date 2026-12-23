@@ -16,7 +16,7 @@ import AlertTriangle from './icons/AlertTriangle';
 import {useT} from '../i18n';
 import {cx} from './cx';
 import {useControlSize, type ControlSize} from './controlSize';
-import {Necessity, useFormProps, type FormFieldProps} from './Form';
+import {Necessity} from './Form';
 import {fixedWidth} from './fixedWidth';
 
 // A number with S2's stepper at the field's end, the same box as TextField. NaN is an empty field: the value is unset.
@@ -26,16 +26,15 @@ export function NumberField(
   fieldProps: Pick<
     NumberFieldProps,
     'value' | 'onChange' | 'minValue' | 'maxValue' | 'step' | 'formatOptions' | 'name' | 'isDisabled' | 'isRequired' | 'isInvalid' | 'aria-describedby'
-  > &
-    Pick<FormFieldProps, 'necessityIndicator'> & {
-      label: string;
-      placeholder?: string;
-      description?: string;
-      error?: string;
-      hideStepper?: boolean;
-      size?: ControlSize;
-      width?: number;
-    }
+  > & {
+    label: string;
+    placeholder?: string;
+    description?: string;
+    error?: string;
+    hideStepper?: boolean;
+    size?: ControlSize;
+    width?: number;
+  }
 ) {
   const {
     label,
@@ -45,11 +44,10 @@ export function NumberField(
     hideStepper,
     size,
     width,
-    necessityIndicator,
     // A whole-number step takes no decimal separator, so a count or a port cannot be typed as 123.5.
     formatOptions = {useGrouping: false, ...(Number.isInteger(fieldProps.step) && {maximumFractionDigits: 0})},
     ...props
-  } = useFormProps(fieldProps);
+  } = fieldProps;
   const t = useT();
   const controlSize = useControlSize(size);
   // An error text marks the field invalid for assistive technology too, as TextField does.
@@ -58,7 +56,7 @@ export function NumberField(
     <RNumberField {...props} {...validity} formatOptions={formatOptions} className="rp-field" {...fixedWidth(width)}>
       <Label className="rp-label">
         {label}
-        <Necessity isRequired={props.isRequired} necessityIndicator={necessityIndicator} />
+        <Necessity isRequired={props.isRequired} />
       </Label>
       <Group className={cx('rp-input', !hideStepper && 'stepped')} data-size={controlSize}>
         <NumberInput placeholder={placeholder} />

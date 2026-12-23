@@ -188,8 +188,6 @@
   grid-area: close;
   align-self: start;
   color: inherit;
-  width: 32px;
-  height: var(--rp-control);
   min-width: 0;
 }
 .rp-toast > .close > svg {

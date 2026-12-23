@@ -79,7 +79,7 @@ export const latency = body<Current>({
   head: ({form, data, surface, t}) =>
     form !== 'kv' && surface === 'dashboard'
       ? {
-          ...(form === 'tile' && {tile: {icon: <Clock />, tint: 5, kind: 'metric', layout: 'responsive'}, className: 'rp-latency'}),
+          ...(form === 'tile' && {tile: {icon: <Clock />, tint: 5, layout: 'responsive'}, className: 'rp-latency'}),
           aside: (
             <HelpRow help={{title: t('act.latency'), text: t('act.groupPickHelp')}}>
               <GroupMenu label={t('policy.pickGroups')} model={data} />

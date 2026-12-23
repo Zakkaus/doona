@@ -3,7 +3,7 @@ import {useT} from '../../i18n';
 import {CheckboxSet} from '../../ui/CheckboxSet';
 import {SearchSelect} from '../../ui/SearchSelect';
 import {Button, Checkbox, DialogForm, ErrorMessage, InlineAlert, Link, ModalDialog} from '../../ui/ui';
-import {BackendText} from '../shared/BackendText';
+import {BackendText} from '../../ui/BackendText';
 import type {ServiceRulesModel} from './useServiceRules';
 
 export function ServiceRulesDialog({model: m}: {model: ServiceRulesModel}) {

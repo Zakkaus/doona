@@ -85,8 +85,9 @@ export function pruneRings() {
   const owners = new Set(profiles.length ? profiles.map(profile => owner(profile.id, profile.api)) : [owner('', '')]);
   try {
     for (const key of Object.keys(localStorage)) {
-      const found = /^doona-rings-.+?-(\[.*\])(?:-coarse)?$/.exec(key);
-      if (key.startsWith(storageKeys.ringsPrefix) && !(found && owners.has(found[1]))) localStorage.removeItem(key);
+      if (!key.startsWith(storageKeys.ringsPrefix)) continue;
+      const found = /^.+?-(\[.*\])(?:-coarse)?$/.exec(key.slice(storageKeys.ringsPrefix.length));
+      if (!(found && owners.has(found[1]))) localStorage.removeItem(key);
     }
   } catch {
     // Unavailable storage: nothing to prune.

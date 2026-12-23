@@ -160,12 +160,14 @@
   --qg-paper: var(--rp-base);
   --qg-ink: var(--rp-text);
   --qg-ink-subtle: var(--rp-subtle);
+  --qg-ink-focus: var(--rp-focus-color);
 }
 :root[data-family='qiangguo'] .rp-top {
   --rp-text: #fff6e0;
   --rp-subtle: #ffe9c2;
   --rp-muted: #ffd3b0;
   --rp-accent: #ffde00;
+  --rp-focus-color: var(--rp-accent);
   --rp-base: #a50f15;
   --rp-surface: rgba(90, 0, 4, 0.28);
   --rp-overlay: #8e0c11;
@@ -195,6 +197,7 @@
   :root[data-family='qiangguo'] .rp-top .rp-brand {
     --rp-text: var(--qg-ink);
     --rp-subtle: var(--qg-ink-subtle);
+    --rp-focus-color: var(--qg-ink-focus);
     color: var(--rp-text);
   }
   /* On paper the name takes the same red and yellow gradient as the About dialog. */

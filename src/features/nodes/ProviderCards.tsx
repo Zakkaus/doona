@@ -4,7 +4,6 @@ import {expiryState} from '../../api/selectors';
 import {useClock} from '../../ui/clock';
 import {ActionGroup, ActionHelp, Badge, Button, CardView, CardViewItem, HelpRow, Kv, Light, MoreMenu, TextTooltip, TimeCell, Toolbar} from '../../ui/ui';
 import Refresh from '../../ui/icons/Refresh';
-import './provider-cards.css';
 import type {ProviderTableView} from './useProviderTable';
 
 type Row = ProviderTableView['rows'][number];
@@ -35,7 +34,7 @@ export function ProviderCards({model: m, intro}: {model: ProviderTableView; intr
         titleFull={row.url}
         meta={
           <>
-            <Badge className="rp-provider-kind">{row.kind}</Badge>
+            <Badge>{row.kind}</Badge>
             {row.status && (
               <HelpRow help={row.help}>
                 <Light small tone={row.tone}>

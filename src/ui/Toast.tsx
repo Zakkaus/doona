@@ -11,7 +11,6 @@ import {
   type QueuedToast,
   type ToastState
 } from 'react-aria-components';
-import Close from './icons/Close';
 import CheckmarkCircle from './icons/CheckmarkCircle';
 import AlertTriangle from './icons/AlertTriangle';
 import InfoCircle from './icons/InfoCircle';
@@ -20,6 +19,7 @@ import {useT, type Translator} from '../i18n';
 import {errorText, failureNotice, requestIdOf} from '../api/error';
 import {recordDiagnostic, recordNotice, type Diagnostic, type NoticeKind} from '../api/diagnostics';
 import {cx} from './cx';
+import {CloseButton} from './CloseButton';
 import {escapeLayers} from './hooks';
 import {panelZone} from './panelZone';
 
@@ -247,9 +247,7 @@ function ToastItem({
           )}
         </div>
       </ToastContent>
-      <RButton slot="close" className="rp-btn quiet icon close" aria-label={t('ui.close')}>
-        <Close />
-      </RButton>
+      <CloseButton slot="close" />
       {(more || action || diagnostic) && (
         <div className="foot">
           {more && (

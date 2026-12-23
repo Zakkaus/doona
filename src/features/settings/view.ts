@@ -117,7 +117,6 @@ export function profileView(
     result: result
       ? {
           text: t(result.key, result.params),
-          role: result.error ? ('alert' as const) : ('status' as const),
           request: result.requestId ? t('ui.requestNote', {requestId: result.requestId}) : '',
           error: !!result.error,
           id: result.id ?? 0,

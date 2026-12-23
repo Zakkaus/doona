@@ -27,9 +27,9 @@ export function Note({children}: {children: ReactNode}) {
 export function NotificationBadge({id, label}: {id: string; label: string}) {
   return <span id={id} className="rp-notification-badge" role="img" aria-label={label} />;
 }
-export function Badge({children, tone, className, tip}: {children: ReactNode; tone?: 'warn' | 'negative'; className?: string; tip?: string}) {
+export function Badge({children, tone, tip}: {children: ReactNode; tone?: 'warn' | 'negative'; tip?: string}) {
   return (
-    <TextTooltip className={cx('rp-badge', tone, className)} text={tip}>
+    <TextTooltip className={cx('rp-badge', tone)} text={tip}>
       {children}
     </TextTooltip>
   );

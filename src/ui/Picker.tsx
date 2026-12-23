@@ -6,7 +6,6 @@ import {ItemLabel, ItemText, type Item} from './ItemText';
 import {cx} from './cx';
 import {Popover} from './Popover';
 import {useControlSize, type ControlSize} from './controlSize';
-import {Necessity, useFormProps, type FormFieldProps} from './Form';
 
 export function LabeledSelect({
   label,
@@ -36,7 +35,6 @@ export function LabeledSelect({
 }) {
   const layout = bare ? undefined : side ? 'side' : 'field';
   const controlSize = useControlSize(size);
-  const form = useFormProps<FormFieldProps>({isDisabled});
   const trigger = useRef<HTMLButtonElement>(null);
   // With a layout the label is visible and a real Label, so pressing it opens the picker; without one it only names it.
   return (
@@ -54,15 +52,9 @@ export function LabeledSelect({
           if (!at || at === document.body || at.closest('.rp-popover')) trigger.current?.focus({preventScroll: true});
         });
       }}
-      isDisabled={form.isDisabled}
-      isRequired={form.isRequired}
+      isDisabled={isDisabled}
     >
-      {layout && (
-        <Label className={layout === 'field' ? 'lbl' : 'rp-label'}>
-          {label}
-          <Necessity isRequired={form.isRequired} necessityIndicator={form.necessityIndicator} />
-        </Label>
-      )}
+      {layout && <Label className="rp-label">{label}</Label>}
       {/* eslint-disable-next-line jsx-a11y/no-autofocus -- An explicit jump focuses the requested field. */}
       <RButton ref={trigger} className="rp-selectbtn" data-size={controlSize} autoFocus={takeFocus}>
         <SelectValue>{({selectedItem}) => (selectedItem ? <ItemLabel i={selectedItem as Item} cut={cut} /> : value)}</SelectValue>

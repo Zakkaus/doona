@@ -304,7 +304,7 @@ for (const [lang, scheme, width] of [
     const placement = await trigger.evaluate(element => {
       const popover = document.querySelector('.rp-search-popover')!.getBoundingClientRect();
       const button = element.getBoundingClientRect();
-      const label = element.closest('.rp-picker')!.querySelector('.lbl')!.getBoundingClientRect();
+      const label = element.closest('.rp-picker')!.querySelector('.rp-label')!.getBoundingClientRect();
       return {clear: popover.top >= button.bottom || popover.bottom <= label.top, inside: popover.left >= 0 && popover.right <= innerWidth};
     });
     expect(placement).toEqual({clear: true, inside: true});

@@ -1,5 +1,5 @@
 import {useLang, useT} from '../../i18n';
-import {InlineAlert, Link} from '../../ui/ui';
+import {InlineAlert, TextLink} from '../../ui/ui';
 import type {ConfigSource} from '../../api/model';
 import {fileName, type RestartSetting} from '../../dae/sources';
 import {CopyLine} from '../shared/CopyLine';
@@ -29,10 +29,7 @@ export function RestartNotice({settings, sources, command}: {settings: RestartSe
           })}
           <span>{t(command ? 'config.restart.nextWithCommand' : 'config.restart.next')}</span>
           {command && <CopyLine text={command} copied="config.restart.copied" failed="config.restart.copyFailed" />}
-          <Link appearance="link" external href={docsHref(lang, 'reload-and-restart')}>
-            {t('config.restart.docs')}
-            <span aria-hidden="true">↗</span>
-          </Link>
+          <TextLink link={{href: docsHref(lang, 'reload-and-restart'), text: t('config.restart.docs'), external: true}} />
         </>
       }
     >

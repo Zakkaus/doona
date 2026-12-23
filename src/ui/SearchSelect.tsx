@@ -98,7 +98,7 @@ export function SearchSelect({
       {...(error ? {isInvalid: true, validationBehavior: 'aria' as const} : {})}
     >
       <div ref={fieldRef} className={side ? 'rp-cluster' : 'rp-field'}>
-        <Label className={side ? 'rp-label' : 'lbl'}>{label}</Label>
+        <Label className="rp-label">{label}</Label>
         {action ? (
           <Toolbar>
             {trigger}

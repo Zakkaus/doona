@@ -235,6 +235,13 @@
   backdrop-filter: var(--rp-card-filter);
   pointer-events: none;
 }
+/* The material hides the edge and the fill a linked tile shows under a pointer, so its states tint the material. */
+:root[data-family='glass'] .rp-card:has(.rp-tile-val > .rp-link[data-hovered]):not(:is(.rp-card, .rp-popover, .rp-modal, .rp-floating-panel) .rp-card)::before {
+  background: linear-gradient(var(--rp-ctl-hover) 0 0), var(--rp-card-fill);
+}
+:root[data-family='glass'] .rp-card:has(.rp-tile-val > .rp-link[data-pressed]):not(:is(.rp-card, .rp-popover, .rp-modal, .rp-floating-panel) .rp-card)::before {
+  background: linear-gradient(var(--rp-ctl-pressed) 0 0), var(--rp-card-fill);
+}
 :root[data-family='glass'] .rp-table {
   border-color: transparent;
   background: var(--rp-card-fill);
@@ -271,9 +278,6 @@
 /* A heatmap's empty cell tints the glass as a control does; the filled cells keep their scale. */
 :root[data-family='glass'] .rp-heatmap .cell.t0 {
   background: var(--rp-ctl);
-}
-:root[data-family='glass'] .rp-table [role='row'][data-hovered]:not([data-selected], [data-open]) {
-  background: var(--rp-fill);
 }
 
 /* Floating layers. The floating panel and dialogs have 20px corners, the lens's larger class; menus, popovers and
@@ -350,8 +354,9 @@
   opacity: 1;
 }
 
-/* Controls are fills from the same ladder, with nothing drawn around them. */
-:root[data-family='glass'] :is(.rp-btn, .rp-input, .rp-selectbtn, .rp-search, .rp-node) {
+/* Controls are fills from the same ladder, with nothing drawn around them. A toast's buttons keep the outline and the
+   fills they take from the toast's own text colour (toasts.css). */
+:root[data-family='glass'] :is(.rp-btn, .rp-input, .rp-selectbtn, .rp-search, .rp-node):not(:where(.rp-toast *)) {
   background: var(--rp-ctl);
   border-color: transparent;
   box-shadow: none;
@@ -359,19 +364,19 @@
 :root[data-family='glass'] :is(.rp-field, .rp-cluster, .rp-search-field)[data-invalid] .rp-input {
   border-color: var(--rp-negative);
 }
-:root[data-family='glass'] :is(.rp-btn, .rp-selectbtn, .rp-search, .rp-node)[data-hovered] {
+:root[data-family='glass'] :is(.rp-btn, .rp-selectbtn, .rp-search, .rp-node)[data-hovered]:not(:where(.rp-toast *)) {
   background: var(--rp-ctl-hover);
 }
-:root[data-family='glass'] :is(.rp-btn, .rp-selectbtn, .rp-node)[data-pressed] {
+:root[data-family='glass'] :is(.rp-btn, .rp-selectbtn, .rp-node)[data-pressed]:not(:where(.rp-toast *)) {
   background: var(--rp-ctl-pressed);
 }
 :root[data-family='glass'] .rp-btn.quiet {
   background: transparent;
 }
-:root[data-family='glass'] .rp-btn.quiet[data-hovered] {
+:root[data-family='glass'] .rp-btn.quiet[data-hovered]:not(:where(.rp-toast *)) {
   background: var(--rp-ctl-hover);
 }
-:root[data-family='glass'] .rp-btn.quiet[data-pressed] {
+:root[data-family='glass'] .rp-btn.quiet[data-pressed]:not(:where(.rp-toast *)) {
   background: var(--rp-ctl-pressed);
 }
 :root[data-family='glass'] .rp-btn.quiet[data-toggle-selected] {
@@ -419,6 +424,12 @@
 :root[data-family='glass'] .rp-tag {
   background: var(--rp-ctl);
 }
+:root[data-family='glass'] :is(.rp-tag-link, .rp-tag-more):is([data-hovered], [data-focus-visible]) {
+  background: var(--rp-ctl-hover);
+}
+:root[data-family='glass'] :is(.rp-tag-link, .rp-tag-more)[data-pressed] {
+  background: var(--rp-ctl-pressed);
+}
 :root[data-family='glass'] .rp-tag.new {
   border-color: var(--rp-accent);
 }
@@ -447,12 +458,16 @@
 }
 :root[data-family='glass']
   .rp-main
-  :is(.rp-btn:not(.quiet, .accent, .negative), .rp-selectbtn)[data-hovered]:not(:is(.rp-card, .rp-table, .rp-popover, .rp-modal, .rp-floating-panel) *) {
+  :is(.rp-btn:not(.quiet, .accent, .negative), .rp-selectbtn)[data-hovered]:not(
+    :is(.rp-card, .rp-table, .rp-popover, .rp-modal, .rp-floating-panel, .rp-seg, .rp-tabbar) *
+  ) {
   background: linear-gradient(var(--rp-ctl-hover) 0 0), var(--rp-card-fill);
 }
 :root[data-family='glass']
   .rp-main
-  :is(.rp-btn:not(.quiet, .accent, .negative), .rp-selectbtn)[data-pressed]:not(:is(.rp-card, .rp-table, .rp-popover, .rp-modal, .rp-floating-panel) *) {
+  :is(.rp-btn:not(.quiet, .accent, .negative), .rp-selectbtn)[data-pressed]:not(
+    :is(.rp-card, .rp-table, .rp-popover, .rp-modal, .rp-floating-panel, .rp-seg, .rp-tabbar) *
+  ) {
   background: linear-gradient(var(--rp-ctl-pressed) 0 0), var(--rp-card-fill);
 }
 :root[data-family='glass'] .rp-slider {
