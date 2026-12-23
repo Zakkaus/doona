@@ -1,7 +1,7 @@
 # Contributor: Zakkaus <zakk@gentoozh.org>
 # Maintainer: Zakkaus <zakk@gentoozh.org>
 pkgname=doona
-pkgver=0.1.0_rc8
+pkgver=0.1.0_rc9
 pkgrel=0
 _pkgver=${pkgver/_alpha/-alpha.}
 _pkgver=${_pkgver/_beta/-beta.}
@@ -52,7 +52,7 @@ _precompressed() {
 }
 
 sha512sums="
-6b68fa67b2e558e163f664aca6a88d72fe9d6d669c9fe649cada41ae4984dc930e54527a6bd82d93964f4e7a451649ac26d71db287cb82b61dea4118a728577a  doona-0.1.0-rc.8.tar.gz
-3f5b2af24d3afadb2566533e622495a4b9863a93adeef02f7c796ca62eeae47492c7c53039a85b6c2ec0bef6c5be13d7c9a7f5072f9223192bd996958afc0a4c  doona-fonts-0.1.0-rc.8.tar.gz
-42993b5caf8c01d9e6a4f60b4648ec923a3917cc70a13a78f05f03027284bdd10a8681982e6c4fa0d8cef4f921a798c01e92a85f0b95dd5608a08ccb17dfe220  doona-precompressed-0.1.0-rc.8.tar.gz
+6b68fa67b2e558e163f664aca6a88d72fe9d6d669c9fe649cada41ae4984dc930e54527a6bd82d93964f4e7a451649ac26d71db287cb82b61dea4118a728577a  doona-0.1.0-rc.9.tar.gz
+3f5b2af24d3afadb2566533e622495a4b9863a93adeef02f7c796ca62eeae47492c7c53039a85b6c2ec0bef6c5be13d7c9a7f5072f9223192bd996958afc0a4c  doona-fonts-0.1.0-rc.9.tar.gz
+42993b5caf8c01d9e6a4f60b4648ec923a3917cc70a13a78f05f03027284bdd10a8681982e6c4fa0d8cef4f921a798c01e92a85f0b95dd5608a08ccb17dfe220  doona-precompressed-0.1.0-rc.9.tar.gz
 "
