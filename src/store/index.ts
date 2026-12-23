@@ -14,7 +14,7 @@ export {
   useCapabilities
 } from './runtime';
 export {useNodeDetail, useNodes, useSteadyNodes, useProviders, useProviderRefresh, useNodeManage, useNodeProbe, useGeodata} from './nodes';
-export {useGroups, useGroupControl, groupConflict} from './groups';
+export {useGroups, useGroupControl, useGroupCreate, groupConflict} from './groups';
 export {useOutboundNames} from './outbounds';
 export {useConnections, useConnectionClose} from './connections';
 export {useFlows, useFlow, useRules, useDnsRules, type FlowFilter} from './flows';

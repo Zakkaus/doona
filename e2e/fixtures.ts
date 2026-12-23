@@ -428,6 +428,7 @@ export async function mockBackend(page: Page, options: {faults?: boolean; includ
         result = await api.clearGroupOverride(parts[1], url.searchParams.get('network') as 'tcp' | 'udp' | 'both');
       else if (method === 'PATCH' && parts[0] === 'groups' && parts[2] === 'config' && parts.length === 3)
         result = await api.patchGroup(parts[1], request.postDataJSON(), request.headers()['if-match']);
+      else if (method === 'POST' && path === 'groups') result = await api.createGroup(request.postDataJSON());
       else if (method === 'POST' && path === 'probes') result = await api.startProbe(request.postDataJSON());
       else if (method === 'POST' && path === 'providers') result = await api.createProvider(request.postDataJSON());
       else if (method === 'POST' && parts[0] === 'providers' && parts[2] === 'refresh') result = await api.refreshProvider(parts[1]);

@@ -965,6 +965,8 @@
     "other": "{n} nodes"
   },
   "group.memberIndex": "Member index (starting at 0)",
+  "group.memberUnclear": "{names}: no single node or group has this name, so nothing was created.",
+  "group.membersRequired": "Choose at least one node or group.",
   "group.nestedGroups": "Groups",
   "group.newGroup": "New group",
   "group.policy": "Selection policy",
@@ -977,6 +979,7 @@
   "group.removeAlternative": "Remove OR match",
   "group.removeMember": "Remove {name}",
   "group.searchGroups": "Search groups",
+  "group.secretMembers": "The main file holds a connection password, so only individual nodes and groups can be chosen here.",
   "group.selected": "{n} selected",
   "group.stillIn": {
     "one": "{n} node still matches another filter and remains included.",
@@ -1791,7 +1794,9 @@
   "policy.regions": "Regions",
   "policy.releaseOverride": "Back to automatic",
   "policy.removeFilter": "Remove filter {n}",
+  "policy.renameTitle": "Rename group {name}",
   "policy.save": "Apply",
+  "policy.secretMembers": "Members can't be changed here because the file holds a connection password. To change them, edit the file on disk.",
   "policy.selectedInterrupted": "{name} selected {member}; existing connections interrupted",
   "policy.selectedKept": "{name} selected {member}; existing connections kept",
   "policy.sort": "Sort",

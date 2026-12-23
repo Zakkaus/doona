@@ -24,6 +24,7 @@ export function groupCapabilities(kind: Group['policy']['kind']): Group['capabil
     can_override: kind !== 'selector',
     supports_nested_groups: true,
     mutable_config: [
+      'name',
       'policy',
       'default_member_id',
       'final_outbound',

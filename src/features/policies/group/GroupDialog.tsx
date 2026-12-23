@@ -53,8 +53,8 @@ export function GroupDialog({model: m, details}: {model: GroupDialogView; detail
     <>
       <ModalDialog
         title={m.title}
-        titleHelp={m.editing && !m.name ? <ContextualHelp title={m.title} text={t('policy.editDetails')} /> : undefined}
-        description={m.editing && !m.name ? t('policy.editHelp') : undefined}
+        titleHelp={m.editing && !m.name && !m.memberNote ? <ContextualHelp title={m.title} text={t('policy.editDetails')} /> : undefined}
+        description={m.editing && !m.name && !m.memberNote ? t('policy.editHelp') : undefined}
         narrow
         scrollBody
         isOpen={m.open}
@@ -107,7 +107,8 @@ export function GroupDialog({model: m, details}: {model: GroupDialogView; detail
               {m.problem && <ProblemAlert key={m.problem.id} problem={m.problem} />}
               <LabeledSelect label={t('group.policy')} value={policy.selected} onChange={m.setPolicy} items={policy.items} isDisabled={m.busy} />
               {m.index && <TextField label={t('group.memberIndex')} value={m.index.value} onChange={m.index.change} isDisabled={m.busy} />}
-              <IncludesEditor model={m} />
+              {m.memberNote && <InlineAlert tone="informative">{m.memberNote}</InlineAlert>}
+              {m.memberNote && !m.name ? <FilterSummary filters={m.membershipFilters ?? []} /> : <IncludesEditor model={m} />}
               {m.routes.map(field => (
                 <SearchSelect
                   key={field.id}

@@ -9,10 +9,10 @@ import {previewLinks} from './linkPreview';
 import {patchGroupConfig, probeMembers, probeResult, resolveLeaf} from './control';
 import type {MockLifecycle} from './lifecycle';
 import type {MockGeodataState} from './geodata';
-import type {createConfiguration} from './configuration';
+import {groupsWritable, type createConfiguration} from './configuration';
 import {activateInventory, writeGroupConfig} from './activation';
 import {quote, scanConfig} from '../src/dae/text';
-import {quoteName} from '../src/dae/groups';
+import {quoteName, writeGroupEntry} from '../src/dae/groups';
 import {readNodeEntries} from '../src/dae/nodes';
 import {readSubscriptionEntries} from '../src/dae/subscriptions';
 
@@ -45,6 +45,18 @@ const withoutGroup = (name: string) => (text: string) =>
     .flatMap(block => block.children.filter(entry => entry.name === name))
     .reverse()
     .reduce(withoutEntry, text);
+// The group's new name in its declaration and everywhere a rule, a fallback or another group names it.
+const withRenamed = (from: string, to: string) => (text: string) => {
+  const escaped = [from, quoteName(from)].map(name => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+  for (const entry of scanConfig(text)
+    .blocks.filter(block => block.name === 'group')
+    .flatMap(block => block.children.filter(child => child.name === from))
+    .reverse())
+    text = text.slice(0, entry.from) + text.slice(entry.from).replace(/^[^{]*/, () => quoteName(to) + ' ');
+  const named = (lead: string) => new RegExp(`(${lead})(?:${escaped})(?![\\w.-])`, 'g');
+  const rename = (_: string, lead: string) => lead + quoteName(to);
+  return text.replace(named('->\\s*|\\bfallback:\\s*|\\bfinal:\\s*'), rename).replace(/\bgroup\([^)]*\)/g, list => list.replace(named('[(,]\\s*'), rename));
+};
 // An entry goes first in its section; a source without the section gets one at the end, as a new group does.
 const intoSection = (text: string, section: string, line: string) => {
   const head = new RegExp(`^${section} \\{\\n`, 'm');
@@ -60,6 +72,7 @@ type InventoryApi = Pick<
   | 'clearGroupOverride'
   | 'patchGroup'
   | 'deleteGroup'
+  | 'createGroup'
   | 'startProbe'
   | 'previewNodeLinks'
   | 'nodeShareLink'
@@ -77,7 +90,7 @@ export function createInventory(
   count: number,
   {enqueue, log, pending}: Pick<MockLifecycle, 'enqueue' | 'log' | 'pending'>,
   advance: () => string,
-  editSource: (edit: (text: string) => string, groupName?: string) => Promise<() => string>,
+  editSource: ReturnType<typeof createConfiguration>['editSource'],
   groupConfig: Pick<ReturnType<typeof createConfiguration>, 'groupDeclarations' | 'groupReferrers'>,
   interrupt: (groupId: string, network: 'tcp' | 'udp') => boolean,
   geodata: MockGeodataState,
@@ -261,13 +274,44 @@ export function createInventory(
       if (ifMatch !== '"' + group.config_revision + '"') throw new ApiError(412, 'stale_revision', 'Group configuration revision changed');
       if (updating.has(groupId)) throw new ApiError(409, 'state_conflict', 'Group update is pending');
       const updated = patchGroupConfig(group, ops);
-      const activate = await editSource(text => writeGroupConfig(text, group.name, {...updated, members: group.members}), group.name);
+      const renamed = updated.name !== group.name;
+      if (renamed && groups.some(g => g.name === updated.name)) throw new ApiError(409, 'state_conflict', 'A group with this name already exists');
+      const follow = renamed ? withRenamed(group.name, updated.name) : undefined;
+      const activate = await editSource(
+        text => {
+          const next = writeGroupConfig(text, group.name, {...updated, members: group.members});
+          return follow ? follow(next) : next;
+        },
+        group.name,
+        {follow}
+      );
       updating.add(groupId);
       return enqueue('group_update', () => {
         updating.delete(groupId);
         const revision = activate();
-        return {group_id: groupId, config_revision: revision};
+        // honk derives a group's id from its name, so a rename answers with a new one.
+        return {group_id: groups.find(g => g.name === updated.name)?.id ?? groupId, config_revision: revision};
       });
+    },
+    createGroup: async (request, signal) => {
+      signal?.throwIfAborted();
+      if (!capabilities.resources.groups.can_create || !capabilities.resources.config.writable)
+        throw new ApiError(404, 'capability_not_supported', 'Group creation is unavailable');
+      const {name, policy, member_ids} = request;
+      if (groups.some(g => g.name === name)) throw new ApiError(409, 'state_conflict', 'A group with this name already exists');
+      const names = (list: Array<{id: string; name: string}>) => list.filter(item => member_ids.includes(item.id)).map(item => quoteName(item.name));
+      const chosen = {name: names(nodes), group: names(groups)};
+      if (!member_ids.length || chosen.name.length + chosen.group.length !== new Set(member_ids).size)
+        throw new ApiError(422, 'unsupported_value', 'A member does not exist');
+      const filters = Object.entries(chosen).flatMap(([key, list]) => (list.length ? [`${key}(${list.join(', ')})`] : []));
+      const activate = await editSource(text => configLine(() => writeGroupEntry(text, name, {filters, policy: policy.native})), undefined, {group: true});
+      activate();
+      return structuredClone(
+        found(
+          groups.find(g => g.name === name),
+          'Group'
+        )
+      );
     },
     // honk's order: an unknown id deletes nothing; a group declared in no source or more than once, or in a read-only
     // source, is refused; then anything that still names it.
@@ -285,7 +329,7 @@ export function createInventory(
           reason: 'declared_more_than_once',
           sources: [...new Set(declared.map(source => source.path))]
         });
-      if (!declared[0].writable)
+      if (!groupsWritable(declared[0]))
         throw new ApiError(403, 'permission_denied', 'The source declaring this group is not writable', null, {reason: declared[0].read_only_reason});
       // Lists that name nothing are left out; the fallback flag always goes.
       const refs = await groupConfig.groupReferrers(group.name);

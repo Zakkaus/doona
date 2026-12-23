@@ -95,7 +95,7 @@ export const capabilities: Capabilities = {
         'geodata'
       ]
     },
-    groups: {available: true, config_patch: true, selection: true, max_patch_operations: 32, can_delete: true},
+    groups: {available: true, config_patch: true, selection: true, max_patch_operations: 32, can_delete: true, can_create: true},
     probes: {
       available: true,
       targets: ['node', 'group'],
@@ -168,7 +168,7 @@ export const capabilitiesBase: Capabilities = {
   profiles: ['base'],
   resources: {
     ...standardResources,
-    groups: {...capabilities.resources.groups, config_patch: false, can_delete: false},
+    groups: {...capabilities.resources.groups, config_patch: false, can_delete: false, can_create: false},
     runtime_outbounds: {available: false},
     traffic_history: {available: false},
     memory_history: {available: false},

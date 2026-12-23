@@ -23,6 +23,7 @@ import type {
   NodeQuery,
   Group,
   GroupConfigDocument,
+  GroupCreate,
   GroupSummary,
   GroupSelectionRequest,
   GroupOverrideCleared,
@@ -105,6 +106,8 @@ export interface Api {
   selectGroup(groupId: string, selection: GroupSelectionRequest, signal?: AbortSignal): Promise<GroupSelectionResult>;
   clearGroupOverride(groupId: string, network: GroupSelectionRequest['network'], signal?: AbortSignal): Promise<GroupOverrideCleared>;
   patchGroup(groupId: string, ops: JsonPatch, ifMatch: string, signal?: AbortSignal): Promise<GroupConfigDocument | OperationAccepted>;
+  /** Creates a group in the main source from direct member ids; answers once it is active. */
+  createGroup(request: GroupCreate, signal?: AbortSignal): Promise<Group>;
   startProbe(request: ProbeRequest, signal?: AbortSignal): Promise<OperationAccepted>;
   connections(query?: ConnectionQuery, signal?: AbortSignal): Promise<ConnectionList>;
   flows(query?: FlowQuery, signal?: AbortSignal): Promise<FlowList>;

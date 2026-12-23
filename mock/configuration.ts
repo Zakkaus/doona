@@ -60,6 +60,9 @@ function ruleBytes(code: string): {upload_bytes: string; download_bytes: string}
   const download = Math.round(10 ** (5 + (hash % 460) / 100));
   return {upload_bytes: String(Math.round(download * (0.03 + (hash % 17) / 100))), download_bytes: String(download)};
 }
+// honk refuses the text of a source with a listener secret in it but still changes the groups it declares.
+export const groupsWritable = (source: Pick<ConfigSource, 'writable' | 'read_only_reason'>) =>
+  source.writable || !!source.read_only_reason?.startsWith('listener_secret');
 export function createConfiguration(
   capabilities: Capabilities,
   runtime: Pick<Runtime, 'generation' | 'lifecycle'>,
@@ -68,8 +71,18 @@ export function createConfiguration(
   activateInventory: (text: string, revision: string) => void,
   geodata: MockGeodataState,
   faults = false,
-  fixtures: typeof standardFixtures = standardFixtures
+  fixtures: typeof standardFixtures = standardFixtures,
+  secret = false
 ) {
+  const withSecret = (source: (typeof fixtures.configSources)[number]): typeof source =>
+    secret && source.kind === 'main'
+      ? {
+          ...source,
+          writable: false,
+          read_only_reason: 'listener_secret_source',
+          content: source.content + "\nexperimental { native_api { secret: '<redacted>' } }\n"
+        }
+      : source;
   const configured = faults ? fixtures.faultSettings : fixtures.runtimeSettings;
   const settings = structuredClone(configured);
   const recording = createRecording(settings);
@@ -84,7 +97,7 @@ export function createConfiguration(
   let loading: Promise<(ConfigSource & {content: string})[]> | undefined;
   const loadSources = () =>
     (loading ??= Promise.all([
-      Promise.all((faults ? fixtures.faultSources : fixtures.configSources).map(stored)),
+      Promise.all((faults ? fixtures.faultSources : fixtures.configSources).map(withSecret).map(stored)),
       faults ? Promise.all(fixtures.faultDisk.map(stored)) : null
     ]).then(async ([list, files]) => {
       sources = list;
@@ -138,8 +151,13 @@ export function createConfiguration(
     publish({id: '', event: 'generation.changed', data: {...eventData(), generation_id: generation, previous_generation_id: String(configRevision - 1)}});
     return generation;
   }
-  // Node/provider writes target main; a group PATCH targets its last accepted declaration.
-  async function editSource(edit: (text: string) => string, groupName?: string) {
+  // Node/provider writes and a new group target main; a group PATCH targets its last accepted declaration. `group` marks a
+  // write a listener secret does not stop, and `follow` edits every other file, as a rename does.
+  async function editSource(
+    edit: (text: string) => string,
+    groupName?: string,
+    {group = groupName !== undefined, follow}: {group?: boolean; follow?: (text: string) => string} = {}
+  ) {
     await loadSources();
     const id =
       groupName === undefined
@@ -151,16 +169,20 @@ export function createConfiguration(
       disk.find(source => source.id === id),
       'Configuration source'
     );
-    if (!capabilities.resources.config.writable || !source.writable)
+    if (!capabilities.resources.config.writable || !(group ? groupsWritable(source) : source.writable))
       throw new ApiError(404, 'capability_not_supported', 'This source is read-only', null, {reason: source.read_only_reason});
-    const next = await stored({...source, content: edit(source.content), loaded_at: new Date().toISOString()});
-    const record = await revisions.prepare(
-      disk.map(item => (item.id === source.id ? next : item)),
-      'write'
-    );
+    const before = new Map(disk.map(item => [item.id, item]));
+    const written = new Map<string, (typeof disk)[number]>();
+    for (const item of disk) {
+      const content = item === source ? edit(item.content) : follow && ruleFile(item) ? follow(item.content) : item.content;
+      if (item === source || content !== item.content) written.set(item.id, await stored({...item, content, loaded_at: new Date().toISOString()}));
+    }
+    const replaced = () => disk.map(item => written.get(item.id) ?? item);
+    const record = await revisions.prepare(replaced(), 'write');
     return () => {
-      if (disk.find(item => item.id === source.id) !== source) throw new ApiError(412, 'stale_revision', 'The source changed before activation');
-      disk = disk.map(item => (item.id === source.id ? next : item));
+      if ([...written.keys()].some(id => disk.find(item => item.id === id) !== before.get(id)))
+        throw new ApiError(412, 'stale_revision', 'The source changed before activation');
+      disk = replaced();
       const generation = advance();
       record();
       return generation;

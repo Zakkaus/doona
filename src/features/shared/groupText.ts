@@ -196,6 +196,11 @@ export function groupOwners(sources: ConfigSource[]): Map<string, GroupOwner> {
   return owners;
 }
 
+// A source served with its listener secret masked: honk refuses the whole file back, and changes the groups in it through
+// the groups API instead.
+export const holdsListenerSecret = (source: Pick<ConfigSource, 'writable' | 'read_only_reason'>) =>
+  !source.writable && (source.read_only_reason === 'listener_secret_source' || source.read_only_reason === 'listener_secret_in_content');
+
 // Why a group's Edit is disabled, or null when it can open: the configuration is read, the group is declared once, and
 // the declaring source is writable and complete. `complete` is undefined while its digest is being checked. A failed
 // fetch explains a missing declaration better than its absence does.
