@@ -1,7 +1,7 @@
 import {useContext, type ComponentProps} from 'react';
 import {useLang, useT, LOCALE} from '../../i18n';
 import {ResourcePreview} from '../../store/preview';
-import {Card, ChoiceMenu, useNearViewport} from '../../ui/ui';
+import {Card, ChoiceMenu, Note, useNearViewport} from '../../ui/ui';
 import MoreHorizontal from '../../ui/icons/MoreHorizontal';
 import {HeldCard} from '../../ui/Card';
 import {freshnessText, missingText, ModuleState} from '../../ui/ModuleState';
@@ -30,11 +30,13 @@ const historyOf = ({id, form, range}: Widget) =>
 // without its history says so below, once it is drawn.
 function WidgetBody({item, ...props}: ComponentProps<typeof ModuleState> & {item: Widget}) {
   const resources = useCapabilities().data?.resources;
+  const t = useT();
   const {missing, empty, loading, error, stale} = props.state;
   const none = missing ? missing === 'unsupported' : !!empty && !loading && !error;
   const body = <ModuleState {...props} />;
   if (props.quiet) return body;
-  if (none) return <LazyMissingData id={registry[item.id].resource}>{body}</LazyMissingData>;
+  if (none)
+    return <LazyMissingData id={registry[item.id].resource}>{missing === 'unsupported' ? <Note>{missingText('unsupported', t)}</Note> : body}</LazyMissingData>;
   const history = !missing && !loading && (!error || stale) && historyOf(item);
   return (
     <>

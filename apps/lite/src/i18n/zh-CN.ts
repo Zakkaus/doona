@@ -377,6 +377,7 @@ export const zhCN: Messages = {
   pinnedLabel: '已固定',
   automaticLabel: '自动',
   manualLabel: '手动',
+  builtinLabel: '内置',
   dialogActions: '对话框操作',
   pagination: '分页',
   toLight: '切换到浅色',
