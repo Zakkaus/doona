@@ -10,7 +10,7 @@ import {storageKeys} from '../../api/storage';
 import {toast} from '../../ui/ui';
 import {fieldLanding, useLanding} from '../../ui/landing';
 import {readSettings} from '../../shell/preferences';
-import {useDraftGuard} from '../../shell/draft';
+import {useDraftGuard, useLeave} from '../../shell/draft';
 import {parseHash, replaceAddress, replaceRoute} from '../../shell/route';
 import {defaultRoute, type RoutePath} from '../../shell/routes';
 import {useConnectionTest} from './connectionTest';
@@ -57,6 +57,7 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
     },
     'config.draftBackend'
   );
+  const leave = useLeave();
   const [lastQuery, setLastQuery] = useState<string | null>(null);
   if (lastQuery !== query) {
     setLastQuery(query);
@@ -249,14 +250,11 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
     const {profiles, activeId} = withBackend(DEMO_API, '');
     persist(profiles, activeId, {route: startPage === 'settings' ? defaultRoute : startPage, query: ''});
   };
-  const [switchId, setSwitchId] = useState<string | null>(null);
+  // The shell asks about this form's edits too: a question of the page's own would stand beside the shell's once Back is
+  // pressed while it is open.
   const switchProfile = (id: string) => {
     if (id === saved.activeId || !saved.profiles.some(profile => profile.id === id)) return;
-    if (dirty) setSwitchId(id);
-    else persist(stored(), id);
-  };
-  const confirmSwitch = () => {
-    if (switchId !== null) persist(stored(), switchId);
+    leave(() => write(stored(), id));
   };
   const testConnection = async () => {
     if (running()) return;
@@ -356,9 +354,6 @@ export function useBackendForm(query: string, startPage: RoutePath = defaultRout
     saving,
     save,
     switchProfile,
-    confirmSwitch,
-    switchPending: switchId !== null,
-    cancelSwitch: () => setSwitchId(null),
     testConnection,
     connect,
     keepDemo

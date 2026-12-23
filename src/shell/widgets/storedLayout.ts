@@ -1,6 +1,7 @@
 import {useSyncExternalStore} from 'react';
-// What a save did: wrote the layout, kept the one it was given, could not write it (the session keeps it until the
-// tab closes), or found the stored layout changed in another tab since `base` and wrote nothing.
+// What a save did: wrote the layout, kept the one it was given, could not write it (the session keeps an update until
+// the tab closes; a whole layout stays with the editor it came from, as its unsaved draft), or found the stored layout
+// changed in another tab since `base` and wrote nothing.
 export type Saved = 'saved' | 'unchanged' | 'failed' | 'conflict';
 export function storedLayout<Layout extends {version: number}>(key: string, parse: (value: unknown) => Layout, defaults: () => Layout) {
   let cached: Layout | undefined;
@@ -45,8 +46,9 @@ export function storedLayout<Layout extends {version: number}>(key: string, pars
     // An update that keeps the layout it was given writes nothing and re-renders nobody, once it is stored.
     if (layout === cached && !unwritten) return 'unchanged';
     const changed = layout !== cached;
-    cached = layout;
     const written = persist(layout);
+    if (!written && changed && typeof update !== 'function') return 'failed';
+    cached = layout;
     unwritten = !written;
     if (changed) listeners.forEach(notify => notify());
     return written ? 'saved' : 'failed';

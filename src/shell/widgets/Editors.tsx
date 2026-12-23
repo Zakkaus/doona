@@ -255,7 +255,8 @@ export function WidgetEditor({onClose, backend}: {onClose: () => void; backend: 
   const [confirm, setConfirm] = useState(false);
   const {announce, region} = useAnnouncer();
   // Saving a reset also moves the panel, so a reset counts as a change whenever the panel is not already at its default.
-  const panelMoves = restored && changesPanel(readLayout());
+  // Measured against the layout the editor opened with: after a save that failed, the session already holds the reset.
+  const panelMoves = restored && changesPanel(layout);
   const dirty = useMemo(() => JSON.stringify(original) !== JSON.stringify(items), [original, items]) || panelMoves || widthChanged;
   useDraftGuard(dirty, onClose);
   const cancel = () => (dirty ? setConfirm(true) : onClose());

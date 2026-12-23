@@ -23,10 +23,18 @@ it('reads a saved layout, and a layout that no longer parses as the default pres
 it('reports a write that fails, and keeps the layout for the session', async () => {
   const {saveDashboard, readDashboard} = await store(undefined, () => true);
   const draft = dashboardDefaults('traffic');
-  expect(saveDashboard(draft)).toBe('failed');
+  expect(saveDashboard(() => draft)).toBe('failed');
   expect(readDashboard()).toBe(draft);
   // The same draft given again tries the write again rather than passing for saved.
   expect(saveDashboard(draft)).toBe('failed');
+});
+it("leaves an editor's draft that could not be written unsaved", async () => {
+  const {saveDashboard, readDashboard} = await store(undefined, () => true);
+  const base = readDashboard();
+  const draft = dashboardDefaults('traffic');
+  expect(saveDashboard(draft, base)).toBe('failed');
+  expect(readDashboard()).toBe(base);
+  expect(saveDashboard(draft, base)).toBe('failed');
 });
 it("refuses a draft over another tab's changes until it is written without its base", async () => {
   const {values, saveDashboard, readDashboard} = await store(dashboardDefaults());

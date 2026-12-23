@@ -143,9 +143,18 @@ vi.mock('react', async original => ({
   useLayoutEffect: () => undefined
 }));
 vi.mock('../../shell/preferences', () => ({
-  readSettings: () => ({api: 'mock', token: '', activeId: 'demo', profiles: [{id: 'demo', name: 'Demo', api: 'mock', token: ''}]})
+  readSettings: () => ({
+    api: 'mock',
+    token: '',
+    activeId: 'demo',
+    profiles: [
+      {id: 'demo', name: 'Demo', api: 'mock', token: ''},
+      {id: 'home', name: 'Home', api: 'http://home.test', token: ''}
+    ]
+  })
 }));
-vi.mock('../../shell/draft', () => ({useDraftGuard: () => ({clear: vi.fn(), leave: (action: () => void) => action()})}));
+const leave = vi.hoisted(() => vi.fn<(action: () => void) => void>());
+vi.mock('../../shell/draft', () => ({useDraftGuard: () => ({clear: vi.fn(), leave: (action: () => void) => action()}), useLeave: () => leave}));
 vi.mock('../../shell/route', async original => ({...(await original<typeof import('../../shell/route')>()), replaceAddress: vi.fn()}));
 vi.mock('../../api/profiles', async original => ({...(await original<typeof import('../../api/profiles')>()), writeProfiles: vi.fn()}));
 vi.mock('../../api/session', () => ({dropOrphanSession: vi.fn()}));
@@ -168,6 +177,19 @@ it('refuses an invalid backend URL without persisting or scheduling a saved toas
   expect(setItem).not.toHaveBeenCalled();
   expect(toast).not.toHaveBeenCalled();
   expect(reload).not.toHaveBeenCalled();
+});
+it('leaves the question about unsaved edits to the shell when the profile is switched', () => {
+  hookHarness.reset();
+  vi.mocked(writeProfiles).mockClear();
+  vi.stubGlobal('sessionStorage', {setItem: vi.fn()});
+  vi.stubGlobal('location', {reload: vi.fn()});
+  const read = () => hookHarness.render(() => useBackendForm(''));
+  read().changeApi('https://router.test');
+  read().switchProfile('home');
+  expect(writeProfiles).not.toHaveBeenCalled();
+  expect(leave).toHaveBeenCalledOnce();
+  leave.mock.calls[0][0]();
+  expect(writeProfiles).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({activeId: 'home'}));
 });
 it.each(['activity', 'settings'] as const)('sends a changed connection through a protected page when the start page is %s', start => {
   hookHarness.reset();

@@ -94,12 +94,14 @@ async function closeEach(api: CloseApi, ids: string[], signal?: AbortSignal): Pr
 // Over the advertised bulk limit the backend closes nothing (413), so the selection is narrowed to what the contract
 // can express: each network, then each source address the listing shows. A source still over the limit, and entries
 // without a visible source, close one by one. The listing stops at 1000 rows, so each round retries the whole
-// selection until it fits, and stops once a round closes nothing. Entries that cannot be closed stay and every round
-// meets them again, so skipped is the last round's count while closed adds up; a round that stops counts every entry
-// the listing totals, including those past its last row, since none of them was closed.
+// selection until it fits, and stops once a round closes nothing or after one round more than the first listing has
+// pages: a device that keeps opening connections would otherwise never let the next source have its turn. Entries that
+// cannot be closed stay and every round meets them again, so skipped is the last round's count while closed adds up;
+// a selection given up counts every entry its last listing totals, including those past its last row.
 export async function closeInBatches(api: CloseApi, query: NonNullable<BulkCloseQuery>, signal?: AbortSignal): Promise<BulkCloseResult> {
   const type = query.type ?? 'all';
   let closed = 0;
+  let rounds: number | undefined;
   for (;;) {
     const round = {closed: 0, skipped: 0};
     try {
@@ -115,6 +117,9 @@ export async function closeInBatches(api: CloseApi, query: NonNullable<BulkClose
     // Only the full detail tier carries `src`.
     const listing = await api.connections({type, src: query.src, mac: query.mac, detail: 'full', limit: MAX_PAGE}, signal);
     const listed = listing[type];
+    const total = type === 'tcp' ? listing.total_tcp : listing.total_udp;
+    rounds ??= Math.ceil(total / listed.length) + 1;
+    if (!rounds--) return {closed, skipped: total};
     const sources = new Map<string | undefined, string[]>();
     for (const row of listed) {
       const src = query.src ?? sourceIp(row.src ?? undefined);
@@ -123,7 +128,7 @@ export async function closeInBatches(api: CloseApi, query: NonNullable<BulkClose
     for (const [src, ids] of sources)
       add(round, src && !query.src ? await closeInBatches(api, {type, src, mac: query.mac}, signal) : await closeEach(api, ids, signal));
     closed += round.closed;
-    if (!round.closed) return {closed, skipped: type === 'tcp' ? listing.total_tcp : listing.total_udp};
+    if (!round.closed) return {closed, skipped: total};
   }
 }
 
