@@ -341,6 +341,11 @@
   cursor: pointer;
   min-width: 120px;
 }
+/* The value takes what the button leaves beside its chevron and cuts with an ellipsis, rather than running over the next control. */
+.rp-selectbtn > .react-aria-SelectValue {
+  display: flex;
+  min-width: 0;
+}
 /* A picker with controls beside it: the trigger takes what the controls leave of the row, which does not wrap. */
 .rp-picker .rp-toolbar {
   flex-wrap: nowrap;

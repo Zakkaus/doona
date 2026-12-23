@@ -376,6 +376,7 @@ export const en = {
   pinnedLabel: 'Pinned',
   automaticLabel: 'Automatic',
   manualLabel: 'Manual',
+  builtinLabel: 'Built-in',
   dialogActions: 'Dialog actions',
   pagination: 'Pagination',
   toLight: 'Switch to light mode',

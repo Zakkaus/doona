@@ -377,6 +377,7 @@ export const zhTW: Messages = {
   pinnedLabel: '已固定',
   automaticLabel: '自動',
   manualLabel: '手動',
+  builtinLabel: '內建',
   dialogActions: '對話框操作',
   pagination: '分頁',
   toLight: '切換為淺色',

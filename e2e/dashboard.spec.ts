@@ -140,7 +140,7 @@ test('a first visit lays the overview preset on a 12-column grid, wider cards in
   expect(Math.abs(upload.x + upload.width - (outbounds.x + outbounds.width))).toBeLessThanOrEqual(1);
 });
 
-test('a dash says why its value is missing, and a card title says when its data was read', async ({page}) => {
+test('a card says when the backend does not provide its data, and a card title says when its data was read', async ({page}) => {
   await page.setViewportSize({width: 1440, height: 900});
   const backend = await mockBackend(page);
   // A backend without the usage extension, as dae: today's usage has nothing to read.
@@ -151,14 +151,7 @@ test('a dash says why its value is missing, and a card title says when its data 
   await page.goto('/#/activity');
   const usage = tile(page, 'usageToday');
   await expect(usage.locator('.rp-card')).toBeVisible();
-  const dash = usage.locator('.rp-card [data-tip]').filter({hasText: /^—$/});
-  await expect(dash).toHaveCount(1);
-  // A pointer move first puts react-aria in pointer modality, where hovering opens a tip.
-  await page.mouse.move(0, 0);
-  await dash.hover();
-  await expect(page.getByRole('tooltip')).toHaveText('Not provided by the backend');
-  await page.mouse.move(0, 0);
-  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await expect(usage.getByText('Not provided by the backend', {exact: true})).toBeVisible();
   // The outbound usage card has read, so its title names when and how often; the words are worked out as it opens.
   const outbounds = tile(page, 'outbounds');
   await outbounds.scrollIntoViewIfNeeded();
