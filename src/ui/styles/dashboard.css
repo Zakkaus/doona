@@ -466,7 +466,7 @@
 .rp-dashboard[data-editing] .rp-dashboard-cell[data-focus-visible] > .rp-dashboard-body > .rp-card,
 .rp-dashboard-cell[data-resizing] .rp-dashboard-body > .rp-card,
 .rp-dashboard-gap[data-drop-target] {
-  outline: 2px solid var(--rp-accent);
+  outline: var(--rp-focus-width) solid var(--rp-focus-color);
   outline-offset: 2px;
 }
 .rp-dashboard[data-editing] .rp-dashboard-cell[data-dragging] {
