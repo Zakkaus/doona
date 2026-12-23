@@ -15,7 +15,7 @@ import {toast} from '../../ui/ui';
 import {sectionSourceHref} from '../shared/link';
 import {failureToast} from '../shared/pending';
 import {deviceKey, deviceNames} from '../shared/ranking';
-import {ruleWritable} from '../shared/rule';
+import {ruleRefusal, ruleWritable} from '../shared/rule';
 import {usePendingApply} from '../shared/usePendingApply';
 
 export type DeviceScopeModel = {
@@ -74,7 +74,7 @@ export function useDeviceScope({go, query}: PageProps): DeviceScopeModel {
   const stored = written && first?.source_id === source!.id && first.line === written.line ? written : null;
   const loading = !config.data || !rules.data;
   const stale = config.data?.generation_id !== rules.data?.generation_id;
-  const refusal = loading ? null : stale ? t('rule.stale') : !stored || !resources?.config.writable ? t('rule.service.refused') : null;
+  const refusal = loading ? null : stale ? t('rule.stale') : !stored || !resources?.config.writable ? t(ruleRefusal(list, sources)) : null;
   // A scope written elsewhere replaces the choice, which an apply would otherwise write over it.
   if (draft && stored && !pending.busy && !sameScope(draft.base, stored) && !sameScope(draft, stored)) {
     setDraft(null);
