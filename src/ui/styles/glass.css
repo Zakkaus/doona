@@ -445,6 +445,9 @@
 :root[data-family='glass'] .rp-seg .rp-btn[data-hovered] {
   background: transparent;
 }
+:root[data-family='glass'] .rp-seg .rp-btn[data-pressed]:not([data-selected]) {
+  background: var(--rp-ctl-pressed);
+}
 /* A control on the wallpaper, outside any card, such as a page's header actions or its tabs, is a small piece of the
    cards' glass: their fill and plain blur. The lens would show on a control this small only as a bright rim, so it keeps
    none. Its states tint that glass. */
