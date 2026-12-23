@@ -30,6 +30,14 @@ export function rulesTargets(resources: Capabilities['resources'] | undefined): 
             aliases: ['Steam Telegram GitHub geosite']
           } as const,
           {
+            id: 'rules:devices',
+            titleKey: 'rule.scope.title',
+            parentKey: 'rule.listTitle',
+            route: 'rules',
+            params: {tab: 'list', view: 'simple', scope: 'devices'},
+            aliases: ['LAN MAC IP']
+          } as const,
+          {
             id: 'rules:modes',
             titleKey: 'rule.template.mode',
             parentKey: 'rule.listTitle',

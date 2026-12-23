@@ -1,8 +1,9 @@
 import {outboundModeHref} from '../shared/link';
-import {useEffect, useLayoutEffect, useMemo, useRef, type ReactNode} from 'react';
+import {lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, type ReactNode} from 'react';
 import {useLandingHighlight} from '../../ui/hooks';
 import {useT, type Translator} from '../../i18n';
 import {DaeCode} from '../../ui/DaeCode';
+import {LoadBoundary} from '../../ui/LoadBoundary';
 import {
   ActionHelp,
   Badge,
@@ -29,6 +30,7 @@ import Play from '../../ui/icons/Play';
 import {Coverage} from '../shared/Coverage';
 import {MissingLine, MissingNotice} from '../shared/MissingData';
 import {BackendText} from '../../ui/BackendText';
+import {within} from '../../shell/route';
 import type {PageProps} from '../../shell/routes';
 import {ruleListSkeleton} from './skeleton';
 import {useRuleList, type DictionaryModel, type RuleListModel as Model} from './useRuleList';
@@ -36,28 +38,43 @@ import {useRuleTemplates} from './useRuleTemplates';
 import {RuleTemplates} from './RuleTemplates';
 import {RuleDialogs} from './RuleDialogs';
 import {useServiceRules} from './useServiceRules';
-import {ServiceRulesDialog} from './ServiceRulesDialog';
+
+// The dialogs load when they open, which keeps them out of the page's chunk.
+const ServiceRulesDialog = lazy(() => import('./ServiceRulesDialog').then(module => ({default: module.ServiceRulesDialog})));
+const DeviceScopeDialog = lazy(() => import('./DeviceScopeDialog').then(module => ({default: module.DeviceScopeDialog})));
 
 export function RuleList(props: PageProps) {
   const t = useT();
   const templates = useRuleTemplates(props);
   const services = useServiceRules(props);
-  const serviceButton = services.available && <Button onPress={services.launch}>{t('rule.service.add')}</Button>;
-  const serviceDialog = <ServiceRulesDialog model={services} />;
+  const actions = services.available && (
+    <>
+      <Button onPress={services.launch}>{t('rule.service.add')}</Button>
+      <Button onPress={() => props.go('rules', within(props.query, {scope: 'devices'}))}>{t('rule.scope.title')}</Button>
+    </>
+  );
+  const dialogs = (
+    <LoadBoundary>
+      <Suspense fallback={null}>
+        {services.open && <ServiceRulesDialog model={services} />}
+        {services.available && new URLSearchParams(props.query).get('scope') === 'devices' && <DeviceScopeDialog {...props} />}
+      </Suspense>
+    </LoadBoundary>
+  );
   const view = useRuleList(props, templates.available && templates.mode === 'simple');
   const dictionary = view.kind === 'dictionary';
   if (templates.pending) return <PageSkeleton panel shape={ruleListSkeleton} />;
   if (!templates.available)
     return (
       <>
-        {dictionary ? <RuleDictionary view={view} viewSwitch={serviceButton} /> : <Distribution view={view} viewSwitch={serviceButton} />}
-        {serviceDialog}
+        {dictionary ? <RuleDictionary view={view} viewSwitch={actions} /> : <Distribution view={view} viewSwitch={actions} />}
+        {dialogs}
       </>
     );
   // The view switch ends the list's toolbar row in both views, after the rule count and Add rule.
   const viewSwitch = (
     <>
-      {serviceButton}
+      {actions}
       <Segmented
         label={t('rule.viewMode')}
         items={[
@@ -73,7 +90,7 @@ export function RuleList(props: PageProps) {
     return (
       <>
         {dictionary ? <RuleDictionary view={view} viewSwitch={viewSwitch} /> : <Distribution view={view} viewSwitch={viewSwitch} />}
-        {serviceDialog}
+        {dialogs}
       </>
     );
   return (
@@ -90,7 +107,7 @@ export function RuleList(props: PageProps) {
       </Toolbar>
       <ErrorMessage error={view.error} onRetry={view.retry} />
       <RuleTemplates model={templates} />
-      {serviceDialog}
+      {dialogs}
     </div>
   );
 }
