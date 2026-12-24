@@ -6,11 +6,11 @@
 
 **Static web UI for the [daeuniverse](https://github.com/daeuniverse) engines: manage nodes, groups, rules and configuration in a browser.**
 
-**[Live demo](https://demo.daeuniverse.org/)** / **[Lite demo (preview)](https://demo.daeuniverse.org/lite/)** / **[Documentation](https://daeuniverse.org/doona/)**
+**[Open doona](https://doona.daeuniverse.org/)** / **[Lite demo (preview)](https://doona.daeuniverse.org/lite/)** / **[Documentation](https://daeuniverse.org/doona/)**
 
 [繁體中文](README.md) / [简体中文](README.zh-CN.md) / English
 
-[Features](#features) / [Two editions](#two-editions) / [Try the demo](#try-the-demo) / [Install](#install) / [Backend protocols](#backend-protocols) / [Documentation](#documentation)
+[Features](#features) / [Two editions](#two-editions) / [Use it in the browser](#use-it-in-the-browser) / [Install](#install) / [Backend protocols](#backend-protocols) / [Documentation](#documentation)
 
 </div>
 
@@ -100,17 +100,15 @@ See the [edition comparison](https://daeuniverse.org/doona/editions) for feature
 
 ![The doona lite Nodes page](https://daeuniverse.org/doona/images/lite-nodes-light.webp)
 
-## Try the demo
+## Use it in the browser
 
-Try the UI with sample data; no backend is needed.
+[Standard edition](https://doona.daeuniverse.org/): connect to your own honk, or choose "View the demo" on the sign-in page to try the UI with sample data.
 
-[Standard edition](https://demo.daeuniverse.org/)
+[doona lite (preview)](https://doona.daeuniverse.org/lite/): sample data only.
 
-[doona lite (preview)](https://demo.daeuniverse.org/lite/)
+Before you connect, add `https://doona.daeuniverse.org` to honk's [`native_api.allow_origins`](https://github.com/daeuniverse/honk/blob/main/doc/en/reference/experimental.md#native_apiallow_origins), and restart honk. Use Chrome or Edge, and allow the site to access the local network.
 
-The standard edition's sign-in page connects to your own honk by default; choose "View the demo" for the sample data. Before you connect, add `https://demo.daeuniverse.org` to honk's [`native_api.allow_origins`](https://github.com/daeuniverse/honk/blob/main/doc/en/reference/experimental.md#native_apiallow_origins), and restart honk. Use Chrome or Edge, and allow the site to access the local network.
-
-To see error states, use [`?scenario=faults`](https://demo.daeuniverse.org/?scenario=faults); `?scenario=` returns to the healthy demo.
+To see error states, use [`?scenario=faults`](https://doona.daeuniverse.org/?scenario=faults); `?scenario=` returns to the healthy demo.
 
 ## Install
 
