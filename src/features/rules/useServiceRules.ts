@@ -14,7 +14,7 @@ import {
   pendingRules,
   useCapabilities,
   usePendingRules,
-  useConfig,
+  useSectionConfig,
   useDnsRules,
   useGroups,
   useRules,
@@ -71,7 +71,7 @@ export function useServiceRules({go, query}: PageProps): ServiceRulesModel {
   const resources = useCapabilities().data?.resources;
   const available = offered(resources, 'rules', {whileLoading: false}) && offered(resources, 'config', {whileLoading: false});
   const open = new URLSearchParams(query).get('service') === 'add';
-  const config = useConfig(available && open);
+  const config = useSectionConfig(available && open);
   const rules = useRules(available && open);
   const dnsAvailable = offered(resources, 'dns_rules', {whileLoading: false});
   const dns = useDnsRules(available && open && dnsAvailable);
@@ -159,8 +159,14 @@ export function useServiceRules({go, query}: PageProps): ServiceRulesModel {
       return;
     }
     if (current()) close();
-    if (outcome.failure) toast(...failureToast(outcome.failure));
-    else {
+    if (outcome.failure) {
+      // The rules left are held, as the failure says.
+      if (outcome.left.length) {
+        outcome.left.forEach(rule => pendingRules.add(rule));
+        pendingRules.fail(outcome.failure);
+      }
+      toast(...failureToast(outcome.failure));
+    } else {
       const notice = ruleWritten('rule.applied', t, outcome.written);
       toast('positive', notice.text, {detail: notice.detail});
     }

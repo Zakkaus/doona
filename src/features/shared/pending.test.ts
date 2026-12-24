@@ -4,7 +4,7 @@ import {ApiError, LocalError} from '../../api/error';
 import {translate, type Translator} from '../../i18n';
 import type {ConfigSource} from '../../api/model';
 import type {PendingRule} from '../../store';
-import {byFile, editProblem, editToast, failureToast, insertRules, partialFailure, pendingView, refusalDetails, ruleFailure} from './pending';
+import {byFile, editProblem, editToast, failureToast, insertRules, nextSection, partialFailure, pendingView, refusalDetails, ruleFailure} from './pending';
 const t: Translator = (key, params, pluralParam, precision) => translate('en', key, params, pluralParam, precision, 'honk');
 
 async function held() {
@@ -58,6 +58,29 @@ it('writes routing and DNS rules held for one file together, each before its rul
   // A DNS rule whose line changed since it was held stops the file, as a routing rule does.
   const moved = {...main, content: main.content!.replace('ip(geoip: private) &&', 'ip(geoip: moved) &&')};
   expect(insertRules([moved], moved, [response])).toBeNull();
+});
+
+it('takes one section of a file at a time, the lower one first and one that names no line last', async () => {
+  const {dns, rule} = await held();
+  const routing = rule(1, 'r5', 'dip(1.1.1.1)');
+  const fallback = dns.request.find(rule => rule.kind === 'fallback')!;
+  const request = (line: number): PendingRule => ({
+    list: 'request',
+    id: 2,
+    condition: 'qname(full: a.example)',
+    outbound: 'reject',
+    must: false,
+    before: {...fallback, source: {...fallback.source!, line}},
+    sourceId: 'src-main'
+  });
+  const line = (routing.before as {source: {line: number}}).source.line;
+  const below = request(line + 100);
+  expect(nextSection([routing, below])).toEqual([below]);
+  const above = request(line - 1);
+  expect(nextSection([above, routing])).toEqual([routing]);
+  const unlined: PendingRule = {...above, list: 'response', id: 3, before: null};
+  expect(nextSection([unlined, routing])).toEqual([routing]);
+  expect(nextSection([unlined])).toEqual([unlined]);
 });
 
 it('opens one block for every rule held for the end of a DNS list the text lacks, in the file it was held for', () => {

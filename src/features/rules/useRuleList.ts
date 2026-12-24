@@ -1,5 +1,15 @@
 import {useEffect, useMemo, useState} from 'react';
-import {pendingRules, useCapabilities, useConfig, useFlows, useGroups, usePendingRules, useRules, useRuntimeSettings, wantsFlowDemand} from '../../store';
+import {
+  pendingRules,
+  useCapabilities,
+  useSectionConfig,
+  useFlows,
+  useGroups,
+  usePendingRules,
+  useRules,
+  useRuntimeSettings,
+  wantsFlowDemand
+} from '../../store';
 import {pendingView} from '../shared/pending';
 import {useApplyHeld} from '../shared/usePendingApply';
 import {useLang, useT} from '../../i18n';
@@ -84,7 +94,7 @@ export function useRuleList({go, query}: PageProps, simple: boolean): RuleListMo
   // The sources are read wherever the configuration is, for the links to each rule's line; only writing needs `writable`.
   const readable = dictionary && offered(resources, 'config', {whileLoading: false});
   const canWrite = readable && resources?.config.writable === true;
-  const config = useConfig(readable);
+  const config = useSectionConfig(readable);
   const retry = () => {
     config.refetch();
     rules.refetch();

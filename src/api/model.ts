@@ -163,7 +163,9 @@ export type ConfigRevision = {
 // `parent` of a file is the index of the file that includes it, null for the main file.
 export type ConfigRevisionDetail = ConfigRevision & {files: {path: string; parent: number | null; sha256: string; content: string}[]};
 export type ConfigRevisionList = {active: number | null; max_revisions: number; revisions: ConfigRevision[]};
-export type ConfigSource = Schema['ConfigSource'];
+// `sectionsOnly` is doona's own mark, set by `sectionSources`: the backend takes such a source one section at a time.
+export type ConfigSource = Schema['ConfigSource'] & {sectionsOnly?: true};
+export type ConfigSection = operations['replaceHonkConfigSection']['parameters']['path']['section'];
 // The demo's own validation sends the values its words name as params; honk sends none.
 export type ConfigDiagnostic = Schema['ConfigDiagnostic'] & {params?: Record<string, string>};
 export type ConfigValidationRequest = Schema['ConfigValidationRequest'];

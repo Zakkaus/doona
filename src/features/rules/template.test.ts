@@ -95,7 +95,7 @@ it('reads routing split over files, or held by a generated file, as custom', () 
 });
 
 const input = (sources: ConfigSource[], patch: Partial<Parameters<typeof templateTarget>[0]> = {}) =>
-  templateTarget({sources, configWritable: true, daeText: true, complete: () => true, holdsCredentials: () => false, denied: null, ...patch});
+  templateTarget({sources, configWritable: true, daeText: true, complete: () => true, holdsCredentials: () => false, oneSection: true, denied: null, ...patch});
 
 it('writes the one file that holds the routing, or the main file when none does', () => {
   const main = source('main', 'group { proxy {} }\n', 'main');
@@ -113,6 +113,10 @@ it('refuses routing split over files and files it may not write', () => {
   expect(input([plain], {holdsCredentials: () => true}).refusal).toBe('secret');
   expect(input([{...plain, writable: false}]).refusal).toBe('readOnly');
   expect(input([plain], {complete: () => false}).refusal).toBe('incomplete');
+  const bySection = {...plain, sectionsOnly: true as const};
+  expect(input([bySection], {holdsCredentials: () => true}).refusal).toBeNull();
+  expect(input([bySection], {holdsCredentials: () => true, oneSection: false}).refusal).toBe('secret');
+  expect(input([bySection], {oneSection: false}).refusal).toBe('readOnly');
   expect(input([plain], {denied: 'main'}).refusal).toBe('denied');
   expect(input([]).refusal).toBe('noSource');
   expect(refusalReason('secret', plain, t)).toBe(
@@ -260,7 +264,7 @@ vi.mock('react', async original => ({...(await original<typeof import('react')>(
 vi.mock('../../store', () => ({
   useCapabilities: () => ({data: capabilities}),
   useVersion: () => ({data: version}),
-  useConfig: () => ({data: {sources: [templateSource]}}),
+  useSectionConfig: () => ({data: {sources: [templateSource]}}),
   useNodes: () => ({data: []}),
   useConfigEditor: () => ({busy: null, apply: templateApply}),
   refetchAll: vi.fn()
