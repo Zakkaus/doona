@@ -6,11 +6,11 @@
 
 **[daeuniverse](https://github.com/daeuniverse) 引擎的静态 Web 界面：在浏览器中管理节点、组、规则与配置。**
 
-**[在线演示](https://demo.daeuniverse.org/)** / **[Lite 演示（预览版）](https://demo.daeuniverse.org/lite/)** / **[文档](https://daeuniverse.org/zh-CN/doona/)**
+**[在线使用](https://doona.daeuniverse.org/)** / **[Lite 演示（预览版）](https://doona.daeuniverse.org/lite/)** / **[文档](https://daeuniverse.org/zh-CN/doona/)**
 
 [繁體中文](README.md) / 简体中文 / [English](README.en.md)
 
-[功能](#功能) / [两个版本](#两个版本) / [体验演示版](#体验演示版) / [安装](#安装) / [后端协议](#后端协议) / [文档](#文档)
+[功能](#功能) / [两个版本](#两个版本) / [在浏览器中使用](#在浏览器中使用) / [安装](#安装) / [后端协议](#后端协议) / [文档](#文档)
 
 </div>
 
@@ -100,17 +100,15 @@ doona 是用于监控代理流量、管理节点、组、规则与配置的静�
 
 ![doona lite 节点页面](https://daeuniverse.org/doona/images/lite-nodes-light.webp)
 
-## 体验演示版
+## 在浏览器中使用
 
-使用示例数据体验界面，无需后端。
+[标准版](https://doona.daeuniverse.org/)：连接自己的 honk，或在登录页选择“查看演示”，用示例数据体验界面。
 
-[标准版](https://demo.daeuniverse.org/)
+[doona lite（预览版）](https://doona.daeuniverse.org/lite/)：只提供示例数据。
 
-[doona lite（预览版）](https://demo.daeuniverse.org/lite/)
+连接前，请将 `https://doona.daeuniverse.org` 加入 honk 的 [`native_api.allow_origins`](https://github.com/daeuniverse/honk/blob/main/doc/zh/reference/experimental.md#native_apiallow_origins)，再重启 honk。请使用 Chrome 或 Edge，并允许网站访问本地网络。
 
-标准版的登录页默认连接自己的 honk，选择“查看演示”可查看示例数据。连接前，请将 `https://demo.daeuniverse.org` 加入 honk 的 [`native_api.allow_origins`](https://github.com/daeuniverse/honk/blob/main/doc/zh/reference/experimental.md#native_apiallow_origins)，再重启 honk。请使用 Chrome 或 Edge，并允许网站访问本地网络。
-
-以 [`?scenario=faults`](https://demo.daeuniverse.org/?scenario=faults) 打开可查看错误状态，以 `?scenario=` 打开则恢复正常的演示版。
+以 [`?scenario=faults`](https://doona.daeuniverse.org/?scenario=faults) 打开可查看错误状态，以 `?scenario=` 打开则恢复正常的演示版。
 
 ## 安装
 

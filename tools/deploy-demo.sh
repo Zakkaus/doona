@@ -21,7 +21,7 @@ case "$out/" in "$root/"*) echo 'Output must be outside the checkout' >&2; exit 
 case "$root/" in "$out/"*) echo 'Output must not contain the checkout' >&2; exit 1 ;; esac
 # Vite clears the output directory. Only replace a previous demo build.
 if [ -d "$out" ] && [ -n "$(ls -A -- "$out")" ]; then
-    [ -f "$out/.nojekyll" ] && [ -f "$out/CNAME" ] && [ "$(cat "$out/CNAME")" = demo.daeuniverse.org ] || {
+    [ -f "$out/.nojekyll" ] && [ -f "$out/CNAME" ] && [ "$(cat "$out/CNAME")" = doona.daeuniverse.org ] || {
         echo "Refusing to clear a non-demo directory: $out" >&2
         exit 1
     }
@@ -39,7 +39,7 @@ if (before === -1) throw new Error('The doona index has no script to inject befo
 writeFileSync(indexPath, Buffer.concat([html.subarray(0, before), readFileSync(snippetPath), html.subarray(before)]));
 JS
 touch "$out/.nojekyll"
-printf '%s\n' demo.daeuniverse.org > "$out/CNAME"
+printf '%s\n' doona.daeuniverse.org > "$out/CNAME"
 du -sh -- "$out"
 
 if "$push"; then
