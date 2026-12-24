@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en" data-theme="system">
+  <head>
+    <style>@layer reset, astryx-base, astryx-theme, product;</style>
+
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' 'sha256-3+37MlnmnPen67lGWxnu/r/smvUpGkdkV158HYlBzfc='; connect-src 'self' http: https: ws: wss:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'"
+    />
+    <style>:root{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light dark;--boot-bg:var(--lightningcss-light,#fff)var(--lightningcss-dark,#1b1b1e)}@media (prefers-color-scheme:dark){:root{--lightningcss-light: ;--lightningcss-dark:initial}}html[data-theme=light]{--lightningcss-light:initial;--lightningcss-dark: ;color-scheme:light}html[data-theme=dark]{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark}html{background:var(--boot-bg)}body{background:0 0;margin:0}</style>
+    <meta name="darkreader-lock" />
+    <title>doona lite</title>
+    <link rel="icon" href="./logo.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+    <script>
+      try {
+        const mode = localStorage.getItem('doona-lite.theme');
+        if (['light', 'dark', 'system'].includes(mode)) document.documentElement.dataset.theme = mode;
+        const locale = localStorage.getItem('doona-lite.locale');
+        if (['en', 'zh-CN', 'zh-TW'].includes(locale)) document.documentElement.lang = locale;
+      } catch {}
+    </script>
+    <script type="module" crossorigin src="./assets/index-BFT4a2Nx.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-Ca3WBsyf.css">
+    <link rel="stylesheet" crossorigin href="./assets/astryx-stylex-603780e2.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

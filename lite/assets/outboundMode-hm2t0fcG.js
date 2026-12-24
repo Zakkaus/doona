@@ -1,0 +1,11 @@
+import{Lr as e,er as t,nr as n}from"./index-BFT4a2Nx.js";var r=`# doona: outbound mode`,i=`l4proto(tcp, udp) && !dip(geoip:private) && !dip(224.0.0.0/3, 'ff00::/8')`;function a(e,t,n){return n.filter(n=>n.kind===`comment`&&e.slice(n.from,n.to).trim()===r&&t.some(e=>e.name===`routing`&&n.from>e.open&&n.to<e.close&&n.depth===1)).flatMap(t=>{let r=e.lastIndexOf(`
+`,t.from-1)+1,i=n.filter(e=>e.from>=r&&e.to<=t.from);if(i.some(e=>e.depth!==1))return[];let a=i.findIndex(t=>t.parens===0&&e.slice(t.from,t.to)===`->`),o=a===-1||a===i.length-1?``:e.slice(i[a+1].from,t.from).trim();return[{from:r,to:t.to+ +(e[t.to]===`
+`),target:o}]})}function o(e){let{blocks:n,tokens:r}=t(e),i=a(e,n,r).find(e=>e.target);return i?i.target===`direct`?{mode:`direct`}:{mode:`global`,target:i.target}:{mode:`rule`}}function s(o,s,c=!1){let l=t(o);for(let e of a(o,l.blocks,l.tokens).reverse())o=o.slice(0,e.from)+o.slice(e.to);if(s.mode===`rule`)return o;let{blocks:u,tokens:d}=t(o),f=c?d.filter(e=>e.kind!==`comment`):d,p=u.find(e=>e.name===`routing`);if(!p)throw new e(`act.modeNoRouting`);let m=o.slice(p.open+1,p.close).match(/\n([ \t]+)\S/)?.[1]??`    `,h=p.open+1;o[h]===`
+`&&h++;let g=null,_=e=>{let t=o.indexOf(`
+`,e);return o.slice(o.lastIndexOf(`
+`,e-1)+1,t===-1?void 0:t).trim()};for(let t=0;t<f.length;t++){let r=f[t];if(r.from<=p.open||r.to>p.close||r.depth!==1||r.parens!==0||o.slice(r.from,r.to)!==`->`)continue;let i=e=>f[e]?o.slice(f[e].from,f[e].to):``,a=t+1,s=c&&i(a).startsWith(`must_`);if(i(t+2)===`(`){if(c)for(a=t+3;a<f.length&&f[a].parens>0&&([`(`,`,`].includes(i(a-1))&&n(i(a))===`must`&&[`,`,`)`].includes(i(a+1))&&(s=!0),i(a)!==`)`);a++);else i(t+3)===`must`&&i(t+4)===`)`&&(s=!0,a=t+4)}if(!s){g??=_(r.from);continue}if(g!==null)throw new e(`act.modeInterleaved`,g);let l=f[a].to,u=o.indexOf(`
+`,l);h=u!==-1&&u<p.close?u+1:l;let d=f[a+1];if(d&&d.from<h&&d.kind!==`comment`)throw new e(`act.modeInterleaved`,_(d.from))}let v=s.mode===`direct`?`direct`:s.target;return o.slice(0,h)+(o[h-1]===`
+`?``:`
+`)+`${m}${i} -> ${v} ${r}
+`+o.slice(h)}var c=(e,t)=>e.mode===t.mode&&(e.mode!==`global`||t.mode!==`global`||e.target===t.target);function l(e){let n=t(e);return a(e,n.blocks,n.tokens).map(t=>e.slice(0,t.from).split(`
+`).length)}export{s as i,o as n,c as r,l as t};
