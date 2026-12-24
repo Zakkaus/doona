@@ -1,4 +1,4 @@
-import {useCapabilities, useConfig, useRules} from '../../store';
+import {useCapabilities, useSectionConfig, useRules} from '../../store';
 import type {Connection} from '../../api/model';
 import {offered} from '../../api/capabilities';
 import {sourceIp} from '../../api/selectors';
@@ -34,7 +34,7 @@ export function useConnectionRule(connection: Connection | undefined, go: PagePr
     offered(resources, 'rules', {whileLoading: false}) && offered(resources, 'config', {whileLoading: false}) && resources?.config.writable === true;
   const matched = canWrite ? (connection?.rule_id ?? null) : null;
   const rules = useRules(!!matched);
-  const config = useConfig(!!matched);
+  const config = useSectionConfig(!!matched);
   const seed = connection && connectionSeed(connection);
   return {
     canAdd: !!seed && quick.canAdd(seed),

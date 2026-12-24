@@ -167,17 +167,20 @@ type TemplateTargetInput = {
   // Whether a source's text matches its digest; undefined until checked.
   complete: (source: ConfigSource) => boolean | undefined;
   holdsCredentials: (source: ConfigSource) => boolean;
+  // Whether the write changes nothing but `routing`, all that a source edited by section takes.
+  oneSection: boolean;
   // The backend refused a write of this file as not permitted.
   denied: string | null;
 };
 // The one file a template replaces the routing of, or why none can be written. A template rewrites a single file in
 // one write: routing spread over files would need several writes that can fail halfway.
-export function templateTarget({sources, configWritable, daeText, complete, holdsCredentials, denied}: TemplateTargetInput): {
+export function templateTarget({sources, configWritable, daeText, complete, holdsCredentials, oneSection, denied}: TemplateTargetInput): {
   source: ConfigSource | null;
   refusal: TemplateRefusal | null;
 } {
   const holders = routingSources(sources);
   const source = holders[0] ?? sources.find(item => item.kind === 'main') ?? null;
+  const bySection = !!source?.sectionsOnly && oneSection;
   const refusal: TemplateRefusal | null = !daeText
     ? 'syntax'
     : !configWritable
@@ -186,9 +189,9 @@ export function templateTarget({sources, configWritable, daeText, complete, hold
         ? 'noSource'
         : holders.length > 1
           ? 'split'
-          : source.content !== undefined && holdsCredentials(source)
+          : !bySection && source.content !== undefined && holdsCredentials(source)
             ? 'secret'
-            : !source.writable
+            : !source.writable || (source.sectionsOnly && !bySection)
               ? 'readOnly'
               : complete(source) === false || source.content === undefined
                 ? 'incomplete'

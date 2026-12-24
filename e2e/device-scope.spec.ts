@@ -44,7 +44,9 @@ test('send a seen device and one added by hand direct, in one write, and show bo
 
 for (const query of ['scope=devices', 'service=add'])
   test(`${query} names the listener secret that makes the rules' file read-only`, async ({page}) => {
-    await mockBackend(page, {secret: true});
+    const {capabilities} = await mockBackend(page, {secret: true});
+    // A honk that cannot replace one section alone.
+    delete capabilities.resources.config['x-honk']!.section_edit;
     await page.goto(`/#/rules?view=simple&${query}`);
     const dialog = page.getByRole('dialog');
     await expect(dialog.getByText(t('config.secretNote'), {exact: true}).first()).toBeVisible();

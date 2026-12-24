@@ -65,6 +65,17 @@ export function byFile(rules: PendingRule[]): PendingRule[][] {
   return [...files.values()];
 }
 
+// The rules to write next into a file that takes one section at a time: those of the section lower in the file, since a
+// write moves the lines below it and a rule is placed by the line read when it was held. A section whose rules name no
+// line goes last: its place is found in the text as it is then.
+export function nextSection(rules: PendingRule[]): PendingRule[] {
+  const line = (rule: PendingRule) => (rule.list === 'dnsRouting' && !rule.before ? rule.last : rule.before)?.source?.line ?? 0;
+  const lowest = (group: PendingRule[]) => Math.max(0, ...group.map(line));
+  const routing = rules.filter(rule => rule.list === 'routing');
+  const dns = rules.filter(rule => rule.list !== 'routing');
+  return !routing.length || lowest(dns) > lowest(routing) ? dns : routing;
+}
+
 export const refusalDetails = (error: unknown): {diagnostics?: ConfigDiagnostic[]} | null =>
   error instanceof ApiError && error.status === 422 ? ((error.details as {diagnostics?: ConfigDiagnostic[]} | null) ?? {}) : null;
 

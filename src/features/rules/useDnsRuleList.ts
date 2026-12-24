@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react';
-import {pendingRules, useCapabilities, useConfig, useDnsRules, usePendingRules} from '../../store';
+import {pendingRules, useCapabilities, useSectionConfig, useDnsRules, usePendingRules} from '../../store';
 import {pendingView} from '../shared/pending';
 import {useApplyHeld} from '../shared/usePendingApply';
 import {useLang, useT} from '../../i18n';
@@ -37,7 +37,7 @@ export function useDnsRuleList({go, query}: PageProps, list: DnsRuleListId): Dic
   // The sources are read wherever the configuration is, for the links to each rule's line; only writing needs `writable`.
   const readable = available && offered(resources, 'config', {whileLoading: false});
   const canWrite = readable && resources?.config.writable === true;
-  const config = useConfig(readable);
+  const config = useSectionConfig(readable);
   const retry = () => {
     config.refetch();
     rules.refetch();
@@ -128,7 +128,7 @@ export function useDnsPipelineList({go, query}: PageProps, list: DnsPipelineList
   const rules = useDnsRules(available);
   const readable = available && offered(resources, 'config', {whileLoading: false});
   const canWrite = list.id === 'routing' && readable && resources?.config.writable === true;
-  const config = useConfig(readable);
+  const config = useSectionConfig(readable);
   const retry = () => {
     config.refetch();
     rules.refetch();
@@ -200,7 +200,7 @@ export function useDnsPipelineList({go, query}: PageProps, list: DnsPipelineList
 export function useDnsRuleLinks() {
   const resources = useCapabilities().data?.resources;
   const readable = offered(resources, 'dns_rules', {whileLoading: false}) && offered(resources, 'config', {whileLoading: false});
-  const config = useConfig(readable);
+  const config = useSectionConfig(readable);
   const sources = config.data?.sources;
   const configHref = useMemo(() => (readable && sources ? sectionSourceHref(sources, 'dns') : null), [readable, sources]);
   return {

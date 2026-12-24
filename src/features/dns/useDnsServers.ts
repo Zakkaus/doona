@@ -6,7 +6,7 @@ import {addDnsServer, dnsServerTarget, editDnsServer, removeDnsServer} from '../
 import {useT} from '../../i18n';
 import {useDraftGuard} from '../../shell/draft';
 import type {PageProps} from '../../shell/routes';
-import {useCapabilities, useConfig, useConfigEditor, useVersion} from '../../store';
+import {useCapabilities, useSectionConfig, useConfigEditor, useVersion} from '../../store';
 import {toast, toastFailure} from '../../ui/ui';
 import {explainDiagnostic} from '../shared/offlineDependency';
 import {
@@ -30,7 +30,7 @@ export function useDnsServers({go}: PageProps) {
   const t = useT();
   const resources = useCapabilities().data?.resources;
   const version = useVersion().data;
-  const config = useConfig(offered(resources, 'config', {whileLoading: false}));
+  const config = useSectionConfig(offered(resources, 'config', {whileLoading: false}));
   const sources = config.data?.sources ?? noSources;
   const editor = useConfigEditor(config.refetch);
   const report = useEffectEvent((error: Error) => toastFailure(error, t, t('ui.writeFailed')));

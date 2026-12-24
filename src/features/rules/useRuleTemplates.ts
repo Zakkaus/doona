@@ -1,5 +1,5 @@
 import {useMemo, useState} from 'react';
-import {refetchAll, useCapabilities, useConfig, useConfigEditor, useNodes, useVersion} from '../../store';
+import {refetchAll, useCapabilities, useSectionConfig, useConfigEditor, useNodes, useVersion} from '../../store';
 import {useCompleteness} from '../../store/config';
 import {useLang, useT} from '../../i18n';
 import {ApiError} from '../../api/error';
@@ -89,7 +89,7 @@ export function useRuleTemplates({go, query}: PageProps): RuleTemplatesModel {
   const lang = useLang();
   const resources = useCapabilities().data?.resources;
   const readable = offered(resources, 'config', {whileLoading: false});
-  const config = useConfig(readable);
+  const config = useSectionConfig(readable);
   const sources = useMemo(() => config.data?.sources ?? [], [config.data]);
   const view = useMemo(() => templatesView(sources, t), [sources, t]);
   const version = useVersion().data;
@@ -98,7 +98,7 @@ export function useRuleTemplates({go, query}: PageProps): RuleTemplatesModel {
   const routingOnly = routing?.templates === 'routing-only';
   const accepts = routing?.readable;
   const readableSyntax = useMemo(() => !accepts || sources.every(source => accepts(source.content)), [accepts, sources]);
-  const defined = useMemo(() => (routingOnly ? allGroupNames(sources).map(group => group.written) : []), [routingOnly, sources]);
+  const defined = useMemo(() => allGroupNames(sources).map(group => group.written), [sources]);
   const isComplete = useCompleteness(sources);
   // A new group named like a node takes that name over, so the impact names the nodes it would shadow.
   const nodes = useNodes(readable && offered(resources, 'nodes', {whileLoading: false}));
@@ -130,23 +130,26 @@ export function useRuleTemplates({go, query}: PageProps): RuleTemplatesModel {
       }
     : offline.fix;
   const lines = (invalid?.errors ?? []).map(item => ({item, message: oneLine(explainDiagnostic(item, t, offline.missingFiles), t)}));
-  const target = templateTarget({
-    sources,
-    configWritable: resources?.config.writable === true,
-    daeText: !!routing && readableSyntax,
-    complete: isComplete,
-    holdsCredentials: source => engine.holdsCredentials(source),
-    denied
-  });
   const setMode = (mode: string) => go('rules', within(query, {view: mode}));
   const selected = picked ?? view.current?.id ?? null;
-  const missing = routingOnly && selected ? templateGroups(selected, defined) : [];
+  const missing = selected ? templateGroups(selected, defined) : [];
+  const targetFor = (oneSection: boolean) =>
+    templateTarget({
+      sources,
+      configWritable: resources?.config.writable === true,
+      daeText: !!routing && readableSyntax,
+      complete: isComplete,
+      holdsCredentials: source => engine.holdsCredentials(source),
+      oneSection,
+      denied
+    });
+  const target = targetFor(!missing.length);
   const sourceNote = target.source && !target.source.writable && engine.sourceReadOnlyNote?.(target.source);
   const refusal = sourceNote
     ? t(sourceNote)
     : target.refusal
       ? refusalReason(target.refusal, target.source, t)
-      : missing.length
+      : routingOnly && missing.length
         ? t('rule.template.needsGroups', {groups: missing.join(t('ui.listSeparator'))})
         : null;
   const options: TemplateOptions = {blockAds: view.blockAds, blockQuic: view.blockQuic, networkManagerDirect: view.networkManagerDirect, ...pickedOptions};
@@ -179,7 +182,8 @@ export function useRuleTemplates({go, query}: PageProps): RuleTemplatesModel {
     open: () => {
       const source = target.source;
       if (!canApply || !source || !selected) return;
-      setAddDns(true);
+      // A source edited by section takes only the write without the DNS split, so it starts with that one.
+      setAddDns(!source.sectionsOnly);
       setInvalid(null);
       setDialog({
         optionImpact: templateOptionKeys
@@ -232,6 +236,11 @@ export function useRuleTemplates({go, query}: PageProps): RuleTemplatesModel {
     },
     confirm: async () => {
       if (!dialog) return;
+      if (dialog.source.sectionsOnly && write === dialog.withDns) {
+        const {source, refusal} = targetFor(false);
+        if (refusal) toast('negative', refusalReason(refusal, source, t));
+        return;
+      }
       const {after} = write!;
       try {
         const outcome = await editor.apply(dialog.source, after);

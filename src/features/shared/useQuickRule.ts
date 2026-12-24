@@ -2,7 +2,7 @@ import {useEffect, useRef, useState} from 'react';
 import {
   pendingRules,
   useCapabilities,
-  useConfig,
+  useSectionConfig,
   useDnsRules,
   useGroups,
   usePendingRules,
@@ -83,7 +83,7 @@ export function useQuickRule(go: PageProps['go'], {queryAgain}: {queryAgain?: (q
     const lists = draft.lists.filter(list => list !== 'response');
     setDraft(draft.list === 'response' ? {...draft, lists, list: lists[0], target: 0, typed: false, outbound: '', pin: null} : {...draft, lists});
   }
-  const config = useConfig(configWritable && open);
+  const config = useSectionConfig(configWritable && open);
   const hasGroups = offered(resources, 'groups', {whileLoading: false});
   const groups = useGroups(open && hasGroups && draft.lists.includes('routing'));
   const retry = () => {

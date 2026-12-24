@@ -67,6 +67,7 @@ const readOnlyPaths = ['/dns/query', '/config/validate', '/routing/trace'];
 // engine's import and revision activation, which `writesConfig` marks.
 const configurationWrites = new Set([
   'PUT /api/v1/config/sources/{source_id}',
+  'PUT /api/v1/x-honk/config/sources/{source_id}/sections/{section}',
   'POST /api/v1/config/sources',
   'PATCH /api/v1/groups/{group_id}/config',
   'POST /api/v1/groups',
@@ -409,6 +410,14 @@ export function createApi(base: string, token?: string, clock: ServerClock = cre
       accepted(
         await starts.PUT('/api/v1/config/sources/{source_id}', {
           params: {path: {source_id}, header: {'If-Match': ifMatch}},
+          body: {content},
+          signal
+        })
+      ),
+    replaceConfigSection: async (source_id, section, content, ifMatch, signal) =>
+      accepted(
+        await starts.PUT('/api/v1/x-honk/config/sources/{source_id}/sections/{section}', {
+          params: {path: {source_id, section}, header: {'If-Match': ifMatch}},
           body: {content},
           signal
         })

@@ -12,6 +12,7 @@ import type {EngineConfig} from '../api/engines';
 import {refetchAll} from './resourceCore';
 import {sourceAt} from '../dae/newSource';
 import {fitsBody, validationBodyLimit} from '../dae/fitsBody';
+import {changedSection, sectionSources} from '../dae/sections';
 import {sharedControl, useSharedControl} from './sharedControl';
 import {followSave, saveMove} from './configSaves';
 
@@ -25,6 +26,13 @@ export function useConfig(enabled = true) {
     return config;
   };
   return useResource({key: ['config'], every: 0, fetch}, {enabled});
+}
+// The configuration for the screens that edit only `routing` or `dns`, with the sources `sectionSources` opens to them.
+export function useSectionConfig(enabled = true) {
+  const config = useConfig(enabled);
+  const capabilities = useCapabilities().data;
+  const {data} = config;
+  return {...config, data: useMemo(() => data && {...data, sources: sectionSources(data.sources, capabilities)}, [data, capabilities])};
 }
 // The latest revision as the last read of the watched configuration reported it.
 export function useConfigHead(config: EngineConfig | null) {
@@ -51,6 +59,8 @@ const VERDICTS_KEPT = 64;
 const activeSources = new Set<ReadonlySet<string>>();
 const verdictKey = (source: ConfigSource) => `${source.id}\u0000${source.content_sha256}`;
 const verdictIn = (known: Verdicts, source: ConfigSource) => {
+  // Its text is masked and never matches; only a section of it is written.
+  if (source.sectionsOnly) return true;
   const found = known.get(verdictKey(source));
   return found && found.content === source.content ? found.complete : undefined;
 };
@@ -213,12 +223,15 @@ export function useConfigEditor(refetch: () => unknown, {rethrow = false, shared
         run('save', async signal => {
           setSourceId(source.id);
           if (!source.writable) throw new LocalError('config.readOnly');
-          if (!(await completeSource(source))) throw new LocalError('config.incomplete');
+          if (!source.sectionsOnly && !(await completeSource(source))) throw new LocalError('config.incomplete');
           signal.throwIfAborted();
           const content = typeof candidate === 'string' ? candidate : await candidate(source.content!, request => validateConfig(request, signal));
           signal.throwIfAborted();
           if (content === null) return undefined;
-          if (canValidate && source.kind === 'main' && source.path !== '<redacted>') {
+          const edit = source.sectionsOnly ? changedSection(source.content, content) : null;
+          if (source.sectionsOnly && !edit) throw new LocalError('config.readOnly');
+          // The backend validates a section edit itself, against the text it holds unmasked.
+          if (!edit && canValidate && source.kind === 'main' && source.path !== '<redacted>') {
             const sources = [{id: source.id, path: source.path, content}];
             // A check too large to send is left to the write, which the backend validates itself.
             if (fitsBody(sources, validateBody)) {
@@ -227,8 +240,11 @@ export function useConfigEditor(refetch: () => unknown, {rethrow = false, shared
               if (!check.valid) return {diagnostics: check.diagnostics};
             }
           }
-          const accepted = await withinLimits({content: writeMax, body}, content, {content}, () =>
-            api.replaceConfigSource(source.id, content, etag(source.content_sha256), signal)
+          const sent = edit?.content ?? content;
+          const accepted = await withinLimits({content: writeMax, body}, sent, {content: sent}, () =>
+            edit
+              ? api.replaceConfigSection(source.id, edit.section, sent, etag(source.content_sha256), signal)
+              : api.replaceConfigSource(source.id, sent, etag(source.content_sha256), signal)
           ).catch(async error => {
             // A 409 is a change the If-Match still matched, or another write still activating: nothing was stored and
             // the validated candidate is stale, so the next attempt starts from a fresh read.

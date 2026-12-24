@@ -71,6 +71,14 @@ const calls: Call[] = [
   ['createNode', 201, api => api.createNode({name: 'contract', link: 'anytls://demo@edge.example.net:443'})],
   ['refreshProvider', 202, async api => api.refreshProvider((await first(api.providers().then(list => list.providers)))?.id ?? 'missing')],
   ['updateGeoData', 202, api => api.updateGeodata()],
+  [
+    'replaceHonkConfigSection',
+    202,
+    async api => {
+      const main = await first(api.config().then(config => config.sources));
+      return api.replaceConfigSection(main?.id ?? 'missing', 'routing', 'routing { fallback: direct }', `"${main?.content_sha256}"`);
+    }
+  ],
   ['createConfigSource', 202, api => api.createConfigSource('config.d/contract.dae', '')],
   ['createConfigSource', 422, api => api.createConfigSource('unmatched.dae', '')],
   ['deleteDnsCacheEntry', 200, async api => api.deleteDnsEntry((await first(api.dnsCache().then(list => list.entries)))?.entry_id ?? 'missing')],

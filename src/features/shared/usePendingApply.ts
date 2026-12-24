@@ -2,26 +2,29 @@ import {useRef} from 'react';
 import {getApi} from '../../api/index';
 import {LocalError} from '../../api/error';
 import type {ConfigSource} from '../../api/model';
-import {pendingRules, readConfigFresh, refetchAll, useConfigEditor, usePendingRules, type PendingFailure, type PendingRule} from '../../store';
+import {sectionSources} from '../../dae/sections';
+import {pendingRules, readConfigFresh, refetchAll, useCapabilities, useConfigEditor, usePendingRules, type PendingFailure, type PendingRule} from '../../store';
 import {toast} from '../../ui/ui';
 import {useT} from '../../i18n';
-import {byFile, failureToast, insertRules, partialFailure, ruleFailure} from './pending';
+import {byFile, failureToast, insertRules, nextSection, partialFailure, ruleFailure} from './pending';
 import {ruleWritten} from './ruleNotice';
 
-// How many rules reached their files, and the failure that stopped the rest, if any.
-type ApplyOutcome = {written: number; failure: PendingFailure | null};
+// How many rules reached their files, and the failure that stopped the ones left, if any.
+type ApplyOutcome = {written: number; left: PendingRule[]; failure: PendingFailure | null};
 type FileOutcome = {written: boolean; failure: PendingFailure | null};
 // The new text of a file as it is read just before the write, or null when the edit no longer fits it.
 type FileEdit = (sources: ConfigSource[], source: ConfigSource) => string | null;
 
 const reread = () => void refetchAll();
-// Writes held rules one file at a time, each with its own validation, If-Match and reload, and stops at the first
-// file that fails. Resolves to the outcome, or to undefined when cancelled or while another apply runs. Rules in a
-// written file leave the held list, even when its reload failed; the rest stay for the next attempt. The apply belongs
-// to the held list rather than the page that started it: closing that page leaves it running, so a write the backend
-// accepted is still settled and its rules leave the list instead of being inserted again by the next apply.
+// Writes held rules one file at a time, or one section at a time into a file that takes only sections, each write with
+// its own validation, If-Match and reload, and stops at the first that fails. Resolves to the outcome, or to undefined
+// when cancelled or while another apply runs. Written rules leave the held list, even when the reload failed; the rest
+// stay for the next attempt. The apply belongs to the held list rather than the page that started it: closing that page
+// leaves it running, so a write the backend accepted is still settled and its rules leave the list instead of being
+// inserted again by the next apply.
 export function usePendingApply() {
   const t = useT();
+  const capabilities = useCapabilities().data;
   const editor = useConfigEditor(reread, {rethrow: true, shared: 'pending-apply'});
   const busy = usePendingRules().applying;
   const active = useRef<AbortController | null>(null);
@@ -29,7 +32,7 @@ export function usePendingApply() {
     let sources: ConfigSource[] = [];
     let text: string | null | undefined;
     try {
-      sources = (await readConfigFresh(getApi(), signal)).sources;
+      sources = sectionSources((await readConfigFresh(getApi(), signal)).sources, capabilities);
       if (signal.aborted) return undefined;
       const source = sources.find(source => source.id === sourceId);
       const result = source && (await editor.apply(source, () => (text = edit(sources, source))));
@@ -54,18 +57,26 @@ export function usePendingApply() {
     }
   };
   const writeAll = async (rules: PendingRule[], signal: AbortSignal): Promise<ApplyOutcome | undefined> => {
-    let written = 0;
+    let unwritten = rules;
     for (const group of byFile(rules)) {
-      const outcome = await writeFile(group[0].sourceId, (sources, source) => insertRules(sources, source, group), signal);
-      if (!outcome) return undefined;
-      if (outcome.written) pendingRules.remove(group.map(rule => rule.id));
-      const done = outcome.written ? group.length : 0;
-      // A failed file whose rules still landed counts with the earlier ones; when it is the first, its own failure says so.
-      if (outcome.failure)
-        return {written: written + done, failure: partialFailure(outcome.failure, written && written + done, rules.length - written - done, t)};
-      written += done;
+      let left = group;
+      while (left.length) {
+        let batch = left;
+        const edit: FileEdit = (sources, source) => insertRules(sources, source, (batch = source.sectionsOnly ? nextSection(left) : left));
+        const outcome = await writeFile(left[0].sourceId, edit, signal);
+        if (!outcome) return undefined;
+        const written = rules.length - unwritten.length;
+        if (outcome.written) {
+          pendingRules.remove(batch.map(rule => rule.id));
+          unwritten = unwritten.filter(rule => !batch.includes(rule));
+        }
+        const landed = rules.length - unwritten.length;
+        // A failed write whose rules still landed counts with the earlier ones; when it is the first, its own failure says so.
+        if (outcome.failure) return {written: landed, left: unwritten, failure: partialFailure(outcome.failure, written && landed, unwritten.length, t)};
+        left = left.filter(rule => !batch.includes(rule));
+      }
     }
-    return {written, failure: null};
+    return {written: rules.length, left: [], failure: null};
   };
   const start = async <T>(write: (signal: AbortSignal) => Promise<T>) => {
     if (!pendingRules.begin()) return undefined;

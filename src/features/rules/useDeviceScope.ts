@@ -9,7 +9,7 @@ import {useT} from '../../i18n';
 import {useDialogSession} from '../../shell/draft';
 import {within} from '../../shell/route';
 import type {PageProps} from '../../shell/routes';
-import {useCapabilities, useConfig, useConnections, useDeviceAliases, useRules, type PendingFailure} from '../../store';
+import {useCapabilities, useSectionConfig, useConnections, useDeviceAliases, useRules, type PendingFailure} from '../../store';
 import type {CheckboxChoice} from '../../ui/CheckboxSet';
 import {toast} from '../../ui/ui';
 import {sectionSourceHref} from '../shared/link';
@@ -49,7 +49,7 @@ export type DeviceScopeModel = {
 export function useDeviceScope({go, query}: PageProps): DeviceScopeModel {
   const t = useT();
   const resources = useCapabilities().data?.resources;
-  const config = useConfig(true);
+  const config = useSectionConfig(true);
   const rules = useRules(true);
   const connections = useConnections(undefined, offered(resources, 'connections', {whileLoading: false}));
   const aliases = useDeviceAliases();
