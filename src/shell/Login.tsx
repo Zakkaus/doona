@@ -1,7 +1,7 @@
 import {lazy, Suspense, useState} from 'react';
 import {useT, type Lang} from '../i18n';
 import {useLogin} from './useLogin';
-import {Button, Card, ErrorMessage, Form, InlineAlert, Link, Loading, TextField} from '../ui/ui';
+import {Button, Card, ErrorMessage, Form, InlineAlert, Link, Loading, TextField, VisuallyHidden} from '../ui/ui';
 import LinkOut from '../ui/icons/LinkOut';
 import logo from '../logo.svg';
 import {LoadBoundary} from '../ui/LoadBoundary';
@@ -99,10 +99,15 @@ export function Login({
               </LoadBoundary>
             </div>
           )}
-          <div className="rp-login-head">
-            <h1 className="rp-h1">{connecting ? t('settings.connectTitle') : view.title}</h1>
-            {!connecting && view.note && <p className="rp-login-note">{view.note}</p>}
-          </div>
+          {connecting ? (
+            // The picker above already says it on screen.
+            <VisuallyHidden elementType="h1">{t('login.connectOwn')}</VisuallyHidden>
+          ) : (
+            <div className="rp-login-head">
+              <h1 className="rp-h1">{view.title}</h1>
+              {view.note && <p className="rp-login-note">{view.note}</p>}
+            </div>
+          )}
           <ErrorMessage error={error} onRetry={onRetry} />
           {connecting ? (
             <>

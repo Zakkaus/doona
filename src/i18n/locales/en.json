@@ -1081,6 +1081,7 @@
   "login.noApiNote": "Use a backend build that provides the native API.",
   "login.noApiTitle": "This backend does not provide the native API",
   "login.note": "{backend} requires a Bearer token; it is stored only in this browser and sent in the Authorization header of every request.",
+  "login.ownUrl": "My honk backend URL",
   "login.password": "Password",
   "login.passwordLong": "The password is longer than 128 characters.",
   "login.passwordRequired": "Enter a password.",

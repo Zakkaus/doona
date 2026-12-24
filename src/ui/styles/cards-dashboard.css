@@ -303,7 +303,9 @@
 }
 .rp-login-choice {
   display: flex;
-  margin-bottom: var(--rp-space-8);
+}
+.rp-login-choice + .rp-login-head {
+  margin-top: var(--rp-space-8);
 }
 .rp-login-note {
   margin: var(--rp-space-2) 0 0;
