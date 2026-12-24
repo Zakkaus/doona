@@ -943,6 +943,7 @@
   "login.noApiNote": "请使用提供原生 API 的后端构建。",
   "login.noApiTitle": "此后端未提供原生 API",
   "login.note": "{backend} 要求提供 Bearer Token；Token 仅保存在此浏览器中，并随每个请求的 Authorization 请求头发送。",
+  "login.ownUrl": "我的 honk 后端网址",
   "login.password": "密码",
   "login.passwordLong": "密码超过 128 个字符。",
   "login.passwordRequired": "请输入密码。",

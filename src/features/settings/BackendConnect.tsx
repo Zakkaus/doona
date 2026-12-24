@@ -22,7 +22,7 @@ export function BackendConnect() {
     >
       {result && <ConnectionAlert result={result} />}
       <TextField
-        label={t('ui.backendUrl')}
+        label={t('login.ownUrl')}
         name="api"
         value={form.api}
         placeholder={apiPlaceholder}

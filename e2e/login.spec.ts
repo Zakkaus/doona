@@ -10,7 +10,8 @@ test.describe('the demo', () => {
   test('shows the sign-in page first, filled with the demo account, and signing in enters it', async ({page}) => {
     await page.goto('/#/activity');
     const login = page.locator('.rp-login-page');
-    await expect(login.getByRole('heading', {level: 1})).toHaveText('Connect to a backend');
+    await expect(login.getByRole('heading', {level: 1})).toHaveText('Connect my honk');
+    await expect(login.getByLabel('My honk backend URL', {exact: true})).toBeVisible();
     await login.getByRole('radio', {name: 'View the demo'}).click();
     await expect(login.getByRole('heading', {level: 1})).toHaveText('Sign in');
     await expect(login).toContainText('Connecting to Demo');
