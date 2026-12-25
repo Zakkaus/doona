@@ -18,7 +18,6 @@ import {
   providerRows,
   nodeRowView,
   probeKindLines,
-  providerRowView,
   keptOptions,
   providerCreate,
   providerChanges,
@@ -29,6 +28,7 @@ import {
   customGroup,
   subscriptionNameError
 } from './view';
+import {providerRowView} from './providerRow';
 import {translate, type Translator} from '../../i18n';
 import {readChainEntries, readNodeEntries} from '../../dae/nodes';
 import {readGroupEntries} from '../../dae/groups';

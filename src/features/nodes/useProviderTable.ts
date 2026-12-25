@@ -5,7 +5,8 @@ import {useProviderRefresh} from '../../store';
 import {toast, toastFailure, type Help} from '../../ui/ui';
 import {type MainSourceEdit} from '../../store/mainSource';
 import {type SubscriptionText} from '../../dae/subscriptions';
-import {providerRowView, type ProviderRow} from './view';
+import {providerRowView} from './providerRow';
+import type {ProviderRow} from './view';
 import type {useRefreshAll} from '../shared/useRefreshAll';
 
 type ProviderTableInput = {

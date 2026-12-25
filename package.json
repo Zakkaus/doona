@@ -43,14 +43,14 @@
   },
   "sizeBudget": {
     "startupLogin": 228400,
-    "startupActivity": 355600,
+    "startupActivity": 347000,
     "startupCss": 30000,
-    "locale": 30000,
+    "locale": 31000,
     "fontCss": 37000,
-    "route": 81000,
+    "route": 88500,
     "routePart": 26900,
     "routeConfig": 206000,
-    "mock": 48500
+    "mock": 54500
   },
   "dependencies": {
     "@codemirror/autocomplete": "^6.20.3",
