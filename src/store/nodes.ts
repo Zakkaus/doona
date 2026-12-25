@@ -2,11 +2,10 @@ import {useCallback, useEffect, useState} from 'react';
 import {MAX_PAGE, poll} from './cadence';
 import {ApiError, LocalError} from '../api/error';
 import {getApi} from '../api/index';
-import type {HealthObservation, Node, NodeCreate, OperationAccepted, ProviderCreate, ProviderList} from '../api/model';
+import type {Capabilities, HealthObservation, Node, NodeCreate, OperationAccepted, ProbeRequest, ProbeResult, ProviderCreate, ProviderList} from '../api/model';
 import {gated, pageSize, useResource, walk} from './resource';
 import {activationError, finished, settle, useAction, type SucceededResult} from './action';
 import {optionsProbe, probeChoices, probeDefaults, probeFallback, useProbeOptions} from './probeOptions';
-import {foldFamilies} from '../api/selectors';
 import {engineOf} from '../api/engines';
 import {useCapabilities, useVersion} from './runtime';
 // One node with its health rows' last successful samples (embed-v2), read while a card that shows them is open. It
@@ -169,6 +168,12 @@ export function useNodeManage(refetch: () => void) {
     removeNode: useCallback((id: string) => run(id, signal => write('node_delete', api.deleteNode(id, signal), signal)), [api, run, write])
   };
 }
+// A backend can limit probe requests per minute, so where it takes many nodes in one job they go out together. The default
+// probe has one transport, so a node takes one result per address family.
+function probeJobs(probes: Capabilities['resources']['probes'] | undefined, nodes: Node[]): Node[][] {
+  const size = probes?.targets?.includes('nodes') ? Math.floor(probes.limits!.max_results_per_job / probes.ip_versions!.length) : 1;
+  return Array.from({length: Math.ceil(nodes.length / size)}, (_, i) => nodes.slice(i * size, (i + 1) * size));
+}
 export function useNodeProbe(refetch: () => void) {
   const stored = useProbeOptions();
   const api = getApi();
@@ -177,8 +182,16 @@ export function useNodeProbe(refetch: () => void) {
   const {busy, run, cancel} = useAction<string>({rethrow: true});
   const choices = useCallback((node: Node) => probeChoices(capabilities.data, 'node', undefined, [node.protocol], engine), [capabilities.data, engine]);
   const one = useCallback(
-    async (node: Node, options: typeof stored, signal: AbortSignal) => {
-      const request = optionsProbe(capabilities.data, {type: 'node', node_id: node.id}, options, undefined, [node.protocol], engine);
+    async (nodes: Node[], options: typeof stored, signal: AbortSignal) => {
+      const target: ProbeRequest['target'] = nodes.length === 1 ? {type: 'node', node_id: nodes[0].id} : {type: 'nodes', node_ids: nodes.map(node => node.id)};
+      const request = optionsProbe(
+        capabilities.data,
+        target,
+        options,
+        undefined,
+        nodes.map(node => node.protocol),
+        engine
+      );
       if (!request) return;
       const accepted = await api.startProbe(request, signal);
       const result = await settle(api, accepted, signal);
@@ -187,32 +200,39 @@ export function useNodeProbe(refetch: () => void) {
     },
     [api, capabilities.data, engine, refetch]
   );
-  const probe = useCallback((node: Node, options = stored) => run(node.id, signal => one(node, options, signal)), [stored, run, one]);
+  const probe = useCallback((node: Node, options = stored) => run(node.id, signal => one([node], options, signal)), [stored, run, one]);
   const probeMany = useCallback(
     (nodes: Node[], progress: (done: number) => void) =>
       run('*', async signal => {
+        const jobs = probeJobs(capabilities.data?.resources.probes, nodes);
+        // A job of many nodes already tests them side by side, so such jobs run one after another.
+        const lanes = jobs.length < nodes.length ? 1 : 4;
         let next = 0,
           tested = 0,
           unavailable = 0;
         await Promise.all(
-          Array.from({length: Math.min(4, nodes.length)}, async () => {
-            while (!signal.aborted && next < nodes.length) {
-              const node = nodes[next++];
+          Array.from({length: lanes}, async () => {
+            while (!signal.aborted && next < jobs.length) {
+              const job = jobs[next++];
+              let rows: ProbeResult['results'] | undefined;
               try {
-                const result = await one(node, probeDefaults, signal);
-                if (signal.aborted) break;
-                if (foldFamilies(result?.results.filter(row => row.member_id === node.id) ?? [])?.state !== 'healthy') unavailable++;
-              } catch {
-                if (signal.aborted) break;
-                unavailable++;
+                rows = (await one(job, probeDefaults, signal))?.results;
+              } catch (error) {
+                // One node that is gone refuses the whole job; halving it leaves only that node out.
+                if (job.length > 1 && error instanceof ApiError && error.status === 404) {
+                  jobs.push(job.splice(job.length >> 1), job);
+                  continue;
+                }
               }
-              progress(++tested);
+              if (signal.aborted) break;
+              unavailable += job.filter(node => !rows?.some(row => row.member_id === node.id && row.state === 'healthy')).length;
+              progress((tested += job.length));
             }
           })
         );
         return {tested, unavailable};
       }),
-    [run, one]
+    [capabilities.data, run, one]
   );
   return {busy, probe, choices, probeMany, cancel};
 }

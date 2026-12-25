@@ -2008,7 +2008,7 @@ export interface components {
                 };
                 probes?: {
                     available: boolean;
-                    targets?: ("node" | "group")[];
+                    targets?: ("node" | "nodes" | "group")[];
                     kinds?: components["schemas"]["ProbeKind"][];
                     transports?: components["schemas"]["Transport"][];
                     ip_versions?: components["schemas"]["IpVersion"][];
@@ -3278,18 +3278,23 @@ export interface components {
                 }[];
             })[];
         };
-        ProbeTarget: components["schemas"]["NodeProbeTarget"] | components["schemas"]["GroupProbeTarget"];
+        ProbeTarget: components["schemas"]["NodeProbeTarget"] | components["schemas"]["NodesProbeTarget"] | components["schemas"]["GroupProbeTarget"];
         NodeProbeTarget: {
             /** @constant */
             type: "node";
             node_id: string;
+        };
+        NodesProbeTarget: {
+            /** @constant */
+            type: "nodes";
+            node_ids: string[];
         };
         GroupProbeTarget: {
             /** @constant */
             type: "group";
             group_id: string;
         };
-        ProbeTargetResponse: components["schemas"]["NodeProbeTarget"] | components["schemas"]["GroupProbeTarget"];
+        ProbeTargetResponse: components["schemas"]["ProbeTarget"];
         ProbeMembers: ("direct" | "leaves") | string[];
         /** @description The schema does not restrict kind and transport combinations. tcp_connect and http run over tcp; dns runs over tcp, udp or both. Any other combination parses and returns 422 unsupported_value. The kind fixes the health purpose that results report: tcp_connect and http test data, dns tests dns. */
         ProbeRequest: {
@@ -3302,7 +3307,7 @@ export interface components {
             members: components["schemas"]["ProbeMembers"];
             /** @enum {string} */
             warmth: "cold" | "warm";
-        } & unknown;
+        } & (unknown & unknown & unknown);
         ProbeResultItem: {
             member_id: string;
             resolved_leaf_node_id: string | null;

@@ -62,7 +62,7 @@ test('selects subscription rows for testing without offering removal and sends o
   await expect(page.locator('.rp-toast').filter({hasText: /^Tested 2, unavailable /})).toBeVisible();
   await expect(testSelected).toBeEnabled();
   const probes = requests.filter(request => request.method() === 'POST' && new URL(request.url()).pathname === '/api/v1/probes');
-  expect(probes.map(request => request.postDataJSON().target.node_id).sort()).toEqual(chosen.map(node => node.id).sort());
+  expect(probes.flatMap(request => request.postDataJSON().target.node_ids).sort()).toEqual(chosen.map(node => node.id).sort());
   await expect(page.getByRole('button', {name: /^Remove selected/})).toHaveCount(0);
   await page.getByRole('button', {name: 'Clear', exact: true}).filter({hasText: 'Clear'}).click();
   await expect(page.getByRole('button', {name: 'Test all', exact: true})).toBeVisible();

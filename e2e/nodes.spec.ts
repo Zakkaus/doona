@@ -2409,7 +2409,7 @@ test('tests all filtered nodes and sorts by latency once', async ({page}) => {
   await page.getByRole('button', {name: 'Test all', exact: true}).click();
   await expect(page.locator('.rp-toast')).toContainText('Tested 2, unavailable');
   const probes = requests.filter(request => request.method() === 'POST' && request.url().endsWith('/probes'));
-  expect(probes.map(request => request.postDataJSON().target.node_id).sort()).toEqual(ids.sort());
+  expect(probes.flatMap(request => request.postDataJSON().target.node_ids).sort()).toEqual(ids.sort());
   await expect(table.getByRole('columnheader', {name: /^Latency/})).toHaveAttribute('aria-sort', 'ascending');
   await table.getByRole('columnheader', {name: /^Node/}).click();
   await expect(table.getByRole('columnheader', {name: /^Node/})).toHaveAttribute('aria-sort', 'ascending');
