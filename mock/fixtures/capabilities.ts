@@ -106,7 +106,7 @@ export const capabilities: Capabilities = {
     groups: {available: true, config_patch: true, selection: true, max_patch_operations: 32, can_delete: true, can_create: true},
     probes: {
       available: true,
-      targets: ['node', 'group'],
+      targets: ['node', 'nodes', 'group'],
       kinds: ['tcp_connect', 'http', 'dns'],
       transports: ['tcp', 'udp'],
       ip_versions: ['ipv4', 'ipv6'],

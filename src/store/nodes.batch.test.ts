@@ -3,13 +3,19 @@ import {createMockApi} from '../../mock';
 import type {Api} from '../api/api';
 import {actionCell} from './action';
 import {useNodeProbe} from './nodes';
+import type {Capabilities} from '../api/model';
 import {capabilities} from '../../mock/fixtures';
 import {deferred} from './testHelpers';
 
-const state = vi.hoisted(() => ({engine: 'honk', api: null as unknown as Api, cell: null as unknown as ReturnType<typeof actionCell>}));
+const state = vi.hoisted(() => ({
+  engine: 'honk',
+  api: null as unknown as Api,
+  cell: null as unknown as ReturnType<typeof actionCell>,
+  capabilities: null as unknown as Capabilities
+}));
 vi.mock('react', async original => ({...(await original<typeof import('react')>()), useCallback: (callback: unknown) => callback}));
 vi.mock('../api/index', () => ({getApi: () => state.api}));
-vi.mock('./runtime', () => ({useCapabilities: () => ({data: capabilities}), useVersion: () => ({data: {engine: {name: state.engine}}})}));
+vi.mock('./runtime', () => ({useCapabilities: () => ({data: state.capabilities}), useVersion: () => ({data: {engine: {name: state.engine}}})}));
 vi.mock('./probeOptions', async original => ({
   ...(await original<typeof import('./probeOptions')>()),
   useProbeOptions: () => ({choice: 'dns_udp', family: 'ipv6', cold: true, leaves: true})
@@ -25,6 +31,9 @@ vi.mock('./action', async original => ({
 beforeEach(() => {
   vi.useFakeTimers();
   state.engine = 'honk';
+  // A backend that takes one node per job; the batch test lists `nodes` again.
+  state.capabilities = structuredClone(capabilities);
+  state.capabilities.resources.probes.targets = ['node', 'group'];
   state.api = createMockApi();
   state.cell = actionCell(state.api);
 });
@@ -99,4 +108,37 @@ it('sends cold single and batch probes for dae HTTP and SSR nodes even when warm
     ['http', 'cold', ['tcp']],
     ['http', 'cold', ['tcp']]
   ]);
+});
+
+it('sends many nodes in one job, up to the result limit, where the backend takes them', async () => {
+  state.capabilities = structuredClone(capabilities);
+  // Two address families per node, so three nodes fit in a job.
+  state.capabilities.resources.probes.limits!.max_results_per_job = 7;
+  const nodes = (await state.api.nodes({limit: 100})).nodes.filter(node => node.protocol !== 'block').slice(0, 8);
+  const start = vi.spyOn(state.api, 'startProbe');
+  const progress = vi.fn();
+  const sent = useNodeProbe(vi.fn()).probeMany(nodes, progress);
+  await vi.runAllTimersAsync();
+  const ids = nodes.map(node => node.id);
+  expect(start.mock.calls.map(([request]) => request.target)).toEqual([
+    {type: 'nodes', node_ids: ids.slice(0, 3)},
+    {type: 'nodes', node_ids: ids.slice(3, 6)},
+    {type: 'nodes', node_ids: ids.slice(6)}
+  ]);
+  expect(progress.mock.calls.map(([done]) => done)).toEqual([3, 6, 8]);
+  const down = nodes.filter(node => !node.health.some(row => row.transport === 'tcp' && row.state === 'healthy'));
+  expect(await sent).toEqual({tested: 8, unavailable: down.length});
+});
+
+it('still tests the other nodes of a job refused for one that is gone', async () => {
+  state.capabilities = structuredClone(capabilities);
+  const healthy = (await state.api.nodes({limit: 100})).nodes
+    .filter(node => node.health.some(row => row.transport === 'tcp' && row.state === 'healthy'))
+    .slice(0, 4);
+  const nodes = [...healthy.slice(0, 2), {...healthy[0], id: 'gone'}, ...healthy.slice(2)];
+  const progress = vi.fn();
+  const sent = useNodeProbe(vi.fn()).probeMany(nodes, progress);
+  await vi.runAllTimersAsync();
+  expect(await sent).toEqual({tested: 5, unavailable: 1});
+  expect(progress).toHaveBeenLastCalledWith(5);
 });

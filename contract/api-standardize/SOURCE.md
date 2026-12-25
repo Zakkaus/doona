@@ -1,6 +1,6 @@
 Pin: honk ea7a33b93 fixture + group delete from honk #597
 
-SHA-256: 0bf443ee9c926b402285b0acc3fca0b2682dd096d74a34fbfc754374c39c7ef8
+SHA-256: 881fa42f944dccf23df47d1cf2b872f418ca01f6b3424c91bae08e87771e6f49
 
 openapi.yaml is `crates/honk-core/tests/fixtures/native_api_openapi.yaml` from
 daeuniverse/honk `main` at commit ea7a33b93, the merge of honk pull request 483
@@ -51,6 +51,10 @@ Deviations from the fixture:
   fixture in daeuniverse/honk pull request 658 at e12256363, still open. The two
   `config_section_edit` members are required there; here they are optional, so a
   honk without them still conforms.
+- NodesProbeTarget with its places in ProbeTarget, ProbeTargetResponse and the
+  `resources.probes.targets` values, and the ProbeRequest rules that name it,
+  come from the fixture on daeuniverse/honk `main` (honk pull request 641) and
+  equal it. A backend that does not list `nodes` still conforms.
 - The other changes honk made to its fixture after ea7a33b93 are not taken.
 - HonkRevisionDetail.files inlines the `path` and `sha256` properties
   instead of a $ref into HonkRevision.sources.items, which openapi-typescript

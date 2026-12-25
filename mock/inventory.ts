@@ -358,7 +358,7 @@ export function createInventory(
       signal?.throwIfAborted();
       const probes = capabilities.resources.probes;
       if (!probes.available) throw new ApiError(404, 'capability_not_supported', 'Probes are unavailable');
-      if (request.target.type === 'node' && request.members !== undefined) throw new ApiError(400, 'invalid_request', 'Node probes must not specify members');
+      if (request.target.type !== 'group' && request.members !== undefined) throw new ApiError(400, 'invalid_request', 'Node probes must not specify members');
       const versions = request.ip_version === 'any' ? (['ipv4', 'ipv6'] as const) : [request.ip_version];
       if (
         !probes.targets?.includes(request.target.type) ||
@@ -375,11 +375,12 @@ export function createInventory(
               'Group'
             )
           : undefined;
-      if (target.type === 'node')
-        found(
-          nodes.find(n => n.id === target.node_id),
-          'Node'
-        );
+      if (target.type !== 'group')
+        for (const id of target.type === 'node' ? [target.node_id] : target.node_ids)
+          found(
+            nodes.find(n => n.id === id),
+            'Node'
+          );
       if (
         !request.transport.length ||
         request.transport.some(t => group && !group.capabilities.probe_transports.includes(t)) ||
@@ -401,7 +402,7 @@ export function createInventory(
       }
       const members = ids.length;
       const limits = probes.limits!;
-      if (members > limits.max_members_per_job || members * request.transport.length * versions.length > limits.max_results_per_job)
+      if ((group && members > limits.max_members_per_job) || members * request.transport.length * versions.length > limits.max_results_per_job)
         throw new ApiError(413, 'request_too_large', 'Probe exceeds the advertised member or result limit');
       const input = structuredClone(request);
       return enqueue('probe', () => probeResult(input, nodes, groups, new Date().toISOString()));

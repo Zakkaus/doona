@@ -27,7 +27,7 @@ export function resolveLeaf(id: string, network: 'tcp' | 'udp', nodes: Node[], g
 export function probeMembers(request: ProbeRequest, nodes: Node[], groups: Group[]): string[] {
   const target = request.target;
   const group = target.type === 'group' ? groups.find(g => g.id === target.group_id) : undefined;
-  let ids = target.type === 'node' ? [target.node_id] : group!.members.map(m => m.id);
+  let ids = target.type === 'node' ? [target.node_id] : target.type === 'nodes' ? target.node_ids : group!.members.map(m => m.id);
   const members = request.members;
   if (Array.isArray(members)) ids = ids.filter(id => members.includes(id));
   if (request.members === 'leaves') {

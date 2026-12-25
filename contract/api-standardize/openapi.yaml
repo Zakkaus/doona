@@ -271,6 +271,7 @@ paths:
                         available: true
                         targets:
                           - node
+                          - nodes
                           - group
                         kinds:
                           - tcp_connect
@@ -8881,6 +8882,7 @@ components:
                     type: string
                     enum:
                       - node
+                      - nodes
                       - group
                 kinds:
                   type: array
@@ -12272,6 +12274,7 @@ components:
       unevaluatedProperties: false
       oneOf:
         - $ref: '#/components/schemas/NodeProbeTarget'
+        - $ref: '#/components/schemas/NodesProbeTarget'
         - $ref: '#/components/schemas/GroupProbeTarget'
     NodeProbeTarget:
       type: object
@@ -12285,6 +12288,18 @@ components:
         node_id:
           type: string
           minLength: 1
+    NodesProbeTarget:
+      type: object
+      additionalProperties: false
+      required: [type, node_ids]
+      properties:
+        type: {type: string, const: nodes}
+        node_ids:
+          type: array
+          minItems: 1
+          maxItems: 256
+          uniqueItems: true
+          items: {type: string, format: uuid}
     GroupProbeTarget:
       type: object
       required:
@@ -12298,9 +12313,7 @@ components:
           type: string
           minLength: 1
     ProbeTargetResponse:
-      oneOf:
-        - $ref: '#/components/schemas/NodeProbeTarget'
-        - $ref: '#/components/schemas/GroupProbeTarget'
+      $ref: '#/components/schemas/ProbeTarget'
     ProbeMembers:
       oneOf:
         - type: string
@@ -12355,13 +12368,23 @@ components:
               target:
                 properties:
                   type:
-                    const: node
+                    enum: [node, nodes]
                 required:
                   - type
           then:
             not:
               required:
                 - members
+        - if:
+            anyOf:
+              - properties: {ip_version: {const: any}}
+              - properties: {transport: {minItems: 2}}
+          then:
+            properties: {target: {properties: {node_ids: {maxItems: 128}}}}
+        - if:
+            properties: {ip_version: {const: any}, transport: {minItems: 2}}
+          then:
+            properties: {target: {properties: {node_ids: {maxItems: 64}}}}
     ProbeResultItem:
       type: object
       required:
