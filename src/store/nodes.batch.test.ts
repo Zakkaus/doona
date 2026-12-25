@@ -1,6 +1,7 @@
 import {afterEach, beforeEach, expect, it, vi} from 'vitest';
 import {createMockApi} from '../../mock';
 import type {Api} from '../api/api';
+import {ApiError} from '../api/error';
 import {actionCell} from './action';
 import {useNodeProbe} from './nodes';
 import type {Capabilities} from '../api/model';
@@ -141,4 +142,19 @@ it('still tests the other nodes of a job refused for one that is gone', async ()
   await vi.runAllTimersAsync();
   expect(await sent).toEqual({tested: 5, unavailable: 1});
   expect(progress).toHaveBeenLastCalledWith(5);
+});
+
+it('still tests the other nodes of a job refused for one that another probe is testing', async () => {
+  state.capabilities = structuredClone(capabilities);
+  const nodes = (await state.api.nodes({limit: 100})).nodes
+    .filter(node => node.health.some(row => row.transport === 'tcp' && row.state === 'healthy'))
+    .slice(0, 4);
+  const start = state.api.startProbe;
+  state.api.startProbe = vi.fn(async (request, signal) => {
+    if (JSON.stringify(request.target).includes(nodes[1].id)) throw new ApiError(429, 'rate_limited', 'busy', null, null, 1);
+    return start(request, signal);
+  });
+  const sent = useNodeProbe(vi.fn()).probeMany(nodes, vi.fn());
+  await vi.runAllTimersAsync();
+  expect(await sent).toEqual({tested: 4, unavailable: 1});
 });
