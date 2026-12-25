@@ -1,6 +1,7 @@
 import {expect, it} from 'vitest';
 import {translate, type Translator} from '../../i18n';
-import {changeTypedInterval, draftInterval, intervalItems, intervalProblem, intervalText, intervalTyped, startTyping} from './subscription';
+import {changeTypedInterval, draftInterval, intervalItems, intervalProblem, intervalTyped, startTyping} from './subscription';
+import {intervalText} from './providerRow';
 
 const t: Translator = (key, params) => translate('en', key, params);
 

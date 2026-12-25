@@ -1,15 +1,8 @@
 import {parseInterval} from '../../dae/subscriptions';
+import {intervalText} from './providerRow';
 import type {Key, Translator} from '../../i18n';
-import {formatDuration} from '../../i18n/format';
 
 const intervals = [3600, 21600, 43200, 86400];
-export function intervalText(seconds: number, locale: string, t: Translator) {
-  return seconds === 0
-    ? t('nodes.manualOnly')
-    : seconds % 3600 === 0
-      ? t('nodes.everyHours', {n: seconds / 3600})
-      : t('nodes.everyDuration', {duration: formatDuration(String(seconds), locale)});
-}
 
 // A draft interval is '' while untouched, a preset's seconds, or a typed whole number and its unit ("90m", "2h"), as
 // the controls hold it until it is saved.
