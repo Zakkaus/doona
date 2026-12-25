@@ -218,8 +218,9 @@ export function useNodeProbe(refetch: () => void) {
               try {
                 rows = (await one(job, probeDefaults, signal))?.results;
               } catch (error) {
-                // One node that is gone refuses the whole job; halving it leaves only that node out.
-                if (job.length > 1 && error instanceof ApiError && error.status === 404) {
+                // One node that is gone, or that another probe is testing (a 429 that asks for one second, where a spent
+                // request quota asks for more), refuses the whole job; halving it leaves only that node out.
+                if (job.length > 1 && error instanceof ApiError && (error.status === 404 || (error.status === 429 && error.retryAfter === 1))) {
                   jobs.push(job.splice(job.length >> 1), job);
                   continue;
                 }
