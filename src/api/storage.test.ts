@@ -31,6 +31,7 @@ it('keeps the keys browsers already hold', () => {
     'doona-flows-columns',
     'doona-policy-folds',
     'doona-alive-only',
+    'doona-node-region',
     'doona-getting-started',
     'doona-dismissed-notices',
     'doona-device-aliases',

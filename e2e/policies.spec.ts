@@ -51,6 +51,21 @@ test('policies select a member, pin one network, release and test the group', as
   expect(controls[3].postDataJSON()).toMatchObject({target: {type: 'group', group_id: 'gaming'}, transport: ['tcp']});
 });
 
+test('the region filter of the node lists stays after a reload', async ({page}) => {
+  await page.goto('/#/policies');
+  const group = page.getByRole('region', {name: 'proxy', exact: true});
+  const region = group.getByRole('button', {name: 'Region', exact: true});
+  await expect(region).toHaveText('All regions');
+  await region.click();
+  await page.getByRole('menuitemradio', {name: /^HK/}).click();
+  await expect(region).toHaveText('HK');
+  await expect(group.getByRole('row', {name: /^日本/})).toHaveCount(0);
+  await page.reload();
+  await expect(region).toHaveText('HK');
+  await expect(group.getByRole('row', {name: /^香港/}).first()).toBeVisible();
+  await expect(group.getByRole('row', {name: /^日本/})).toHaveCount(0);
+});
+
 test('rapid node switches paint only the current selection with ordinary motion', async ({page}) => {
   await page.emulateMedia({reducedMotion: 'no-preference'});
   const {api} = await mockBackend(page);

@@ -34,6 +34,8 @@ export const storageKeys = {
   policyFolds: 'doona-policy-folds',
   // Whether the node grids list only available nodes, for every group; see features/policies/aliveOnly.ts.
   aliveOnly: 'doona-alive-only',
+  // The region the node grids are filtered by, for every group; see features/policies/nodeRegion.ts.
+  nodeRegion: 'doona-node-region',
   gettingStarted: 'doona-getting-started',
   // The page notices the reader closed, per backend; see features/shared/useDismissed.ts.
   dismissedNotices: 'doona-dismissed-notices',
