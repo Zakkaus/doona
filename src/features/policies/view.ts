@@ -317,11 +317,13 @@ export function nodeGridView(
   const big = nodes.length > 12;
   const counts = new Map<string, number>();
   for (const node of nodes) counts.set(node.region, (counts.get(node.region) ?? 0) + 1);
+  // The saved region may have no node in this group: list them all then, and keep the choice for the other groups.
+  const region = counts.has(filter.region) ? filter.region : 'all';
   const shown = big
     ? nodes.filter(
         node =>
           (!filter.q || contains(node.name, filter.q) || (!!node.source && contains(node.source, filter.q))) &&
-          (filter.region === 'all' || node.region === filter.region) &&
+          (region === 'all' || node.region === region) &&
           (!filter.aliveOnly || node.healthy)
       )
     : nodes;
@@ -331,11 +333,12 @@ export function nodeGridView(
   return {
     big,
     shown,
+    region,
     regions: [
       {id: 'all', label: t('policy.allRegions')},
       ...[...counts].sort((a, b) => b[1] - a[1]).map(([id, count]) => ({id, label: id === '?' ? '—' : id, desc: formatNumber(count, locale)}))
     ],
-    regionLabel: filter.region === 'all' ? t('policy.allRegions') : filter.region === '?' ? '—' : filter.region,
+    regionLabel: region === 'all' ? t('policy.allRegions') : region === '?' ? '—' : region,
     count: down ? t('policy.membersDown', {n: shown.length, down}) : t('policy.members', {n: shown.length})
   };
 }

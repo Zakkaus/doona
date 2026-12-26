@@ -157,6 +157,10 @@ it('filters large grids by region and observed health without mutating member or
   expect(nodes[0].id).toBe('0');
   expect(view.regions).toContainEqual({id: 'HK', label: 'HK', desc: '3'});
   expect(view.count).toBe(t('policy.members', {n: 2}));
+  // A saved region that this group has no node of lists every region.
+  const elsewhere = nodeGridView(nodes, {q: '', region: 'JP', sort: 'latency', aliveOnly: false}, contains, t, 'en-US');
+  expect(elsewhere).toMatchObject({region: 'all', regionLabel: t('policy.allRegions')});
+  expect(elsewhere.shown).toHaveLength(nodes.length);
   const small = nodeGridView(nodes.slice(0, 2), {q: 'missing', region: '?', sort: 'latency', aliveOnly: true}, contains, t, 'en-US');
   expect(small.shown.map(node => node.id)).toEqual(['0', '1']);
 });
