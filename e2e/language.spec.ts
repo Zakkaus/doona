@@ -188,6 +188,26 @@ test.describe('language loading', () => {
     expect(await page.evaluate(() => localStorage.getItem('doona-lang'))).toBe('en');
   });
 
+  test('keeps the current language when the messages of a page opened meanwhile do not load', async ({page}) => {
+    await page.addInitScript(() => (window.requestIdleCallback = () => 0));
+    expectLoadFailures(page, localeChunk('zh-CN'));
+    let release!: () => void;
+    const held = new Promise<void>(resolve => (release = resolve));
+    await page.route(localeChunk('zh-CN'), async route => {
+      if (route.request().url().includes('-rest-')) return route.abort();
+      await held;
+      await route.continue();
+    });
+    await page.goto('/#/activity');
+    await page.getByRole('button', {name: 'Language', exact: true}).click();
+    await page.getByRole('menuitemradio', {name: '简体中文'}).click();
+    await page.locator('.rp-nav[href="#/logs"]').click();
+    await expect(page.getByRole('heading', {level: 1})).toHaveText(translate('en', 'nav.logs'));
+    release();
+    await expect(page.getByText(translate('en', 'shell.langUnavailable', {name: '简体中文'}))).toBeVisible();
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en-US');
+  });
+
   test('declares the SC font faces only once zh-CN is chosen, before the page renders in it', async ({page}) => {
     const scFaces = () => page.evaluate(() => [...document.fonts].filter(face => face.family.replace(/["']/g, '') === 'Noto Sans SC').length);
     await page.goto('/#/settings?card=appearance');

@@ -5,7 +5,7 @@ import {consumeProfileReadError} from '../api/profiles';
 import {storageKeys} from '../api/storage';
 import {readSettings, writeSetting} from './preferences';
 import type {SettingsContext} from './preferences';
-import {FONT, LANGS, languages, LOCALE, loadLanguage, pageDirection, translate, useT, type Lang} from '../i18n';
+import {FONT, LANGS, languages, LOCALE, loadForSwitch, pageDirection, translate, useT, type Lang} from '../i18n';
 import {toast} from '../ui/Toast';
 import {isMac} from '../ui/hooks';
 import {features} from './registry';
@@ -50,7 +50,7 @@ export function useShellController(initial: Lang) {
   // The page keeps its language until the new catalogue has loaded; of several quick choices, the last one wins.
   const pickLang = useCallback((next: Lang) => {
     wanted.current = next;
-    loadLanguage(next).then(
+    loadForSwitch(next).then(
       () => {
         if (wanted.current !== next) return;
         shown.current = next;
