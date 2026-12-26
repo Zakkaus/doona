@@ -19,11 +19,11 @@ type LogRow = {
   // Marks the records the stream lost between the rows around it.
   gap: boolean;
 };
-// A record never changes once appended, so its row is computed once per locale and reused across publications.
-const rows = new WeakMap<LogRecord, {locale: string; row: LogRow}>();
+// A record never changes once appended, so its row is computed once per translator (a palette can reword it) and reused across publications.
+const rows = new WeakMap<LogRecord, {t: LabelFn; locale: string; row: LogRow}>();
 function logRow(record: LogRecord & {id: string}, locale: string, t: LabelFn): LogRow {
   const hit = rows.get(record);
-  if (hit && hit.locale === locale) return hit.row;
+  if (hit && hit.t === t && hit.locale === locale) return hit.row;
   const row: LogRow = {
     id: record.id,
     timestamp: localTime(record.ts, locale),
@@ -42,7 +42,7 @@ function logRow(record: LogRecord & {id: string}, locale: string, t: LabelFn): L
             .join(' ')
         : '')
   };
-  rows.set(record, {locale, row});
+  rows.set(record, {t, locale, row});
   return row;
 }
 export function logView(

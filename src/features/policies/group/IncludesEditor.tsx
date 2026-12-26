@@ -69,7 +69,7 @@ export function IncludesEditor({model: m}: {model: GroupDialogView}) {
         />
       )}
       <SearchMultiSelect
-        label={t('nav.nodes')}
+        label={t('policy.pickNodes')}
         searchLabel={t('nodes.search')}
         summary={m.includes.nodeSummary}
         description={m.includes.count}
