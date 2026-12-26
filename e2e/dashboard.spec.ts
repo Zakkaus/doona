@@ -145,6 +145,17 @@ test('a card says when the backend does not provide its data, and a card title s
   const backend = await mockBackend(page);
   // A backend without the usage extension, as dae: today's usage has nothing to read.
   (backend.capabilities.extensions!['x-honk'] as {runtime_usage: {available: boolean}}).runtime_usage.available = false;
+  // Failures the proxy outbound reports, which the card shows once it has taken a read.
+  const outbounds = tile(page, 'outbounds');
+  let failed = 37;
+  backend.handlers['GET runtime/outbounds'] = async () => {
+    const usage = await backend.api.runtimeOutbounds();
+    return {...usage, outbounds: usage.outbounds.map(row => (row.name === 'proxy' ? {...row, errors: String(failed)} : row))};
+  };
+  const taken = async (count: number) => {
+    failed = count;
+    await expect(outbounds.getByText(`${count} failures`)).toBeVisible({timeout: 15_000});
+  };
   // The clock runs until the data time is checked, then stands still so the read times are exact.
   const start = Date.parse('2026-12-15T00:00:00Z');
   await page.clock.install({time: start});
@@ -153,7 +164,6 @@ test('a card says when the backend does not provide its data, and a card title s
   await expect(usage.locator('.rp-card')).toBeVisible();
   await expect(usage.getByText('Not provided by the backend', {exact: true})).toBeVisible();
   // The outbound usage card has read, so its title names when and how often; the words are worked out as it opens.
-  const outbounds = tile(page, 'outbounds');
   await outbounds.scrollIntoViewIfNeeded();
   await expect(outbounds.locator('.rp-skeleton-group')).toHaveCount(0);
   const title = outbounds.locator('.rp-card .rp-h3 [data-tip]');
@@ -172,12 +182,13 @@ test('a card says when the backend does not provide its data, and a card title s
     await expect(page.getByRole('tooltip')).toHaveCount(0);
     await page.mouse.move(0, 0);
   };
-  // Right after a poll answers none is due for five seconds, so stopping the clock a minute on brings exactly one, which
-  // answers at that minute: the outbounds read every 5 s.
-  await read();
-  const minute = read();
+  // Right after the card takes a read none is due for five seconds, so stopping the clock a minute on brings exactly one,
+  // which answers at that minute: the outbounds read every 5 s. A response alone is too early to stop the clock, since the
+  // card plans its next read only once it has taken this one.
+  await taken(41);
+  failed = 42;
   await page.clock.pauseAt(start + 60_000);
-  await minute;
+  await taken(42);
   await expect(await tip(1000)).toHaveText('Updated 1 second ago, every 5 sec');
   await shut();
   // Opened again later, the tip works its words out anew.
@@ -188,7 +199,11 @@ test('a card says when the backend does not provide its data, and a card title s
   const next = read();
   await page.clock.fastForward(2000);
   await next;
-  await expect(await tip(1000)).toHaveText('Updated 1 second ago, every 5 sec');
+  // Nothing on the card shows that it took the same figures, so the tip is opened again until it has.
+  await expect(async () => {
+    await shut();
+    await expect(await tip(1000)).toHaveText('Updated 1 second ago, every 5 sec', {timeout: 500});
+  }).toPass({timeout: 15_000});
 });
 
 test('the layout control swaps the preset in the draft; Cancel drops it and Done keeps it through a reload', async ({page}) => {
