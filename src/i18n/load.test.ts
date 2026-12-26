@@ -117,6 +117,32 @@ it('retries a failed stage after its reader recovers', async () => {
   }
 });
 
+it('switches the language only with the messages of a page opened meanwhile', async () => {
+  const i18n = await import('./index');
+  vi.stubGlobal('localStorage', {getItem: () => 'en'});
+  let offline = true;
+  let release!: () => void;
+  const core = new Promise<void>(resolve => (release = resolve));
+  const read = async (lang: string, stage: string): Promise<Partial<Catalogue>> => {
+    if (lang === 'zh-CN' && stage === 'core') await core;
+    if (lang === 'zh-CN' && stage === 'rest' && offline) throw new Error('offline');
+    return {[`ui.${stage}`]: `${lang} ${stage}`};
+  };
+  try {
+    await i18n.loadLanguage('en', read);
+    const switched = i18n.loadForSwitch('zh-CN', read);
+    // The page opens in the shown language, whose messages arrive.
+    await i18n.withCatalogue('rest', () => Promise.resolve('page'))();
+    release();
+    await expect(switched).rejects.toThrow('offline');
+    offline = false;
+    await i18n.loadForSwitch('zh-CN', read);
+    expect(i18n.translate('zh-CN', 'ui.rest' as Key)).toBe('zh-CN rest');
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});
+
 it('waits for the requested stage but not a later stage already in flight', async () => {
   const i18n = await import('./index');
   let releaseActivity!: () => void;

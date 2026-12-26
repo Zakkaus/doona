@@ -114,6 +114,15 @@ export function loadLanguage(lang: Lang, read: Reader = readCatalogue): Promise<
   }
   return current.promise;
 }
+// Loads a language to switch the page to. A page opened meanwhile raises the stage but waits only for the language still
+// shown, so its parts are loaded here before the switch, and a part that fails keeps the page in its language.
+export async function loadForSwitch(lang: Lang, read?: Reader): Promise<void> {
+  let stage: number;
+  do {
+    stage = reached;
+    await loadLanguage(lang, read);
+  } while (reached > stage);
+}
 // The parts up to `stage` of every language this page loads, now and later. Only the shown language's parts, with
 // English for a partial language, can fail the stage; another language's failed part loads again with that language.
 export function loadStage(stage: Stage): Promise<void> {
