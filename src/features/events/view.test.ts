@@ -23,6 +23,16 @@ it('exports only the selected event kind while preserving raw data', () => {
   ]);
 });
 
+it('rebuilds a row already shown when the palette rewords its kind', () => {
+  const events: ApiEvent[] = [
+    {id: 'runtime', event: 'runtime.updated', data: {instance_id: 'instance', observed_at: '2026-01-01T00:00:01Z', href: '/api/v1/runtime'}}
+  ];
+  const reworded: Translator = (key, params) => t(key === 'event.k.runtimeUpdated' ? 'palette.qiangguoNationNews' : key, params);
+  const kind = (label: Translator) => eventsView(events, 'runtime.updated', false, false, 200, 'en-US', label, ['runtime.updated']).rows[0].kindText;
+  expect(kind(reworded)).toBe(t('palette.qiangguoNationNews'));
+  expect(kind(t)).toBe(t('event.k.runtimeUpdated'));
+});
+
 it('offers only advertised event kinds and resets an unsupported selection', () => {
   const view = eventsView([], 'flow.updated', true, true, 200, 'en-US', t, ['stream.ready', 'runtime.updated']);
   expect(view.kind).toBe('all');

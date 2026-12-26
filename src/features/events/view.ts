@@ -49,11 +49,11 @@ export function eventLinks(event: ApiEvent, t: LabelFn, resources: Resources): E
       return [];
   }
 }
-// An event never changes once received, so its row is built once per locale and set of resources, and the table sees the same object.
-const rows = new WeakMap<ApiEvent, {locale: string; resources: Resources; row: EventRow}>();
+// An event never changes once received, so its row is built once per translator (a palette can reword it) and set of resources, and the table sees the same object.
+const rows = new WeakMap<ApiEvent, {t: LabelFn; locale: string; resources: Resources; row: EventRow}>();
 function eventRow(event: ApiEvent, locale: string, t: LabelFn, lost: boolean, resources: Resources): EventRow {
   const hit = rows.get(event);
-  if (hit && hit.locale === locale && hit.resources === resources) return hit.row;
+  if (hit && hit.t === t && hit.locale === locale && hit.resources === resources) return hit.row;
   const summary = lost ? {key: 'event.lostHistory' as const} : eventSummary(event, t);
   const row = {
     id: eventKey(event),
@@ -66,7 +66,7 @@ function eventRow(event: ApiEvent, locale: string, t: LabelFn, lost: boolean, re
     links: eventLinks(event, t, resources),
     event
   };
-  rows.set(event, {locale, resources, row});
+  rows.set(event, {t, locale, resources, row});
   return row;
 }
 

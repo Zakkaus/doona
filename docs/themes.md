@@ -29,7 +29,7 @@ Each palette supplies surface, text, accent, chart, highlight and shadow tokens.
 
 Glass tokens load through [src/ui/styles/glass.css](../src/ui/styles/glass.css), alongside the material styles. Preserve this separate loading path when changing a Glass palette. The Halloween stylesheet, with its card art and the logo it swaps in, loads the same way, only for that palette.
 
-In the Qiangguo palette, a running state reads Improving; unavailable and degraded states read Severe test. In the Halloween palette they read Haunting and Cursed. These wording overrides are defined in `src/shell/palettes.ts` and the locale catalogues.
+In the Qiangguo palette, a running state reads Improving; unavailable and degraded states read Severe test. Failures read Strategic retreat and Logs reads The reckoning; page names, dashboard cards, log levels and the other status words change in the same tone. In the Halloween palette the running and unavailable states read Haunting and Cursed. These wording overrides are defined in `src/shell/palettes.ts` and the locale catalogues.
 
 ## Add or update a palette
 

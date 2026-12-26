@@ -41,6 +41,12 @@ const stageOf = node => {
   return null;
 };
 
+// A palette's `words` map (src/shell/palettes.ts) names the key it replaces on the left, which it never shows itself.
+const isReworded = node => {
+  const map = node.parent.parent?.parent;
+  return ts.isPropertyAssignment(node.parent) && node.parent.name === node && map && ts.isPropertyAssignment(map) && map.name.getText() === 'words';
+};
+
 // Every application module with the keys it names and its imports, each edge marked with the stage that starts there.
 export function scanModules(root, keys) {
   const modules = new Map();
@@ -52,7 +58,7 @@ export function scanModules(root, keys) {
     const named = new Set();
     const edges = [];
     const visit = node => {
-      if (ts.isStringLiteralLike(node) && keys.has(node.text)) named.add(node.text);
+      if (ts.isStringLiteralLike(node) && keys.has(node.text) && !isReworded(node)) named.add(node.text);
       if (
         ts.isCallExpression(node) &&
         ts.isIdentifier(node.expression) &&

@@ -23,7 +23,9 @@ it('reads the China and Halloween palette words for their statuses and the catal
   expect(render('en', 'qiangguo/qiangguo', 'ui.unavailable')).toBe('Severe test');
   expect(render('zh-TW', 'qiangguo/qiangguo', 'lifecycle.running')).toBe(translate('zh-TW', 'palette.qiangguoGood'));
   expect(render('zh-CN', 'qiangguo/qiangguo', 'lifecycle.degraded')).toBe(translate('zh-CN', 'palette.qiangguoBad'));
-  expect(render('en', 'qiangguo/qiangguo', 'lifecycle.failed')).toBe('Failed');
+  expect(render('en', 'qiangguo/qiangguo', 'lifecycle.failed')).toBe('Strategic retreat');
+  expect(render('zh-TW', 'qiangguo/qiangguo', 'nav.logs')).toBe(translate('zh-TW', 'palette.qiangguoLogs'));
+  expect(render('en', DEFAULT_PALETTE, 'lifecycle.failed')).toBe('Failed');
   expect(render('en', 'qiangguo/qiangguo', 'theme.light')).toBe('Day shift');
   expect(render('en', 'qiangguo/qiangguo', 'theme.dark')).toBe('Night shift');
   expect(render('zh-TW', 'qiangguo/qiangguo', 'theme.dark')).toBe(translate('zh-TW', 'palette.qiangguoDark'));

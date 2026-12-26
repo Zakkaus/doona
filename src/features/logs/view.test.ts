@@ -23,6 +23,13 @@ it('keeps structured fields readable in rows and lossless in chronological expor
   expect(view.levels.map(level => level.id)).toEqual(['error']);
 });
 
+it('rebuilds a row already shown when the palette rewords its level', () => {
+  const records = [{id: 'one', ts: '2026-01-01T00:00:02Z', level: 'error' as const, target: 'dns', message: 'failed', fields: null}];
+  const reworded: Translator = (key, params) => t(key === 'log.level.error' ? 'palette.qiangguoError' : key, params);
+  expect(logView(records, ['error'], undefined, 'en-US', reworded).rows[0].levelText).toBe(t('palette.qiangguoError'));
+  expect(logView(records, ['error'], undefined, 'en-US', t).rows[0].levelText).toBe('Error');
+});
+
 it('keeps a record without a target and exports a dash for it', () => {
   const records = [{id: 'r', ts: '2026-01-01T00:00:00Z', level: 'info' as const, target: null, message: 'started', fields: null}];
   expect(logView(records, ['info'], undefined, 'en-US', t).rows[0].target).toBeNull();
