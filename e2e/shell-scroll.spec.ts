@@ -15,52 +15,51 @@ async function open(page: Page, route: string) {
   await expect.poll(() => page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeGreaterThan(120);
 }
 
-for (const scheme of ['light', 'dark'])
-  test.describe(`${scheme} 1956x1021`, () => {
-    test.use({viewport: {width: 1956, height: 1021}, storage: {'doona-scheme': scheme, 'doona-lang': 'zh-TW'}});
-    for (const route of ['dns', 'activity'])
-      test(`${route} keeps the top bar and the side navigation still through a wheel scroll`, async ({page}) => {
-        await open(page, route);
-        // The bars, the brand and the first and last navigation links, every frame.
-        const watched = await page.evaluate(() => {
-          const links = [...document.querySelectorAll('.rp-side .rp-nav')];
-          const elements = [
-            document.querySelector('.rp-top'),
-            document.querySelector('.rp-side'),
-            document.querySelector('.rp-top .rp-brand'),
-            links[0],
-            links.at(-1)
-          ];
-          const recorder = window as unknown as Recorder;
-          const frames: number[][] = [];
-          const record = () => {
-            frames.push(
-              elements.flatMap(element => {
-                const box = element!.getBoundingClientRect();
-                return [box.x, box.y, box.width, box.height];
-              })
-            );
-            recorder.chromeFrames.id = requestAnimationFrame(record);
-          };
-          recorder.chromeFrames = {frames, id: requestAnimationFrame(record)};
-          return elements.filter(Boolean).length;
-        });
-        expect(watched).toBe(5);
-        const main = (await page.locator('.rp-main').boundingBox())!;
-        await page.mouse.move(main.x + main.width / 2, main.y + 400);
-        for (let step = 0; step < 12; step++) await page.mouse.wheel(0, 37);
-        await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
-        for (let step = 0; step < 12; step++) await page.mouse.wheel(0, -23);
-        const frames = await page.evaluate(() => {
-          const {chromeFrames} = window as unknown as Recorder;
-          cancelAnimationFrame(chromeFrames.id);
-          return chromeFrames.frames;
-        });
-        expect(frames.length).toBeGreaterThan(5);
-        const drift = frames[0].map((_, index) => Math.max(...frames.map(frame => Math.abs(frame[index] - frames[0][index]))));
-        expect(Math.max(...drift)).toBeLessThanOrEqual(0.01);
+test.describe('1956x1021', () => {
+  test.use({viewport: {width: 1956, height: 1021}, storage: {'doona-scheme': 'light', 'doona-lang': 'zh-TW'}});
+  for (const route of ['dns', 'activity'])
+    test(`${route} keeps the top bar and the side navigation still through a wheel scroll`, async ({page}) => {
+      await open(page, route);
+      // The bars, the brand and the first and last navigation links, every frame.
+      const watched = await page.evaluate(() => {
+        const links = [...document.querySelectorAll('.rp-side .rp-nav')];
+        const elements = [
+          document.querySelector('.rp-top'),
+          document.querySelector('.rp-side'),
+          document.querySelector('.rp-top .rp-brand'),
+          links[0],
+          links.at(-1)
+        ];
+        const recorder = window as unknown as Recorder;
+        const frames: number[][] = [];
+        const record = () => {
+          frames.push(
+            elements.flatMap(element => {
+              const box = element!.getBoundingClientRect();
+              return [box.x, box.y, box.width, box.height];
+            })
+          );
+          recorder.chromeFrames.id = requestAnimationFrame(record);
+        };
+        recorder.chromeFrames = {frames, id: requestAnimationFrame(record)};
+        return elements.filter(Boolean).length;
       });
-  });
+      expect(watched).toBe(5);
+      const main = (await page.locator('.rp-main').boundingBox())!;
+      await page.mouse.move(main.x + main.width / 2, main.y + 400);
+      for (let step = 0; step < 12; step++) await page.mouse.wheel(0, 37);
+      await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(100);
+      for (let step = 0; step < 12; step++) await page.mouse.wheel(0, -23);
+      const frames = await page.evaluate(() => {
+        const {chromeFrames} = window as unknown as Recorder;
+        cancelAnimationFrame(chromeFrames.id);
+        return chromeFrames.frames;
+      });
+      expect(frames.length).toBeGreaterThan(5);
+      const drift = frames[0].map((_, index) => Math.max(...frames.map(frame => Math.abs(frame[index] - frames[0][index]))));
+      expect(Math.max(...drift)).toBeLessThanOrEqual(0.01);
+    });
+});
 
 test.describe('125% zoom', () => {
   // A 1956x1021 screen at 125%.

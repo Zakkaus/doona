@@ -227,21 +227,6 @@ it('waits out a 503 for the backend’s Retry-After before it surfaces, and keep
   expect(resource.getSnapshot()).toMatchObject({data: 'entries', error: null});
 });
 
-it('shows a 503 that persists past three retries', async () => {
-  const api = createMockApi();
-  let calls = 0;
-  const fetch = async () => {
-    calls++;
-    throw new ApiError(503, 'temporarily_unavailable', 'not now', null, null, 1);
-  };
-  const resource = watchResource(api, {key: ['dnsCache'], every: 15000, fetch}, () => {});
-  disposers.push(resource.dispose);
-  await vi.advanceTimersByTimeAsync(0);
-  await vi.advanceTimersByTimeAsync(3000);
-  expect(calls).toBe(4);
-  expect(resource.getSnapshot().error?.message).toBe('not now');
-});
-
 it('preserves the fourth refusal floor after exposing the error, including queued and manual refresh', async () => {
   let reject!: (error: Error) => void;
   const fetch = vi

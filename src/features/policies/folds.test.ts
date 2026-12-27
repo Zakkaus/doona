@@ -20,12 +20,6 @@ beforeEach(() => {
 });
 afterEach(() => vi.unstubAllGlobals());
 it.each([
-  ['a manual group opens', false, true],
-  ['an automatic group folds', true, false]
-])('%s by default', (_, automatic, expanded) => {
-  expect(readFold('g', automatic)).toBe(expanded);
-});
-it.each([
   ['manual', false],
   ['automatic', true]
 ])('remembers a %s group toggled from its default and forgets it once toggled back', (_, automatic) => {

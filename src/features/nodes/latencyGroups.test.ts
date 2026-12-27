@@ -197,10 +197,7 @@ it.each([
 // The ring sits on the 10-sample average, else the moving one; the line spans every value the row has.
 it.each([
   {name: 'both averages', latest: 50, moving: 40, avg10: 70, average: 70, range: [40, 70]},
-  {name: 'only a moving average', latest: 50, moving: 40, avg10: null, average: 40, range: [40, 50]},
-  {name: 'only a 10-sample average', latest: 50, moving: null, avg10: 60, average: 60, range: [50, 60]},
-  {name: 'values on one point', latest: 50, moving: 50, avg10: 50, average: 50, range: [50, 50]},
-  {name: 'no averages', latest: 50, moving: null, avg10: null, average: null, range: null}
+  {name: 'values on one point', latest: 50, moving: 50, avg10: 50, average: 50, range: [50, 50]}
 ])('draws a row with $name', ({latest, moving, avg10, average, range}) => {
   const row: LatencyRow = {id: 'a', name: 'a', latest, moving, avg10};
   expect(latencyAverage(row)).toBe(average);

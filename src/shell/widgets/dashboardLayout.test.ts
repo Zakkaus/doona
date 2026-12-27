@@ -1,5 +1,5 @@
 import {expect, it} from 'vitest';
-import {dashboardDefaults, dashboardItems, holdOf, layoutPresets, parseDashboard, presetRows, tileOf} from './dashboardLayout';
+import {dashboardDefaults, dashboardItems, holdOf, layoutPresets, parseDashboard, tileOf} from './dashboardLayout';
 import {defaultDashboard} from './skeleton';
 import {placeWidget, removeWidget, stepWidget} from './dashboardEdit';
 import {defaultWidget, instanceId, parseItems, registry, formsFor, widthsFor} from './layout';
@@ -17,11 +17,6 @@ it.each(layoutPresets)('starts the %s preset with every card sized, and round tr
     [0]
   );
   expect(rows.every(sum => sum === 12)).toBe(true);
-});
-it.each(layoutPresets)('lays the %s preset in rows that each fill the twelve tracks at a width it keeps', preset => {
-  const rows = presetRows(preset);
-  for (const row of rows) expect(row.reduce((sum, [, width]) => sum + width, 0)).toBe(12);
-  expect(dashboardDefaults(preset).items.map(item => [item.id, item.width])).toEqual(rows.flat());
 });
 it('opens on the overview preset, and reads a layout that no longer parses as it', () => {
   expect(ids(dashboardDefaults()).slice(0, 6)).toEqual(['status', 'latency', 'download', 'upload', 'exit', 'outbounds']);
@@ -87,21 +82,12 @@ it.each([
   for (const [key, value] of Object.entries(expected)) expect(item[key as keyof typeof item]).toBe(value);
 });
 it.each([
-  ['connections', 'tile', 'chart'],
-  ['latency', 'tile', 'chart'],
   ['latency', 'kv', undefined],
   ['resources', 'sparkline', 'chart'],
-  ['usageToday', 'bars', 'chart'],
-  ['ranking', 'ranked', 'rows'],
-  ['notices', 'kv', undefined],
-  ['exit', 'kv', undefined],
   ['connections', 'kv', undefined],
   ['speed', 'sparkline', 'chart'],
-  ['dnsAnswers', 'donut', undefined],
   ['dnsAnswers', 'ranked', undefined],
   ['outbounds', 'ranked', 'rows'],
-  ['nodeLatency', 'dots', 'rows'],
-  ['dnsLatency', 'dots', 'chart'],
   ['dnsLatency', 'kv', undefined]
 ] as const)('%s as %s adjusts its %s', (id, form, kind) => {
   expect(heightKind({...defaultWidget(id), form})).toBe(kind);

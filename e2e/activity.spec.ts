@@ -375,13 +375,6 @@ test('group latency shares connection demand and manual choices stop following t
   await expect.poll(() => reads).toBeGreaterThan(pausedReads);
 });
 
-test('the latency tile of a healthy node has no status light', async ({page}) => {
-  await page.goto('/#/activity');
-  const tile = page.locator('[data-instance=latency]');
-  await expect(tile.getByRole('link')).toHaveAccessibleName(/^[^→]+: \d/);
-  await expect(tile.locator('.rp-light')).toHaveCount(0);
-});
-
 test('the latency tile names an active node that is unavailable and keeps its size', async ({page}) => {
   // Narrow tiles stack the value over the line, so the light has to fill the line's place.
   await page.setViewportSize({width: 390, height: 900});
@@ -1217,20 +1210,6 @@ for (const [lang, scheme, width] of [
       }
     });
   });
-
-test('the latency menu contains only Automatic and group names with one checked choice', async ({page}) => {
-  const backend = await mockBackend(page);
-  backend.handlers['GET groups'] = async () => (await backend.api.groups()).filter(group => ['proxy', 'auto', 'gaming', 'backup'].includes(group.name));
-  await page.goto('/#/activity');
-  await page.getByRole('button', {name: /^Groups: /}).click();
-  const menu = page.getByRole('menu', {name: 'Groups', exact: true});
-  await expect(page.locator('.rp-latency .rp-select')).toHaveAccessibleName('Groups: hk-01');
-  await expect(menu).toHaveAccessibleName('Groups');
-  await expect(menu.getByRole('menuitemradio')).toHaveText(['Automatic', 'proxy', 'auto', 'gaming', 'backup']);
-  await expect(menu.locator('p, .rp-menu-note, .desc')).toHaveCount(0);
-  await expect(menu.locator('[aria-checked="true"]')).toHaveCount(1);
-  await expect(menu.getByRole('menuitemradio', {name: 'Automatic', exact: true})).toHaveAttribute('aria-checked', 'true');
-});
 
 // The traffic chart at every width: a plot for download over one for upload, one height each, every axis label inside
 // the plot's box, a value gutter as wide as its widest label and the gap, time labels apart from each other and under

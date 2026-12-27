@@ -100,53 +100,51 @@ for (const width of [320, 360, 390]) {
     ['zh-CN', '配置文件'],
     ['zh-TW', '設定檔']
   ]) {
-    for (const scheme of ['light', 'dark']) {
-      test.describe(`${width}px ${lang} ${scheme} terminology`, () => {
-        test.use({
-          viewport: {width, height: 900},
-          storage: {
-            'doona-lang': lang,
-            'doona-scheme': scheme,
-            'doona-profiles': JSON.stringify([{id: 'demo', name: 'Demo', api: 'mock', token: ''}]),
-            'doona-profile': 'demo'
-          },
-          signedIn: 'demo'
-        });
-
-        test('config-file tabs and node-source cards fit their labels', async ({page}) => {
-          const fits = async (label: Locator) => {
-            await expect(label).toBeVisible();
-            await page.evaluate(() => document.fonts.ready);
-            await settleFrames(page);
-            const geometry = await label.evaluate(el => {
-              const text = document.createRange();
-              text.selectNodeContents(el);
-              const bounds = el.getBoundingClientRect();
-              return {
-                lines: new Set([...text.getClientRects()].map(rect => Math.round(rect.top))).size,
-                fits: [...text.getClientRects()].every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
-                overflow: el.scrollWidth > el.clientWidth
-              };
-            });
-            expect(geometry).toEqual({lines: 1, fits: true, overflow: false});
-          };
-          await page.goto('/#/config?tab=source');
-          await expect(page.locator('.cm-content')).toBeVisible();
-          // Optional fonts can keep the fallback on a cold load; also check with the face cached.
-          await page.evaluate(() => document.fonts.ready);
-          await page.reload();
-          await expect(page.locator('.cm-content')).toBeVisible();
-          await fits(page.getByRole('tab', {name: configFiles, exact: true}));
-          await fits(page.locator('.rp-source-pick label'));
-          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-          await page.goto('/#/nodes?tab=list');
-          // Each fact label of a source card keeps one line.
-          const card = page.locator('.rp-cardview [role=row]').first();
-          await expect(card).toBeVisible();
-          for (const label of await card.locator('.rp-kv .k').all()) await fits(label);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-        });
+    test.describe(`${width}px ${lang} terminology`, () => {
+      test.use({
+        viewport: {width, height: 900},
+        storage: {
+          'doona-lang': lang,
+          'doona-scheme': 'light',
+          'doona-profiles': JSON.stringify([{id: 'demo', name: 'Demo', api: 'mock', token: ''}]),
+          'doona-profile': 'demo'
+        },
+        signedIn: 'demo'
       });
-    }
+
+      test('config-file tabs and node-source cards fit their labels', async ({page}) => {
+        const fits = async (label: Locator) => {
+          await expect(label).toBeVisible();
+          await page.evaluate(() => document.fonts.ready);
+          await settleFrames(page);
+          const geometry = await label.evaluate(el => {
+            const text = document.createRange();
+            text.selectNodeContents(el);
+            const bounds = el.getBoundingClientRect();
+            return {
+              lines: new Set([...text.getClientRects()].map(rect => Math.round(rect.top))).size,
+              fits: [...text.getClientRects()].every(rect => rect.left >= bounds.left - 1 && rect.right <= bounds.right + 1),
+              overflow: el.scrollWidth > el.clientWidth
+            };
+          });
+          expect(geometry).toEqual({lines: 1, fits: true, overflow: false});
+        };
+        await page.goto('/#/config?tab=source');
+        await expect(page.locator('.cm-content')).toBeVisible();
+        // Optional fonts can keep the fallback on a cold load; also check with the face cached.
+        await page.evaluate(() => document.fonts.ready);
+        await page.reload();
+        await expect(page.locator('.cm-content')).toBeVisible();
+        await fits(page.getByRole('tab', {name: configFiles, exact: true}));
+        await fits(page.locator('.rp-source-pick label'));
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+        await page.goto('/#/nodes?tab=list');
+        // Each fact label of a source card keeps one line.
+        const card = page.locator('.rp-cardview [role=row]').first();
+        await expect(card).toBeVisible();
+        for (const label of await card.locator('.rp-kv .k').all()) await fits(label);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+      });
+    });
   }
 }

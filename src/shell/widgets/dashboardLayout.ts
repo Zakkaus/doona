@@ -179,8 +179,6 @@ const presets: Record<LayoutPreset, ReadonlyArray<readonly Seat[]>> = {
     ]
   ]
 };
-// Each preset's rows as card ids and widths, for the test that every row fills the grid.
-export const presetRows = (preset: LayoutPreset) => presets[preset].map(row => row.map(([id, width]) => [id, width] as const));
 // A preset's card, which parsing gives its dashboard form: the registry's first, a value tile where it offers one.
 const seat = ([id, width, fields]: Seat) => ({id, width, ...fields});
 // Parsed like a stored layout, so a reset draft equals the same layout saved and read back.

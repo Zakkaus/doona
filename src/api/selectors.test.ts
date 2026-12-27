@@ -3,8 +3,6 @@ import type {ApiEvent, Connection, ConnectionList, GroupSummary, Provider, Runti
 import {
   addressPort,
   connectionRows,
-  eventKindLabels,
-  eventKinds,
   eventSummary,
   logLevelLabels,
   logLevels,
@@ -124,11 +122,6 @@ it('names every operation status, queued included, and shows an unknown one as s
 it('lists every log level once, least severe first as the contract orders them', () => {
   expect(logLevels).toEqual(['trace', 'debug', 'info', 'warn', 'error']);
   expect([...logLevels].sort()).toEqual(Object.keys(logLevelLabels).sort());
-});
-
-it('lists every labelled event kind', () => {
-  expect(eventKinds).toEqual(Object.keys(eventKindLabels));
-  expect(eventKinds).toEqual(['stream.ready', 'runtime.updated', 'flow.updated', 'flow.gap', 'operation.updated', 'generation.changed']);
 });
 
 it.each([

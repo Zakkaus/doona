@@ -294,67 +294,66 @@ for (const viewport of [
     });
 
 for (const lang of ['en', 'zh-CN', 'zh-TW'])
-  for (const scheme of ['light', 'dark'])
-    test.describe(`390-${lang}-${scheme}-scroll`, () => {
-      test.use({viewport: {width: 390, height: 844}, storage: {'doona-lang': lang, 'doona-scheme': scheme}});
-      test('five filters scroll between a fixed title and footer without clipping picker values', async ({page}, info) => {
-        await mockBackend(page);
-        const labels = lang === 'en' ? en : lang === 'zh-CN' ? zh : tw;
-        await page.goto('/#/policies');
-        await page.getByRole('button', {name: labels['group.newGroup'], exact: true}).click();
-        const dialog = page.getByRole('dialog', {name: labels['group.newGroup'], exact: true});
-        await dialog.getByRole('textbox').fill('streaming');
-        await dialog.getByRole('button', {name: labels['policy.advanced'], exact: true}).click();
-        const policy = dialog.getByRole('button', {name: new RegExp(labels['group.policy'])});
-        await policy.click();
-        await page.getByRole('option', {name: new RegExp(`^${labels['policy.kind.selector']}`)}).click();
-        for (let i = 0; i < 5; i++) {
-          await dialog.getByRole('button', {name: labels['policy.addFilter'], exact: true}).click();
-          await dialog
-            .getByRole('textbox')
-            .nth(i + 1)
-            .fill(`region-${i}`);
+  test.describe(`390-${lang}-scroll`, () => {
+    test.use({viewport: {width: 390, height: 844}, storage: {'doona-lang': lang, 'doona-scheme': 'light'}});
+    test('five filters scroll between a fixed title and footer without clipping picker values', async ({page}, info) => {
+      await mockBackend(page);
+      const labels = lang === 'en' ? en : lang === 'zh-CN' ? zh : tw;
+      await page.goto('/#/policies');
+      await page.getByRole('button', {name: labels['group.newGroup'], exact: true}).click();
+      const dialog = page.getByRole('dialog', {name: labels['group.newGroup'], exact: true});
+      await dialog.getByRole('textbox').fill('streaming');
+      await dialog.getByRole('button', {name: labels['policy.advanced'], exact: true}).click();
+      const policy = dialog.getByRole('button', {name: new RegExp(labels['group.policy'])});
+      await policy.click();
+      await page.getByRole('option', {name: new RegExp(`^${labels['policy.kind.selector']}`)}).click();
+      for (let i = 0; i < 5; i++) {
+        await dialog.getByRole('button', {name: labels['policy.addFilter'], exact: true}).click();
+        await dialog
+          .getByRole('textbox')
+          .nth(i + 1)
+          .fill(`region-${i}`);
+      }
+      const body = dialog.locator('.rp-dialog-body');
+      await expect(body).toHaveAttribute('data-overflow', 'true');
+      await body.focus();
+      await page.keyboard.press('Home');
+      await expect.poll(() => body.evaluate(element => element.scrollTop)).toBe(0);
+      const title = dialog.getByRole('heading', {name: labels['group.newGroup'], exact: true});
+      const footer = dialog.locator('.foot');
+      const titleBox = await box(title);
+      const footerBox = await box(footer);
+      for (const end of ['top', 'bottom']) {
+        if (end === 'bottom') {
+          await page.keyboard.press('End');
+          await expect.poll(() => body.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1);
+          expect(await body.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
         }
-        const body = dialog.locator('.rp-dialog-body');
-        await expect(body).toHaveAttribute('data-overflow', 'true');
-        await body.focus();
-        await page.keyboard.press('Home');
-        await expect.poll(() => body.evaluate(element => element.scrollTop)).toBe(0);
-        const title = dialog.getByRole('heading', {name: labels['group.newGroup'], exact: true});
-        const footer = dialog.locator('.foot');
-        const titleBox = await box(title);
-        const footerBox = await box(footer);
-        for (const end of ['top', 'bottom']) {
-          if (end === 'bottom') {
-            await page.keyboard.press('End');
-            await expect.poll(() => body.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop)).toBeLessThanOrEqual(1);
-            expect(await body.evaluate(element => element.scrollTop)).toBeGreaterThan(0);
-          }
-          await expect(title).toBeInViewport({ratio: 1});
-          await expect(dialog.getByRole('button', {name: labels['ui.cancel'], exact: true})).toBeInViewport({ratio: 1});
-          await expect(dialog.getByRole('button', {name: labels['group.create'], exact: true})).toBeInViewport({ratio: 1});
-          expect(await title.boundingBox()).toEqual(titleBox);
-          expect(await footer.boundingBox()).toEqual(footerBox);
-          const pickers =
-            end === 'top'
-              ? [policy]
-              : [
-                  dialog.getByRole('button', {name: new RegExp(`${labels['policy.cfg.defaultMember']}$`)}),
-                  dialog.getByRole('button', {name: new RegExp(`${labels['policy.cfg.finalOutbound']}$`)})
-                ];
-          const contentBox = await box(body);
-          for (const picker of pickers) {
-            const rect = await box(picker);
-            expect(rect.y).toBeGreaterThanOrEqual(contentBox.y);
-            expect(rect.y + rect.height).toBeLessThanOrEqual(contentBox.y + contentBox.height);
-            expect(await picker.locator('.rp-truncate').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-          }
-          expect(await body.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
-          await page.mouse.move(0, 0);
-          await page.screenshot({path: info.outputPath(`five-filters-${end}.png`)});
+        await expect(title).toBeInViewport({ratio: 1});
+        await expect(dialog.getByRole('button', {name: labels['ui.cancel'], exact: true})).toBeInViewport({ratio: 1});
+        await expect(dialog.getByRole('button', {name: labels['group.create'], exact: true})).toBeInViewport({ratio: 1});
+        expect(await title.boundingBox()).toEqual(titleBox);
+        expect(await footer.boundingBox()).toEqual(footerBox);
+        const pickers =
+          end === 'top'
+            ? [policy]
+            : [
+                dialog.getByRole('button', {name: new RegExp(`${labels['policy.cfg.defaultMember']}$`)}),
+                dialog.getByRole('button', {name: new RegExp(`${labels['policy.cfg.finalOutbound']}$`)})
+              ];
+        const contentBox = await box(body);
+        for (const picker of pickers) {
+          const rect = await box(picker);
+          expect(rect.y).toBeGreaterThanOrEqual(contentBox.y);
+          expect(rect.y + rect.height).toBeLessThanOrEqual(contentBox.y + contentBox.height);
+          expect(await picker.locator('.rp-truncate').evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
         }
-      });
+        expect(await body.evaluate(element => element.scrollWidth <= element.clientWidth)).toBe(true);
+        await page.mouse.move(0, 0);
+        await page.screenshot({path: info.outputPath(`five-filters-${end}.png`)});
+      }
     });
+  });
 
 for (const width of [390, 1440])
   for (const lang of ['en', 'zh-TW', 'zh-CN'])

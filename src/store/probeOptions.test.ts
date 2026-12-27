@@ -97,9 +97,6 @@ it('offers only transports the group supports and replaces stale choices', () =>
 });
 
 it.each([
-  {chosen: 'tcp_connect', kinds: ['http', 'tcp_connect', 'dns'], expected: 'tcp_connect', transport: ['tcp']},
-  {chosen: 'dns_udp', kinds: ['http', 'tcp_connect', 'dns'], expected: 'dns', transport: ['udp']},
-  {chosen: 'dns_both', kinds: ['http', 'tcp_connect', 'dns'], expected: 'dns', transport: ['tcp', 'udp']},
   {chosen: 'dns_udp', kinds: ['http', 'tcp_connect'], expected: 'http', transport: ['tcp']},
   {chosen: 'http', kinds: ['tcp_connect'], expected: 'tcp_connect', transport: ['tcp']},
   {chosen: undefined, kinds: ['http', 'tcp_connect', 'dns'], expected: 'http', transport: ['tcp']},

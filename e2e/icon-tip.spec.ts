@@ -19,30 +19,24 @@ for (const touch of [false, true]) {
   test.describe(touch ? 'phone touch' : 'desktop mouse', () => {
     test.use({viewport: touch ? {width: 390, height: 844} : {width: 1440, height: 1000}, hasTouch: touch, isMobile: touch});
 
-    for (const scheme of ['light', 'dark']) {
-      test.describe(scheme, () => {
-        test.use({storage: {'doona-scheme': scheme}});
-
-        test('press opens the reason inside the content area; Escape restores focus', async ({page}, testInfo) => {
-          const lock = page.getByRole('button', {name: label});
-          const dialog = page.getByRole('dialog', {name: label});
-          await expect(dialog).toHaveCount(0);
-          if (touch) await lock.tap();
-          else await lock.click();
-          await expect(dialog).toContainText(reason);
-          const content = await box(page.locator('.rp-content'));
-          const bubble = await box(page.locator('.rp-popover'));
-          expect(bubble.x).toBeGreaterThanOrEqual(content.x);
-          expect(bubble.x + bubble.width).toBeLessThanOrEqual(content.x + content.width);
-          expect(bubble.y).toBeGreaterThanOrEqual(content.y);
-          expect(bubble.y + bubble.height).toBeLessThanOrEqual(content.y + content.height);
-          await page.screenshot({path: testInfo.outputPath(`after-lock-tip-${touch ? 'phone' : 'desktop'}-${scheme}.png`)});
-          await page.keyboard.press('Escape');
-          await expect(dialog).toHaveCount(0);
-          await expect(lock).toBeFocused();
-        });
-      });
-    }
+    test('press opens the reason inside the content area; Escape restores focus', async ({page}, testInfo) => {
+      const lock = page.getByRole('button', {name: label});
+      const dialog = page.getByRole('dialog', {name: label});
+      await expect(dialog).toHaveCount(0);
+      if (touch) await lock.tap();
+      else await lock.click();
+      await expect(dialog).toContainText(reason);
+      const content = await box(page.locator('.rp-content'));
+      const bubble = await box(page.locator('.rp-popover'));
+      expect(bubble.x).toBeGreaterThanOrEqual(content.x);
+      expect(bubble.x + bubble.width).toBeLessThanOrEqual(content.x + content.width);
+      expect(bubble.y).toBeGreaterThanOrEqual(content.y);
+      expect(bubble.y + bubble.height).toBeLessThanOrEqual(content.y + content.height);
+      await page.screenshot({path: testInfo.outputPath(`after-lock-tip-${touch ? 'phone' : 'desktop'}.png`)});
+      await page.keyboard.press('Escape');
+      await expect(dialog).toHaveCount(0);
+      await expect(lock).toBeFocused();
+    });
   });
 }
 

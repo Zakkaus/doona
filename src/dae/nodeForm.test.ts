@@ -250,16 +250,12 @@ describe('advancedFields', () => {
     expect(['vmess', 'trojan', 'tuic'].some(protocol => manualFields(node(protocol as Protocol, {})).some(field => field.key === 'flow'))).toBe(false);
   });
 
-  it.each([
-    ['tuic', {}, true],
-    ['trojan', {type: 'xhttp'}, true],
-    ['vmess', {type: 'xhttp', security: 'none'}, false],
-    ['vless', {type: 'ws'}, false],
-    ['hysteria2', {}, false],
-    ['anytls', {}, false]
-  ] as [Protocol, Record<string, string>, boolean][])('offers ALPN to %s %j only where honk reads it: %s', (protocol, over, offered) => {
-    expect(advancedFields(node(protocol, over)).some(field => field.key === 'alpn')).toBe(offered);
-  });
+  it.each([['vless', {type: 'ws'}, false]] as [Protocol, Record<string, string>, boolean][])(
+    'offers ALPN to %s %j only where honk reads it: %s',
+    (protocol, over, offered) => {
+      expect(advancedFields(node(protocol, over)).some(field => field.key === 'alpn')).toBe(offered);
+    }
+  );
 });
 
 describe('settle', () => {

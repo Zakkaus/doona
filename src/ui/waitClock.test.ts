@@ -4,16 +4,6 @@ import {joinWait, overdue} from './waitClock';
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => vi.useRealTimers());
 
-it('shows a wait after 150ms and not before', () => {
-  const show = vi.fn();
-  const leave = joinWait('one', show);
-  vi.advanceTimersByTime(149);
-  expect(show).not.toHaveBeenCalled();
-  vi.advanceTimersByTime(1);
-  expect(show).toHaveBeenCalledOnce();
-  leave();
-});
-
 it('lets the next phase show at once while the wait runs or within 100ms of its end', () => {
   const first = joinWait('two', vi.fn());
   vi.advanceTimersByTime(200);

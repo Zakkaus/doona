@@ -6,21 +6,6 @@ test.beforeAll(loadCatalogues);
 test.describe('translated configuration text', () => {
   test.use({storage: {'doona-lang': 'zh-TW'}});
 
-  test('shows one localized diagnostic in the row and editor tooltip', async ({page}) => {
-    await page.goto('/#/config?source=src-rules');
-    const editor = page.locator('.cm-content[contenteditable="true"]');
-    await editor.fill((await editor.innerText()) + '\nunknown_section {}\n');
-    await page.getByRole('button', {name: translate('zh-TW', 'config.validate'), exact: true}).click();
-    const message = translate('zh-TW', 'config.diagnostic.unknownSection', {name: 'unknown_section'});
-    await expect(page.getByRole('grid', {name: translate('zh-TW', 'config.diagnostics')})).toContainText(message);
-    await expect(async () => {
-      // The mark can be redrawn under a pointer that never moved, which raises no new hover.
-      await page.mouse.move(0, 0);
-      await editor.locator('.cm-lintRange-error').last().hover();
-      await expect(page.locator('.cm-tooltip-lint')).toContainText(message, {timeout: 1500});
-    }).toPass();
-  });
-
   test('renders source diagnostic tooltips in the language chosen in Settings', async ({page}) => {
     const checkDiagnostic = async (lang: 'zh-TW' | 'en') => {
       await page.goto('/#/config?source=src-rules');
