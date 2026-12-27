@@ -246,6 +246,14 @@ it('counts the accepted errors on the source tab', () => {
   expect(page.tabs.find(item => item.id === 'source')?.label).toBe('Config files (1)');
 });
 
+it('counts repeats of one warning once, as the list shows them', () => {
+  const warning = {level: 'warning' as const, source_id: 'src-main', line: 1, column: 1, span: null, code: 'duplicate-subscription-entry', message: 'Dup'};
+  const listed = config['x-honk']!.compatibility!.total_count;
+  config.diagnostics = [warning, warning, warning, {...warning, line: 2}];
+  const page = hookHarness.render(() => useConfigPage({query: '', go: vi.fn()}));
+  expect(page.summaryText).toBe(`${listed + 2} warnings`);
+});
+
 it('reports the shown errors for the tab and clears them on unmount', async () => {
   const error = {level: 'error' as const, source_id: props.source.id, line: 3, column: 1, span: null, code: 'invalid', message: 'Bad'};
   read().change(props.source.content + '\n# draft');
