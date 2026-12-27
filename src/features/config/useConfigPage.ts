@@ -76,8 +76,15 @@ export function useConfigPage({go, query}: PageProps) {
   );
   const counts = useMemo(() => {
     const all = accepted.diagnostics;
-    return {error: all.filter(d => d.level === 'error').length, warning: all.filter(d => d.level === 'warning').length};
-  }, [accepted]);
+    // Warnings count as the list shows them, repeats of one in a single row.
+    const warnings = diagnosticRows(
+      all.filter(d => d.level === 'warning'),
+      sources,
+      locale,
+      t
+    );
+    return {error: all.filter(d => d.level === 'error').length, warning: warnings.length};
+  }, [accepted, sources, locale, t]);
   const canValidate = offered(resources, 'config_validate', {whileLoading: false}) && (resources?.config_validate.modes ?? []).includes('full');
   const configWritable = resources?.config.writable === true;
   const isComplete = useCompleteness(sources);
