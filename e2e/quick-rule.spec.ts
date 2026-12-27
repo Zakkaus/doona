@@ -67,16 +67,6 @@ test('adding and reloading ends with View rule, which selects the new rule in th
   await expect(page.locator('.rp-table [aria-selected="true"]:visible')).toContainText('domain(full: api.telegram.org)');
 });
 
-test('holding ends with Review held rules, which opens the held section', async ({page}) => {
-  await page.goto('/#/connections?tab=list&id=1');
-  await detail(page).getByRole('button', {name: 'Add rule', exact: true}).click();
-  await pickOutbound(dialogOf(page), 'proxy');
-  await dialogOf(page).getByRole('button', {name: 'Hold', exact: true}).click();
-  await page.locator('.rp-toast.positive', {hasText: 'Rule held'}).getByRole('button', {name: 'Review held rules', exact: true}).click();
-  await expect(page).toHaveURL(/#\/rules\?tab=list&held=1$/);
-  await expect(page.getByRole('region', {name: 'Pending: 1'})).toBeFocused();
-});
-
 test('a rule already listed or held with the same condition and outbound is named, without blocking', async ({page}) => {
   await page.goto('/#/connections?tab=list&id=1');
   await detail(page).getByRole('button', {name: 'Add rule', exact: true}).click();

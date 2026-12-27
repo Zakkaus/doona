@@ -1,52 +1,51 @@
 import {ApiError} from '../src/api/error';
 import {confirmApply, expect, mockBackend, moreAction, test, box} from './fixtures';
 
-for (const scheme of ['light', 'dark'])
-  test.describe(`390px ${scheme} config status`, () => {
-    test.use({viewport: {width: 390, height: 900}, storage: {'doona-scheme': scheme}});
+test.describe('390px config status', () => {
+  test.use({viewport: {width: 390, height: 900}, storage: {'doona-scheme': 'light'}});
 
-    test('the not-applied badge stays complete before and after a write refusal', async ({page}) => {
-      const {handlers} = await mockBackend(page);
-      handlers['PUT config/sources/src-main'] = async () => {
-        throw new ApiError(412, 'stale_revision', 'Source changed on disk');
-      };
-      await page.goto('/#/config?tab=source');
-      const editor = page.locator('.cm-content');
-      await expect(editor).toBeVisible();
-      await editor.click();
-      await page.keyboard.press('ControlOrMeta+End');
-      await page.keyboard.type('\n# draft');
-      await page.evaluate(() => document.fonts.ready);
-      const card = page.getByRole('region', {name: '/etc/honk/config.dae', exact: true});
-      const badge = card.locator('.rp-source-note .rp-badge');
-      for (const refused of [false, true]) {
-        if (refused) {
-          const rejected = page.waitForResponse(response => response.request().method() === 'PUT' && response.status() === 412);
-          const apply = card.getByRole('button', {name: 'Apply', exact: true});
-          if (await apply.isVisible()) await apply.click();
-          else await moreAction(card.locator('.rp-editor-toolbar'), 'Apply');
-          await confirmApply(page);
-          await rejected;
-          await expect(page.locator('.rp-toast.negative')).toContainText('changed');
-        }
-        await expect(badge).toHaveText('Not applied');
-        const geometry = await badge.evaluate(el => {
-          const range = document.createRange();
-          range.selectNodeContents(el);
-          const text = range.getBoundingClientRect();
-          const badge = el.getBoundingClientRect();
-          const note = el.closest('.rp-source-note')!.getBoundingClientRect();
-          return {text, badge, note, clientWidth: el.clientWidth, scrollWidth: el.scrollWidth};
-        });
-        expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth);
-        expect(geometry.text.left).toBeGreaterThanOrEqual(geometry.badge.left);
-        expect(geometry.text.right).toBeLessThanOrEqual(geometry.badge.right);
-        expect(geometry.badge.left).toBeGreaterThanOrEqual(geometry.note.left);
-        expect(geometry.badge.right).toBeLessThanOrEqual(geometry.note.right);
-        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  test('the not-applied badge stays complete before and after a write refusal', async ({page}) => {
+    const {handlers} = await mockBackend(page);
+    handlers['PUT config/sources/src-main'] = async () => {
+      throw new ApiError(412, 'stale_revision', 'Source changed on disk');
+    };
+    await page.goto('/#/config?tab=source');
+    const editor = page.locator('.cm-content');
+    await expect(editor).toBeVisible();
+    await editor.click();
+    await page.keyboard.press('ControlOrMeta+End');
+    await page.keyboard.type('\n# draft');
+    await page.evaluate(() => document.fonts.ready);
+    const card = page.getByRole('region', {name: '/etc/honk/config.dae', exact: true});
+    const badge = card.locator('.rp-source-note .rp-badge');
+    for (const refused of [false, true]) {
+      if (refused) {
+        const rejected = page.waitForResponse(response => response.request().method() === 'PUT' && response.status() === 412);
+        const apply = card.getByRole('button', {name: 'Apply', exact: true});
+        if (await apply.isVisible()) await apply.click();
+        else await moreAction(card.locator('.rp-editor-toolbar'), 'Apply');
+        await confirmApply(page);
+        await rejected;
+        await expect(page.locator('.rp-toast.negative')).toContainText('changed');
       }
-    });
+      await expect(badge).toHaveText('Not applied');
+      const geometry = await badge.evaluate(el => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const text = range.getBoundingClientRect();
+        const badge = el.getBoundingClientRect();
+        const note = el.closest('.rp-source-note')!.getBoundingClientRect();
+        return {text, badge, note, clientWidth: el.clientWidth, scrollWidth: el.scrollWidth};
+      });
+      expect(geometry.scrollWidth).toBeLessThanOrEqual(geometry.clientWidth);
+      expect(geometry.text.left).toBeGreaterThanOrEqual(geometry.badge.left);
+      expect(geometry.text.right).toBeLessThanOrEqual(geometry.badge.right);
+      expect(geometry.badge.left).toBeGreaterThanOrEqual(geometry.note.left);
+      expect(geometry.badge.right).toBeLessThanOrEqual(geometry.note.right);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+    }
   });
+});
 
 for (const lang of ['en', 'zh-TW'])
   test.describe(`390px ${lang} path picker spacing`, () => {

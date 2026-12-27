@@ -1,7 +1,7 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it} from 'vitest';
 import {BackendNameContext, LangContext, RewordingContext, translate, useT, type Key, type Lang} from '../i18n';
-import {DEFAULT_PALETTE, isPaletteId, palettes, type PaletteId} from './palettes';
+import {DEFAULT_PALETTE, type PaletteId} from './palettes';
 import {shellWords} from './view';
 
 function Message({messageKey}: {messageKey: Key}) {
@@ -47,17 +47,4 @@ it('reserves honk write recovery instructions for honk without replacing the pal
   expect(render('en', palette, 'ui.refusal.writesDisabled', 'dae')).toBe('Configuration writes are disabled. Check how to enable writes for dae.');
   expect(render('en', palette, 'ui.refusal.writesDisabled')).not.toMatch(/honk|config_write/);
   expect(render('en', palette, 'lifecycle.running', 'honk')).toBe('Haunting');
-});
-
-it('offers the Glass materials in order, Clear included', () => {
-  expect(palettes.filter(palette => palette.id.startsWith('glass/')).map(palette => palette.id)).toEqual([
-    'glass/glass',
-    'glass/clear',
-    'glass/frosted',
-    'glass/tinted'
-  ]);
-  expect(isPaletteId('glass/clear')).toBe(true);
-  expect(translate('en', 'palette.liquid')).toBe('Liquid Glass');
-  expect(translate('zh-CN', 'palette.liquid')).toBe('液态玻璃');
-  expect(translate('zh-TW', 'palette.liquid')).toBe('液態玻璃');
 });

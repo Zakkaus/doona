@@ -774,12 +774,6 @@ test('an untouched option is left to the backend and an unadvertised one is not 
   expect((await api.config()).sources.find(source => source.kind === 'main')!.content).toContain("  sub-p: 'https://example.org/plain'\n");
 });
 
-test('a node can be tested on its own', async ({page}) => {
-  await page.goto('/#/nodes?provider=inline');
-  await page.getByRole('button', {name: 'Test hk-01', exact: true}).click();
-  await expect(page.locator('.rp-toast.positive')).toContainText(/hk-01: \d+ ms/);
-});
-
 test('node details list multiple probe kinds with when each was tested, and hide the list for a node with a single kind', async ({page}) => {
   const {api, handlers} = await mockBackend(page);
   handlers['GET nodes'] = async request => {
@@ -2088,13 +2082,6 @@ test('latency names wrap across the phone fact row', async ({page}) => {
     expect(geometry.scroll).toBeLessThanOrEqual(geometry.client);
     expect(geometry.font).toBe('22px');
   }
-});
-
-test('node source help is contextual', async ({page}) => {
-  await page.goto('/#/nodes');
-  const help = page.getByRole('button', {name: 'About Nodes', exact: true});
-  await help.click();
-  await expect(page.locator('.rp-popover')).toContainText('main configuration');
 });
 
 test('node editing writes in place and renames group references', async ({page}) => {

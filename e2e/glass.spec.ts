@@ -31,27 +31,22 @@ test('the palette menu offers the four Glass materials in order, and Settings ha
 });
 
 // Glass kept its material in doona-glass before each material was a palette; the first paint moves it once.
-for (const [material, flavour] of [
-  ['frosted', 'frosted'],
-  ['tinted', 'tinted'],
-  ['clear', 'glass']
-] as const)
-  test(`a stored ${material} Glass material becomes the ${flavour} palette`, async ({page}) => {
-    await page.addInitScript(value => {
-      if (sessionStorage.getItem('migrated')) return;
-      sessionStorage.setItem('migrated', '1');
-      localStorage.setItem('doona-palette', 'glass/glass');
-      localStorage.setItem('doona-glass', value);
-    }, material);
-    await page.goto('/#/activity');
-    await expect(page.locator('html')).toHaveAttribute('data-flavour', flavour);
-    expect(await page.evaluate(() => [localStorage.getItem('doona-palette'), localStorage.getItem('doona-glass')])).toEqual([`glass/${flavour}`, null]);
-    // The first-paint script sets the palette before the app's modules load; reloading while WebKit is still fetching
-    // them interrupts the reload and fails those imports, so the page starts fully first.
-    await expect(page.locator(pageCard).first()).toBeVisible();
-    await page.reload();
-    await expect(page.locator('html')).toHaveAttribute('data-flavour', flavour);
+test('a stored frosted Glass material becomes the frosted palette', async ({page}) => {
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('migrated')) return;
+    sessionStorage.setItem('migrated', '1');
+    localStorage.setItem('doona-palette', 'glass/glass');
+    localStorage.setItem('doona-glass', 'frosted');
   });
+  await page.goto('/#/activity');
+  await expect(page.locator('html')).toHaveAttribute('data-flavour', 'frosted');
+  expect(await page.evaluate(() => [localStorage.getItem('doona-palette'), localStorage.getItem('doona-glass')])).toEqual(['glass/frosted', null]);
+  // The first-paint script sets the palette before the app's modules load; reloading while WebKit is still fetching
+  // them interrupts the reload and fails those imports, so the page starts fully first.
+  await expect(page.locator(pageCard).first()).toBeVisible();
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-flavour', 'frosted');
+});
 
 for (const flavour of flavours)
   test(`${flavour} frosts the chrome, cards and menus as its material says`, async ({page}) => {

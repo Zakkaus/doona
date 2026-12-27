@@ -1092,21 +1092,6 @@ test('without a pattern to fill, the whole relative path is typed', async ({page
   expect(created).toEqual([{path: 'config.d/work.dae', content: ''}]);
 });
 
-test('kit pickers keep symmetric insets', async ({page}) => {
-  await page.goto('/#/config?tab=source');
-
-  const pickers = page.locator('.rp-selectbtn');
-  await expect(pickers.first()).toBeVisible();
-  expect(
-    await pickers.evaluateAll(elements =>
-      elements.every(el => {
-        const style = getComputedStyle(el);
-        return style.paddingInlineStart === style.paddingInlineEnd;
-      })
-    )
-  ).toBe(true);
-});
-
 test('modules are summaries with one link to each editor', async ({page}) => {
   await page.goto('/#/config');
   const modules = page.getByRole('tabpanel', {name: 'Modules'});

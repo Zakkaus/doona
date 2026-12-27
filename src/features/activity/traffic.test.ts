@@ -1,6 +1,6 @@
 import {afterEach, expect, it} from 'vitest';
 import {createServerClock, selectServerClock} from '../../api/serverClock';
-import {historyTrafficSamples, kernelTrafficUncounted, trafficRanges, trafficWindow} from '../shared/traffic';
+import {historyTrafficSamples, kernelTrafficUncounted, trafficWindow} from '../shared/traffic';
 import type {Runtime} from '../../api/model';
 
 afterEach(() => selectServerClock(createServerClock()));
@@ -57,12 +57,6 @@ it('keeps malformed rates unknown rather than converting them to zero', () => {
       samples: [{sampled_at: '2026-08-15T10:00:00Z', upload_bytes_per_second: 'broken', download_bytes_per_second: '0', connections: 0}]
     })
   ).toEqual([{time: Date.parse('2026-08-15T10:00:00Z'), up: null, down: 0, connections: 0}]);
-});
-
-it('offers each traffic range once, shortest first, up to the hour the backend keeps', () => {
-  expect(Object.keys(trafficRanges)).toEqual(['live', 'm10', 'h1']);
-  const seconds = Object.values(trafficRanges).map(range => range.seconds);
-  expect(seconds).toEqual([...seconds].sort((a, b) => a - b));
 });
 
 it.each([

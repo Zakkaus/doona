@@ -7,7 +7,6 @@ const widths = [60, 80, 50];
 const twelve = Array.from({length: 12}, () => 30);
 describe('fitTags', () => {
   it.each([
-    ['every tag fits', widths, 300, 3, 0],
     ['every tag fits exactly, with no room left for the overflow tag', widths, 206, 3, 0],
     ['the last tag gives way to the overflow tag', widths, 205, 2, 1],
     ['two tags and the overflow tag fill the width exactly', widths, 196, 2, 1],

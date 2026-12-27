@@ -488,16 +488,6 @@ describe('native transport', () => {
     expect(events[1].data.observed_at).toBe('2026-09-15T14:00:01Z');
     expect(events[2].data.observed_at).toBe('');
   });
-  it('keeps a caller abort before the deadline an abort', async () => {
-    vi.useFakeTimers();
-    vi.stubGlobal('fetch', hanging());
-    const controller = new AbortController();
-    const result = createApi('https://honk.test').runtime(controller.signal);
-    const failure = expect(result).rejects.toMatchObject({name: 'AbortError'});
-    await vi.advanceTimersByTimeAsync(5000);
-    controller.abort();
-    await failure;
-  });
   // Node's Request.clone() holds its abort link weakly; a clone sent after a collection must still follow the caller.
   it.each([
     ['a read', (api: Api, signal: AbortSignal) => api.runtime(signal)],

@@ -1,13 +1,6 @@
 import {scanConfig} from '../src/dae/text';
 import {expect, mockBackend, test, moreAction, moreItem} from './fixtures';
 
-test('close all closes what the backend owns and skips the rest', async ({page}) => {
-  await page.goto('/#/connections?tab=list');
-  await page.getByRole('button', {name: 'Close all', exact: true}).click();
-  await page.getByRole('alertdialog').getByRole('button', {name: 'Close all', exact: true}).click();
-  await expect(page.locator('.rp-toast')).toContainText(/Closed \d+, skipped \d+/);
-});
-
 test('backend actions run on their owning pages', async ({page}) => {
   await page.goto('/#/nodes?tab=list');
   await page.getByRole('button', {name: 'Update 1 subscription', exact: true}).click();

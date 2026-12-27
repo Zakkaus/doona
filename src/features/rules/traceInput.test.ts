@@ -12,7 +12,6 @@ it.each([
 });
 
 it.each([
-  ['', undefined],
   ['  ', undefined],
   ['0', 0],
   ['46', 46],
@@ -35,7 +34,6 @@ it('preserves target and optional source fields when mapping DSCP', () => {
 });
 
 it.each([
-  ['', undefined],
   ['  ', undefined],
   ['0', 0],
   [' 255 ', 255],

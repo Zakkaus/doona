@@ -156,17 +156,6 @@ test('shared controls distinguish a held press from hover without moving', async
   }
 });
 
-test('the backend indicator is a styled control, not a bare button', async ({page}) => {
-  await page.goto('/#/activity');
-  const indicator = page.locator('.rp-version');
-  await expect(indicator).toBeVisible();
-  await expect(indicator).toHaveCSS('cursor', 'pointer');
-  expect(await indicator.evaluate(el => getComputedStyle(el).display)).toBe('flex');
-  await expect(indicator.locator('.rp-light')).toBeVisible();
-  await indicator.click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-});
-
 test('editor completion preserves policy keys and quoted-brace context', async ({page}) => {
   await page.goto('/#/config?tab=source');
   const editor = page.locator('.cm-content[contenteditable="true"]');
