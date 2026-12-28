@@ -14,6 +14,7 @@ import {
   runtimeApplyReason
 } from './view';
 import {ApiError} from '../../api/error';
+import {sessionLifetimeItems} from './view';
 const t: Translator = (key, params) => translate('en', key, params);
 it('validates numeric bounds and writes typed partial patches without losing sibling edits', () => {
   expect(numericFieldView('flows.max_flows', '63', 64, 128, t).invalid).toBe(true);
@@ -119,6 +120,12 @@ it('says a geodata update needs its status, and nothing while it loads', () => {
   expect(geodataUpdateReason({busy: false, loaded: false, failed: false}, t)).toBeNull();
   expect(geodataUpdateReason({busy: true, loaded: false, failed: true}, t)).toBeNull();
   expect(geodataUpdateReason({busy: false, loaded: true, failed: true}, t)).toBeNull();
+});
+
+it('offers a stored session lifetime outside the usual choices, in order', () => {
+  const t: Translator = (key, params) => translate('en', key, params);
+  expect(sessionLifetimeItems(172800, 'en', t).map(item => item.label)).toEqual(['1 hr', '12 hr', '1 day', '2 days', '7 days', '30 days', '90 days']);
+  expect(sessionLifetimeItems(43200, 'en', t)).toHaveLength(6);
 });
 
 import {hookHarness} from '../../store/testHelpers';

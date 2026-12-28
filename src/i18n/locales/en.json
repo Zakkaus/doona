@@ -2433,6 +2433,8 @@
   "settings.saveError": "Could not save settings: allow local storage for this site.",
   "settings.saveHelp": "Saving reloads the page to apply the profile.",
   "settings.scheme": "Color scheme",
+  "settings.sessionLifetime": "Sign-in lasts",
+  "settings.sessionLifetimeHelp": "Applies from the next sign-in; the current one keeps its end time.",
   "settings.showToken": "Show token",
   "settings.signOut": "Sign out",
   "settings.signOutFailed": "Could not sign out",

@@ -1,4 +1,4 @@
-import {formatBytes} from '../../i18n/format';
+import {formatBytes, formatDuration} from '../../i18n/format';
 import type {Capabilities, RecorderState, RuntimeSettingField, RuntimeSettings, RuntimeSettingsPatch, GeoData, Version} from '../../api/model';
 import {engineOf} from '../../api/engines';
 import {formatList, type Lang, type Params, type Translator} from '../../i18n';
@@ -9,7 +9,22 @@ import {ApiError} from '../../api/error';
 import type {Key} from '../../i18n';
 
 export type Recorder = Extract<RuntimeSettingField, 'record_flows' | 'record_logs' | 'record_dns_log'>;
-export type Numeric = Exclude<RuntimeSettingField, 'log.level' | Recorder | 'geodata' | 'subscriptions.auto_update'>;
+export type Numeric = Exclude<RuntimeSettingField, 'log.level' | Recorder | 'geodata' | 'subscriptions.auto_update' | 'auth.session_lifetime_seconds'>;
+const HOUR = 3600;
+const sessionLifetimes = [HOUR, 12 * HOUR, 24 * HOUR, 7 * 24 * HOUR, 30 * 24 * HOUR, 90 * 24 * HOUR];
+// A lifetime set outside this list joins it, so the select always shows the stored value.
+export const sessionLifetimeItems = (seconds: number, locale: string, t: Translator) =>
+  [...new Set([...sessionLifetimes, seconds])]
+    .sort((a, b) => a - b)
+    .map(value => ({
+      id: String(value),
+      label:
+        value % (24 * HOUR) === 0
+          ? t('ui.duration.day', {n: value / (24 * HOUR)})
+          : value % HOUR === 0 && value < 24 * HOUR
+            ? t('ui.duration.hour', {n: value / HOUR})
+            : formatDuration(String(value), locale)
+    }));
 export type RecorderChoice = 'auto' | 'on' | 'off';
 export const recorderAccess: Record<Recorder, {state: 'flows' | 'logs' | 'dns_log'}> = {
   record_flows: {state: 'flows'},

@@ -109,6 +109,7 @@ export function createConfiguration(
     recording.refresh();
     const value = structuredClone(settings);
     if (capabilities.resources.geodata.configurable_sources === true) value.geodata = geodata.settings();
+    if (!capabilities.resources.runtime_settings.fields?.includes('auth.session_lifetime_seconds')) delete value.auth;
     return value;
   };
   let sources: (ConfigSource & {content: string})[] | null = null;
@@ -163,7 +164,8 @@ export function createConfiguration(
       geodata.follow(routingOf(sources).rules.flatMap(rule => (rule.kind === 'rule' ? [rule.expression] : [])));
     }
     configRevision += 1;
-    Object.assign(settings, structuredClone(configured), {observed_at: new Date().toISOString()});
+    // The session lifetime is stored, not configured, so it stays.
+    Object.assign(settings, structuredClone(configured), {auth: settings.auth, observed_at: new Date().toISOString()});
     log('info', 'honk::routing', 'Routing generation published.', {generation_id: String(configRevision)});
     const generation = String(configRevision);
     runtime.generation = {...runtime.generation, active_id: generation, config_revision: generation, activated_at: new Date().toISOString()};
@@ -436,14 +438,16 @@ export function createConfiguration(
         'log.buffered_records': resources.logs.max_buffered_records ?? 0,
         'dns_log.max_records': resources.dns_log.max_records ?? 0,
         'flows.max_flows': resources.flows.max_flows ?? 0,
-        'flows.retention_seconds': resources.flows.retention_seconds ?? 0
+        'flows.retention_seconds': resources.flows.retention_seconds ?? 0,
+        'auth.session_lifetime_seconds': 90 * 86400
       };
       // An absent minimum means 1.
       const floors = {
         'log.buffered_records': resources.logs.min_buffered_records ?? 1,
         'dns_log.max_records': resources.dns_log.min_records ?? 1,
         'flows.max_flows': resources.flows.min_flows ?? 1,
-        'flows.retention_seconds': 1
+        'flows.retention_seconds': 1,
+        'auth.session_lifetime_seconds': 3600
       };
       const invalid = (message: string) => new ApiError(400, 'invalid_request', message);
       // A field or level the backend does not advertise is semantic, not malformed.
@@ -487,6 +491,11 @@ export function createConfiguration(
           log('info', 'honk::geodata', 'Geodata settings stored.', {});
           return withGeodata();
         }
+      }
+      // Stored apart from the other settings too, so the top-level source stays.
+      if (patch.auth) {
+        settings.auth = patch.auth;
+        if (Object.keys(rest).length === 1) return withGeodata();
       }
       if (patch.log) settings.log = {...settings.log, ...patch.log};
       if (patch.dns_log) settings.dns_log = {...settings.dns_log, ...patch.dns_log} as typeof settings.dns_log;

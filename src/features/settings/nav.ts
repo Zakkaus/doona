@@ -35,13 +35,14 @@ export function settingsCard(id: SettingsCardId) {
 // The controls search lands on, in card order. `?card={card}&field={id}` focuses the control inside the card's
 // `data-setting="{id}"`; a control the page does not show leaves the card focused. The runtime card's fields are
 // runtimeFieldLabels below, keyed by the runtime settings field. `sources` marks the geodata source controls, shown
-// only where geodataConfigurable allows.
+// only where geodataConfigurable allows, and `needs` the runtime settings field a control changes.
 type SettingsFieldId =
   | 'profile'
   | 'addProfile'
   | 'renameProfile'
   | 'deleteProfile'
   | 'signOut'
+  | 'sessionLifetime'
   | 'api'
   | 'token'
   | 'test'
@@ -71,13 +72,14 @@ type SettingsFieldId =
   | 'geodataAutoUpdate'
   | 'geodataUpdate'
   | 'geodataReset';
-type SettingsField = {id: SettingsFieldId; card: SettingsCardId; labelKey: Key; aliases?: readonly string[]; sources?: true};
+type SettingsField = {id: SettingsFieldId; card: SettingsCardId; labelKey: Key; aliases?: readonly string[]; sources?: true; needs?: RuntimeSettingField};
 export const settingsFields: ReadonlyArray<SettingsField> = [
   {id: 'profile', card: 'backend', labelKey: 'settings.profile'},
   {id: 'addProfile', card: 'backend', labelKey: 'settings.addProfile'},
   {id: 'renameProfile', card: 'backend', labelKey: 'settings.renameProfile'},
   {id: 'deleteProfile', card: 'backend', labelKey: 'settings.deleteProfile'},
   {id: 'signOut', card: 'backend', labelKey: 'settings.signOut', aliases: ['logout', 'log out']},
+  {id: 'sessionLifetime', card: 'backend', labelKey: 'settings.sessionLifetime', aliases: ['session'], needs: 'auth.session_lifetime_seconds'},
   {id: 'api', card: 'backend', labelKey: 'ui.backendUrl', aliases: ['url', 'api']},
   {id: 'token', card: 'backend', labelKey: 'login.token', aliases: ['password']},
   {id: 'test', card: 'backend', labelKey: 'settings.test'},
@@ -120,7 +122,7 @@ export const runtimeFieldLabels = {
   record_flows: 'settings.recordFlows',
   record_logs: 'settings.recordLogs',
   record_dns_log: 'settings.recordDnsLog'
-} as const satisfies Record<Exclude<RuntimeSettingField, 'geodata' | 'subscriptions.auto_update'>, Key>;
+} as const satisfies Record<Exclude<RuntimeSettingField, 'geodata' | 'subscriptions.auto_update' | 'auth.session_lifetime_seconds'>, Key>;
 
 // The sources section needs both the capability and geodata among the runtime settings fields.
 export function geodataConfigurable(resources: Capabilities['resources'] | undefined): boolean {

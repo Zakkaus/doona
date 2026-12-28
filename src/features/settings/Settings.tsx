@@ -24,6 +24,7 @@ import {ConnectionAlert} from './ConnectionAlert';
 import {useSettingsPage} from './useSettingsPage';
 import {apiPlaceholder} from './view';
 import {useSignOut} from './useSignOut';
+import {SessionSettings} from './SessionSettings';
 import {RuntimeSettingsCard} from './RuntimeSettings';
 import {GeodataSettingsCard} from './GeodataSettings';
 import {ProbeSettingsCard} from './ProbeSettings';
@@ -133,6 +134,7 @@ export function Settings({query}: PageProps) {
           </Toolbar>
         )}
         {session?.tokenOnly && <span className="rp-label">{t('settings.signOutTokenHelp')}</span>}
+        {!firstRun && <SessionSettings />}
         <Form
           className="rp-form"
           validationBehavior="aria"

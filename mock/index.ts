@@ -70,6 +70,12 @@ export function createMockApi(options: MockOptions = {}): MockApi {
       /* Storage can be unavailable. */
     }
   capabilities = options.capabilities ?? capabilities;
+  // Only a password backend offers the lifetime of its sessions.
+  if (options.signIn && capabilities === fullCapabilities) {
+    const {resources} = capabilities;
+    const fields = [...(resources.runtime_settings.fields ?? []), 'auth.session_lifetime_seconds' as const];
+    capabilities = {...capabilities, resources: {...resources, runtime_settings: {...resources.runtime_settings, fields}}};
+  }
   const runtime = createRuntime(
     capabilities,
     big,

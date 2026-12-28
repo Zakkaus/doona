@@ -1,4 +1,14 @@
-import type {Capabilities, ConnectionList, DnsRuleList, Node, GroupSummary, ProviderList, EffectiveConfig, RuleList} from '../../api/model';
+import type {
+  Capabilities,
+  RuntimeSettingField,
+  ConnectionList,
+  DnsRuleList,
+  Node,
+  GroupSummary,
+  ProviderList,
+  EffectiveConfig,
+  RuleList
+} from '../../api/model';
 import {enumLabel} from '../../i18n/enum';
 import {formatList, formatNumber, isLoaded, languages, LOCALE, translate, type Key, type Lang, type Translator} from '../../i18n';
 import {chainLabel, connectionRows} from '../../api/selectors';
@@ -93,12 +103,12 @@ export function pageEntries(capabilities: Capabilities | undefined, t: Translato
 export function settingsEntries(capabilities: Capabilities | undefined, t: Translator): SearchEntry[] {
   const resources = capabilities?.resources;
   const cards = new Map(settingsCardList(resources).map(card => [card.id, card]));
-  const runtime = new Set(resources?.runtime_settings.available ? (resources.runtime_settings.fields ?? []) : []);
+  const runtime = new Set<RuntimeSettingField>(resources?.runtime_settings.available ? (resources.runtime_settings.fields ?? []) : []);
   const runtimeFields = Object.entries(runtimeFieldLabels)
     .filter(([id]) => runtime.has(id as keyof typeof runtimeFieldLabels))
     .map(([id, labelKey]) => ({id, labelKey, card: 'runtime' as const, aliases: undefined}));
   const sources = geodataConfigurable(resources);
-  return [...settingsFields.filter(field => !field.sources || sources), ...runtimeFields].flatMap(field => {
+  return [...settingsFields.filter(field => (!field.sources || sources) && (!field.needs || runtime.has(field.needs))), ...runtimeFields].flatMap(field => {
     const card = cards.get(field.card);
     if (!card) return [];
     return [
