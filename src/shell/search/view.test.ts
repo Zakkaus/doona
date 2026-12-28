@@ -235,7 +235,7 @@ async function everything(): Promise<SearchSources> {
   resources.geodata.available = true;
   resources.geodata.configurable_sources = true;
   resources.runtime_settings.available = true;
-  resources.runtime_settings.fields = [...runtimeIds, 'geodata'];
+  resources.runtime_settings.fields = [...runtimeIds, 'geodata', 'auth.session_lifetime_seconds'];
   resources.config.writable = true;
   resources.providers.can_manage = true;
   resources.nodes.can_manage = true;

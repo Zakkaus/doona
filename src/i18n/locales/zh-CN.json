@@ -2205,6 +2205,8 @@
   "settings.saveError": "无法保存设置：请允许此网站使用本地存储。",
   "settings.saveHelp": "保存后会重新加载页面，应用配置方案。",
   "settings.scheme": "明暗模式",
+  "settings.sessionLifetime": "登录有效时间",
+  "settings.sessionLifetimeHelp": "下次登录起生效，当前登录不受影响。",
   "settings.showToken": "显示 Token",
   "settings.signOut": "退出登录",
   "settings.signOutFailed": "无法退出登录",

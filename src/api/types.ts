@@ -1092,6 +1092,10 @@ export interface paths {
          *     loopback caller receives 403 and a credentialed caller without storage receives 404.
          *     A successful change takes effect immediately and survives restart.
          *
+         *     auth.session_lifetime_seconds is listed only in password mode and requires a
+         *     credential. It sets how long the sessions issued afterwards last; a live session
+         *     keeps its expires_at. The change survives restart.
+         *
          *     geodata requires resources.geodata.configurable_sources,
          *     control and a credential; an anonymous loopback caller gets 403
          *     permission_denied. The engine keeps a geodata patch as an override for as
@@ -4244,7 +4248,11 @@ export interface components {
             } | null;
         };
         /** @enum {string} */
-        RuntimeSettingField: "log.level" | "log.buffered_records" | "dns_log.max_records" | "flows.max_flows" | "flows.retention_seconds" | "record_flows" | "record_logs" | "record_dns_log" | "geodata" | "subscriptions.auto_update";
+        RuntimeSettingField: "log.level" | "log.buffered_records" | "dns_log.max_records" | "flows.max_flows" | "flows.retention_seconds" | "record_flows" | "record_logs" | "record_dns_log" | "geodata" | "subscriptions.auto_update" | "auth.session_lifetime_seconds";
+        PasswordSessionSettings: {
+            /** @description Seconds a password session issued by setup or login lasts, from 1 hour to 90 days. A live session keeps its expires_at. */
+            session_lifetime_seconds: number;
+        };
         HonkSubscriptionSettings: {
             /** @description Enables automatic subscription fetches. Manual refresh and offline cache restoration remain available. */
             auto_update: boolean;
@@ -4291,6 +4299,7 @@ export interface components {
                 grace_remaining_seconds?: components["schemas"]["SafeUInt"];
             };
             subscriptions?: components["schemas"]["HonkSubscriptionSettings"];
+            auth?: components["schemas"]["PasswordSessionSettings"];
             /** @description Geodata download sources and automatic updates. Present when resources.geodata.configurable_sources is true. URLs are returned as written, with only listener-secret values masked, to every admitted caller. */
             geodata?: components["schemas"]["GeoDataSettings"];
         };
@@ -4310,6 +4319,7 @@ export interface components {
                 retention_seconds?: components["schemas"]["SafeUInt"];
             };
             subscriptions?: components["schemas"]["HonkSubscriptionSettings"];
+            auth?: components["schemas"]["PasswordSessionSettings"];
             geodata?: components["schemas"]["GeoDataSettingsPatch"];
         };
         /**

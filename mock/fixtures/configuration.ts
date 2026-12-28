@@ -10,6 +10,7 @@ export const runtimeSettings: RuntimeSettings = {
   log: {level: 'info', buffered_records: 1024},
   dns_log: {max_records: 2048},
   flows: {max_flows: 4096, retention_seconds: 300},
+  auth: {session_lifetime_seconds: 43200},
   recording: {
     flows: {allowed: true, mode: 'auto', active: false},
     logs: {allowed: true, mode: 'auto', active: false},

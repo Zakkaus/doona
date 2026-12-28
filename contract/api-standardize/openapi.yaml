@@ -5673,6 +5673,10 @@ paths:
         loopback caller receives 403 and a credentialed caller without storage receives 404.
         A successful change takes effect immediately and survives restart.
 
+        auth.session_lifetime_seconds is listed only in password mode and requires a
+        credential. It sets how long the sessions issued afterwards last; a live session
+        keeps its expires_at. The change survives restart.
+
         geodata requires resources.geodata.configurable_sources,
         control and a credential; an anonymous loopback caller gets 403
         permission_denied. The engine keeps a geodata patch as an override for as
@@ -15074,6 +15078,18 @@ components:
         - record_dns_log
         - geodata
         - subscriptions.auto_update
+        - auth.session_lifetime_seconds
+    PasswordSessionSettings:
+      type: object
+      additionalProperties: false
+      required:
+        - session_lifetime_seconds
+      properties:
+        session_lifetime_seconds:
+          type: integer
+          minimum: 3600
+          maximum: 7776000
+          description: Seconds a password session issued by setup or login lasts, from 1 hour to 90 days. A live session keeps its expires_at.
     HonkSubscriptionSettings:
       type: object
       additionalProperties: false
@@ -15157,6 +15173,8 @@ components:
               description: Seconds left in the engine's attachment grace after the last client left, 0 while a client is attached or once the grace has run out. Which recorders follow this grace is engine-defined, and a recorder may keep its own demand timer that this value does not count. Absent when the engine keeps no attachment grace.
         subscriptions:
           $ref: '#/components/schemas/HonkSubscriptionSettings'
+        auth:
+          $ref: '#/components/schemas/PasswordSessionSettings'
         geodata:
           $ref: '#/components/schemas/GeoDataSettings'
           description: Geodata download sources and automatic updates. Present when resources.geodata.configurable_sources is true. URLs are returned as written, with only listener-secret values masked, to every admitted caller.
@@ -15202,6 +15220,8 @@ components:
               minimum: 1
         subscriptions:
           $ref: '#/components/schemas/HonkSubscriptionSettings'
+        auth:
+          $ref: '#/components/schemas/PasswordSessionSettings'
         geodata:
           $ref: '#/components/schemas/GeoDataSettingsPatch'
     RecorderMode:

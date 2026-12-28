@@ -2205,6 +2205,8 @@
   "settings.saveError": "無法儲存設定：請允許此網站使用本機儲存空間。",
   "settings.saveHelp": "儲存後會重新載入頁面，套用連線設定檔。",
   "settings.scheme": "明暗模式",
+  "settings.sessionLifetime": "登入有效時間",
+  "settings.sessionLifetimeHelp": "下次登入起生效，目前的登入不受影響。",
   "settings.showToken": "顯示 Token",
   "settings.signOut": "登出",
   "settings.signOutFailed": "無法登出",
