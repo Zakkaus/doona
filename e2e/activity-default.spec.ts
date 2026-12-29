@@ -26,6 +26,12 @@ for (const lang of ['en', 'zh-TW'])
           await expect(card, id).toBeVisible();
           if (width === 1440 || phone) expect((await card.boundingBox())!.y, `${id} on the first screen`).toBeLessThan(height);
         }
+        // From a tablet up the four value tiles share the first row, so none is stretched to a taller card's height.
+        if (!phone) {
+          const tops = await Promise.all(wideFirst.slice(0, 5).map(async id => (await page.locator(`[data-module='${id}'] > .rp-card`).boundingBox())!.y));
+          expect(new Set(tops.slice(0, 4)).size).toBe(1);
+          expect(tops[4]).toBeGreaterThan(tops[0]);
+        }
         // On a phone the status tile leads beside the current node, both rates under them, then the outbound card.
         if (phone) {
           const [status, latency, download, exit] = await Promise.all(
@@ -59,9 +65,8 @@ for (const lang of ['en', 'zh-TW'])
         else await expect(page.getByRole('radiogroup', {name: layout}).getByRole('radio')).toHaveCount(6);
         const editing = page.locator('.rp-dash-section .rp-dashboard-body > .rp-card');
         await expect(editing).toHaveCount(16);
-        // The editor keeps every width of the wide page and stays within 8 px of each live height. Below 1280 the page
-        // closes a row its snapped widths leave short, where the editor shows the free space to drop a card in instead.
-        if (width >= 1280)
+        // The editor keeps every width of the wide page and stays within 8 px of each live height.
+        if (!phone)
           await expect
             .poll(async () =>
               (

@@ -207,7 +207,7 @@ const gate = () => {
 };
 
 // Every route is walked at a wide screen and a phone; Activity also at the other widths its cards change height at
-// (dashboard.css): a tablet's single column, the traffic pair side by side at 1024px, and a value tile with room for
+// (dashboard.css): four value tiles across and pairs of cards under them at 768 and 1024px, and a value tile with room for
 // its sparkline beside its value at 1440px.
 const walks = [
   {width: 1280, height: 900, walked: routes},
