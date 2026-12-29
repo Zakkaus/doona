@@ -58,8 +58,7 @@
   gap: var(--rp-space-4);
 }
 /* One grid for every card: twelve columns, and each card spans the twelfths its width says (data-width, from the
-   module's definition or the reader's choice). Below 1280px a width snaps up to sixths; a phone gives every card the
-   full row and a value tile half of it. */
+   module's definition or the reader's choice). A phone gives every card the full row and a value tile half of it. */
 .rp-dash-section {
   --rp-dash-gap: var(--rp-space-3);
   --rp-dash-snap: none;
@@ -79,27 +78,22 @@
 }
 @media (min-width: 768px) {
   .rp-dash-section {
-    --rp-dash-snap: 6;
-  }
-  .rp-dash-section > :is([data-width='3'], [data-width='4']) {
-    grid-column: span 4;
-  }
-  .rp-dash-section > :is([data-width='5'], [data-width='6']) {
-    grid-column: span 6;
-  }
-  .rp-dash-section > [data-width='8'] {
-    grid-column: span 8;
-  }
-}
-@media (min-width: 1280px) {
-  .rp-dash-section {
     --rp-dash-snap: 12;
   }
   .rp-dash-section > [data-width='3'] {
     grid-column: span 3;
   }
+  .rp-dash-section > [data-width='4'] {
+    grid-column: span 4;
+  }
   .rp-dash-section > [data-width='5'] {
     grid-column: span 5;
+  }
+  .rp-dash-section > [data-width='6'] {
+    grid-column: span 6;
+  }
+  .rp-dash-section > [data-width='8'] {
+    grid-column: span 8;
   }
 }
 
@@ -138,14 +132,14 @@
   --h: calc(2px + 2 * var(--rp-space-4) + 32px + var(--rp-space-3) + 5 * var(--rp-control) + 4 * var(--rp-space-2));
 }
 /* A value tile stacks its sparkline under its value below 174px of content (cards-dashboard.css), which is a cell of
-   less than 208px, for the card's padding and border; one with a note in its sparkline's place in a cell of less than
+   less than 208px, for the card's padding and border, unless it is short; one with a note in its sparkline's place in a cell of less than
    230px (cards-dashboard.css). */
 [data-card='tile'],
 [data-card='noted'] {
   --h: 110px;
 }
 @container rp-tile (width < 208px) {
-  [data-card='tile'] {
+  .rp-dashboard-cell:not([data-height='short']) [data-card='tile'] {
     --h: 146px;
   }
 }

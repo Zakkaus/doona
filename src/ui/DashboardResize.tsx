@@ -18,21 +18,15 @@ export function DashboardResize({width, height}: {width: ResizeAxis; height?: Re
   );
 }
 
-// The geometry of a width step: a fraction of the grid's visible width and one gap less, snapped to sixths below the
-// twelve-column width (see dashboard.css).
+// The geometry of a width step: a fraction of the grid's visible width and one gap less (see dashboard.css).
 function widthsOf(cell: HTMLElement, options: ResizeOption[]) {
   const section = cell.closest<HTMLElement>('.rp-dash-section')!;
   const style = getComputedStyle(section);
-  const snap = Number.parseFloat(style.getPropertyValue('--rp-dash-snap')) || 12;
   const gap = Number.parseFloat(style.getPropertyValue('--rp-dash-gap')) || 0;
   const visible = section.getBoundingClientRect().width + Math.min(0, Number.parseFloat(style.marginInlineStart) || 0);
-  return options.map(option => {
-    const fraction = option.fraction ?? 1;
-    const share = snap >= 12 ? fraction : Math.ceil(fraction * snap - 1e-6) / snap;
-    return share * (visible + gap) - gap;
-  });
+  return options.map(option => (option.fraction ?? 1) * (visible + gap) - gap);
 }
-// The step whose width is nearest `target`; the narrower wins a tie, as two widths that snap to one do.
+// The step whose width is nearest `target`; the narrower wins a tie.
 const nearest = (sizes: number[], target: number) =>
   sizes.reduce((best, size, at) => (Math.abs(size - target) < Math.abs(sizes[best] - target) - 0.5 ? at : best), 0);
 
