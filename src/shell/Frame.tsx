@@ -1,6 +1,6 @@
 import {Activity, memo, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ContextType} from 'react';
 import {useT, type Lang} from '../i18n';
-import {Button, ErrorMessage, Empty, PageSkeleton, PageShapeContext, WaitScope, type PageShape} from '../ui/ui';
+import {Button, ErrorMessage, Empty, Link, PageSkeleton, PageShapeContext, WaitScope, type PageShape} from '../ui/ui';
 import {PageActionsTarget} from '../ui/PageActions';
 import {useApplyHeld} from '../features/shared/usePendingApply';
 import {useLifecycle} from '../features/shared/useLifecycle';
@@ -85,6 +85,8 @@ function Layout({lang, pickLang, ap, route, query, go, openSearch, mac, view}: F
     return view.groups.map(group => ({...group, items: group.items.map(item => (item.id === 'nodes' ? {...item, dot} : item))}));
   }, [view.groups, due, t]);
   const hub = groups.find(group => group.items.some(item => item.current));
+  const capabilities = useCapabilities().data;
+  const link = view.content.kind === 'loading' || (view.content.kind === 'page' && capabilities) ? view.current.headLink?.(capabilities, query) : null;
   return (
     <div className="rp-shell">
       <TopBar
@@ -109,7 +111,20 @@ function Layout({lang, pickLang, ap, route, query, go, openSearch, mac, view}: F
       <SideNav route={route} groups={groups} busy={view.busy} backend={view.backend} honk={view.honk} />
       <main className="rp-main">
         <div className="rp-content">
-          <PageHead title={view.current.title} hint={year ? t('palette.minguoFoundingDay', {year}) : view.current.hint} hub={hub} actions={setActions} />
+          <PageHead
+            title={view.current.title}
+            hint={year ? t('palette.minguoFoundingDay', {year}) : view.current.hint}
+            hub={hub}
+            link={
+              link && (
+                <Link key={link.href} appearance="button" href={link.href}>
+                  <link.Icon />
+                  {t(link.titleKey)}
+                </Link>
+              )
+            }
+            actions={setActions}
+          />
           <ErrorMessage error={view.error} onRetry={view.refresh} />
           <RefusalWait />
           <PageActionsTarget value={actions}>

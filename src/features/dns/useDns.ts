@@ -141,8 +141,6 @@ export function useDns({go, query}: PageProps) {
     cacheHref: ids.includes('cache') ? href('dns', {tab: 'cache'}) : null,
     // A statistics ranking row opens the log filtered to that domain or device.
     logHref: (by: 'domain' | 'device', value: string) => href('dns', {tab: 'log', [by]: value}),
-    // The lists that decide how these queries are answered are a tab of the rules page.
-    rulesHref: offered(resources, 'dns_rules', {whileLoading: false}) ? href('rules', {tab: 'dns'}) : null,
     // The log's toolbar leads to the settings that record it.
     logLinks: resources?.runtime_settings.available
       ? [{id: 'recording', label: t('ui.recordingSettings'), onAction: () => go('settings', recordingSettingsQuery)}]

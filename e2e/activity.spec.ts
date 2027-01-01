@@ -1234,6 +1234,16 @@ for (const [width, scheme] of [
       await expect(card.locator('.rp-legend .it')).toHaveCount(4);
       await expect(card.locator('.rp-area-marks')).toHaveCount(2);
       await page.evaluate(() => document.fonts.ready);
+      // The plots redraw a moment after their box changes size, so the geometry is read once they fill it.
+      await expect
+        .poll(() =>
+          card.evaluate(card => {
+            const pad = getComputedStyle(card);
+            const inner = card.getBoundingClientRect().bottom - parseFloat(pad.borderBottomWidth) - parseFloat(pad.paddingBottom);
+            return Math.abs(inner - card.querySelector('.rp-area-plot > svg')!.getBoundingClientRect().bottom);
+          })
+        )
+        .toBeLessThanOrEqual(1);
       const geometry = await card.evaluate(card => {
         const svg = card.querySelector('.rp-area-plot > svg')!.getBoundingClientRect();
         const contrast = (fore: string, back: string) => {

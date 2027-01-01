@@ -59,6 +59,54 @@ test('the open hub lists its pages as links, the current one marked', async ({pa
   await expect(pages.getByRole('link', {name: 'Events'})).toHaveAttribute('aria-current', 'page');
 });
 
+// A link in the heading row wraps under the title on a phone, so one that came with the page's code or the capabilities
+// would push the page links down and a tap on them would miss.
+test.describe('the page links under a heading with a link', () => {
+  // A service worker would fetch the held chunk past the route.
+  test.use({viewport: {width: 360, height: 844}, serviceWorkers: 'block'});
+  test.skip(isLive, 'a live backend may offer no DNS rules');
+  for (const [path, chunk, name] of [
+    ['dns', 'Dns', 'DNS rules'],
+    ['rules?tab=dns', 'Rules', 'DNS statistics']
+  ]) {
+    const staysPut = async (page: Page, release: () => void) => {
+      const links = page.locator('.rp-hubnav:not([inert])');
+      const loaded = page.locator('.rp-content .rp-page');
+      await expect(links).toBeVisible();
+      await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
+      const before = (await links.boundingBox())!.y;
+      await expect(loaded).toHaveCount(0);
+      release();
+      await expect(loaded).toBeVisible();
+      await expect(page.getByRole('link', {name, exact: true})).toBeVisible();
+      expect((await links.boundingBox())!.y).toBe(before);
+    };
+    test(`stay in place on ${path} when the page's code arrives`, async ({page}) => {
+      let release = () => {};
+      const held = new Promise<void>(resolve => (release = resolve));
+      const asked = page.waitForRequest(new RegExp(`/assets/${chunk}-[^/]*\\.js$`));
+      await page.route(new RegExp(`/assets/${chunk}-[^/]*\\.js$`), async route => {
+        await held;
+        await route.continue();
+      });
+      await page.goto(`/#/${path}`);
+      await asked;
+      await staysPut(page, release);
+    });
+    test(`stay in place on ${path} when the capabilities arrive`, async ({page}) => {
+      await page.goto(`/?slow=2000#/${path}`);
+      await staysPut(page, () => {});
+    });
+  }
+  test('the heading link of the page it led to does not take over its focus', async ({page}) => {
+    await page.goto('/#/dns');
+    await page.getByRole('link', {name: 'DNS rules', exact: true}).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('link', {name: 'DNS statistics', exact: true})).toBeVisible();
+    await expect(page.getByRole('link', {name: 'DNS statistics', exact: true})).not.toBeFocused();
+  });
+});
+
 test('another page opens at its top, while a change within the page keeps the scroll position', async ({page}) => {
   if (!isLive) {
     const backend = await mockBackend(page);
