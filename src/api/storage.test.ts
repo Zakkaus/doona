@@ -13,7 +13,6 @@ it('keeps the keys browsers already hold', () => {
     'doona-wordmark',
     'doona-mirror',
     'doona-country-flags',
-    'doona-lens-pause',
     'doona-sparklines',
     'doona-limit-notice',
     'doona-flag-overrides',

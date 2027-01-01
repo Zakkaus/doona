@@ -34,7 +34,6 @@ export type Settings = {
   wordmark: Wordmark;
   mirrored: boolean;
   countryFlags: boolean;
-  lensPause: boolean;
   sparklines: boolean;
   limitNotice: boolean;
   flagOverrides: FlagOverrides;
@@ -54,7 +53,6 @@ export function writeSetting(
     | 'wordmark'
     | 'mirror'
     | 'countryFlags'
-    | 'lensPause'
     | 'sparklines'
     | 'limitNotice'
     | 'flagOverrides'
@@ -96,7 +94,6 @@ export function readSettings(storage?: StoragePort): Settings {
     mirrored: read(storageKeys.mirror) === 'on',
     startPage: startPage !== null && isRoutePath(startPage) ? startPage : defaultRoute,
     countryFlags: read(storageKeys.countryFlags) !== 'off',
-    lensPause: read(storageKeys.lensPause) !== 'off',
     sparklines: read(storageKeys.sparklines) !== 'off',
     limitNotice: read(storageKeys.limitNotice) !== 'off',
     flagOverrides: readFlagOverrides(storage),
@@ -123,11 +120,9 @@ type Appearance = {
   pickWordmark: (value: Wordmark) => void;
   mirrored: boolean;
   countryFlags: boolean;
-  lensPause: boolean;
   flagOverrides: FlagOverrides;
   pickMirrored: (value: boolean) => void;
   pickCountryFlags: (value: boolean) => void;
-  pickLensPause: (value: boolean) => void;
   sparklines: boolean;
   pickSparklines: (value: boolean) => void;
   limitNotice: boolean;

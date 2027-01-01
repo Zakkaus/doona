@@ -9,17 +9,18 @@
     }
   };
   var scheme = read('doona-scheme');
-  var palette = read('doona-palette');
-  // Before each Glass material was a palette of its own, Glass kept its material in doona-glass. Read it once into the
-  // palette, then drop it.
+  var saved = read('doona-palette');
+  var palette = saved;
+  // glass/glass is no longer a palette: it becomes the material doona-glass kept, from before each Glass material was a
+  // palette of its own, or else glass/clear. doona-glass is read once, then dropped.
   var material = read('doona-glass');
-  if (material !== null)
+  if (palette === 'glass/glass') palette = material === 'frosted' || material === 'tinted' ? 'glass/' + material : 'glass/clear';
+  if (palette !== saved || material !== null)
     try {
-      if (palette === 'glass/glass' && (material === 'frosted' || material === 'tinted'))
-        localStorage.setItem('doona-palette', (palette = 'glass/' + material));
-      localStorage.removeItem('doona-glass');
+      if (palette !== saved) localStorage.setItem('doona-palette', palette);
+      if (material !== null) localStorage.removeItem('doona-glass');
     } catch {
-      // Storage is unavailable; the palette stays as saved.
+      // Storage is unavailable; this paint still takes the new palette.
     }
   var lang = read('doona-lang');
   var d = document.documentElement;

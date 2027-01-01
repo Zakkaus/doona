@@ -189,7 +189,6 @@ it.each([null, '', 'last', 'login', 'unknown', 'rules?tab=dns'])('defaults an in
 
 it.each([
   ['countryFlags', 'doona-country-flags'],
-  ['lensPause', 'doona-lens-pause'],
   ['sparklines', 'doona-sparklines'],
   ['limitNotice', 'doona-limit-notice']
 ] as const)('defaults %s on and preserves an explicit off preference', (key, stored) => {
@@ -256,11 +255,9 @@ describe('glass blur strength', () => {
     writeSetting('blur', '0.25', storage);
     expect(readSettings(storage).blur).toBe(0.25);
   });
-  // Every material blur scales with the setting; only the lens keeps its own.
+  // Every material blur scales with the setting.
   it('scales every material blur radius', () => {
-    const blurs = [...glassPalettes.matchAll(/--rp-(?:chrome|card|panel|float)-filter:[^;]*\bblur\((.*?)\)(?=[ ;])[^;]*/g)].filter(
-      ([line]) => !line.includes('url(')
-    );
+    const blurs = [...glassPalettes.matchAll(/--rp-(?:chrome|card|panel|float)-filter:[^;]*\bblur\((.*?)\)(?=[ ;])[^;]*/g)];
     expect(blurs.length).toBeGreaterThan(0);
     for (const [, radius] of blurs) expect(radius).toMatch(/^calc\(\d+px \* var\(--rp-blur-scale\)\)$/);
   });

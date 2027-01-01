@@ -130,7 +130,7 @@ test('clicked node rows leave the keyboard outline on the focused row only', asy
   // The built-in mock answers a selection after a delay, so each click finds the grid busy with the one before.
   await page.setViewportSize({width: 1440, height: 1000});
   await page.goto('/#/policies');
-  for (const palette of ['rose-pine/moon', 'glass/glass']) {
+  for (const palette of ['rose-pine/moon', 'glass/clear']) {
     await page.evaluate(value => localStorage.setItem('doona-palette', value), palette);
     await page.reload();
     await expect(page.locator('html')).toHaveAttribute('data-family', palette.split('/')[0]);

@@ -61,12 +61,3 @@
 .rp-swatch[data-look] > span::before {
   background: var(--sw-surface);
 }
-/* Liquid Glass's lens: a specular rim on the card and the pill. */
-.rp-swatch[data-look='lens'] i,
-.rp-swatch[data-look='lens'] > span::after {
-  --sw-rim: rgba(255, 255, 255, 0.9);
-
-  box-shadow:
-    inset 1px 1px 0 var(--sw-rim),
-    inset -1px -1px 0 color-mix(in srgb, var(--sw-rim), transparent 45%);
-}

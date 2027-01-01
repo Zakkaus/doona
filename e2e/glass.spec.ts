@@ -1,9 +1,9 @@
 import type {Page} from '@playwright/test';
 import {expect, paletteBoxes, test, mockBackend, expectHiddenPagesIdle, fulfillStream, settleFrames} from './fixtures';
 
-const flavours = ['glass', 'clear', 'frosted', 'tinted'] as const;
-// Glass and Clear draw the sidebar and the bar's capsules as glass of their own; Frosted and Tinted share one chrome sheet.
-const floats = (flavour: (typeof flavours)[number]) => flavour === 'glass' || flavour === 'clear';
+const flavours = ['clear', 'frosted', 'tinted'] as const;
+// Clear, labelled Glass, draws the sidebar and the bar's capsules as glass of their own; Frosted and Tinted share one chrome sheet.
+const floats = (flavour: (typeof flavours)[number]) => flavour === 'clear';
 
 // The page's own cards: the startup screen and a loading page draw inert skeleton cards in the same classes.
 const pageCard = '.rp-card:not([inert] *)';
@@ -19,10 +19,10 @@ const surface = (page: Page, selector: string, pseudo?: string) =>
       return {filter: style.backdropFilter, alpha};
     }, pseudo);
 
-test('the palette menu offers the four Glass materials in order, and Settings has no material switch', async ({page}) => {
+test('the palette menu offers the three Glass materials in order, and Settings has no material switch', async ({page}) => {
   await page.goto('/#/settings');
   await page.locator('.rp-top').getByRole('button', {name: 'Palette', exact: true}).click();
-  await expect(page.getByRole('menuitemradio', {name: /^(Liquid Glass|Glass|Frosted|Tinted)/})).toContainText(['Liquid Glass', 'Glass', 'Frosted', 'Tinted']);
+  await expect(page.getByRole('menuitemradio', {name: /^(Glass|Frosted|Tinted)/})).toContainText(['Glass', 'Frosted', 'Tinted']);
   await page.getByRole('menuitemradio', {name: /^Frosted/}).click();
   await expect(page.locator('html')).toHaveAttribute('data-flavour', 'frosted');
   const card = page.getByRole('region', {name: 'Appearance', exact: true});
@@ -75,10 +75,10 @@ for (const flavour of flavours)
   });
 
 // Nothing is drawn round a card's edge: no rim layer over the backdrop, and no border, inset shadow or gradient, any of
-// which would sit inside its overflow clip and read as a ring. In Chromium's Glass the lens bends the backdrop at the
-// edge; elsewhere the Glass card is blur and fill alone. Tinted has no backdrop-filter.
+// which would sit inside its overflow clip and read as a ring. The Glass card is blur and fill alone. Tinted has no
+// backdrop-filter.
 for (const flavour of flavours)
-  test(`${flavour} draws no line round its card edge`, async ({page, browserName}) => {
+  test(`${flavour} draws no line round its card edge`, async ({page}) => {
     await page.addInitScript(value => localStorage.setItem('doona-palette', `glass/${value}`), flavour);
     await page.goto('/#/activity');
     await expect(page.locator(pageCard).first()).toBeVisible();
@@ -105,8 +105,7 @@ for (const flavour of flavours)
     expect(edge.after).toBe('none');
     if (flavour === 'tinted') expect(edge.filter).toBe('none');
     else expect(edge.filter).toContain('blur');
-    if (flavour === 'glass' && browserName === 'chromium') expect(edge.filter).toContain('url("#doona-lens")');
-    else expect(edge.filter).not.toContain('url(');
+    expect(edge.filter).not.toContain('url(');
   });
 
 // The phone's bottom bar takes the chrome's material: blurred where the material blurs, near solid where it does not.
@@ -155,206 +154,10 @@ test.describe('glass quiet toggles', () => {
     });
 });
 
-// Chromium refracts through the lens filters; cards, the floating panel and menus reference them, and they exist once.
-test.describe('glass lens', () => {
-  test.skip(({browserName}) => browserName !== 'chromium', 'only Chromium applies an SVG filter in backdrop-filter');
-  test.use({widgets: true, storage: {'doona-palette': 'glass/glass'}});
-  test('bends cards, the floating panel and menus', async ({page}) => {
-    await page.goto('/#/nodes?provider=harbor');
-    await expect(page.locator('html')).toHaveAttribute('data-lens', '');
-    await expect(page.locator('svg filter#doona-lens feDisplacementMap')).toHaveCount(1);
-    await expect(page.locator('svg filter#doona-lens-sm')).toHaveCount(1);
-    // The specular brightens the bent backdrop by arithmetic, not by laying an image of light over it.
-    await expect(page.locator('svg filter#doona-lens feComposite[operator="arithmetic"]')).toHaveCount(1);
-    await expect(page.locator('svg filter feComposite[operator="over"]')).toHaveCount(0);
-    const panel = page.locator('.rp-floating-frame .rp-floating-panel');
-    await expect(panel).toBeVisible();
-    expect((await surface(page, '.rp-floating-frame .rp-floating-panel')).filter).toContain('url("#doona-lens")');
-    // Cards and the sidebar are the panel's glass; the top bar's small capsules keep a plain blur.
-    expect((await surface(page, `.rp-content ${pageCard}`, '::before')).filter).toContain('url("#doona-lens")');
-    expect((await surface(page, '.rp-side', '::before')).filter).toContain('url("#doona-lens")');
-    for (const selector of ['.rp-search', '.rp-actions']) expect((await surface(page, selector, '::before')).filter).toMatch(/^blur\(/);
-    await page.getByRole('button', {name: /Group$/}).click();
-    await expect(page.locator('.rp-popover').first()).toBeVisible();
-    expect((await surface(page, '.rp-popover')).filter).toContain('url("#doona-lens-sm")');
-  });
-  // Scrolling pauses the refraction, which Chromium redraws on every frame, and keeps the blur and colour.
-  test('pauses the lens while the page scrolls', async ({page}) => {
-    await page.goto('/#/overview');
-    await expect(page.locator('html')).toHaveAttribute('data-lens', '');
-    const card = `.rp-content ${pageCard}`;
-    const lensed = (await surface(page, card, '::before')).filter;
-    expect(lensed).toContain('url("#doona-lens")');
-    // Read in the scroll event's own task, before the 150 ms resume can run.
-    const paused = await page
-      .locator(card)
-      .first()
-      .evaluate(
-        element =>
-          new Promise<string>(resolve => {
-            addEventListener('scroll', () => resolve(getComputedStyle(element, '::before').backdropFilter), {once: true});
-            scrollBy(0, 200);
-          })
-      );
-    expect(paused).toBe(lensed.replace(/url\([^)]*\)\s*/g, ''));
-    await expect(page.locator('html')).not.toHaveAttribute('data-lens-paused');
-    expect((await surface(page, card, '::before')).filter).toBe(lensed);
-  });
-  test('keeps refraction while scrolling when the stored pause is off', async ({page}) => {
-    await page.addInitScript(() => localStorage.setItem('doona-lens-pause', 'off'));
-    await page.goto('/#/overview');
-    await expect(page.locator('html')).toHaveAttribute('data-lens', '');
-    const card = `.rp-content ${pageCard}`;
-    const lensed = (await surface(page, card, '::before')).filter;
-    expect(lensed).toContain('url("#doona-lens")');
-    const scrolling = await page
-      .locator(card)
-      .first()
-      .evaluate(
-        element =>
-          new Promise<{paused: boolean; filter: string}>(resolve => {
-            addEventListener(
-              'scroll',
-              () => resolve({paused: document.documentElement.hasAttribute('data-lens-paused'), filter: getComputedStyle(element, '::before').backdropFilter}),
-              {once: true}
-            );
-            scrollBy(0, 200);
-          })
-      );
-    expect(scrolling.paused).toBe(false);
-    expect(scrolling.filter).toBe(lensed);
-    await expect(page.locator('html')).toHaveAttribute('data-lens-steady', '');
-    await expect(page.locator('html')).not.toHaveAttribute('data-lens-paused');
-  });
-  test('turns the scroll pause off and on in Settings', async ({page}) => {
-    await page.goto('/#/settings?tab=appearance');
-    const root = page.locator('html');
-    await expect(root).toHaveAttribute('data-lens', '');
-    const toggle = page.getByRole('switch', {name: 'Pause refraction while scrolling', exact: true});
-    await expect(toggle).toBeChecked();
-    await expect(root).not.toHaveAttribute('data-lens-steady');
-    await toggle.press('Space');
-    await expect(root).toHaveAttribute('data-lens-steady', '');
-    await page.reload();
-    await expect(toggle).not.toBeChecked();
-    await expect(root).toHaveAttribute('data-lens-steady', '');
-    await toggle.press('Space');
-    await expect(root).not.toHaveAttribute('data-lens-steady');
-  });
-  // At 32px the lens shows only as a bright rim, so controls on the wallpaper keep the cards' fill with a plain blur.
-  test('keeps controls on the wallpaper to a plain blur', async ({page}) => {
-    await page.goto('/#/logs');
-    await expect(page.locator('.rp-main .rp-selectbtn').first()).toBeVisible();
-    for (const selector of ['.rp-main .rp-selectbtn', '.rp-main .rp-input']) {
-      const {filter} = await surface(page, selector);
-      expect(filter, selector).toMatch(/^blur\(/);
-      expect(filter, selector).not.toContain('url(');
-    }
-  });
-  test('keeps page-flow tables to the lens blur and colour treatment', async ({page}) => {
-    for (const route of ['logs', 'events']) {
-      await page.goto(`/#/${route}`);
-      await expect(page.locator('html')).toHaveAttribute('data-lens', '');
-      await expect(page.locator('.rp-table[data-flow]:visible')).toBeVisible();
-      await expect(page.locator('.rp-floating-frame .rp-floating-panel')).toBeVisible();
-      const panel = (await surface(page, '.rp-floating-frame .rp-floating-panel')).filter;
-      expect(panel).toContain('url("#doona-lens")');
-      expect((await surface(page, '.rp-table[data-flow]')).filter).toBe(panel.replace(/url\([^)]*\)\s*/g, ''));
-      expect((await surface(page, '.rp-side', '::before')).filter).toBe(panel);
-      expect((await surface(page, '.rp-table [role="columnheader"]')).filter).toBe('blur(12px)');
-    }
-    await page.goto('/#/nodes?provider=harbor');
-    await expect(page.locator('.rp-table:not([data-flow])')).toBeVisible();
-    expect((await surface(page, '.rp-table:not([data-flow])')).filter).toContain('url("#doona-lens")');
-    await page.goto('/#/overview');
-    await expect(page.locator('.rp-card .rp-table')).toBeVisible();
-    expect((await surface(page, '.rp-card .rp-table')).filter).toBe('none');
-  });
-});
-// Clear is Glass as Firefox and Safari draw it, offered in every browser: the lens is never loaded or marked.
-test.describe('clear glass', () => {
-  test.skip(({browserName}) => browserName !== 'chromium', 'the lens only exists in Chromium; elsewhere Glass already draws this');
-  test.use({widgets: true, storage: {'doona-palette': 'glass/clear'}});
-  test.beforeEach(async ({page}) =>
-    page.addInitScript(() => {
-      requestAnimationFrame(() => {
-        const d = document.documentElement;
-        (window as unknown as {firstFrame: string}).firstFrame = `${d.dataset.family}/${d.dataset.flavour} ${d.hasAttribute('data-lens')}`;
-      });
-    })
-  );
-  const appearance = (page: Page) => page.getByRole('region', {name: 'Appearance', exact: true});
-  test('draws blur and fill without the lens, with the wallpaper and blur settings', async ({page}) => {
-    await page.goto('/#/settings?tab=appearance');
-    expect(await page.waitForFunction(() => (window as unknown as {firstFrame?: string}).firstFrame).then(value => value.jsonValue())).toBe(
-      'glass/clear false'
-    );
-    await expect(page.locator(pageCard).first()).toBeVisible();
-    await expect(page.locator('html')).not.toHaveAttribute('data-lens');
-    await expect(page.locator('svg filter')).toHaveCount(0);
-    for (const [selector, pseudo] of [
-      ['.rp-card', '::before'],
-      ['.rp-side', '::before'],
-      ['.rp-floating-frame .rp-floating-panel', undefined]
-    ] as const) {
-      const {filter} = await surface(page, selector, pseudo);
-      expect(filter, selector).toContain('blur');
-      expect(filter, selector).not.toContain('url(');
-    }
-    await expect(appearance(page).getByRole('group', {name: 'Wallpaper'})).toBeVisible();
-    await expect(appearance(page).getByRole('slider', {name: 'Blur'})).toBeVisible();
-    await page.reload();
-    expect(await page.waitForFunction(() => (window as unknown as {firstFrame?: string}).firstFrame).then(value => value.jsonValue())).toBe(
-      'glass/clear false'
-    );
-    await expect(page.locator('html')).toHaveAttribute('data-flavour', 'clear');
-  });
-  test('leaves no lens behind when Glass gives way to it', async ({page}) => {
-    await page.addInitScript(() => {
-      if (!sessionStorage.getItem('seeded')) {
-        sessionStorage.setItem('seeded', '1');
-        localStorage.setItem('doona-palette', 'glass/glass');
-      }
-    });
-    await page.goto('/#/settings');
-    await expect(page.locator('html')).toHaveAttribute('data-lens', '');
-    await (await paletteBoxes(page)).getByRole('option', {name: 'Glass', exact: true}).click({force: true});
-    await expect(page.locator('html')).toHaveAttribute('data-flavour', 'clear');
-    await expect(page.locator('html')).not.toHaveAttribute('data-lens');
-    expect((await surface(page, pageCard, '::before')).filter).not.toContain('url(');
-  });
-});
-
-// Liquid Glass says it refracts only in Chromium wherever it is offered, and Settings spells it out once it is picked.
-test('the palette pickers note that Liquid Glass refracts only in Chromium', async ({page}) => {
-  await page.goto('/#/settings');
-  await page.locator('.rp-top').getByRole('button', {name: 'Palette', exact: true}).click();
-  await expect(page.getByRole('menuitemradio', {name: /^Liquid Glass/})).toContainText('Chromium only');
-  await page.keyboard.press('Escape');
-  const group = await paletteBoxes(page);
-  const field = page.locator('[data-setting="palette"]');
-  const liquid = group.getByRole('option', {name: 'Liquid Glass', exact: true});
-  await expect(liquid).toHaveAccessibleDescription('Chromium only');
-  const note = 'Needs a Chromium browser; Firefox and Safari show Glass';
-  await expect(field.getByText(note)).toHaveCount(0);
-  await liquid.click({force: true});
-  await expect(field.getByText(note)).toBeVisible();
-  await expect(group).toHaveAccessibleDescription(note);
-});
-
-test.describe('glass lens elsewhere', () => {
-  test.use({widgets: true, storage: {'doona-palette': 'glass/frosted'}});
-  test('stays off in the other materials', async ({page}) => {
-    await page.goto('/#/activity');
-    await expect(page.locator('.rp-floating-frame .rp-floating-panel')).toBeVisible();
-    expect((await surface(page, '.rp-floating-frame .rp-floating-panel')).filter).not.toContain('url(');
-  });
-});
-
 // Glass floats its chrome as the cards' glass, with no sheet behind the content, so cards float on the wallpaper; the
 // content keeps the boxes it has over Frosted's sheet. The top bar draws no material: the search field and the icon
-// group are capsules of the cards' fill and blur, and the sidebar is a card. Without the lens all of it is plain blur.
-test('glass floats the top bar capsules and the sidebar as the card glass', async ({page, browserName}) => {
+// group are capsules of the cards' fill and blur, and the sidebar is a card.
+test('glass floats the top bar capsules and the sidebar as the card glass', async ({page}) => {
   const boxes = async (flavour: string) => {
     await page.evaluate(value => localStorage.setItem('doona-palette', `glass/${value}`), flavour);
     await page.reload();
@@ -369,7 +172,6 @@ test('glass floats the top bar capsules and the sidebar as the card glass', asyn
   await expect(page.locator(pageCard).first()).toBeVisible();
   const frosted = await boxes('frosted');
   expect(await boxes('clear')).toEqual(frosted);
-  expect(await boxes('glass')).toEqual(frosted);
   const main = await page.locator('.rp-main').evaluate(element => {
     const style = getComputedStyle(element);
     return {filter: style.backdropFilter, background: style.backgroundColor};
@@ -397,7 +199,6 @@ test('glass floats the top bar capsules and the sidebar as the card glass', asyn
   }
   expect(await fill('.rp-side')).toBe(card);
   expect((await surface(page, '.rp-side', '::before')).filter).toBe(cardFilter);
-  if (browserName !== 'chromium') expect(cardFilter).not.toContain('url(');
   // The scroll edge under the bar shows only once the page has scrolled.
   const edge = () => page.locator('.rp-shell').evaluate(element => getComputedStyle(element, '::after').visibility);
   expect(await edge()).toBe('hidden');
@@ -408,10 +209,23 @@ test('glass floats the top bar capsules and the sidebar as the card glass', asyn
   await expect.poll(edge).toBe('hidden');
 });
 
+test.describe('glass controls and tables', () => {
+  test.use({widgets: true, storage: {'doona-palette': 'glass/clear'}});
+  test('blurs controls and tables on the wallpaper once, and a table inside a card not again', async ({page}) => {
+    await page.goto('/#/logs');
+    await expect(page.locator('.rp-main .rp-selectbtn').first()).toBeVisible();
+    for (const selector of ['.rp-main .rp-selectbtn', '.rp-main .rp-input', '.rp-table[data-flow]'])
+      expect((await surface(page, selector)).filter, selector).toMatch(/^blur\(/);
+    await page.goto('/#/overview');
+    await expect(page.locator('.rp-card .rp-table')).toBeVisible();
+    expect((await surface(page, '.rp-card .rp-table')).filter).toBe('none');
+  });
+});
+
 // Router UIs such as LuCI embed doona in an iframe with rounded corners. Chrome then dropped the chrome sheet's concave
 // clip and blurred the whole content box away, while hit testing still found the page under it.
 test.describe('embedded in a rounded iframe', () => {
-  test.use({storage: {'doona-palette': 'glass/glass', 'doona-scheme': 'light'}});
+  test.use({storage: {'doona-palette': 'glass/clear', 'doona-scheme': 'light'}});
   test('glass leaves the page title painted', async ({page}) => {
     await page.setViewportSize({width: 1240, height: 700});
     await page.route('**/embed.html', route =>
@@ -475,7 +289,7 @@ test.describe('reduce transparency and increase contrast', () => {
         await page.getByRole('button', {name: /Group$/}).click();
         await expect(page.locator('.rp-popover').first()).toBeVisible();
         expect(await surface(page, '.rp-popover')).toMatchObject(opaque);
-        if (flavour === 'glass') {
+        if (flavour === 'clear') {
           await page.goto('/#/logs');
           await expect(page.locator('.rp-table[data-flow]')).toBeVisible();
           expect(await surface(page, '.rp-table[data-flow]')).toMatchObject(opaque);
@@ -484,7 +298,7 @@ test.describe('reduce transparency and increase contrast', () => {
 });
 
 test('a retained Glass log page holds no panel and stops reconnecting its stream', async ({page}) => {
-  await page.addInitScript(() => localStorage.setItem('doona-palette', 'glass/glass'));
+  await page.addInitScript(() => localStorage.setItem('doona-palette', 'glass/clear'));
   const {api, requests} = await mockBackend(page);
   const runtime = await api.runtime();
   await page.route('**/api/v1/logs?*', route => {

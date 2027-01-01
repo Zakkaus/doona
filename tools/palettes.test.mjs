@@ -14,17 +14,16 @@ it('has one stylesheet per palette family and none without a palette', () => {
 });
 
 // Only Rosé Pine, the default, loads with the app. Every other family loads on demand: Glass's tokens with its materials
-// (glass.ts), Halloween's from its own module, and the rest from paletteSheets.ts, each named in useAppearance.ts.
+// (glass.ts) and the rest from paletteSheets.ts, each named in useAppearance.ts.
 const shell = file => readFileSync(new URL(`../src/shell/${file}`, import.meta.url), 'utf8');
 it('imports only the default family stylesheet and loads every other on demand', () => {
   const imported = file => [...readFileSync(new URL(file, styles), 'utf8').matchAll(/@import '\.\/palettes\/(.+)\.css';/g)].map(match => match[1]);
   expect(imported('palettes.css')).toEqual(['rose-pine']);
   expect(imported('glass.css')).toEqual(['glass']);
   expect(shell('glass.ts')).toContain("from '../ui/styles/glass.css?url'");
-  expect(shell('halloween.ts')).toContain("from '../ui/styles/palettes/halloween.css?url'");
   const sheets = shell('paletteSheets.ts');
   const appearance = shell('useAppearance.ts');
-  for (const family of families.filter(family => !['rose-pine', 'glass', 'halloween'].includes(family))) {
+  for (const family of families.filter(family => !['rose-pine', 'glass'].includes(family))) {
     expect(sheets).toContain(`import ${family} from '../ui/styles/palettes/${family}.css?url';`);
     expect(appearance).toContain(`${family}: sheet('${family}')`);
   }

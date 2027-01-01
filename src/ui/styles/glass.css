@@ -1,5 +1,5 @@
-/* The Glass family's materials: Glass (Apple's Liquid Glass), Clear (Glass without the lens, as Firefox and Safari draw
-   it), Frosted (an evenly blurred layer) and Tinted (Microsoft's Mica). The rules read only material tokens, set per flavour in palettes/glass.css: a wallpaper, the
+/* The Glass family's materials: Glass (flavour clear: clear cards and chrome), Frosted (an evenly blurred layer) and
+   Tinted (Microsoft's Mica). The rules read only material tokens, set per flavour in palettes/glass.css: a wallpaper, the
    chrome's fill and filter, and the fills and filters of cards, the floating panel and floating layers. A glass layer
    never sits inside another one: an ancestor with a backdrop-filter, an opacity, a filter or a mask would hide the
    page from it. Only the Glass palettes load this file, with the tokens it imports (src/shell/glass.ts). */
@@ -56,7 +56,7 @@
    bar from below already tints it, as in Josh Comeau's taller backdrop. A clip-path polygon would cut the same shape,
    but Chrome stops applying a concave clip to the blur when an ancestor clips with rounded corners, such as a rounded
    iframe, and the sheet then covers the content. */
-:root[data-family='glass']:not([data-flavour='glass'], [data-flavour='clear']) .rp-shell::after {
+:root[data-family='glass']:not([data-flavour='clear']) .rp-shell::after {
   --rp-sheet-corner: var(--rp-r-xl);
   /* The sheet's width beside the content on each side; on narrow screens the content spans the viewport. */
   --rp-sheet-left: 0px;
@@ -86,13 +86,13 @@
 /* From 1024px the sidebar holds one side and the content keeps an end margin, inside the shell's centred maximum width.
    Percentages here are of the viewport, which the layer covers. */
 @media (min-width: 1024px) {
-  :root[data-family='glass']:not([data-flavour='glass'], [data-flavour='clear']) .rp-shell::after {
+  :root[data-family='glass']:not([data-flavour='clear']) .rp-shell::after {
     --rp-shell-inset: max(0px, (100% - var(--rp-shell-max)) / 2);
     --rp-sheet-left: calc(var(--rp-shell-inset) + var(--rp-sidebar-width));
     --rp-sheet-right: calc(var(--rp-shell-inset) + var(--rp-space-4));
   }
   /* Right to left, the sidebar is on the right. */
-  :root[data-family='glass']:not([data-flavour='glass'], [data-flavour='clear'])[dir='rtl'] .rp-shell::after {
+  :root[data-family='glass']:not([data-flavour='clear'])[dir='rtl'] .rp-shell::after {
     --rp-sheet-left: calc(var(--rp-shell-inset) + var(--rp-space-4));
     --rp-sheet-right: calc(var(--rp-shell-inset) + var(--rp-sidebar-width));
   }
@@ -107,32 +107,32 @@
    buttons are two capsules of the cards' glass, as a toolbar's items are, each a ::before one --rp-space-1 outside its
    controls, so the controls keep their sizes and places. Being small, they keep the plain blur of controls on the
    wallpaper. */
-:root:is([data-flavour='glass'], [data-flavour='clear']) :is(.rp-search, .rp-actions) {
+:root[data-flavour='clear'] :is(.rp-search, .rp-actions) {
   position: relative;
   z-index: 0;
 }
-:root:is([data-flavour='glass'], [data-flavour='clear']) .rp-search,
-:root:is([data-flavour='glass'], [data-flavour='clear']) .rp-search[data-hovered] {
+:root[data-flavour='clear'] .rp-search,
+:root[data-flavour='clear'] .rp-search[data-hovered] {
   background: transparent;
 }
-:root:is([data-flavour='glass'], [data-flavour='clear']) :is(.rp-search, .rp-actions)::before {
+:root[data-flavour='clear'] :is(.rp-search, .rp-actions)::before {
   content: '';
   position: absolute;
   inset: calc(0px - var(--rp-space-1));
   z-index: -1;
   border-radius: var(--rp-r-pill);
   background: var(--rp-card-fill);
-  backdrop-filter: var(--rp-ctl-filter, var(--rp-card-filter));
+  backdrop-filter: var(--rp-card-filter);
   box-shadow: var(--rp-shadow);
   pointer-events: none;
 }
-:root:is([data-flavour='glass'], [data-flavour='clear']) .rp-search[data-hovered]::before {
+:root[data-flavour='clear'] .rp-search[data-hovered]::before {
   background: linear-gradient(var(--rp-ctl-hover) 0 0), var(--rp-card-fill);
 }
 /* Apple's scroll edge: once the page scrolls, a progressive blur under the bar keeps the content passing beneath from
    colliding with its capsules. The layer masks only itself; a mask or opacity on an ancestor of the cards would hide the
    page from their glass. Hidden, it draws nothing. */
-:root:is([data-flavour='glass'], [data-flavour='clear']) .rp-shell::after {
+:root[data-flavour='clear'] .rp-shell::after {
   content: '';
   position: fixed;
   inset-inline: 0;
@@ -140,29 +140,29 @@
   z-index: 1;
   height: calc(var(--rp-topbar) + var(--rp-space-4));
   background: var(--rp-card-fill);
-  backdrop-filter: var(--rp-ctl-filter, var(--rp-card-filter));
+  backdrop-filter: var(--rp-card-filter);
   mask-image: linear-gradient(#000 50%, transparent);
   pointer-events: none;
   opacity: 0;
   visibility: hidden;
 }
-:root:is([data-flavour='glass'], [data-flavour='clear'])[data-scrolled] .rp-shell::after {
+:root[data-flavour='clear'][data-scrolled] .rp-shell::after {
   opacity: 1;
   visibility: visible;
 }
 @media (prefers-reduced-motion: no-preference) {
-  :root:is([data-flavour='glass'], [data-flavour='clear']) .rp-shell::after {
+  :root[data-flavour='clear'] .rp-shell::after {
     transition:
       opacity var(--rp-duration-panel) var(--rp-ease-out),
       visibility 0s var(--rp-duration-panel);
   }
-  :root:is([data-flavour='glass'], [data-flavour='clear'])[data-scrolled] .rp-shell::after {
+  :root[data-flavour='clear'][data-scrolled] .rp-shell::after {
     transition: opacity var(--rp-duration-panel) var(--rp-ease-out);
   }
 }
 /* A landscape phone's bar scrolls away with the page, so nothing passes beneath it. */
 @media (max-width: 1023.98px) and (max-height: 500px) {
-  :root:is([data-flavour='glass'], [data-flavour='clear']) .rp-shell::after {
+  :root[data-flavour='clear'] .rp-shell::after {
     display: none;
   }
 }
@@ -170,7 +170,7 @@
    the card grid's gap, --rp-space-3. Its box is inset, so the links scroll inside the rounded corners and the shadow
    falls outside the box's clip; the material is ::before, so the sidebar's own content still samples the page. */
 @media (min-width: 1024px) {
-  :root:is([data-flavour='glass'], [data-flavour='clear']) .rp-side {
+  :root[data-flavour='clear'] .rp-side {
     --rp-sidebar-content-width: calc(
       var(--rp-sidebar-width) - 2 * var(--rp-space-3) - var(--rp-sidebar-padding) - var(--rp-sidebar-inset-end) - var(--rp-space-3) - var(--rp-space-2)
     );
@@ -181,7 +181,7 @@
     border-radius: var(--rp-r-2xl);
     box-shadow: var(--rp-shadow);
   }
-  :root:is([data-flavour='glass'], [data-flavour='clear']) .rp-side::before {
+  :root[data-flavour='clear'] .rp-side::before {
     content: '';
     position: absolute;
     inset: 0;
@@ -214,7 +214,7 @@
 /* Cards are glass of their own, one blur each over the wallpaper. A card inside a card or a floating layer is a tile of
    that glass instead: no blur or shadow of its own. The material is ::before, and the card itself keeps no
    backdrop-filter, opacity, filter or mask, so it samples the page rather than the card. Nothing is drawn round the
-   edge: the shadow and the material make it, and in Chromium's Glass the lens bends the backdrop there. The card draws
+   edge: the shadow and the material make it. The card draws
    no border, which would leave the material a pixel inside its overflow clip; its padding takes that pixel. */
 :root[data-family='glass'] .rp-card:not(:is(.rp-card, .rp-popover, .rp-modal, .rp-floating-panel) .rp-card) {
   position: relative;
@@ -248,10 +248,6 @@
   backdrop-filter: var(--rp-card-filter);
   box-shadow: none;
 }
-/* Page-flow tables can be thousands of pixels tall; keep their blur without processing an SVG lens over the full surface. */
-:root[data-family='glass'] .rp-table[data-flow] {
-  backdrop-filter: var(--rp-flow-table-filter, var(--rp-card-filter));
-}
 /* Inside a card or a floating layer the material is already there, so a table takes no second blur or fill. A tile
    inside a card or the floating panel, such as a chart's figures, sits on that glass too; menus and dialogs keep a
    tile's fill to group their sections. */
@@ -280,8 +276,7 @@
   background: var(--rp-ctl);
 }
 
-/* Floating layers. The floating panel and dialogs have 20px corners, the lens's larger class; menus, popovers and
-   toasts keep 10px, its smaller one. */
+/* Floating layers. The floating panel and dialogs have 20px corners; menus, popovers and toasts keep 10px. */
 :root[data-family='glass'] :is(.rp-floating-panel, .rp-modal) {
   border-radius: var(--rp-r-2xl);
 }
@@ -305,7 +300,7 @@
 :root[data-family='glass'] .rp-popover {
   border-color: transparent;
   background: var(--rp-float-fill);
-  backdrop-filter: var(--rp-lens-sm, var(--rp-float-filter));
+  backdrop-filter: var(--rp-float-filter);
   box-shadow: var(--rp-shadow-lg);
 }
 /* The bar's backdrop ends at the viewport's bottom edge, and Chromium's blur fades out over its last 30px or so, where
@@ -313,12 +308,12 @@
    in iOS's scroll edge, so the labels keep their contrast whatever scrolls under them. */
 :root[data-family='glass'] .rp-hubbar {
   background: linear-gradient(transparent 35%, color-mix(in srgb, var(--rp-solid-chrome) 88%, transparent) 60%), var(--rp-chrome);
-  backdrop-filter: var(--rp-hubbar-filter, var(--rp-chrome-filter));
+  backdrop-filter: var(--rp-chrome-filter);
 }
 /* Toasts float like menus, tinted by their tone over the floating fill. */
 :root[data-family='glass'] .rp-toast {
   background: color-mix(in srgb, var(--rp-text) 86%, var(--rp-float-fill));
-  backdrop-filter: var(--rp-lens-sm, var(--rp-float-filter));
+  backdrop-filter: var(--rp-float-filter);
   box-shadow: var(--rp-shadow-lg);
 }
 :root[data-family='glass'] .rp-toast.positive {
@@ -449,15 +444,14 @@
   background: var(--rp-ctl-pressed);
 }
 /* A control on the wallpaper, outside any card, such as a page's header actions or its tabs, is a small piece of the
-   cards' glass: their fill and plain blur. The lens would show on a control this small only as a bright rim, so it keeps
-   none. Its states tint that glass. */
+   cards' glass: their fill and plain blur. Its states tint that glass. */
 :root[data-family='glass']
   .rp-main
   :is(.rp-btn:not(.quiet, .accent, .negative), .rp-selectbtn, .rp-input, .rp-seg, .rp-tabbar):not(
     :is(.rp-card, .rp-table, .rp-popover, .rp-modal, .rp-floating-panel, .rp-seg, .rp-tabbar) *
   ) {
   background: var(--rp-card-fill);
-  backdrop-filter: var(--rp-ctl-filter, var(--rp-card-filter));
+  backdrop-filter: var(--rp-card-filter);
 }
 :root[data-family='glass']
   .rp-main

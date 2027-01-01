@@ -165,10 +165,10 @@ test('an expanded stack and its underlay close when the page changes', async ({p
 
 test('Glass toasts overlap when collapsed and remain readable when expanded', async ({page}) => {
   await page.setViewportSize({width: 390, height: 844});
-  await page.addInitScript(() => localStorage.setItem('doona-palette', 'glass/glass'));
+  await page.addInitScript(() => localStorage.setItem('doona-palette', 'glass/clear'));
   await failingFirstFetch(page, 9);
   await page.goto('/#/nodes?tab=list');
-  await expect(page.locator('html')).toHaveAttribute('data-flavour', 'glass');
+  await expect(page.locator('html')).toHaveAttribute('data-flavour', 'clear');
   for (const name of ['sub-a', 'sub-b', 'sub-c']) await addSubscription(page, name);
   const region = page.locator('.rp-toasts');
   const front = page.locator('.rp-toast:not(.background)');
