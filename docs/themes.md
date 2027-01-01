@@ -28,7 +28,7 @@ Each palette supplies surface, text, accent, chart, highlight and shadow tokens.
 
 Glass tokens load through [src/ui/styles/glass.css](../src/ui/styles/glass.css), alongside the material styles. Preserve this separate loading path when changing a Glass palette.
 
-In the Qiangguo palette, a running state reads Improving; unavailable and degraded states read Severe test. Failures read Strategic retreat and Logs reads The reckoning; page names, dashboard cards, log levels and the other status words change in the same tone. These wording overrides are defined in `src/shell/palettes.ts` and the locale catalogues.
+In the Qiangguo palette, a running state reads Improving; unavailable and degraded states read Severe test. Failures read Strategic retreat and Logs reads The reckoning; page names, dashboard cards, log levels and the other status words change in the same tone. The Republic of China palette does the same in the language of official documents: failures read Redeployed and Logs reads Court diary. On 1 January its home page also names the founding day. These wording overrides are defined in `src/shell/palettes.ts` and the locale catalogues.
 
 ## Add or update a palette
 

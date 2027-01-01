@@ -1,0 +1,112 @@
+/* A parody palette with no upstream, so the official-values rule does not apply. It takes the blue, white and red of the
+   flag of the Republic of China. Light is White Sun: pale paper with blue ink. Dark is Blue Sky: white ink on deep
+   blue. */
+:root[data-family='minguo'] {
+  --rp-base: #f7faff;
+  --rp-surface: #eaf1fb;
+  --rp-overlay: #d9e6f7;
+  --rp-muted: #6f86ad;
+  --rp-subtle: #3d5480;
+  --rp-text: #0a1440;
+  --rp-love: #c4001a;
+  --rp-gold: #7a4e00;
+  --rp-rose: #c8502c;
+  --rp-pine: #000095;
+  --rp-foam: #17632f;
+  --rp-iris: #6a3fa0;
+  --rp-c1: #000095;
+  --rp-c2: #d7263d;
+  --rp-c3: #3f8fe0;
+  --rp-c4: #e0a800;
+  --rp-c5: #6a3fa0;
+  --rp-c6: #2e9d5b;
+  --rp-c7: #e2703a;
+  --rp-c8: #7f95b8;
+  --rp-hl-low: #f0f5fd;
+  --rp-hl-med: #cfdef3;
+  --rp-hl-high: #a9c1e4;
+  --rp-shadow: 0 2px 10px rgba(0, 0, 149, 0.08);
+  --rp-on-accent: #ffffff;
+  --rp-line: var(--rp-hl-med);
+  --rp-fill: var(--rp-hl-med);
+  --rp-subtle-text: var(--rp-text);
+  --rp-accent-tile-text: var(--rp-text);
+  --rp-negative-tile-text: var(--rp-text);
+  --rp-notice-tile-text: var(--rp-text);
+  --rp-positive-tile-text: var(--rp-text);
+  --rp-info-tile-text: var(--rp-text);
+}
+:root[data-family='minguo'][data-scheme='dark'] {
+  --rp-base: #04063a;
+  --rp-surface: #0a0f55;
+  --rp-overlay: #141b70;
+  --rp-muted: #8793cf;
+  --rp-subtle: #b9c4ee;
+  --rp-text: #f4f7ff;
+  --rp-love: #ff9a9a;
+  --rp-gold: #ffe08a;
+  --rp-rose: #ffa58a;
+  --rp-pine: #8fbcff;
+  --rp-foam: #9fe6b0;
+  --rp-iris: #cdb2ff;
+  --rp-c1: #7fb2ff;
+  --rp-c2: #ff6b6b;
+  --rp-c3: #ffffff;
+  --rp-c4: #ffd75e;
+  --rp-c5: #b79bff;
+  --rp-c6: #6fd8a0;
+  --rp-c7: #ff9d6b;
+  --rp-c8: #8793cf;
+  --rp-hl-low: #080c4a;
+  --rp-hl-med: #232c8c;
+  --rp-hl-high: #4652b8;
+  --rp-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --rp-on-accent: #04063a;
+  --rp-line: rgba(255, 255, 255, 0.18);
+  --rp-fill: #1a2280;
+  --rp-subtle-text: var(--rp-text);
+  --rp-accent-tile-text: var(--rp-text);
+  --rp-negative-tile-text: var(--rp-text);
+  --rp-notice-tile-text: var(--rp-text);
+  --rp-positive-tile-text: var(--rp-text);
+  --rp-info-tile-text: var(--rp-text);
+}
+/* The flag's blue, white and red run as a thin line along the top of the bar, and the emblem, the white sun on its blue
+   disc, stands beside the page title. */
+:root[data-family='minguo'] {
+  --mg-plum: url('./minguo/plum-light.svg');
+  --mg-card-sun: url('./minguo/card-sun-light.svg');
+}
+:root[data-family='minguo'][data-scheme='dark'] {
+  --mg-plum: url('./minguo/plum-dark.svg');
+  --mg-card-sun: url('./minguo/card-sun-dark.svg');
+}
+:root[data-family='minguo'] .rp-top {
+  background:
+    linear-gradient(90deg, #000095 62%, #ffffff 0 64%, #fe0000 0) no-repeat 0 0 / 100% 4px,
+    var(--rp-base);
+}
+:root[data-family='minguo'] .rp-title {
+  align-items: center;
+}
+/* A long title breaks beside the emblem instead of dropping below it. */
+:root[data-family='minguo'] .rp-title > .rp-h1 {
+  max-width: calc(100% - 52px - var(--rp-space-3));
+}
+:root[data-family='minguo'] .rp-title::before {
+  content: '';
+  flex: none;
+  width: 52px;
+  height: 52px;
+  background: url('./minguo/emblem.svg') center / contain no-repeat;
+}
+/* A plum blossom and the sun take turns in the corner of each card, drawn for doona and faint enough that text reaching
+   them keeps 4.5:1. */
+:root[data-family='minguo'] .rp-card {
+  background:
+    var(--mg-mark, var(--mg-plum)) no-repeat right 10px bottom 10px / 56px auto,
+    var(--rp-base);
+}
+:root[data-family='minguo'] :is(.rp-card:nth-child(2n), .rp-dashboard-cell:nth-child(2n) > .rp-card) {
+  --mg-mark: var(--mg-card-sun);
+}
