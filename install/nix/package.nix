@@ -6,7 +6,7 @@
   withFonts ? true,
 }:
 let
-  version = "0.1.0-rc.10";
+  version = "0.1.0-rc.11";
   fonts = fetchurl {
     url = "https://github.com/Zakkaus/doona/releases/download/v${version}/doona-fonts-${version}.tar.gz";
     hash = "sha256-BvYgFqYLPgR97mpK+G9htpeXUxuUWepGgA0K2hU+8uQ=";
