@@ -11,7 +11,7 @@ PKG_RELEASE:=1
 
 PKG_SOURCE:=$(PKG_NAME)-$(PKG_REAL_VERSION).tar.gz
 PKG_SOURCE_URL:=https://github.com/Zakkaus/doona/releases/download/v$(PKG_REAL_VERSION)/
-PKG_HASH:=9247c848748b00f6d963d9a4f5192c317adb152c52fdddf7597f589d89fa4ce2
+PKG_HASH:=cef6bdf02f61e7a9447016723b4609d572ed6ac934fb1cec727a6440aaf0179e
 
 PKG_LICENSE:=AGPL-3.0-only GPL-3.0-only 0BSD Apache-2.0 BSD-3-Clause ISC MIT CC-BY-3.0 CC-BY-4.0 CC-BY-SA-4.0 CC0-1.0 LicenseRef-GitHub-Logos
 PKG_LICENSE_FILES:=web/LICENSE
@@ -24,13 +24,13 @@ define Download/doona-fonts
 	URL:=https://github.com/Zakkaus/doona/releases/download/v$(PKG_REAL_VERSION)/
 	URL_FILE:=$(FONTS_FILE)
 	FILE:=$(FONTS_FILE)
-	HASH:=06f62016a60b3e047dee6a4af86f61b69797531b9459ea46800d0ada153ef2e4
+	HASH:=86cc646267bf9b97299572950c64c2b29f5401ea6c95c78a06939a4256bf8c26
 endef
 
 PRECOMPRESSED_FILE:=$(PKG_NAME)-precompressed-$(PKG_REAL_VERSION).tar.gz
 define Download/doona-precompressed
 	URL:=https://github.com/Zakkaus/doona/releases/download/v$(PKG_REAL_VERSION)/
-	HASH:=6b79645c4e5feee54f3cee2f38489b7c52d022b577051acbe5cae8e6262bb8b2
+	HASH:=060f4135ee5acc4eb726334bad2e9b5ad438a33a84838b929d4ca868962a1c44
 	URL_FILE:=$(PRECOMPRESSED_FILE)
 	FILE:=$(PRECOMPRESSED_FILE)
 endef
