@@ -1,7 +1,7 @@
 import {renderToStaticMarkup} from 'react-dom/server';
 import {expect, it} from 'vitest';
 import {BackendNameContext, LangContext, RewordingContext, translate, useT, type Key, type Lang} from '../i18n';
-import {DEFAULT_PALETTE, type PaletteId} from './palettes';
+import {DEFAULT_PALETTE, foundingYear, type PaletteId} from './palettes';
 import {shellWords} from './view';
 
 function Message({messageKey}: {messageKey: Key}) {
@@ -34,6 +34,16 @@ it('reads the China palette words for their statuses and the catalogue words und
   expect(render('en', DEFAULT_PALETTE, 'ui.unavailable')).toBe('Unavailable');
   expect(render('zh-TW', DEFAULT_PALETTE, 'lifecycle.running')).toBe(translate('zh-TW', 'lifecycle.running'));
   expect(render('zh-CN', DEFAULT_PALETTE, 'lifecycle.degraded')).toBe(translate('zh-CN', 'lifecycle.degraded'));
+});
+
+it('reads the Republic of China palette words and marks its founding day there alone', () => {
+  const palette = 'minguo/minguo';
+  expect(render('en', palette, 'lifecycle.failed')).toBe('Redeployed');
+  expect(render('zh-TW', palette, 'nav.logs')).toBe(translate('zh-TW', 'palette.minguoLogs'));
+  expect(render('en', palette, 'theme.light')).toBe('White Sun');
+  expect(foundingYear(palette, new Date(2027, 0, 1))).toBe(116);
+  expect(foundingYear(palette, new Date(2027, 0, 2))).toBeUndefined();
+  expect(foundingYear(DEFAULT_PALETTE, new Date(2027, 0, 1))).toBeUndefined();
 });
 
 it('reserves honk write recovery instructions for honk without replacing the palette words', () => {

@@ -25,6 +25,7 @@ const families: Record<string, () => Promise<{linkStylesheet(): Promise<void>}>>
   arco: sheet('arco'),
   catppuccin: sheet('catppuccin'),
   kary: sheet('kary'),
+  minguo: sheet('minguo'),
   nord: sheet('nord'),
   qiangguo: sheet('qiangguo'),
   semi: sheet('semi')

@@ -277,7 +277,7 @@ test('only a Glass palette loads Glass, before its look shows', async ({page}) =
 // one's before it applies; and a stored one's before the first paint, so the first frame the shell draws carries its
 // tokens and the default palette never flashes.
 test('a palette outside Rosé Pine loads its own stylesheet, before the first paint once stored', async ({page}) => {
-  const sheets = /\/assets\/(antd|arco|catppuccin|kary|nord|qiangguo|semi)-[\w-]{8}\.css$/;
+  const sheets = /\/assets\/(antd|arco|catppuccin|kary|minguo|nord|qiangguo|semi)-[\w-]{8}\.css$/;
   const requested: string[] = [];
   page.on('request', request => requested.push(new URL(request.url()).pathname));
   const loadedFamilies = () => requested.flatMap(path => sheets.exec(path)?.[1] ?? []);

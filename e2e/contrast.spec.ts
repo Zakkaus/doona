@@ -19,7 +19,8 @@ const palettes = {
   'antd/antd': 1,
   'arco/arco': 1,
   'semi/semi': 1,
-  'qiangguo/qiangguo': 1
+  'qiangguo/qiangguo': 1,
+  'minguo/minguo': 1
 } satisfies Record<PaletteId, 0 | 1>;
 test.beforeEach(({page}) => page.addInitScript(() => localStorage.setItem('doona-palette', 'qiangguo/qiangguo')));
 const roles = ['accent', 'negative', 'notice', 'positive', 'info'];

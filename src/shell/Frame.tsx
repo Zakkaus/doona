@@ -10,6 +10,7 @@ import {Shortcuts} from './Shortcuts';
 import {SideNav} from './SideNav';
 import {HubBar} from './HubBar';
 import {PageHead} from './PageHead';
+import {foundingYear} from './palettes';
 import {useHeldScroll} from './heldScroll';
 import {TopBar} from './TopBar';
 import {AboutContext, type ShellModel} from './useShell';
@@ -76,6 +77,7 @@ function Layout({lang, pickLang, ap, route, query, go, openSearch, mac, view}: F
   const {commands, apply, reload} = useCommands();
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const Page = view.current.Page;
+  const year = route === 'activity' ? foundingYear(ap.palette) : undefined;
   const due = useSubscriptionDue(route === 'nodes');
   const groups = useMemo(() => {
     if (!due) return view.groups;
@@ -107,7 +109,7 @@ function Layout({lang, pickLang, ap, route, query, go, openSearch, mac, view}: F
       <SideNav route={route} groups={groups} busy={view.busy} backend={view.backend} honk={view.honk} />
       <main className="rp-main">
         <div className="rp-content">
-          <PageHead title={view.current.title} hint={view.current.hint} hub={hub} actions={setActions} />
+          <PageHead title={view.current.title} hint={year ? t('palette.minguoFoundingDay', {year}) : view.current.hint} hub={hub} actions={setActions} />
           <ErrorMessage error={view.error} onRetry={view.refresh} />
           <RefusalWait />
           <PageActionsTarget value={actions}>

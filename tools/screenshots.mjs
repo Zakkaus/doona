@@ -61,7 +61,9 @@ const looks = [
   ['Tinted Light', 'glass/tinted', 'light'],
   ['Tinted Dark', 'glass/tinted', 'dark'],
   ['China Day shift', 'qiangguo/qiangguo', 'light'],
-  ['China Night shift', 'qiangguo/qiangguo', 'dark']
+  ['China Night shift', 'qiangguo/qiangguo', 'dark'],
+  ['Republic of China White Sun', 'minguo/minguo', 'light'],
+  ['Republic of China Blue Sky', 'minguo/minguo', 'dark']
 ];
 const gallery = new Map([
   ['Rosé Pine Dawn', 'rose-pine-light'],
@@ -88,7 +90,9 @@ const gallery = new Map([
   ['Tinted Light', 'glass-tinted-light'],
   ['Tinted Dark', 'glass-tinted-dark'],
   ['China Day shift', 'qiangguo-light'],
-  ['China Night shift', 'qiangguo-dark']
+  ['China Night shift', 'qiangguo-dark'],
+  ['Republic of China White Sun', 'minguo-light'],
+  ['Republic of China Blue Sky', 'minguo-dark']
 ]);
 // The page tour: the content panel without the side navigation, from its top down to the bottom of `until`.
 const tour = [
