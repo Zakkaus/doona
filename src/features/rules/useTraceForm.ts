@@ -8,7 +8,7 @@ const blankForm = {
   network: 'tcp' as 'tcp' | 'udp',
   domain: '',
   dst_ip: '',
-  dst_port: '',
+  dst_port: '443',
   src_ip: '',
   src_port: '',
   pname: '',

@@ -136,7 +136,7 @@ test('trace query mode validates ports and shows evaluations for both DNS addres
   });
   await page.goto('/#/rules?tab=trace');
   await expect(page.getByLabel('Domain', {exact: true})).toHaveValue('');
-  await expect(page.getByRole('textbox', {name: 'Destination port', exact: true})).toHaveValue('');
+  await expect(page.getByRole('textbox', {name: 'Destination port', exact: true})).toHaveValue('443');
   const run = page.getByRole('button', {name: 'Run trace', exact: true});
   // A disabled button sits in its tooltip wrapper and still lines up with the input boxes beside it.
   await page.setViewportSize({width: 1600, height: 900});

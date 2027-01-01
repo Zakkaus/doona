@@ -6,6 +6,7 @@ import ListBulleted from '../../ui/icons/ListBulleted';
 import Refresh from '../../ui/icons/Refresh';
 import {IpLookup, type IpAction} from '../../ui/IpLookup';
 import {PageActions} from '../../ui/PageActions';
+import {pasteTarget} from '../shared/pastedUrl';
 import {copyAddressAction, ipLookupSites} from '../shared/ipLookup';
 import {AddressMenu} from '../shared/AddressMenu';
 import {
@@ -89,7 +90,15 @@ export function Dns(props: PageProps) {
       >
         <ActionHelp reason={vm.reason}>
           <Toolbar>
-            <TextField side label={t('ui.domain')} value={vm.domain} onChange={vm.setDomain} width={280} placeholder="example.com" />
+            <TextField
+              side
+              label={t('ui.domain')}
+              value={vm.domain}
+              onChange={vm.setDomain}
+              onPaste={pasteTarget(({host}) => vm.setDomain(host))}
+              width={280}
+              placeholder="example.com"
+            />
             <LabeledSelect label={t('ui.type')} side value={vm.type} onChange={vm.setType} items={vm.choices} />
             {vm.upstreams.length > 0 && <LabeledSelect label={t('ui.upstream')} side value={vm.upstream} onChange={vm.setUpstream} items={vm.upstreams} />}
             <Switch isSelected={vm.bypassCache} onChange={vm.setBypassCache}>

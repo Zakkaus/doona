@@ -84,6 +84,7 @@ type TextFieldProps = Pick<
   | 'value'
   | 'onChange'
   | 'onBlur'
+  | 'onPaste'
   | 'defaultValue'
   | 'name'
   | 'type'
