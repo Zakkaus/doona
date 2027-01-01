@@ -1,4 +1,4 @@
-import type {Ref} from 'react';
+import type {ReactNode, Ref} from 'react';
 import {PageLinks} from '../ui/PageLinks';
 import type {NavGroup} from './view';
 
@@ -12,12 +12,14 @@ export function PageHead({
   title,
   hint,
   hub,
+  link,
   actions,
   placeholder
 }: {
   title: string;
   hint?: string;
   hub?: NavGroup;
+  link?: ReactNode;
   actions?: Ref<HTMLDivElement>;
   placeholder?: boolean;
 }) {
@@ -28,7 +30,9 @@ export function PageHead({
           <h1 className="rp-h1">{title}</h1>
           {hint && <span className="rp-hint">{hint}</span>}
         </div>
-        <div ref={actions} className="rp-page-actions" />
+        <div ref={actions} className="rp-page-actions">
+          {link}
+        </div>
       </div>
       {hub && (
         <div key={hub.id} className="rp-hubnav" inert={placeholder}>

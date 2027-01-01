@@ -57,7 +57,14 @@ export type PaletteSection = {title: string; plain?: boolean; items: Array<{id: 
 export type AppearanceMenu = ReturnType<typeof appearanceMenu>;
 export type ShellView = {
   groups: NavGroup[];
-  current: {id: string; title: string; hint: string | undefined; Page: ComponentType<PageProps>; skeleton: PageShape};
+  current: {
+    id: string;
+    title: string;
+    hint: string | undefined;
+    Page: ComponentType<PageProps>;
+    skeleton: PageShape;
+    headLink: (typeof features)[number]['headLink'];
+  };
   content:
     {kind: 'login'; profileId: string; api: string; backend: string; rejected: boolean; missingApi: boolean} | {kind: 'loading' | 'unavailable' | 'page'};
   busy: boolean;
@@ -155,7 +162,8 @@ export function shellView(
       id: feature.id,
       ...headingOf(feature, t),
       Page: feature.Page,
-      skeleton: (capabilities && feature.skeletonFor?.(capabilities)) || feature.skeleton
+      skeleton: (capabilities && feature.skeletonFor?.(capabilities)) || feature.skeleton,
+      headLink: feature.headLink
     },
     content,
     busy: !capabilities && !capabilityError,

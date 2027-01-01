@@ -12,11 +12,13 @@ import {overviewSkeleton} from '../features/overview/skeleton';
 import {connectionsTabs} from '../features/connections/nav';
 import {flowsTabs} from '../features/flows/nav';
 import {dnsCountersOffered, dnsLogTabs, dnsTabs} from '../features/shared/dnsNav';
-import {allRuleTabs} from '../features/rules/tabs';
+import {allRuleTabs, rulesTabs} from '../features/rules/tabs';
 import {nodesTabs} from '../features/nodes/tabs';
 import {settingsTabs, settingsTabTitle} from '../features/settings/tabs';
 import {ruleListSkeleton} from '../features/rules/skeleton';
 import type {Capabilities} from '../api/model';
+import {offered} from '../api/capabilities';
+import {href, pickTab} from './route';
 import type {PageProps, RoutePath} from './routes';
 import {searchDialog} from './search/load';
 import Home from '../ui/icons/Home';
@@ -70,6 +72,9 @@ type Feature = {
   skeleton: PageShape;
   // The same once the capabilities are known, for a part that only some backends draw.
   skeletonFor?: (capabilities: Capabilities) => PageShape;
+  // The related page a link in the heading row leads to. The shell draws it, and already while the capabilities load, so
+  // the hub's page links below it do not move under a pointer once they or the page's code arrive.
+  headLink?: (capabilities: Capabilities | undefined, query: string) => {titleKey: Key; href: string; Icon: typeof Home} | null;
   requires: {resources?: ReadonlyArray<keyof Capabilities['resources']>};
 };
 
@@ -165,6 +170,11 @@ const definitions = {
     shortcut: 'd',
     nav: {titleKey: 'nav.dns', hintKey: 'hint.dns', Icon: GlobeGrid},
     ...lazyPage(withCatalogue('rest', () => import('../features/dns/Dns').then(m => ({default: m.Dns})))),
+    // The lists that decide how these queries are answered are a tab of the rules page.
+    headLink: capabilities =>
+      offered(capabilities?.resources, 'dns_rules', {whileLoading: true})
+        ? {titleKey: 'rule.dnsTitle', href: href('rules', {tab: 'dns'}), Icon: ListBulleted}
+        : null,
     requires: {resources: ['dns_query', 'dns_log', 'dns_cache']}
   },
   policies: {
@@ -179,6 +189,15 @@ const definitions = {
     shortcut: 'r',
     nav: {titleKey: 'nav.rules', hintKey: 'hint.rules', Icon: ListBulleted},
     ...lazyPage(withCatalogue('rest', () => import('../features/rules/Rules').then(m => ({default: m.Rules})))),
+    // What the DNS rules lead to: the statistics of the queries they answer.
+    headLink: (capabilities, query) => {
+      const tabs = (capabilities ? rulesTabs(capabilities.resources) : allRuleTabs).map(tab => tab.id);
+      return pickTab(query, tabs, tabs[0] ?? 'list') === 'dns' &&
+        dnsLogTabs(capabilities) &&
+        (['dns_log', 'dns_cache', 'dns_query'] as const).some(id => offered(capabilities?.resources, id, {whileLoading: true}))
+        ? {titleKey: 'rule.dnsStats', href: href('dns', {tab: 'stats'}), Icon: GlobeGrid}
+        : null;
+    },
     requires: {resources: ['routing_trace', 'flows', 'rules', 'dns_rules']}
   },
   nodes: {
