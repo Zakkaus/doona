@@ -86,7 +86,7 @@ Available features depend on the backend’s capabilities and configuration; see
 
 ## Two editions
 
-doona lite is a preview in testing in 0.1.0-rc.10; its pages and behaviour may change. Both editions connect to the same honk with the same administrator credentials.
+doona lite is a preview in testing in 0.1.0-rc.11; its pages and behaviour may change. Both editions connect to the same honk with the same administrator credentials.
 
 | Area               | Standard edition                                        | doona lite (preview)                               |
 | ------------------ | ------------------------------------------------------- | -------------------------------------------------- |
@@ -120,9 +120,9 @@ honk handles proxying; see the [honk node reference](https://github.com/daeunive
 
 ## Latest release
 
-[0.1.0-rc.10](CHANGELOG.md) has 5 entries: 4 additions and 1 change.
+[0.1.0-rc.11](CHANGELOG.md) has 15 entries: 4 additions, 4 changes, 4 fixes, 2 removals and 1 internal update.
 
-This release lets you choose which LAN devices may use the proxy, with Device proxy scope on the Rules page. Groups can be renamed, and with a honk newer than v0.1.0-beta.7 they can also be added and edited in a configuration file that holds a listener secret.
+This release keeps the host and port of a URL pasted into the trace simulation, tests the latency of long node lists in batches, remembers the region filter on the Policies page, and adds a Republic of China palette. The Liquid Glass and Halloween palettes are gone. Setting how long a password sign-in lasts needs a honk newer than v0.1.0-beta.8. Editing rules and DNS servers in a configuration file that holds a listener secret needs [honk #658](https://github.com/daeuniverse/honk/pull/658), which is not merged yet.
 
 ## Documentation
 

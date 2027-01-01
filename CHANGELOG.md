@@ -6,6 +6,38 @@ This changelog follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) 
 
 Entries live in [changes/](changes/) until release.
 
+## [0.1.0-rc.11] - 2027-01-01
+
+### Added
+
+- Settings sets how long a password sign-in lasts, from one hour to 90 days, on a backend that offers it. (#806)
+- When a configuration file holds a connection password, its routing rules, DNS rules and DNS servers can still be edited. This needs a honk that replaces one section of a file at a time. (#791)
+- A Republic of China palette in blue and white, with its own words for page names, dashboard cards, log levels and statuses. On 1 January the home page names the founding day. (#810)
+- The Policies page remembers the region filter of its node lists in this browser, after a reload too, and starts the other groups with it. A group with no node in that region lists all its nodes. (#800)
+
+### Changed
+
+- A URL pasted into the domain field of the trace simulation or the DNS query leaves only its host. The trace simulation also takes the port from it, and its port starts at 443. (#812)
+- The sign-in page says once that it connects your own honk, and its field asks for "My honk backend URL". (#794)
+- The Qiangguo palette uses its own words for page names, dashboard cards, log levels, failures and other status texts. (#799)
+- The number of warnings at the top of the Configuration page counts repeats of the same warning once, like the list below it. The list still shows how often each one occurs. (#804)
+
+### Fixed
+
+- Between a phone and a wide screen, Activity's four value cards stay on one row. Upload no longer drops to a second row and stretches to the height of the outbound card. (#808)
+- In English, the page names of the Qiangguo and Republic of China palettes are shorter, so the labels of the bottom bar on phones no longer run into each other. (#811)
+- Test all on the Nodes page sends the nodes to honk together, so a list of more than 30 nodes gets its latencies at once instead of waiting on honk's limit of probe requests per minute. (#796)
+- Opening a page while a new language is still loading no longer leaves message names such as `log.chart.title` on it when part of that language fails to load: doona keeps the current language and says the new one is unavailable. (#801)
+
+### Removed
+
+- The Liquid Glass palette is gone. A saved Liquid Glass choice changes to Glass. (#810)
+- The Halloween palette is gone. (#810)
+
+### Internal
+
+- Browser tests that only measure positions run in the light scheme alone, duplicate tests are gone, and the CI shards use fresh timings. (#805)
+
 ## [0.1.0-rc.10] - 2026-12-24
 
 ### Added
@@ -1311,7 +1343,8 @@ Entries live in [changes/](changes/) until release.
 
 - Keep table columns and action cells visible and prevent cards and controls from overflowing.
 
-[Unreleased]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.10...HEAD
+[Unreleased]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.11...HEAD
+[0.1.0-rc.11]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.10...v0.1.0-rc.11
 [0.1.0-rc.10]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.9...v0.1.0-rc.10
 [0.1.0-rc.9]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.8...v0.1.0-rc.9
 [0.1.0-rc.8]: https://github.com/Zakkaus/doona/compare/v0.1.0-rc.7...v0.1.0-rc.8
