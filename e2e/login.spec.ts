@@ -95,7 +95,7 @@ test.describe('the demo', () => {
       await page.locator('.rp-login-controls').getByRole('button', {name: 'Palette', exact: true}).click();
       const items = page.getByRole('menuitemradio');
       await expect(items.locator('.ic, .rp-dot, .rp-swatch')).toHaveCount(0);
-      await expect(items.locator('.desc')).toHaveCount(1);
+      await expect(items.locator('.desc')).toHaveCount(0);
       const heights = new Set(await items.evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().height))));
       expect(heights.size).toBe(1);
       // The whole menu fits the window, so nothing needs scrolling.

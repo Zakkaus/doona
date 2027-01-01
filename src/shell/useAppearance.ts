@@ -17,12 +17,10 @@ import {isChunkLoadError, reloadForStaleChunk} from '../ui/staleChunk';
 import type {sheets} from './paletteSheets';
 
 // Every family but Rosé Pine, the default in theme.css, loads its stylesheet only for its palettes: Glass's with its
-// wallpaper (glass.ts), Halloween's from its own module (halloween.ts), and the rest from paletteSheets.ts. A failed load
-// is tried again next time.
+// wallpaper (glass.ts), and the rest from paletteSheets.ts. A failed load is tried again next time.
 const sheet = (family: keyof typeof sheets) => () => import('./paletteSheets').then(module => ({linkStylesheet: () => module.linkStylesheet(family)}));
 const families: Record<string, () => Promise<{linkStylesheet(): Promise<void>}>> = {
   glass: () => import('./glass'),
-  halloween: () => import('./halloween'),
   antd: sheet('antd'),
   arco: sheet('arco'),
   catppuccin: sheet('catppuccin'),
@@ -55,13 +53,6 @@ export function applyAppearance(dark: boolean, palette: PaletteId, wordmark: Wor
   d.flavour = flavour;
   d.wordmark = wordmark;
   document.documentElement.style.setProperty('--rp-blur-scale', String(blur));
-  // Glass's lens filters load with the palette, once; the stylesheet uses them while the root carries data-lens. Clear
-  // is Glass's blur and fill without them, in every browser, so it loads none and leaves the root without data-lens.
-  if (palette === 'glass/glass' && d.lens === undefined)
-    void import('../ui/lens').then(({installLens}) => {
-      if (installLens() && document.documentElement.dataset.flavour === 'glass') d.lens = '';
-    });
-  if (palette !== 'glass/glass') delete d.lens;
 }
 export function useAppearance(stored: Settings) {
   const [scheme, setScheme] = useState<Scheme>(stored.scheme);
@@ -71,7 +62,6 @@ export function useAppearance(stored: Settings) {
   const [mirrored, setMirrored] = useState(stored.mirrored);
   const [flagOverrides, setFlagOverrides] = useState(stored.flagOverrides);
   const [countryFlags, setCountryFlags] = useState(stored.countryFlags);
-  const [lensPause, setLensPause] = useState(stored.lensPause);
   const [sparklines, setSparklines] = useState(stored.sparklines);
   const [limitNotice, setLimitNotice] = useState(stored.limitNotice);
   const [toastPlacement, setToastPlacement] = useState<ToastPlacement>(stored.toastPlacement);
@@ -81,18 +71,13 @@ export function useAppearance(stored: Settings) {
   const sysDark = useMediaQuery('(prefers-color-scheme: dark)');
   const dark = scheme === 'dark' || (scheme === 'system' && sysDark);
   useLayoutEffect(() => applyAppearance(dark, palette, wordmark, blur), [dark, palette, wordmark, blur]);
-  useLayoutEffect(() => {
-    const root = document.documentElement;
-    root.toggleAttribute('data-lens-steady', !lensPause);
-    if (!lensPause) root.removeAttribute('data-lens-paused');
-  }, [lensPause]);
   const pickScheme = useCallback((next: Scheme) => {
     withCrossfade(() => setScheme(next));
     writeSetting('scheme', next);
   }, []);
   // A system preference toggles to its opposite; an override toggles back to system.
   const toggle = useCallback(() => pickScheme(scheme === 'system' ? (sysDark ? 'light' : 'dark') : 'system'), [pickScheme, scheme, sysDark]);
-  // A Glass or Halloween palette applies once its stylesheet has loaded, so the page changes in one step, and only if no other
+  // A Glass palette applies once its stylesheet has loaded, so the page changes in one step, and only if no other
   // palette was picked meanwhile. The pickers show it selected while it loads, so picking the current palette again is a
   // change that wins. A tab left from an older build reloads into the palette instead.
   const picked = useRef(stored.palette);
@@ -135,10 +120,6 @@ export function useAppearance(stored: Settings) {
   const pickCountryFlags = useCallback((next: boolean) => {
     setCountryFlags(next);
     writeSetting('countryFlags', next ? 'on' : 'off');
-  }, []);
-  const pickLensPause = useCallback((next: boolean) => {
-    setLensPause(next);
-    writeSetting('lensPause', next ? 'on' : 'off');
   }, []);
   const pickSparklines = useCallback((next: boolean) => {
     setSparklines(next);
@@ -195,8 +176,6 @@ export function useAppearance(stored: Settings) {
       pickFlag,
       countryFlags,
       pickCountryFlags,
-      lensPause,
-      pickLensPause,
       sparklines,
       pickSparklines,
       limitNotice,
@@ -228,8 +207,6 @@ export function useAppearance(stored: Settings) {
       pickFlag,
       countryFlags,
       pickCountryFlags,
-      lensPause,
-      pickLensPause,
       sparklines,
       pickSparklines,
       limitNotice,

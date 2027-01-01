@@ -14,8 +14,8 @@ const meterFallback = (html: string) => /^<div [^>]*role="meter progressbar"/.te
 const looks = [
   ['rose-pine/moon', 'light'],
   ['rose-pine/moon', 'dark'],
-  ['glass/glass', 'light'],
-  ['glass/glass', 'dark']
+  ['glass/clear', 'light'],
+  ['glass/clear', 'dark']
 ] as const;
 for (const [palette, scheme] of looks)
   test.describe(`${palette} ${scheme}`, () => {
@@ -45,7 +45,7 @@ for (const [palette, scheme] of looks)
               ? {
                   ...rule,
                   nodes:
-                    palette === 'glass/glass'
+                    palette === 'glass/clear'
                       ? []
                       : rule.nodes.filter(
                           node => !highlighted(node.html) && !knownContrast.has(`${node.any[0]?.data?.fgColor} on ${node.any[0]?.data?.bgColor}`)

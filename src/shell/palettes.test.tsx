@@ -18,7 +18,7 @@ const render = (lang: Lang, palette: PaletteId, key: Key, backendName?: string) 
     </LangContext.Provider>
   );
 
-it('reads the China and Halloween palette words for their statuses and the catalogue words under the default palette', () => {
+it('reads the China palette words for their statuses and the catalogue words under the default palette', () => {
   expect(render('en', 'qiangguo/qiangguo', 'lifecycle.running')).toBe('Improving');
   expect(render('en', 'qiangguo/qiangguo', 'ui.unavailable')).toBe('Severe test');
   expect(render('zh-TW', 'qiangguo/qiangguo', 'lifecycle.running')).toBe(translate('zh-TW', 'palette.qiangguoGood'));
@@ -29,11 +29,6 @@ it('reads the China and Halloween palette words for their statuses and the catal
   expect(render('en', 'qiangguo/qiangguo', 'theme.light')).toBe('Day shift');
   expect(render('en', 'qiangguo/qiangguo', 'theme.dark')).toBe('Night shift');
   expect(render('zh-TW', 'qiangguo/qiangguo', 'theme.dark')).toBe(translate('zh-TW', 'palette.qiangguoDark'));
-  expect(render('en', 'halloween/halloween', 'lifecycle.running')).toBe('Haunting');
-  expect(render('en', 'halloween/halloween', 'lifecycle.degraded')).toBe('Cursed');
-  expect(render('zh-TW', 'halloween/halloween', 'ui.unavailable')).toBe(translate('zh-TW', 'palette.halloweenBad'));
-  expect(render('zh-CN', 'halloween/halloween', 'theme.light')).toBe(translate('zh-CN', 'palette.halloweenLight'));
-  expect(render('en', 'halloween/halloween', 'theme.dark')).toBe('Midnight');
   expect(render('en', DEFAULT_PALETTE, 'theme.light')).toBe('Light');
   expect(render('en', DEFAULT_PALETTE, 'lifecycle.running')).toBe('Running');
   expect(render('en', DEFAULT_PALETTE, 'ui.unavailable')).toBe('Unavailable');
@@ -42,9 +37,9 @@ it('reads the China and Halloween palette words for their statuses and the catal
 });
 
 it('reserves honk write recovery instructions for honk without replacing the palette words', () => {
-  const palette = 'halloween/halloween';
+  const palette = 'qiangguo/qiangguo';
   expect(render('en', palette, 'ui.refusal.writesDisabled', 'honk')).toContain('Enable config_write and configure an API secret or password authentication');
   expect(render('en', palette, 'ui.refusal.writesDisabled', 'dae')).toBe('Configuration writes are disabled. Check how to enable writes for dae.');
   expect(render('en', palette, 'ui.refusal.writesDisabled')).not.toMatch(/honk|config_write/);
-  expect(render('en', palette, 'lifecycle.running', 'honk')).toBe('Haunting');
+  expect(render('en', palette, 'lifecycle.running', 'honk')).toBe('Improving');
 });

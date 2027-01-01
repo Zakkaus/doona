@@ -109,36 +109,12 @@ export function BlurSetting({value, onChange}: {value: number; onChange: (value:
   );
 }
 
-function LensPauseSetting({value, onChange}: {value: boolean; onChange: (value: boolean) => void}) {
-  const t = useT();
-  return (
-    <div className="rp-contents" data-setting="lensPause">
-      <Switch isSelected={value} onChange={onChange} description={t('settings.lensPauseHelp')}>
-        {t('settings.lensPause')}
-      </Switch>
-    </div>
-  );
-}
-
-export default function GlassSettings({
-  palette,
-  blur,
-  onBlurChange,
-  lensPause,
-  onLensPauseChange
-}: {
-  palette: PaletteId;
-  blur: number;
-  onBlurChange: (value: number) => void;
-  lensPause: boolean;
-  onLensPauseChange: (value: boolean) => void;
-}) {
+export default function GlassSettings({palette, blur, onBlurChange}: {palette: PaletteId; blur: number; onBlurChange: (value: number) => void}) {
   return (
     <>
       <WallpaperSettings />
       {/* Tinted draws no blur, so it has nothing to scale. */}
       {palette !== 'glass/tinted' && <BlurSetting value={blur} onChange={onBlurChange} />}
-      {palette === 'glass/glass' && <LensPauseSetting value={lensPause} onChange={onLensPauseChange} />}
     </>
   );
 }

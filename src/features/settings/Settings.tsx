@@ -279,12 +279,11 @@ export function Settings({query}: PageProps) {
             sections={swatchSections(paletteSections, t)}
             value={ap.shownPalette}
             onChange={value => ap.pickPalette(value as PaletteId)}
-            help={ap.shownPalette === 'glass/glass' ? t('palette.glassNote') : undefined}
           />
         </div>
         {ap.palette.startsWith('glass/') && (
           <Suspense fallback={null}>
-            <GlassSettings palette={ap.palette} blur={ap.blur} onBlurChange={ap.pickBlur} lensPause={ap.lensPause} onLensPauseChange={ap.pickLensPause} />
+            <GlassSettings palette={ap.palette} blur={ap.blur} onBlurChange={ap.pickBlur} />
           </Suspense>
         )}
         <div className="rp-contents" data-setting="countryFlags">

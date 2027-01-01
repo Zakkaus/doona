@@ -16,7 +16,6 @@ See the [palette comparison](https://daeuniverse.org/doona/screenshots/palettes.
 | [src/ui/styles/palettes/](../src/ui/styles/palettes/)       | One CSS file per palette family, with light and dark tokens                                      |
 | [src/ui/styles/palettes.css](../src/ui/styles/palettes.css) | Import of the default family, rose-pine, which loads at startup                                  |
 | [src/shell/glass.ts](../src/shell/glass.ts)                 | Load Glass styles and wallpaper when needed                                                      |
-| [src/shell/halloween.ts](../src/shell/halloween.ts)         | Load Halloween styles, card art and logo when needed                                             |
 | [src/shell/paletteSheet.ts](../src/shell/paletteSheet.ts)   | Link the stylesheet of a family that loads on demand                                             |
 | [src/shell/paletteSheets.ts](../src/shell/paletteSheets.ts) | Stylesheets of the other token-only families, loaded on demand                                   |
 | [src/ui/charts/palette.ts](../src/ui/charts/palette.ts)     | Read CSS tokens for charts and observe palette changes                                           |
@@ -27,9 +26,9 @@ A palette ID has the form `family/flavour`. A single-flavour family repeats the 
 
 Each palette supplies surface, text, accent, chart, highlight and shadow tokens. The complete token table and contrast rules are in [Add a palette](../CONTRIBUTING.md#add-a-palette). [tools/palettes.test.mjs](../tools/palettes.test.mjs) checks family files, imports and required tokens.
 
-Glass tokens load through [src/ui/styles/glass.css](../src/ui/styles/glass.css), alongside the material styles. Preserve this separate loading path when changing a Glass palette. The Halloween stylesheet, with its card art and the logo it swaps in, loads the same way, only for that palette.
+Glass tokens load through [src/ui/styles/glass.css](../src/ui/styles/glass.css), alongside the material styles. Preserve this separate loading path when changing a Glass palette.
 
-In the Qiangguo palette, a running state reads Improving; unavailable and degraded states read Severe test. Failures read Strategic retreat and Logs reads The reckoning; page names, dashboard cards, log levels and the other status words change in the same tone. In the Halloween palette the running and unavailable states read Haunting and Cursed. These wording overrides are defined in `src/shell/palettes.ts` and the locale catalogues.
+In the Qiangguo palette, a running state reads Improving; unavailable and degraded states read Severe test. Failures read Strategic retreat and Logs reads The reckoning; page names, dashboard cards, log levels and the other status words change in the same tone. These wording overrides are defined in `src/shell/palettes.ts` and the locale catalogues.
 
 ## Add or update a palette
 

@@ -72,7 +72,7 @@ test('narrow tables retain readable columns and stop scrolling after a desktop r
 // A scroll container that overflows by a pixel grows a scrollbar; every palette family is held to zero overflow.
 // Pages whose default tab holds no table are checked on the tab that does.
 const tableTab: Partial<Record<RoutePath, string>> = {dns: 'cache', rules: 'list'};
-for (const palette of ['glass/glass', 'rose-pine/moon', 'catppuccin/mocha']) {
+for (const palette of ['glass/clear', 'rose-pine/moon', 'catppuccin/mocha']) {
   test.describe(`${palette} scroll containers`, () => {
     test.use({storage: {'doona-palette': palette}});
     test('no scroll container overflows sideways without content that needs it', async ({page}) => {

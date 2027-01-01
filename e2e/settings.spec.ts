@@ -454,11 +454,10 @@ test('the top bar palette menu is one plain line per palette, and a pick applies
   await expect(items).toHaveCount(palettes.length);
   await expect(items.locator('.ic, .rp-dot, .rp-swatch')).toHaveCount(0);
   const mocha = page.getByRole('menuitemradio', {name: /^Mocha/});
-  // Each row is as tall as any menu item, and only Liquid Glass keeps a note, on its own row.
+  // Each row is as tall as any menu item, and none keeps a note.
   const heights = new Set(await items.evaluateAll(els => els.map(el => Math.round(el.getBoundingClientRect().height))));
   expect(heights.size).toBe(1);
-  await expect(items.locator('.desc')).toHaveCount(1);
-  await expect(page.getByRole('menuitemradio', {name: /^Liquid Glass/}).locator('.desc')).toHaveText('Chromium only');
+  await expect(items.locator('.desc')).toHaveCount(0);
   await mocha.click();
   await expect(page.locator('html')).toHaveAttribute('data-flavour', 'mocha');
 });
@@ -497,7 +496,7 @@ test('every swatch matches the tokens it stands for, in both schemes', async ({p
       )
     }))
   );
-  expect(drawn).toEqual(palettes.map(({id}) => ({look: id === 'glass/glass' ? 'lens' : id.startsWith('glass/') ? 'glass' : null, halves: [...swatches[id]!]})));
+  expect(drawn).toEqual(palettes.map(({id}) => ({look: id.startsWith('glass/') ? 'glass' : null, halves: [...swatches[id]!]})));
 });
 
 test('the top bar palette menu ends with a row that opens the Appearance tab', async ({page}) => {

@@ -13,7 +13,6 @@ export const palettes = [
   {id: 'catppuccin/mocha', group: 'palette.catppuccin', label: 'palette.mocha'},
   {id: 'arco/arco', group: 'palette.bytedance', label: 'palette.arco'},
   {id: 'semi/semi', group: 'palette.bytedance', label: 'palette.semi'},
-  {id: 'glass/glass', group: 'palette.glassName', label: 'palette.liquid', desc: 'palette.chromiumOnly'},
   {id: 'glass/clear', group: 'palette.glassName', label: 'palette.glassName'},
   {id: 'glass/frosted', group: 'palette.glassName', label: 'palette.frosted'},
   {id: 'glass/tinted', group: 'palette.glassName', label: 'palette.tinted'},
@@ -119,20 +118,8 @@ export const palettes = [
       'theme.light': 'palette.qiangguoLight',
       'theme.dark': 'palette.qiangguoDark'
     }
-  },
-  {
-    id: 'halloween/halloween',
-    group: 'palette.other',
-    label: 'palette.halloween',
-    words: {
-      'lifecycle.running': 'palette.halloweenGood',
-      'ui.unavailable': 'palette.halloweenBad',
-      'lifecycle.degraded': 'palette.halloweenBad',
-      'theme.light': 'palette.halloweenLight',
-      'theme.dark': 'palette.halloweenDark'
-    }
   }
-] as const satisfies ReadonlyArray<{id: `${string}/${string}`; group: Key; label: Key; desc?: Key; words?: Rewording}>;
+] as const satisfies ReadonlyArray<{id: `${string}/${string}`; group: Key; label: Key; words?: Rewording}>;
 
 export type PaletteId = (typeof palettes)[number]['id'];
 export const DEFAULT_PALETTE: PaletteId = 'rose-pine/moon';

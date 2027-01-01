@@ -16,7 +16,6 @@
 | [src/ui/styles/palettes/](../src/ui/styles/palettes/)       | 每个配色系列一个 CSS 文件，包含浅色与深色变量                      |
 | [src/ui/styles/palettes.css](../src/ui/styles/palettes.css) | 导入启动时加载的默认系列 rose-pine                                 |
 | [src/shell/glass.ts](../src/shell/glass.ts)                 | 按需加载玻璃样式与壁纸                                             |
-| [src/shell/halloween.ts](../src/shell/halloween.ts)         | 按需加载万圣节样式、卡片插图与标志                                 |
 | [src/shell/paletteSheet.ts](../src/shell/paletteSheet.ts)   | 为按需加载的配色系列链接样式表                                     |
 | [src/shell/paletteSheets.ts](../src/shell/paletteSheets.ts) | 其他只含变量的配色系列样式表，按需加载                             |
 | [src/ui/charts/palette.ts](../src/ui/charts/palette.ts)     | 为图表读取 CSS 变量并监听配色变化                                  |
@@ -27,9 +26,9 @@
 
 每套配色都提供表面、文字、强调色、图表、高亮与阴影变量。完整变量表及对比度规则见[新增配色](../CONTRIBUTING.md#add-a-palette)。[tools/palettes.test.mjs](../tools/palettes.test.mjs) 检查系列文件、导入与必需变量。
 
-玻璃配色变量通过 [src/ui/styles/glass.css](../src/ui/styles/glass.css) 与材质样式一起加载。修改玻璃配色时须保留此独立加载方式。万圣节样式表及其卡片插图与替换标志也以相同方式加载，只在选用该配色时加载。
+玻璃配色变量通过 [src/ui/styles/glass.css](../src/ui/styles/glass.css) 与材质样式一起加载。修改玻璃配色时须保留此独立加载方式。
 
-强国配色将运行状态显示为稳中向好，不可用与降级状态显示为严峻挑战，失败显示为战略撤退，日志显示为拉清单，页面名称、仪表盘卡片、日志等级与其余状态用语也一并替换；万圣节配色则分别显示为闹鬼中与中邪。文案替换由 `src/shell/palettes.ts` 与语言目录定义。
+强国配色将运行状态显示为稳中向好，不可用与降级状态显示为严峻挑战，失败显示为战略撤退，日志显示为拉清单，页面名称、仪表盘卡片、日志等级与其余状态用语也一并替换。文案替换由 `src/shell/palettes.ts` 与语言目录定义。
 
 ## 新增或更新配色
 

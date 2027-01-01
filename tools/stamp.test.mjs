@@ -35,7 +35,7 @@ it('accepts every palette the app offers', () => {
 
 it('moves the old Glass material into its palette once', () => {
   for (const [material, palette] of [
-    ['clear', 'glass/glass'],
+    ['clear', 'glass/clear'],
     ['frosted', 'glass/frosted'],
     ['tinted', 'glass/tinted']
   ]) {
@@ -46,6 +46,21 @@ it('moves the old Glass material into its palette once', () => {
   const other = {'doona-palette': 'nord/nord', 'doona-glass': 'frosted'};
   expect(prepaint(other, false).dataset.family).toBe('nord');
   expect(other).toEqual({'doona-palette': 'nord/nord'});
+});
+
+it('moves a saved glass/glass to glass/clear, even where storage refuses the write', () => {
+  const stored = {'doona-palette': 'glass/glass'};
+  expect(prepaint(stored, false).dataset).toMatchObject({family: 'glass', flavour: 'clear'});
+  expect(stored).toEqual({'doona-palette': 'glass/clear'});
+  const full = new Proxy(
+    {'doona-palette': 'glass/glass'},
+    {
+      set: () => {
+        throw new Error('quota');
+      }
+    }
+  );
+  expect(prepaint(full, false).dataset).toMatchObject({family: 'glass', flavour: 'clear'});
 });
 
 it('falls back to the default palette for removed or malformed ids without losing dark mode', () => {

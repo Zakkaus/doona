@@ -7,13 +7,13 @@ import './styles/select-box.css';
 type SwatchChoice = SwatchProps & {id: string; label: string; desc?: string};
 // `plain` marks a section whose title only gathers its choices, so their names do not start with it.
 type SwatchSection = {title: string; plain?: boolean; items: SwatchChoice[]};
-type PickerProps = {label: string; sections: SwatchSection[]; value: string; onChange: (id: string) => void; help?: string};
+type PickerProps = {label: string; sections: SwatchSection[]; value: string; onChange: (id: string) => void};
 
 // One choice from boxes that each show it, after S2's SelectBoxGroup, on React Aria's grid ListBox: arrow keys move
 // through the boxes in two dimensions, Enter, Space or a click picks the focused one, and Tab leaves the group. A
 // section is headed by its title unless its one choice already carries it, and a choice's name starts with that
-// title unless its label holds it. `help` shows under the boxes, as a field's help does.
-export function SelectBoxGroup({label, sections, value, onChange, help}: PickerProps) {
+// title unless its label holds it.
+export function SelectBoxGroup({label, sections, value, onChange}: PickerProps) {
   const id = useId();
   return (
     <div className="rp-select-boxes">
@@ -28,7 +28,6 @@ export function SelectBoxGroup({label, sections, value, onChange, help}: PickerP
         selectedKeys={[value]}
         onSelectionChange={keys => keys !== 'all' && onChange(String([...keys][0]))}
         aria-labelledby={`${id}-label`}
-        aria-describedby={help ? `${id}-help` : undefined}
       >
         {sections.map(({title, plain, items}) => {
           const headed = items.length > 1 || items[0]!.label !== title;
@@ -57,11 +56,6 @@ export function SelectBoxGroup({label, sections, value, onChange, help}: PickerP
           );
         })}
       </ListBox>
-      {help && (
-        <span id={`${id}-help`} className="rp-label">
-          {help}
-        </span>
-      )}
     </div>
   );
 }

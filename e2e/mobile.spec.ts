@@ -356,7 +356,7 @@ test.describe('desktop', () => {
 for (const [scheme, palette] of [
   ['light', 'rose-pine/main'],
   ['dark', 'rose-pine/main'],
-  ['dark', 'glass/glass']
+  ['dark', 'glass/clear']
 ]) {
   test.describe(`${scheme} ${palette}`, () => {
     test.use({storage: {'doona-scheme': scheme, 'doona-palette': palette}});

@@ -4,7 +4,7 @@ import {expect, paletteBoxes, test} from './fixtures';
 // The Glass palettes take a custom wallpaper from Settings > Appearance; it stays in this browser's IndexedDB.
 test.beforeEach(async ({page}) => {
   await page.addInitScript(() => {
-    if (!localStorage.getItem('doona-palette')) localStorage.setItem('doona-palette', 'glass/glass');
+    if (!localStorage.getItem('doona-palette')) localStorage.setItem('doona-palette', 'glass/clear');
   });
 });
 

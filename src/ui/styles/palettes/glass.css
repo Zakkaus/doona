@@ -1,12 +1,12 @@
-/* The Glass family's tokens: Apple's published label, fill and system colours, shared by four materials. Glass is
-   Apple's Liquid Glass, Clear is Glass without the lens, Frosted is an evenly blurred layer after blowfish.page and
+/* The Glass family's tokens: Apple's published label, fill and system colours, shared by three materials. Clear,
+   labelled Glass, is clear cards and chrome, Frosted is an evenly blurred layer after blowfish.page and
    Tinted is Microsoft's Mica; ../glass.css draws them from the material tokens set here. Each material tunes its own
    wallpaper, fills and blur; the blur and opacity values are doona's. */
 :root[data-family='glass'] {
   /* Settings > Appearance > Blur multiplies every material's blur radius below by --rp-blur-scale, 0 to 1.5, which
      src/shell/useAppearance.ts sets on the root; each material keeps its own radii in proportion. Under 1 the
      backdrop shows sharper behind text, so each blurred fill's alpha rises by (1 - min(scale, 1)) * 0.2: 0.2 more
-     with no blur, nothing from 1 up, so label and secondary text keep 4.5:1. The lens keeps its own blur. */
+     with no blur, nothing from 1 up, so label and secondary text keep 4.5:1. */
   --rp-blur-scale: 1;
   --rp-fill-boost: calc((1 - min(var(--rp-blur-scale), 1)) * 0.2);
   /* Apple's label is black and placeholderText is tertiaryLabel. Its secondaryLabel, rgba(60, 60, 67, 0.6), falls
@@ -70,7 +70,7 @@
   --rp-solid-float: #ffffff;
   --rp-solid-edge: #c6c6c8;
 
-  /* Glass and Clear: clear cards and chrome over a bright wallpaper with hard shapes for the lens to bend. */
+  /* Clear: clear cards and chrome over a bright wallpaper with hard shapes. */
   --rp-base: rgba(255, 255, 255, 0.4);
   --rp-surface: rgba(255, 255, 255, 0.4);
   --rp-overlay: rgba(255, 255, 255, 0.45);
@@ -171,7 +171,7 @@
   --rp-table-head: rgba(30, 30, 34, 0.5);
 }
 
-/* Frosted, after blowfish.page: one smooth 24px blur under a 60% fill on every surface, with no lens or
+/* Frosted, after blowfish.page: one smooth 24px blur under a 60% fill on every surface, with no
    luminosity step, so shapes behind stay softly recognisable. Its fills are Tailwind's white and neutral scale as that
    site uses them: white at 0.6 in light, neutral-900 at 0.5 and neutral-800 at 0.6 in dark. */
 :root[data-family='glass'][data-flavour='frosted'] {
@@ -268,28 +268,6 @@
   --rp-table-head: #2c2c2e;
 }
 
-/* Liquid Glass's lens, where src/ui/lens.ts installed its filters: a light blur, then the refraction and the rim's
-   specular of #doona-lens (20px corners) or #doona-lens-sm (10px corners). Cards, the sidebar and the phone's bottom bar
-   are the floating panel's clear glass, so the wallpaper bends at their edges in the same way; the top bar's capsules,
-   the scroll edge and controls on the wallpaper keep a plain blur (../glass.css), as the lens would show on them only
-   as a bright rim. Menus and dialogs sit over the page's text rather than the wallpaper, so their fill stays thicker. */
-:root[data-flavour='glass'][data-lens] {
-  --rp-panel-filter: blur(calc(4px * var(--rp-blur-scale))) url(#doona-lens) saturate(1.8) brightness(1.04);
-  --rp-card-filter: var(--rp-panel-filter);
-  --rp-flow-table-filter: blur(calc(4px * var(--rp-blur-scale))) saturate(1.8) brightness(1.04);
-  --rp-hubbar-filter: var(--rp-card-filter);
-  --rp-lens-sm: blur(calc(6px * var(--rp-blur-scale))) url(#doona-lens-sm) saturate(1.8) brightness(1.04);
-  --rp-ctl-filter: blur(calc(12px * var(--rp-blur-scale))) saturate(1.7);
-  --rp-float-fill: rgba(255, 255, 255, 0.56);
-}
-:root[data-flavour='glass'][data-scheme='dark'][data-lens] {
-  --rp-float-fill: rgba(36, 36, 40, 0.62);
-}
-/* While the page scrolls, src/ui/lens.ts pauses the lens: the same blur and colour without the refraction. */
-:root[data-flavour='glass'][data-lens][data-lens-paused] {
-  --rp-panel-filter: var(--rp-flow-table-filter);
-  --rp-lens-sm: blur(calc(6px * var(--rp-blur-scale))) saturate(1.8) brightness(1.04);
-}
 /* Reduce Transparency, Increase Contrast and forced colours turn every material into the solid recipe with a clear
    edge. The selector matches the flavour blocks above in specificity and follows them. */
 @media (prefers-reduced-transparency: reduce), (prefers-contrast: more), (forced-colors: active) {
@@ -302,13 +280,10 @@
     --rp-column: var(--rp-solid-wall);
     --rp-card-fill: var(--rp-solid-card);
     --rp-card-filter: none;
-    --rp-flow-table-filter: none;
     --rp-panel-fill: var(--rp-solid-float);
     --rp-panel-filter: none;
     --rp-float-fill: var(--rp-solid-float);
     --rp-float-filter: none;
-    --rp-lens-sm: none;
-    --rp-ctl-filter: none;
     --rp-table-head: var(--rp-solid-card);
     --rp-noise-wall: none;
     --rp-wall-custom: initial;

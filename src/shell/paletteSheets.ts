@@ -8,6 +8,6 @@ import semi from '../ui/styles/palettes/semi.css?url';
 import {linkStylesheet as link} from './paletteSheet';
 
 // The stylesheets of the families that bring nothing but their tokens; paletteSheet.ts links them. Glass (glass.ts)
-// and Halloween (halloween.ts) have modules of their own. Their names stay out of the startup bundle with this module.
+// has a module of its own. These families' names stay out of the startup bundle with this module.
 export const sheets = {antd, arco, catppuccin, kary, nord, qiangguo, semi};
 export const linkStylesheet = (family: keyof typeof sheets) => link(family, sheets[family]);

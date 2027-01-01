@@ -18,7 +18,7 @@ import {hasOwnStyles, loadStyles} from './shell/useAppearance';
 import {isChunkLoadError, reloadForStaleChunk} from './ui/staleChunk';
 
 stampAppearance();
-// A stored Glass or Halloween palette's stylesheet is linked before first paint (tools/stamp.js); Glass's wallpaper
+// A stored Glass palette's stylesheet is linked before first paint (tools/stamp.js); Glass's wallpaper
 // loads now, and a stylesheet that failed there is linked again.
 const family = document.documentElement.dataset.family!;
 if (hasOwnStyles(family))
