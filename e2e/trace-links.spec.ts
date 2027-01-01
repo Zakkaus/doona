@@ -22,6 +22,33 @@ test('a trace link fills in the form without running it', async ({page}) => {
   await expect(page.getByLabel('Source IP', {exact: true})).toHaveValue('10.0.0.2');
 });
 
+test('a pasted URL leaves its host and port in the trace and DNS query forms', async ({page}) => {
+  const domain = page.getByLabel('Domain', {exact: true});
+  const port = page.getByRole('textbox', {name: 'Destination port', exact: true});
+  const paste = (text: string) =>
+    domain.evaluate((input, text) => {
+      const data = new DataTransfer();
+      data.setData('text/plain', text);
+      input.dispatchEvent(new ClipboardEvent('paste', {clipboardData: data, bubbles: true, cancelable: true}));
+    }, text);
+  await page.goto('/#/rules?tab=trace');
+  await expect(port).toHaveValue('443');
+  await paste('http://example.com:8080/path?q=1');
+  await expect(domain).toHaveValue('example.com');
+  await expect(port).toHaveValue('8080');
+  await expect(page.getByRole('button', {name: 'Run trace', exact: true})).toBeEnabled();
+  await paste('https://192.0.2.1/');
+  await expect(domain).toHaveValue('');
+  await expect(page.getByLabel('Destination IP', {exact: true})).toHaveValue('192.0.2.1');
+  await expect(port).toHaveValue('443');
+  await paste('https://example.com/');
+  await expect(domain).toHaveValue('example.com');
+  await expect(page.getByLabel('Destination IP', {exact: true})).toHaveValue('');
+  await page.goto('/#/dns?tab=query');
+  await paste('https://example.com/path');
+  await expect(domain).toHaveValue('example.com');
+});
+
 test('optional DSCP validates the contract bounds and reaches the trace evaluator', async ({page}) => {
   const {api, handlers, requests} = await mockBackend(page);
   const source = (await api.config()).sources.find(source => source.kind === 'main')!;

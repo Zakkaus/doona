@@ -2,6 +2,8 @@ import {useMemo} from 'react';
 import {useT} from '../../i18n';
 import {useRoutingTrace} from './useRoutingTrace';
 import type {TraceForm, TraceResolve} from './useTraceForm';
+import {ipLiteral} from '../../api/selectors';
+import {pasteTarget} from '../shared/pastedUrl';
 import {
   ActionHelp,
   Button,
@@ -89,6 +91,13 @@ export function Trace({form: state, go}: {form: TraceForm; go: PageProps['go']})
               value={form.domain}
               placeholder="example.com"
               onChange={domain => setForm({...form, domain})}
+              onPaste={pasteTarget(({host, port}) =>
+                setForm({
+                  ...form,
+                  ...(ipLiteral(host) ? {domain: '', dst_ip: host, resolve: null} : {domain: host, dst_ip: ''}),
+                  dst_port: port || form.dst_port
+                })
+              )}
               error={trace.errors.domain}
             />
             <TextField label={t('ui.destinationIp')} value={form.dst_ip} onChange={dst_ip => setForm({...form, dst_ip})} error={trace.errors.dst_ip} />
