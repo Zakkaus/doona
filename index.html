@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="zh-Hant" dir="ltr" data-warm="pending">
 <head>
-<meta name="doona-build" content="17b6c995a48f49f9">
+<meta name="doona-build" content="4f88c7acb39cb050">
 <script>
 try{if(localStorage.getItem('doona-profiles')===null){localStorage.setItem('doona-profiles',JSON.stringify([{id:'demo',name:'Demo',api:'mock',token:''}]));localStorage.setItem('doona-profile','demo');}}catch(e){}
 addEventListener('DOMContentLoaded',function(){var w=document.createElement('div');w.setAttribute('style','position:fixed;right:12px;bottom:12px;z-index:2147483647;display:flex;align-items:center;gap:2px;padding:2px;border-radius:999px;font:13px/1.6 system-ui,sans-serif;background:rgba(0,0,0,.72);color:#fff');[['Standard','./',true],['Lite','lite/',false]].forEach(function(e){var a=document.createElement('a');a.href=e[1];a.textContent=e[0];if(e[2])a.setAttribute('aria-current','page');a.setAttribute('style','padding:0 8px;line-height:32px;border-radius:999px;text-decoration:none;'+(e[2]?'background:#fff;color:#000':'color:#fff'));w.appendChild(a);});var x=document.createElement('button');x.type='button';x.textContent='×';x.setAttribute('aria-label','Hide');x.setAttribute('style','border:0;background:none;color:#fff;font:20px/1 system-ui,sans-serif;width:32px;height:32px;padding:0;cursor:pointer;border-radius:8px');x.onclick=function(){w.remove();};w.appendChild(x);document.body.appendChild(w);});
@@ -17,22 +17,23 @@ addEventListener('DOMContentLoaded',function(){var w=document.createElement('div
     }
   };
   var scheme = read('doona-scheme');
-  var palette = read('doona-palette');
-  // Before each Glass material was a palette of its own, Glass kept its material in doona-glass. Read it once into the
-  // palette, then drop it.
+  var saved = read('doona-palette');
+  var palette = saved;
+  // glass/glass is no longer a palette: it becomes the material doona-glass kept, from before each Glass material was a
+  // palette of its own, or else glass/clear. doona-glass is read once, then dropped.
   var material = read('doona-glass');
-  if (material !== null)
+  if (palette === 'glass/glass') palette = material === 'frosted' || material === 'tinted' ? 'glass/' + material : 'glass/clear';
+  if (palette !== saved || material !== null)
     try {
-      if (palette === 'glass/glass' && (material === 'frosted' || material === 'tinted'))
-        localStorage.setItem('doona-palette', (palette = 'glass/' + material));
-      localStorage.removeItem('doona-glass');
+      if (palette !== saved) localStorage.setItem('doona-palette', palette);
+      if (material !== null) localStorage.removeItem('doona-glass');
     } catch {
-      // Storage is unavailable; the palette stays as saved.
+      // Storage is unavailable; this paint still takes the new palette.
     }
   var lang = read('doona-lang');
   var d = document.documentElement;
   var dark = scheme === 'dark' || (scheme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
-  var palettes = ["rose-pine/main","rose-pine/moon","catppuccin/frappe","catppuccin/macchiato","catppuccin/mocha","arco/arco","semi/semi","glass/glass","glass/clear","glass/frosted","glass/tinted","nord/nord","kary/kary","antd/antd","qiangguo/qiangguo","halloween/halloween"];
+  var palettes = ["rose-pine/main","rose-pine/moon","catppuccin/frappe","catppuccin/macchiato","catppuccin/mocha","arco/arco","semi/semi","glass/clear","glass/frosted","glass/tinted","nord/nord","kary/kary","antd/antd","qiangguo/qiangguo","minguo/minguo"];
   var parts = (palettes.includes(palette) ? palette : "rose-pine/moon").split('/');
   d.dataset.scheme = dark ? 'dark' : 'light';
   d.dataset.family = parts[0];
@@ -40,7 +41,7 @@ addEventListener('DOMContentLoaded',function(){var w=document.createElement('div
   // Every family but the default's has its own stylesheet, which only its palettes load. Written by the parser, it
   // holds the first paint as the main one does, and it lands before the main one, where src/shell/paletteSheet.ts links
   // it for a palette picked later.
-  var sheets = {"catppuccin":"./assets/catppuccin-CFfx8ddQ.css","arco":"./assets/arco-DnDQV30N.css","semi":"./assets/semi-DGpddBEP.css","glass":"./assets/glass-CqM8ZcXO.css","nord":"./assets/nord-BE7QITf9.css","kary":"./assets/kary-pGa0AxYi.css","antd":"./assets/antd-BTVob2XE.css","qiangguo":"./assets/qiangguo-DzPztAUY.css","halloween":"./assets/halloween-e3DfiasY.css"};
+  var sheets = {"catppuccin":"./assets/catppuccin-CFfx8ddQ.css","arco":"./assets/arco-DnDQV30N.css","semi":"./assets/semi-DGpddBEP.css","glass":"./assets/glass-C2pszBnt.css","nord":"./assets/nord-BE7QITf9.css","kary":"./assets/kary-pGa0AxYi.css","antd":"./assets/antd-BTVob2XE.css","qiangguo":"./assets/qiangguo-DzPztAUY.css","minguo":"./assets/minguo-lTfF5f8Q.css"};
   var sheet = sheets[parts[0]];
   if (sheet) document.write('<link rel="stylesheet" data-' + parts[0] + ' href="' + sheet + '">');
   d.dataset.wordmark = read('doona-wordmark') === 'plain' ? 'plain' : 'gradient';
@@ -80,7 +81,7 @@ addEventListener('DOMContentLoaded',function(){var w=document.createElement('div
 </script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-yAWzfHxIGrel10CMWlxSRGFTMQZK5zEjSbefktXBWZU='; connect-src 'self' http: https: ws: wss:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-fvan7M3Vfv+og7NzN9OBx8osBw9S6izYj8Q9/QkE/UE='; connect-src 'self' http: https: ws: wss:; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'">
 <title>doona</title>
 <meta name="description" content="Static web UI for the daeuniverse native API.">
 <link rel="icon" href="./logo.svg">
@@ -94,10 +95,10 @@ addEventListener('DOMContentLoaded',function(){var w=document.createElement('div
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="doona">
-  <script type="module" crossorigin src="./assets/index-CCrECUfO.js"></script>
+  <script type="module" crossorigin src="./assets/index-DFnQJ-zW.js"></script>
   <link rel="modulepreload" crossorigin href="./assets/_commonjsHelpers-CXUWDbkB.js">
   <link rel="modulepreload" crossorigin href="./assets/vendor-react-64fcanlc.js">
-  <link rel="stylesheet" crossorigin href="./assets/index-CF5om5bW.css">
+  <link rel="stylesheet" crossorigin href="./assets/index-RbmgpY3O.css">
 </head>
 <body><div id="root"></div><div class="rp-popover-band" aria-hidden="true"></div></body>
 </html>
